@@ -141,4 +141,24 @@ struct SideWeightTests {
         let sent = try #require(watch.pending.last)
         #expect(phone.applying(sent)?.sets.last?.numbers == Self.numbers(10, 25))
     }
+
+    @Test(
+        "The left taken back: it is up at the plan's, and the right's own numbers go too",
+        arguments: [nil, 28.0],
+    )
+    func leftTakenBack(own: Double?) throws {
+        var live = try Self.live(leftAt: 25)
+        if let own {
+            live = try Self.did(.change(Self.right(live), to: Self.numbers(7, own)), live)
+            #expect(live.workoutSession.ownNumbers != nil)
+        }
+        let offer = try #require(live.unlogOffer(for: Self.right(live)))
+        live = try Self.did(.unlog(offer.set), live)
+        #expect(live.currentSet == Self.left(live))
+        #expect(live.workoutSession.sets.isEmpty)
+        #expect(live.workoutSession.ownNumbers == nil)
+        #expect(live.numbers(of: Self.left(live)) == Self.numbers(10, 30))
+        live = try Self.did(.log(Self.left(live)), live)
+        #expect(try Self.rightNumbers(live) == Self.numbers(10, 30))
+    }
 }

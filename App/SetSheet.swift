@@ -12,6 +12,9 @@ import WorkoutStore
 /// Of a set done one side at a time, the rows change one side alone. With both to change, "Left"
 /// and "Right" over the rows pick which (`SideChoice`), and the same number stays open from one
 /// to the other; with one, as on the left before its log, the title names it, "Set 2 of 3 · Left".
+///
+/// Last, "Un-log set" takes a logged set back, both its sides, or "Un-log left" the left while the
+/// right is still to do (`UnlogOffer`), and closes the sheet.
 struct SetSheet: View {
     /// A set to change, or a side of one.
     struct Editable: Identifiable {
@@ -29,10 +32,15 @@ struct SetSheet: View {
     let plan: String
     /// The set, on its side, and the number it opens on.
     let opensOn: (set: PlannedSet, part: PlanPart)
+    /// What its last button takes back, "Un-log set"; no button where nothing of it is logged.
+    let unlogOffer: UnlogOffer?
+    let onUnlog: (PlannedSet) -> Void
 
     @State private var open: PlanPart?
     /// The side picked; nil before one is.
     @State private var picked: PlannedSet?
+    @State private var isUnlogging = false
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -61,11 +69,16 @@ struct SetSheet: View {
                         pick: pick,
                     )
                 }
-                SetValueRows(item: shown.$item, parts: shown.parts, open: $open)
-                    // Each side's own, so a ruler still coasting lands on the side it was moved
-                    // on, and never on the one picked since.
-                    .id(shown.id)
-                    .transition(.identity)
+                SetValueRows(
+                    item: shown.$item,
+                    parts: shown.parts,
+                    open: $open,
+                    isGoing: isUnlogging,
+                )
+                // Each side's own, so a ruler still coasting lands on the side it was moved
+                // on, and never on the one picked since.
+                .id(shown.id)
+                .transition(.identity)
             }
             Text(AttributedString.monoNumbers(
                 "Changes this set. The plan stays \(plan).",
@@ -76,7 +89,22 @@ struct SetSheet: View {
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             .padding(.top, Spacing.xs)
+            if let unlogOffer {
+                unlogButton(unlogOffer)
+            }
         }
+    }
+
+    /// Asks nothing first: the set can be logged again.
+    private func unlogButton(_ offer: UnlogOffer) -> some View {
+        Button(offer.text) {
+            isUnlogging = true
+            dismiss()
+            onUnlog(offer.set)
+        }
+        .buttonStyle(.widePill)
+        .padding(.top, Spacing.sm)
+        .accessibilityIdentifier("setSheet.unlog")
     }
 
     private func pick(_ side: PlannedSet) {
@@ -98,6 +126,9 @@ private struct SetValueRows: View {
     @Binding var item: WorkoutExercise
     let parts: [PlanPart]
     @Binding var open: PlanPart?
+    /// Whether the set is being taken back: a ruler still coasting then sends nothing, or the set,
+    /// up again, would hold its value in place of the plan's.
+    let isGoing: Bool
 
     /// The row as a ruler's drag has it, until the drag lifts: each change is a store write and
     /// a message to the Watch, and neither queue drops the older ones.
@@ -139,7 +170,7 @@ private struct SetValueRows: View {
     /// A drag's value goes out at the lift and again as the ruler comes to rest, over the set's
     /// numbers as they are then: the Watch's crown may have turned the other one meanwhile.
     private func rulerMoved(_ motion: RulerMotion) {
-        if let row = hold.move(motion, over: item) {
+        if let row = hold.move(motion, over: item), !isGoing {
             item = row
         }
     }

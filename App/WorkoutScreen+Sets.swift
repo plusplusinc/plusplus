@@ -156,6 +156,8 @@ extension WorkoutScreen {
                 },
                 plan: item.plannedNumbers(round: opening.set.round).planText(locale: locale),
                 opensOn: (opening.set, opening.part),
+                unlogOffer: live?.unlogOffer(for: opening.set),
+                onUnlog: unlog,
             )
         }
     }
