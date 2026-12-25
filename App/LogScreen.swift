@@ -89,10 +89,6 @@ struct LogScreen: View {
                 ToolbarItem(placement: .topBarLeading) {
                     MenuButton(session: session)
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    rangeText(weeks)
-                }
-                .sharedBackgroundVisibility(.hidden)
             }
         }
         // Outside the stack, as Workouts': centered, with the system's colors.

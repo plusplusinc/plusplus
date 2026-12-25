@@ -36,15 +36,13 @@ struct LogWeeksTests {
     }
 
     private func range(_ weeks: LogWeeks, from start: Date? = nil) -> String {
-        weeks.rangeText(from: start, count: 4, locale: Fixture.locale)
+        weeks.spokenRange(from: start, count: 4, locale: Fixture.locale)
     }
 
     @Test("A week that starts on Sunday: Sun Oct 25 to Sat Nov 21, today the last square")
     func sundayWeeks() throws {
         let weeks = weeks()
-        #expect(range(weeks) == "Oct 25\(Self.dash)Nov 21")
-        #expect(weeks.spokenRange(from: nil, count: 4, locale: Fixture.locale)
-            == "October 25 to November 21")
+        #expect(range(weeks) == "October 25 to November 21")
         #expect(weeks.starts.count == 4, "with nothing older, the four that show at once")
         #expect(days(weeks).count == 28)
         #expect(try #require(days(weeks).last).isToday)
@@ -55,7 +53,7 @@ struct LogWeeksTests {
     @Test("A week that starts on Monday: Mon Oct 26 to Sun Nov 22, Sunday after today")
     func mondayWeeks() throws {
         let weeks = weeks(calendar: Self.mondayFirst)
-        #expect(range(weeks) == "Oct 26\(Self.dash)Nov 21")
+        #expect(range(weeks) == "October 26 to November 21")
         let lastWeek = try weeks.days(from: #require(weeks.starts.last))
         #expect(lastWeek.map(\.isToday) == [false, false, false, false, false, true, false])
         #expect(lastWeek.map(\.isAfterToday) == [false, false, false, false, false, false, true])
@@ -157,22 +155,18 @@ struct LogWeeksTests {
         #expect(month(nextYear, from: day(2026, 11, 15)) == "November\(Self.dash)December 2026")
     }
 
-    @Test("The bar's range: one month shortened, a year only where it isn't this one")
+    @Test("The days shown, in words: a year only where it isn't this one")
     func rangeAcrossMonthsAndYears() throws {
         let oneMonth = weeks(now: day(2026, 11, 28))
-        #expect(range(oneMonth) == "Nov 1\(Self.dash)28")
+        #expect(range(oneMonth) == "November 1 to November 28")
         let newYear = weeks(
             [Fixture.workoutSession(daysAgo: 0, [])],
             now: day(2027, 3, 6),
         )
-        #expect(range(newYear) == "Feb 7\(Self.dash)Mar 6")
-        #expect(range(newYear, from: day(2026, 12, 6)) == "Dec 6\(Self.dash)Jan 2")
-        #expect(newYear.spokenRange(from: day(2026, 12, 6), count: 4, locale: Fixture.locale)
-            == "December 6 to January 2")
-        #expect(range(newYear, from: day(2026, 11, 15)) == "Nov 15\(Self.dash)Dec 12, 2026")
-        #expect(newYear.spokenRange(from: day(2026, 11, 15), count: 4, locale: Fixture.locale)
-            == "November 15 to December 12, 2026")
-        #expect(range(newYear, from: day(2020, 1, 5)) == "Feb 7\(Self.dash)Mar 6", "a week gone")
+        #expect(range(newYear) == "February 7 to March 6")
+        #expect(range(newYear, from: day(2026, 12, 6)) == "December 6 to January 2")
+        #expect(range(newYear, from: day(2026, 11, 15)) == "November 15 to December 12, 2026")
+        #expect(range(newYear, from: day(2020, 1, 5)) == "February 7 to March 6", "a week gone")
         let first = try #require(days(oneMonth).first)
         #expect(oneMonth.dayNumber(first, locale: Fixture.locale) == "1")
     }

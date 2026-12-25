@@ -6,7 +6,8 @@ import XCTest
 /// is `StoreLaunchTests`'; what Log reads from the store and how each row reads are the
 /// package's (`StoreWorkoutSessionTests`, `WorkoutLogTextTests`);
 /// this is what a relaunch brings back to Log, the system push and back of an opened
-/// workout, the calendar's days in the bar, and a row's swipe to Delete, which ends it on an empty
+/// workout, the calendar's days read as words, and a row's swipe to Delete, which ends it on an
+/// empty
 /// Log.
 @MainActor
 extension WorkoutFinishUITests {
@@ -114,10 +115,10 @@ extension WorkoutFinishUITests {
             fixesItsSet(of: plank, in: app)
             app.tapBack()
             XCTAssertTrue(logged.appears(), "Back did not return to Log")
-            // The calendar's days show once, in the bar, read as words.
-            let range = app.navigationBars.staticTexts
-                .matching(NSPredicate(format: "label CONTAINS %@", " to "))
-            XCTAssertEqual(range.count, 1, "The bar reads no range of days, or more than one")
+            // The month over the calendar reads as the days shown, in words.
+            let range = app.staticTexts
+                .matching(NSPredicate(format: "label MATCHES %@", #"\w+ \d+ to \w+ \d+.*"#))
+            XCTAssertEqual(range.count, 1, "Log reads no range of days, or more than one")
             // Log slides back in under the popped workout.
             XCTAssertTrue(logged.settles(), "Log kept moving")
         }
