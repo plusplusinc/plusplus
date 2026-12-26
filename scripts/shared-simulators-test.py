@@ -17,34 +17,36 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parent / "shared-simulators.py"
 WATCH = "Apple Watch SE 3 (40mm)"
 ONE, TWO = "PlusPlus Shared 1", "PlusPlus Shared 2"
-# Acts on devices.json beside it as simctl acts on the Mac's simulators, and logs each change.
-FAKE_XCRUN = """#!/usr/bin/env python3
-import json, os, sys
+# Acts on devices.json beside it, which holds the simulators as simctl lists them, as simctl acts on
+# the Mac's, and logs each change. Most calls are lists, which need no Python to answer.
+FAKE_XCRUN = """#!/bin/sh
+here=${0%/*}
+case "$2 $3" in
+    "list devices") exec cat "$here/devices.json" ;;
+    "list runtimes") exec cat "$here/runtimes.json" ;;
+esac
+shift
+exec python3 "$here/change.py" "$@"
+"""
+FAKE_CHANGE = """import json, sys
 from pathlib import Path
-here, args = Path(__file__).resolve().parent, sys.argv[2:]
+here, args = Path(__file__).parent, sys.argv[1:]
 store = here / "devices.json"
-devices = json.loads(store.read_text())
-if args[:2] == ["list", "devices"]:
-    listed = {}
-    for d in devices:
-        listed.setdefault(d["runtime"], []).append({k: v for k, v in d.items() if k != "runtime"})
-    print(json.dumps({"devices": listed}))
-elif args[:2] == ["list", "runtimes"]:
-    print((here / "runtimes.json").read_text())
-else:
-    with open(here / "log", "a") as log:
-        print(*args, file=log)
-    if args[0] == "create":
-        if (here / "fail-create").exists():
-            sys.exit("no space")
-        devices.append({"name": args[1], "udid": f"UDID-{len(devices)}", "state": "Shutdown",
-                        "runtime": args[3], "dataPath": ""})
+listed = json.loads(store.read_text())["devices"]
+with open(here / "log", "a") as log:
+    print(*args, file=log)
+if args[0] == "create":
+    if (here / "fail-create").exists():
+        sys.exit("no space")
+    listed.setdefault(args[3], []).append({"name": args[1], "udid": f"UDID-{sum(map(len, listed.values()))}",
+                                           "state": "Shutdown", "dataPath": ""})
+for devices in list(listed.values()):
     for d in list(devices):
         if d["udid"] == args[1]:
-            if args[0] == "delete": devices.remove(d)
             if args[0] == "shutdown": d["state"] = "Shutdown"
-            if args[0] == "upgrade": d["runtime"] = args[2]
-    store.write_text(json.dumps(devices))
+            if args[0] in ("delete", "upgrade"): devices.remove(d)
+            if args[0] == "upgrade": listed.setdefault(args[2], []).append(d)
+store.write_text(json.dumps({"devices": listed}))
 """
 
 
@@ -54,38 +56,56 @@ def runtime(version, *types):
 
 
 class Shared(unittest.TestCase):
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("PLUSPLUS_", "GIT_"))}
+    env.update(PLUSPLUS_SIM_WAIT_SECONDS="0", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+
+    @classmethod
+    def setUpClass(cls):
+        """The clone, its worktrees a, b, and c, and the fake xcrun, which each test works in a copy
+        of: git takes several times as long to make them. The copies link to the one fake, since
+        macOS checks each new script before it first runs."""
+        folder = Path(os.path.realpath(tempfile.mkdtemp()))
+        cls.addClassCleanup(shutil.rmtree, folder)
+        cls.fixture = folder / "fixture"
+        (cls.fixture / "fake").mkdir(parents=True)
+        (folder / "xcrun").write_text(FAKE_XCRUN)
+        (folder / "xcrun").chmod(0o755)
+        (cls.fixture / "fake/xcrun").symlink_to(folder / "xcrun")
+        (cls.fixture / "fake/change.py").write_text(FAKE_CHANGE)
+        clone = cls.fixture / "clone"
+        cls.git("init", "--quiet", "-b", "main", clone)
+        cls.git("-C", clone, "-c", "user.name=t", "-c", "user.email=t@example.com",
+                "commit", "--quiet", "--allow-empty", "-m", "base")
+        for name in "abc":
+            cls.git("-C", clone, "worktree", "add", "--quiet", "--detach", cls.fixture / name)
+
     def setUp(self):
         self.tmp = Path(os.path.realpath(tempfile.mkdtemp()))
         self.addCleanup(shutil.rmtree, self.tmp)
-        self.fake = self.tmp / "fake"
-        self.fake.mkdir()
-        (self.fake / "xcrun").write_text(FAKE_XCRUN)
-        (self.fake / "xcrun").chmod(0o755)
+        shutil.copytree(self.fixture, self.tmp, symlinks=True, dirs_exist_ok=True)
+        self.clone, self.fake = self.tmp / "clone", self.tmp / "fake"
+        # A worktree and its clone name each other by their whole paths.
+        for path in (*self.tmp.glob("[abc]/.git"), *self.clone.glob(".git/worktrees/*/gitdir")):
+            path.write_text(path.read_text().replace(str(self.fixture), str(self.tmp)))
+        self.a, self.b, self.c = (self.tmp / name for name in "abc")
+        self.claims = self.clone / ".git" / "plusplus-shared-simulators"
         self.devices([])
         self.runtimes(runtime("27.2", "iPhone 17", WATCH))
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("PLUSPLUS_", "GIT_"))}
-        self.env.update(PATH=f"{self.fake}{os.pathsep}{os.environ['PATH']}", PLUSPLUS_SIM_WAIT_SECONDS="0",
-                        GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
-        self.clone = self.tmp / "clone"
-        self.git("init", "--quiet", "-b", "main", self.clone)
-        self.git("-C", self.clone, "-c", "user.name=t", "-c", "user.email=t@example.com",
-                 "commit", "--quiet", "--allow-empty", "-m", "base")
-        self.a, self.b, self.c = (self.checkout(name) for name in "abc")
-        self.claims = self.clone / ".git" / "plusplus-shared-simulators"
+        self.env = {**self.env, "PATH": f"{self.fake}{os.pathsep}{os.environ['PATH']}"}
 
-    def git(self, *args):
-        subprocess.run(["git", *map(str, args)], env=self.env, check=True, capture_output=True)
-
-    def checkout(self, name):
-        path = self.tmp / name
-        self.git("-C", self.clone, "worktree", "add", "--quiet", "--detach", path)
-        return path
+    @classmethod
+    def git(cls, *args):
+        subprocess.run(["git", *map(str, args)], env=cls.env, check=True, capture_output=True)
 
     def devices(self, devices=None):
         store = self.fake / "devices.json"
         if devices is not None:
-            store.write_text(json.dumps(devices))
-        return {d["name"]: d for d in json.loads(store.read_text())}
+            listed = {}
+            for d in devices:
+                listed.setdefault(d["runtime"], []).append({k: v for k, v in d.items() if k != "runtime"})
+            store.write_text(json.dumps({"devices": listed}))
+        return {d["name"]: {**d, "runtime": runtime}
+                for runtime, some in json.loads(store.read_text())["devices"].items() for d in some}
 
     def boot(self, name):
         self.devices([{**d, "state": "Booted"} if d["name"] == name else d for d in self.devices().values()])
@@ -101,7 +121,8 @@ class Shared(unittest.TestCase):
         return lines
 
     def run_from(self, checkout, *args, status=0, **env):
-        result = subprocess.run([sys.executable, "-I", str(SCRIPT), str(checkout), *args],
+        # Without -I, with which Apple's Python compiles its library again at each start.
+        result = subprocess.run([sys.executable, str(SCRIPT), str(checkout), *args],
                                 env={**self.env, **env}, capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, status, result.stdout + result.stderr)
         return result.stderr + result.stdout
@@ -197,11 +218,12 @@ class Shared(unittest.TestCase):
         self.assertIn("no simulator is named", self.run_from(self.a, "held", "iPhone 3G", status=1))
 
     def test_builds_and_claims_at_once_make_one_simulator_of_each_name(self):
-        runs = [subprocess.Popen([sys.executable, "-I", str(SCRIPT), str(checkout), command], env=self.env,
+        runs = [subprocess.Popen([sys.executable, str(SCRIPT), str(checkout), command], env=self.env,
                                  stdout=subprocess.DEVNULL)
                 for checkout, command in ((self.a, "any"), (self.b, "any"), (self.c, "claim"), (self.a, "claim"))]
         self.assertEqual([run.wait(60) for run in runs], [0] * 4)
-        made = [d["name"] for d in json.loads((self.fake / "devices.json").read_text())]
+        made = [d["name"] for some in json.loads((self.fake / "devices.json").read_text())["devices"].values()
+                for d in some]
         self.assertEqual(sorted(made), [ONE, TWO])
 
     def test_held_counts_as_use(self):
