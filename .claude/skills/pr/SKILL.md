@@ -56,8 +56,9 @@ Once the PR is open, turn on Auto-fix for it: `mcp__ccd_pr__set_monitor` with it
 conflict, or a review comment; a subagent leaves it to its lead. Without that tool, use
 the command the push prints. "PR check" is the one that decides.
 
-Merge a branch's PR from its own worktree with no number (`gh pr merge --squash --auto` takes
-the branch's): a number written before `gh pr create` prints it is a guess, and a wrong one
+Merge a branch's PR from its own worktree with `scripts/agent-record.py check && gh pr merge --squash --auto`:
+the check fails until the PR has its agent record, and prints how to post it. Both take the
+branch's PR: a number written before `gh pr create` prints it is a guess, and a wrong one
 merges another PR. After the merge, `scripts/tidy.sh` moves the card it `finishes` to Done and
 removes the worktree: a session that removes its own loses its shell.
 
@@ -103,8 +104,8 @@ in a minute by someone who wasn't there, the maintainer first:
 Bullets and short paragraphs over long ones: a paragraph past four lines is two, or a list.
 Frame-by-frame measurements and long test lists go in a PR comment (the verifier's record comment
 is one), not the body. `--fill` skips the template. The agent record is comments too, never the
-body: the lead posts a line for each agent run as it hands back, the builder that opens the PR
-included (`/onward`), so a builder writes none.
+body: the lead posts a line for each agent run, the builder that opens the PR included, so a
+builder writes none.
 
 A change someone can see carries its before and after in the body itself, never as a local
 file's path: screenshots of `main` and the branch at the same
