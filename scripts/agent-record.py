@@ -2,7 +2,8 @@
 """Each PR's record of its agents, and the tally of those records across merged PRs.
 
     scripts/agent-record.py line <role> '<usage line>' [--transcript PATH | --model M] [--round N] [--after TOKENS] [--note TEXT]
-    scripts/agent-record.py post <pr> '<line>'...
+    scripts/agent-record.py post <pr> '<line>'...      # or: post <pr> none, when no agent worked on it
+    scripts/agent-record.py check [<pr>]
     scripts/agent-record.py tally <since YYYY-MM-DD>
 
 `line` prints one record line for one agent run, from the usage line of its task notification
@@ -26,6 +27,13 @@ the verifier's record is a comment headed `Verifier record`: a comment can be ad
 merge, and the squash commit stays as it was. One `gh pr comment` call. When a line is a
 verifier's, one `gh pr view` more: a PR with no `Verifier record` comment is named on stderr, with
 what to post, since a verifier that ran before the PR existed, or stopped early, leaves none.
+`post <pr> none` says that no agent worked on the PR, so the tally can tell that from a record
+nobody posted.
+
+`check` fails when a PR (the checked-out branch's, given no number) carries neither, saying what to
+post. The lead runs it just before the merge, when the agents have ended and their usage lines are
+here: "PR check" runs before any has, on a machine with no transcripts. In the month to 2026-12-26,
+91 of 144 merged PRs had no record, while only /onward and /nightly-card asked for one.
 
 `tally` reads every PR merged to main since the date, with its comments and its commits' check
 states, in one GraphQL request per 100 PRs (about 2 of the 5,000 points an hour each), and then,
@@ -36,7 +44,8 @@ model that served it, it prints runs, tokens and minutes per PR, and, for the bu
 PR, and for the verifier, per PR, the problems it caught that the builder missed (its record's
 `new` lines but `test` and `passed`) and the tests it added (`test, new`), and then the runs a
 model other than the table's served, by role and model, with their PRs. A PR with no agent record is named
-as having none, never counted as zeros. It needs `gh`. At night, `scripts/nightly-tooling.py tally`
+as having none, never counted as zeros, and one posted as `none` is named apart, unless a verifier's
+record there says otherwise. It needs `gh`. At night, `scripts/nightly-tooling.py tally`
 calls the same fetch and tally and writes them to the night's folder for the retro and the setup
 review.
 
@@ -55,6 +64,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 HEADER = "Agent record"
 VERIFIER = "Verifier record"
+NONE = "- none: no agent worked on this PR"
 GENERAL = "general-purpose"  # no row: the model it fell to is passed
 TRUSTED = {"OWNER", "MEMBER", "COLLABORATOR"}
 ROLLUP_FAILED = {"FAILURE", "ERROR"}
@@ -156,6 +166,9 @@ def line(role, text, model=None, round=1, after=0, note=None, transcript=None, r
 
 
 def post(pr, lines):
+    if lines == ["none"]:
+        subprocess.run(["gh", "pr", "comment", str(pr), "--body-file", "-"], input=f"{HEADER}\n{NONE}", text=True, check=True)
+        return None
     bad = [text for text in lines if not LINE.match(text)]
     if bad:
         raise ValueError(f"not a record line, as `line` prints them: {bad[0]}")
@@ -187,9 +200,27 @@ def graphql(*fields, timeout=GH_LIMIT):
                                      timeout=timeout).stdout)["data"]
 
 
-def bodies(pr):
-    return [c["body"].replace("\r\n", "\n").strip() for c in pr["comments"]["nodes"]
-            if c.get("authorAssociation") in TRUSTED]
+def bodies(comments):
+    return [c["body"].replace("\r\n", "\n").strip() for c in comments if c.get("authorAssociation") in TRUSTED]
+
+
+def ran_none(texts):
+    """Whether a PR's comments say no agent worked on it, and no verifier's record says one did."""
+    return f"{HEADER}\n{NONE}" in texts and not any(body.startswith(VERIFIER) for body in texts)
+
+
+def check(pr=None):
+    """What to post on a PR, by default the checked-out branch's, that has no agent record, or None."""
+    found = json.loads(subprocess.run(["gh", "pr", "view", *([str(pr)] if pr else []), "--json", "number,comments"],
+                                      capture_output=True, text=True, check=True).stdout)
+    texts = bodies(found["comments"])
+    if agent_runs(texts) or ran_none(texts):
+        return None
+    n = found["number"]
+    return (f"PR #{n} has no agent record. Post one line for each agent that worked on it, from its usage line:\n"
+            "  scripts/agent-record.py line <role> '<usage line>' --transcript <its transcript>\n"
+            f"  scripts/agent-record.py post {n} '<line>'...\n"
+            f"or, when none did:\n  scripts/agent-record.py post {n} none")
 
 
 def rollups(pr):
@@ -222,7 +253,7 @@ def fetch(since, limit=None):
             break
         after = data["search"]["pageInfo"]["endCursor"]
     # Only a recorded PR's numbers are shown, so only its failed-looking commits are read again.
-    unread = {c["commit"]["id"]: rollup for pr in prs if any(b.startswith(HEADER) for b in bodies(pr))
+    unread = {c["commit"]["id"]: rollup for pr in prs if agent_runs(bodies(pr["comments"]["nodes"]))
               for c in pr["commits"]["nodes"] if (rollup := (c["commit"] or {}).get("statusCheckRollup"))
               and rollup.get("state") in ROLLUP_FAILED and "contexts" not in rollup}
     ids = sorted(unread)
@@ -247,11 +278,16 @@ def failed(rollup):
                for c in rollup["contexts"]["nodes"])
 
 
+def agent_runs(texts):
+    """The agent runs a PR's comments record."""
+    return [m.groupdict() for body in texts if body.startswith(HEADER)
+            for m in map(LINE.match, body.splitlines()[1:]) if m]
+
+
 def records(pr):
     """(agent runs, (problems, tests) or None when no verifier record, failed pushes) of one PR."""
-    texts = bodies(pr)
-    runs = [m.groupdict() for body in texts if body.startswith(HEADER)
-            for m in map(LINE.match, body.splitlines()[1:]) if m]
+    texts = bodies(pr["comments"]["nodes"])
+    runs = agent_runs(texts)
     kinds = [m["kind"] for body in texts if body.startswith(VERIFIER)
              for m in map(FINDING.match, body.splitlines()[1:]) if m]
     found = (sum(k not in ("test", "passed") for k in kinds), kinds.count("test")) \
@@ -265,11 +301,14 @@ def numbers(found):
 
 def tally(prs, since):
     """The tally's text, from the PRs merged since the date."""
-    recorded, missing, verified_only = [], [], []
+    recorded, missing, no_agents, verified_only = [], [], [], []
     rows = defaultdict(lambda: {"runs": 0, "prs": [], "tokens": 0, "minutes": 0.0})
     mismatched = defaultdict(list)  # (role, served, table): the PR of each such run
     for pr in sorted(prs, key=lambda p: p["number"]):
         runs, found, fails = records(pr)
+        if not runs and ran_none(bodies(pr["comments"]["nodes"])):
+            no_agents.append(pr["number"])
+            continue
         if not runs:
             missing.append(pr["number"])
             if found is not None:
@@ -289,7 +328,8 @@ def tally(prs, since):
                 row["prs"].append((pr["number"], rounds, fails, found))
     out = [f"Agent records, PRs merged since {since}: {len(prs)} merged, {len(recorded)} with an agent record"
            + (f" ({numbers(n for n, *_ in recorded)})" if recorded else "")
-           + (f"; {len(missing)} with none ({numbers(missing)})" if missing else "") + "."]
+           + (f"; {len(missing)} with none ({numbers(missing)})" if missing else "")
+           + (f"; {len(no_agents)} no agent worked on ({numbers(no_agents)})" if no_agents else "") + "."]
     if verified_only:
         out.append(f"Verifier records on PRs with no agent record, so no model to credit: {', '.join(verified_only)}.")
     if not recorded:
@@ -349,6 +389,11 @@ def main(argv):
             if missing:
                 print(f"agent-record: {missing}", file=sys.stderr)
             return 0
+        if opts.command == "check" and len(opts.args) <= 1 and all(a.isdigit() for a in opts.args):
+            owed = check(*opts.args)
+            if owed:
+                print(f"agent-record: {owed}", file=sys.stderr)
+            return 1 if owed else 0
         if opts.command == "tally" and len(opts.args) == 1 and re.fullmatch(r"\d{4}-\d{2}-\d{2}", opts.args[0]):
             prs, cost, remaining = fetch(opts.args[0])
             print(tally(prs, opts.args[0]))

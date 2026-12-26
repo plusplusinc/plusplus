@@ -29,6 +29,7 @@ FIX_171 = "Agent record\r\n- builder, claude-opus-5-5, round 2: 30471 tokens, 33
 VERIFIER_171 = "Verifier record, abc1234\n" + "\n".join(f"- criterion, new: finding {i}" for i in range(5)) + \
     "\n- passed, new: a criterion that held\n- test, new: a criterion no test held, fast, 2 s\n- design, known: named in the body"
 RECORD_159 = "Agent record\n- lookup, claude-sonnet-5-5, round 1: 83926 tokens, 7 tool uses, 0.6 min"
+NONE = "Agent record\n- none: no agent worked on this PR"
 # The checks of #171's first commit, read again since its rollup reads FAILURE: a test failed.
 CHECKS = {"C171-0": [{"__typename": "CheckRun", "conclusion": "FAILURE"},
                      {"__typename": "StatusContext", "state": "FAILURE", "description": "1 test failed"}]}
@@ -72,6 +73,8 @@ elif args[:2] == ["api", "graphql"]:
     pages = json.loads((here / "pages.json").read_text())
     count = sum(1 for line in (here / "calls.log").read_text().splitlines() if "search(type" in line)
     print(json.dumps(pages[count - 1]))
+elif args[:2] == ["pr", "view"] and "number,comments" in args:
+    print((here / "view.json").read_text())
 elif args[:2] == ["pr", "view"]:
     print("true" if (here / "verified").exists() else "false")
 """)
@@ -219,6 +222,37 @@ elif args[:2] == ["pr", "view"]:
         run = self.run_script("post", "159", "- builder on opus, about 20 minutes")
         self.assertEqual(run.returncode, 1)
         self.assertEqual(self.calls(), [])
+
+    def test_post_none_says_no_agent_worked_on_the_pr(self):
+        run = self.run_script("post", "159", "none")
+        self.assertEqual((run.returncode, run.stderr), (0, ""))
+        self.assertEqual(self.calls(), [{"args": ["pr", "comment", "159", "--body-file", "-"], "stdin": NONE}])
+
+    def test_check_fails_until_the_pr_has_a_record_or_says_no_agent_ran(self):
+        verifier = PRS[2]["comments"]["nodes"][0]["body"]
+        for name, comments, owed in [
+                ("nothing", [], True),
+                ("a verifier's record alone", [(verifier, "OWNER")], True),
+                ("a stranger's record", [(RECORD_171, "NONE")], True),
+                ("the header with no line", [("Agent record\nto come", "OWNER")], True),
+                ("none, though a verifier ran", [(NONE, "OWNER"), (verifier, "OWNER")], True),
+                ("a record", [(RECORD_159, "OWNER")], False),
+                ("a record after none", [(NONE, "OWNER"), (verifier, "OWNER"), (FIX_171, "MEMBER")], False),
+                ("none", [(NONE.replace("\n", "\r\n") + "\n", "OWNER")], False)]:
+            with self.subTest(name):
+                nodes = pr(160, comments)["comments"]["nodes"]
+                (self.folder / "view.json").write_text(json.dumps({"number": 160, "comments": nodes}))
+                run = self.run_script("check")
+                self.assertEqual(run.returncode, int(owed), run.stderr)
+                self.assertEqual("agent-record.py post 160 none" in run.stderr, owed)
+        self.run_script("check", "160")
+        self.assertEqual([call["args"][:3] for call in self.calls()[-2:]], [["pr", "view", "--json"], ["pr", "view", "160"]])
+
+    def test_the_tally_names_a_pr_no_agent_worked_on_apart_from_one_with_no_record(self):
+        self.pages([[pr(1), pr(2, [(NONE, "OWNER")]), pr(3, [(NONE, "OWNER"), ("Verifier record, abc1234", "OWNER")]),
+                     pr(159, [(RECORD_159, "OWNER")])]])
+        run = self.run_script("tally", "2026-11-01")
+        self.assertIn("4 merged, 1 with an agent record (#159); 2 with none (#1, #3); 1 no agent worked on (#2).", run.stdout)
 
     def test_the_tally_counts_per_role_and_model_and_names_the_prs_with_none(self):
         run = self.run_script("tally", "2026-11-01")
