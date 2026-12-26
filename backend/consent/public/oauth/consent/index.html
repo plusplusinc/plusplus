@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connect an AI app to PlusPlus</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Supabase's OAuth server sends the person here with ?authorization_id=…: they sign in, by an
+       emailed link (or Apple, when config.js turns it on), then allow or deny the app. -->
+  <h1 id="title">Connecting…</h1>
+  <p id="detail"></p>
+
+  <form id="email" hidden>
+    <label for="address">Your email</label>
+    <input id="address" type="email" autocomplete="email" required>
+    <button type="submit">Email me a sign-in link</button>
+    <button id="apple" type="button" class="secondary" hidden>Sign in with Apple</button>
+  </form>
+
+  <div id="request" hidden>
+    <dl>
+      <dt>App</dt><dd id="app"></dd>
+      <dt>Sends you back to</dt><dd id="host" class="host"></dd>
+      <dt>Signed in as</dt><dd id="account"></dd>
+    </dl>
+    <p>It asks to:</p>
+    <ul id="scopes"></ul>
+    <button id="allow">Allow</button>
+    <button id="deny" class="secondary">Don't allow</button>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="supabase.js"></script>
+  <script src="consent.js"></script>
+</body>
+</html>
