@@ -30,10 +30,10 @@ what to post, since a verifier that ran before the PR existed, or stopped early,
 `post <pr> none` says that no agent worked on the PR, so the tally can tell that from a record
 nobody posted.
 
-`check` fails when a PR (the checked-out branch's, given no number) carries neither, saying what to
-post. The lead runs it just before the merge, when the agents have ended and their usage lines are
-here: "PR check" runs before any has, on a machine with no transcripts. In the month to 2026-12-26,
-91 of 144 merged PRs had no record, while only /onward and /nightly-card asked for one.
+`check` fails when a PR (the checked-out branch's, given no number) carries neither, or a verifier's
+record and no line for that verifier's run, saying what to post. It can't tell that another run's
+line is missing. The lead runs it just before the merge, when the agents have ended and their usage
+lines are here: "PR check" runs before any has, on a machine with no transcripts.
 
 `tally` reads every PR merged to main since the date, with its comments and its commits' check
 states, in one GraphQL request per 100 PRs (about 2 of the 5,000 points an hour each), and then,
@@ -64,7 +64,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 HEADER = "Agent record"
 VERIFIER = "Verifier record"
-NONE = "- none: no agent worked on this PR"
+NONE = f"{HEADER}\n- none: no agent worked on this PR"  # the whole comment
 GENERAL = "general-purpose"  # no row: the model it fell to is passed
 TRUSTED = {"OWNER", "MEMBER", "COLLABORATOR"}
 ROLLUP_FAILED = {"FAILURE", "ERROR"}
@@ -166,15 +166,13 @@ def line(role, text, model=None, round=1, after=0, note=None, transcript=None, r
 
 
 def post(pr, lines):
-    if lines == ["none"]:
-        subprocess.run(["gh", "pr", "comment", str(pr), "--body-file", "-"], input=f"{HEADER}\n{NONE}", text=True, check=True)
-        return None
-    bad = [text for text in lines if not LINE.match(text)]
+    none = lines == ["none"]
+    bad = [text for text in lines if not none and not LINE.match(text)]
     if bad:
         raise ValueError(f"not a record line, as `line` prints them: {bad[0]}")
-    body = "\n".join([HEADER, *lines])
+    body = NONE if none else "\n".join([HEADER, *lines])
     subprocess.run(["gh", "pr", "comment", str(pr), "--body-file", "-"], input=body, text=True, check=True)
-    if any(LINE.match(text)["role"] == "verifier" for text in lines) and not verified(pr):
+    if not none and any(LINE.match(text)["role"] == "verifier" for text in lines) and not verified(pr):
         return (f"PR #{pr} has no comment that starts `{VERIFIER}`, so the tallies count this verifier's "
                 "run as catching nothing. Post the record from its hand-back, in the shape "
                 f"`.claude/agents/verifier.md` gives: gh pr comment {pr} --body-file -")
@@ -204,23 +202,20 @@ def bodies(comments):
     return [c["body"].replace("\r\n", "\n").strip() for c in comments if c.get("authorAssociation") in TRUSTED]
 
 
-def ran_none(texts):
-    """Whether a PR's comments say no agent worked on it, and no verifier's record says one did."""
-    return f"{HEADER}\n{NONE}" in texts and not any(body.startswith(VERIFIER) for body in texts)
-
-
 def check(pr=None):
-    """What to post on a PR, by default the checked-out branch's, that has no agent record, or None."""
+    """What a PR, by default the checked-out branch's, still owes its agent record, or None."""
     found = json.loads(subprocess.run(["gh", "pr", "view", *([str(pr)] if pr else []), "--json", "number,comments"],
                                       capture_output=True, text=True, check=True).stdout)
     texts = bodies(found["comments"])
-    if agent_runs(texts) or ran_none(texts):
+    n, roles = found["number"], {run["role"] for run in agent_runs(texts)}
+    how = ("from its usage line:\n  scripts/agent-record.py line <role> '<usage line>' --transcript <its transcript>\n"
+           f"  scripts/agent-record.py post {n} '<line>'...")
+    if any(body.startswith(VERIFIER) for body in texts) and "verifier" not in roles:
+        return f"PR #{n} has a verifier's record and no line for its run. Post one for each agent still missing, {how}"
+    if roles or NONE in texts:
         return None
-    n = found["number"]
-    return (f"PR #{n} has no agent record. Post one line for each agent that worked on it, from its usage line:\n"
-            "  scripts/agent-record.py line <role> '<usage line>' --transcript <its transcript>\n"
-            f"  scripts/agent-record.py post {n} '<line>'...\n"
-            f"or, when none did:\n  scripts/agent-record.py post {n} none")
+    return (f"PR #{n} has no agent record. Post one line for each agent that worked on it, {how}\n"
+            f"or, only when none did:\n  scripts/agent-record.py post {n} none")
 
 
 def rollups(pr):
@@ -306,11 +301,9 @@ def tally(prs, since):
     mismatched = defaultdict(list)  # (role, served, table): the PR of each such run
     for pr in sorted(prs, key=lambda p: p["number"]):
         runs, found, fails = records(pr)
-        if not runs and ran_none(bodies(pr["comments"]["nodes"])):
-            no_agents.append(pr["number"])
-            continue
         if not runs:
-            missing.append(pr["number"])
+            said_none = found is None and NONE in bodies(pr["comments"]["nodes"])
+            (no_agents if said_none else missing).append(pr["number"])
             if found is not None:
                 verified_only.append(f"#{pr['number']} ({found[0]} problems, {found[1]} tests)")
             continue
