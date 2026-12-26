@@ -19,40 +19,29 @@ ROOT = Path(__file__).resolve().parent.parent
 
 HOUR = 3600
 DAY = 24 * HOUR
-# Stands in for xcrun: answers tidy's reads from devices.json beside it, and writes every call to
+# Stands in for xcrun: answers tidy's reads from the .json files beside it, and writes every call to
 # xcrun.log in place of acting, so a test reads there which simulators tidy deleted or shut down.
-FAKE_XCRUN = """#!/usr/bin/env python3
-import json, os, sys
-here, args = os.path.dirname(os.path.abspath(__file__)), sys.argv[1:]
-with open(os.path.join(here, "xcrun.log"), "a") as log:
-    print(*args, file=log)
-iphone = {"identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17"}
-iphone["name"] = "iPhone 17"
-runtimes = [{"platform": "iOS", "isAvailable": True, "version": "27.2", "identifier": "iOS-27-2",
-             "supportedDeviceTypes": [iphone]}]
-if args == ["--sdk", "iphonesimulator", "--show-sdk-version"]:
-    print("27.2")
-elif args[:2] == ["simctl", "list"]:
-    devices = json.load(open(os.path.join(here, "devices.json")))
-    listed = {}
-    for device in devices:
-        listed.setdefault(device.pop("runtime", "iOS-27-2"), []).append(device)
-    print(json.dumps({"devices": listed, "runtimes": runtimes}))
-elif args[:3] == ["simctl", "runtime", "list"]:
-    print(json.dumps({"old": {"identifier": "OLD-IMAGE", "version": "27.0",
-                              "runtimeIdentifier": "iOS-27-0",
-                              "platformIdentifier": "com.apple.platform.iphonesimulator"}}
-                     if os.path.exists(os.path.join(here, "old-runtime")) else {}))
+FAKE_XCRUN = """#!/bin/sh
+here=${0%/*}
+echo "$*" >> "$here/xcrun.log"
+case "$*" in
+    "--sdk iphonesimulator --show-sdk-version") echo 27.2 ;;
+    "simctl list "*) cat "$here/devices.json" ;;
+    "simctl runtime list"*) cat "$here/older-runtimes.json" ;;
+esac
 """
-# Stands in for lsof: the real one, but over the test's own child processes (tidy, and any the
-# test starts), since every process on the Mac takes it about a second, most of a tidy run.
-# The Mac's pgrep leaves out its own ancestors, tidy among them, unless given -a; Linux's never
-# does, and its -a prints more than the pid. nightly-tooling-test.py holds a copy.
+RUNTIMES = [{"platform": "iOS", "isAvailable": True, "version": "27.2", "identifier": "iOS-27-2",
+             "supportedDeviceTypes": [{"identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
+                                       "name": "iPhone 17"}]}]
+OLD_RUNTIME = {"old": {"identifier": "OLD-IMAGE", "version": "27.0", "runtimeIdentifier": "iOS-27-0",
+                       "platformIdentifier": "com.apple.platform.iphonesimulator"}}
+# Stands in for lsof: the real one, but over the processes the test started and named in the file
+# "working" beside it, since every process on the Mac takes it about a second, most of a tidy run.
+# With none, it lists itself, at the root. nightly-tooling-test.py holds a copy.
 FAKE_LSOF = """#!/bin/sh
-[ "$(uname)" = Darwin ] && all=-a lsof=/usr/sbin/lsof || all= lsof=/usr/bin/lsof
-pids=$(pgrep $all -P "$TIDY_TEST_PID" | paste -sd , -)
-[ -n "$pids" ] || { echo "fake lsof: no child of $TIDY_TEST_PID" >&2; exit 1; }
-exec "$lsof" "$@" -p "$pids"
+read -r pids 2> /dev/null < "${0%/*}/working" || { printf 'p%s\\ncsh\\nn/\\n' $$; exit; }
+[ -x /usr/sbin/lsof ] && exec /usr/sbin/lsof "$@" -p "$pids"
+exec /usr/bin/lsof "$@" -p "$pids"
 """
 READS = ("simctl list", "simctl runtime list", "--sdk")
 SWEEP = "simctl delete unavailable"  # tidy's last step, for simulators left without a runtime
@@ -61,6 +50,16 @@ SWEEP = "simctl delete unavailable"  # tidy's last step, for simulators left wit
 class Tidy(unittest.TestCase):
     """scripts/tidy.sh in a clone of its own: a main checkout, "clone", with a local origin, and
     a worktree per simulator() call."""
+
+    @classmethod
+    def setUpClass(cls):
+        """The fakes, which each test links to: macOS checks each new script before it first runs,
+        which takes longer than most of them do."""
+        cls.fakes = Path(tempfile.mkdtemp())
+        cls.addClassCleanup(shutil.rmtree, cls.fakes)
+        for name, text in (("xcrun", FAKE_XCRUN), ("gh", "#!/bin/sh\n"), ("lsof", FAKE_LSOF)):  # gh: no merged PRs
+            (cls.fakes / name).write_text(text)
+            (cls.fakes / name).chmod(0o755)
 
     def setUp(self):
         # git lists a worktree by its real path, and tidy compares that with its own.
@@ -73,16 +72,15 @@ class Tidy(unittest.TestCase):
         os.makedirs(self.fake)
         for script in ("tidy.sh", "common.sh", "shared-simulators.py"):
             shutil.copy(ROOT / "scripts" / script, os.path.join(self.clone, "scripts"))
-        for name, text in (("xcrun", FAKE_XCRUN), ("gh", "#!/bin/sh\n"), ("lsof", FAKE_LSOF)):  # gh: no merged PRs
-            path = os.path.join(self.fake, name)
-            Path(path).write_text(text)
-            os.chmod(path, 0o755)
+        for script in self.fakes.iterdir():
+            Path(self.fake, script.name).symlink_to(script)
+        Path(self.fake, "older-runtimes.json").write_text("{}")
         # A night card's claude runs with the night's pre-push hook in GIT_CONFIG_*, which refuses
         # the push to this scratch origin (as it did nightly-tooling-test.py's, #150).
         self.env = {key: value for key, value in os.environ.items()
                     if not key.startswith(("PLUSPLUS_", "GIT_CONFIG_"))}
         self.env.update(
-            PATH=self.fake + os.pathsep + os.environ["PATH"], TIDY_TEST_PID=str(os.getpid()),
+            PATH=self.fake + os.pathsep + os.environ["PATH"],
             GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
             GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com",
             GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.com")
@@ -118,7 +116,10 @@ class Tidy(unittest.TestCase):
     def tidy(self, *args, checkout=None):
         """Runs a checkout's copy of tidy, the main checkout's unless one is given; returns
         what it printed and the xcrun calls that were not reads."""
-        Path(self.fake, "devices.json").write_text(json.dumps(self.devices))
+        listed = {}
+        for device in self.devices:
+            listed.setdefault(device.get("runtime", "iOS-27-2"), []).append(device)
+        Path(self.fake, "devices.json").write_text(json.dumps({"devices": listed, "runtimes": RUNTIMES}))
         log = Path(self.fake, "xcrun.log")
         log.write_text("")
         result = subprocess.run([os.path.join(checkout or self.clone, "scripts/tidy.sh"), *args],
@@ -146,7 +147,7 @@ class Tidy(unittest.TestCase):
         self.assertEqual(acts, ["simctl delete UDID-topic", SWEEP])
 
     def test_an_older_runtime_stays_while_a_held_shared_simulator_is_on_it(self):
-        Path(self.fake, "old-runtime").touch()
+        Path(self.fake, "older-runtimes.json").write_text(json.dumps(OLD_RUNTIME))
         self.devices.append({"name": "PlusPlus Shared 1", "udid": "HELD", "state": "Booted", "runtime": "iOS-27-0"})
         claims = Path(self.clone, ".git", "plusplus-shared-simulators")
         claims.mkdir()
@@ -278,6 +279,7 @@ class Tidy(unittest.TestCase):
         for process in (used, named):
             self.addCleanup(process.wait)
             self.addCleanup(process.kill)
+        Path(self.fake, "working").write_text(f"{used.pid},{named.pid}\n")
 
         out, _ = self.tidy()
         idle = self.worktree("agent-idle")

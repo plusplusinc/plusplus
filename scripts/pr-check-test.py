@@ -25,10 +25,26 @@ ROW = "struct RailRow {\n    let dot = Dot()\n    var body: some View { dot }\n}
 LANDED = "struct RailRow {\n    let dot = Dot()\n    var body: some View { dot.fixed() }\n}\n"
 
 
-class Reverts(unittest.TestCase):
+class Repository(unittest.TestCase):
+    """The replay's repository, built once a class and copied for each test: git takes ten times as
+    long to make one as a copy does."""
+
+    @classmethod
+    def setUpClass(cls):
+        folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        cls.built = cls()
+        cls.built.repo = Path(folder.name) / "repo"
+        cls.built.repo.mkdir()
+        cls.built.build()
+
     def setUp(self):
-        self.dir = tempfile.TemporaryDirectory()
-        self.repo = Path(self.dir.name)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        shutil.copytree(self.built.repo.parent, folder.name, dirs_exist_ok=True)
+        self.repo, self.landed = Path(folder.name) / "repo", self.built.landed
+
+    def build(self):
         self.git("init", "-q", "-b", "main")
         self.write("RailRow.swift", ROW)
         self.write("row.png", b"\x89PNG old")
@@ -46,9 +62,6 @@ class Reverts(unittest.TestCase):
         self.landed = self.git("rev-parse", "HEAD")
         self.git("switch", "-q", "tooling")
 
-    def tearDown(self):
-        self.dir.cleanup()
-
     def git(self, *args):
         return subprocess.run(["git", *args], cwd=self.repo, env={**os.environ, **GIT_ENV}, capture_output=True, text=True,
                               check=True).stdout.strip()
@@ -61,6 +74,8 @@ class Reverts(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", message)
 
+
+class Reverts(Repository):
     def check(self):
         return subprocess.run(["bash", str(CHECK), "reverts", "main", "HEAD"], cwd=self.repo,
                               capture_output=True, text=True)
@@ -99,7 +114,8 @@ class Reverts(unittest.TestCase):
     def test_a_revert_made_with_git_revert_passes(self):
         self.git("merge", "-q", "--no-edit", "main")
         self.git("revert", "--no-edit", self.landed)
-        self.assertEqual(self.check().returncode, 0, self.check().stderr)
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_a_rename_of_every_line_the_commit_added_fails_until_it_says_it_rewrites_it(self):
         # #249's shape: #233 only added two lines to a file, and a rename changed both.
@@ -114,7 +130,8 @@ class Reverts(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("This rewrites commit", result.stderr)
         self.git("commit", "-q", "--allow-empty", "-m", f"Note it\n\nThis rewrites commit {added[:9]}.")
-        self.assertEqual(self.check().returncode, 0, self.check().stderr)
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_a_revert_by_hand_fails(self):
         self.git("merge", "-q", "--no-edit", "main")
@@ -214,19 +231,13 @@ class Reverts(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
-class Push(unittest.TestCase):
-    """`push` in Reverts's repository, its branch and main's #134 pushed to a temporary origin."""
+class Push(Repository):
+    """`push` in the replay's repository, its branch and main's #134 pushed to an origin beside it."""
 
-    git, write, commit = Reverts.git, Reverts.write, Reverts.commit
-
-    def setUp(self):
-        Reverts.setUp(self)
-        self.origin = tempfile.TemporaryDirectory()
-        self.addCleanup(self.origin.cleanup)
-        self.addCleanup(self.dir.cleanup)
-        origin = self.origin.name
-        subprocess.run(["git", "init", "-q", "--bare", origin], check=True)
-        self.git("remote", "add", "origin", origin)
+    def build(self):
+        super().build()
+        self.git("init", "-q", "--bare", "../origin")
+        self.git("remote", "add", "origin", "../origin")
         self.git("push", "-q", "origin", "main", "tooling")
         self.git("fetch", "-q", "origin")
 

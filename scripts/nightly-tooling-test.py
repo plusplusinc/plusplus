@@ -63,6 +63,46 @@ def night_folder(test, seen=True):
     return night
 
 
+def scratch_git(*args, cwd):
+    return subprocess.run(["git", "-c", "user.email=t@example.com", "-c", "user.name=t", *args], cwd=cwd,
+                          check=True, capture_output=True, text=True).stdout.strip()
+
+
+class SharedFixture(unittest.TestCase):
+    """Builds its class's repositories once, in `build`, and gives each test a copy: git takes ten
+    times as long to make them as a copy does."""
+
+    git = staticmethod(scratch_git)
+
+    @classmethod
+    def setUpClass(cls):
+        folder = Path(os.path.realpath(tempfile.mkdtemp()))
+        cls.addClassCleanup(shutil.rmtree, folder, True)
+        cls.fixture, cls.stand_ins = folder / "fixture", folder / "stand-ins"
+        cls.fixture.mkdir()
+        cls.stand_ins.mkdir()
+        cls.build(cls.fixture)
+
+    @classmethod
+    def stand_in(cls, link, text):
+        """Links to a script that stands in for a program. macOS checks each new script before it
+        first runs, which takes longer than most of them do, so the copies link to one."""
+        script = cls.stand_ins / link.name
+        script.write_text(text)
+        script.chmod(0o755)
+        link.symlink_to(script)
+
+    def copy(self):
+        """The root of a copy of the fixture, git's own files naming the copy's repositories."""
+        root = Path(os.path.realpath(tempfile.mkdtemp()))
+        self.addCleanup(shutil.rmtree, root, True)
+        shutil.copytree(self.fixture, root, symlinks=True, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.sample"))
+        for path in (*root.glob("**/config"), *root.glob("**/.git/worktrees/*/gitdir"), *root.glob("**/.git")):
+            if path.is_file():
+                path.write_text(path.read_text().replace(str(self.fixture), str(root)))
+        return root
+
+
 def open_card(night, item="PVTI_1", branch="night-card", worktree="/w", stop=STOP):
     """A card as `next` leaves it: its entry, and its phase open."""
     night.write("cards.json", night.cards() + [{"item": item, "title": "Card", "branch": branch, "worktree": str(worktree),
@@ -505,46 +545,43 @@ class Uninstall(unittest.TestCase):
         self.assertEqual(commands, ["catch-up", "release", "show", "uninstall"])
 
 
-class ReleaseBuild(unittest.TestCase):
+class ReleaseBuild(SharedFixture):
     """scripts/nightly-retro.sh release in a scratch main checkout, its build a stand-in that fails
     while the checkout holds a file named BROKEN, printing a compiler error as scripts/build.sh does."""
 
     ERROR = "App/SetPage.swift:356:23: error: cannot find 'WatchFixture' in scope"
 
-    def setUp(self):
-        self.root = Path(os.path.realpath(tempfile.mkdtemp()))
-        self.addCleanup(shutil.rmtree, self.root, True)
-        self.night = self.root / "night"
-        self.night.mkdir()
-        origin = self.root / "origin"
+    @classmethod
+    def build(cls, root):
+        (root / "night").mkdir()
+        origin = root / "origin"
         (origin / "scripts").mkdir(parents=True)
         (origin / ".github").mkdir()
         for name in ("nightly-retro.sh", "pr-check.sh"):
             shutil.copy(SCRIPTS / name, origin / "scripts" / name)
         shutil.copy(SCRIPTS.parent / ".github/no-code-paths", origin / ".github/no-code-paths")
         build = origin / "scripts/fake-build.sh"
-        build.write_text(f'#!/bin/bash\necho "$1" >> .build-calls\n[ -e BROKEN ] && {{ echo "{self.ERROR}"; '
+        build.write_text(f'#!/bin/bash\necho "$1" >> .build-calls\n[ -e BROKEN ] && {{ echo "{cls.ERROR}"; '
                          'echo "build FAILED"; exit 65; }\necho "build ok ($1)"\n')
         build.chmod(0o755)
         (origin / "App").mkdir()
         (origin / "App/SetPage.swift").write_text("base\n")
         (origin / ".gitignore").write_text(".build/\n.build-calls\n")
-        self.git("init", "-q", "-b", "main", cwd=origin)
-        self.git("add", "-A", cwd=origin)
-        self.git("commit", "-q", "-m", "base", cwd=origin)
-        self.main = self.root / "main"
-        self.git("clone", "-q", str(origin), str(self.main), cwd=self.root)
-        self.env = {**os.environ, "NIGHTLY_RETRO_BUILD": "scripts/fake-build.sh"}
+        scratch_git("init", "-q", "-b", "main", cwd=origin)
+        scratch_git("add", "-A", cwd=origin)
+        scratch_git("commit", "-q", "-m", "base", cwd=origin)
+        scratch_git("clone", "-q", str(origin), str(root / "main"), cwd=root)
 
-    def git(self, *args, cwd):
-        return subprocess.run(["git", "-c", "user.email=t@example.com", "-c", "user.name=t", *args], cwd=cwd,
-                              check=True, capture_output=True, text=True).stdout.strip()
+    def setUp(self):
+        self.root = self.copy()
+        self.night, self.main = self.root / "night", self.root / "main"
+        self.env = {**os.environ, "NIGHTLY_RETRO_BUILD": "scripts/fake-build.sh"}
 
     def commit(self, path, text):
         (self.main / path).parent.mkdir(parents=True, exist_ok=True)
         (self.main / path).write_text(text)
-        self.git("add", "-A", cwd=self.main)
-        self.git("commit", "-q", "-m", f"changes {path}", cwd=self.main)
+        scratch_git("add", "-A", cwd=self.main)
+        scratch_git("commit", "-q", "-m", f"changes {path}", cwd=self.main)
 
     def release(self):
         out = subprocess.run(["bash", str(self.main / "scripts/nightly-retro.sh"), "release", str(self.night)],
@@ -624,27 +661,24 @@ class ReleaseBuild(unittest.TestCase):
         self.assertEqual(self.builds(), ["Release", "Release"])
 
 
-class CatchUp(unittest.TestCase):
+class CatchUp(SharedFixture):
     """scripts/nightly-retro.sh catch-up in a scratch main checkout, one commit behind its origin."""
 
-    def setUp(self):
-        self.root = Path(os.path.realpath(tempfile.mkdtemp()))
-        self.addCleanup(shutil.rmtree, self.root, True)
-        self.night = self.root / "night"
-        self.night.mkdir()
-        self.git("init", "-q", "-b", "main", cwd=self.root / "origin")
-        (self.root / "origin/scripts").mkdir()
-        shutil.copy(SCRIPTS / "nightly-retro.sh", self.root / "origin/scripts/nightly-retro.sh")
-        (self.root / "origin/README").write_text("base\n")
-        self.git("add", "-A", cwd=self.root / "origin")
-        self.git("commit", "-q", "-m", "base", cwd=self.root / "origin")
-        self.git("clone", "-q", str(self.root / "origin"), str(self.root / "main"), cwd=self.root)
-        self.git("commit", "-q", "--allow-empty", "-m", "merged since", cwd=self.root / "origin")
+    @classmethod
+    def build(cls, root):
+        (root / "night").mkdir()
+        (root / "origin/scripts").mkdir(parents=True)
+        scratch_git("init", "-q", "-b", "main", cwd=root / "origin")
+        shutil.copy(SCRIPTS / "nightly-retro.sh", root / "origin/scripts/nightly-retro.sh")
+        (root / "origin/README").write_text("base\n")
+        scratch_git("add", "-A", cwd=root / "origin")
+        scratch_git("commit", "-q", "-m", "base", cwd=root / "origin")
+        scratch_git("clone", "-q", str(root / "origin"), str(root / "main"), cwd=root)
+        scratch_git("commit", "-q", "--allow-empty", "-m", "merged since", cwd=root / "origin")
 
-    def git(self, *args, cwd):
-        cwd.mkdir(parents=True, exist_ok=True)
-        return subprocess.run(["git", "-c", "user.email=t@example.com", "-c", "user.name=t", *args], cwd=cwd,
-                              check=True, capture_output=True, text=True).stdout.strip()
+    def setUp(self):
+        self.root = self.copy()
+        self.night = self.root / "night"
 
     def catch_up(self):
         out = subprocess.run(["bash", str(self.root / "main/scripts/nightly-retro.sh"), "catch-up", str(self.night)],
@@ -1867,25 +1901,29 @@ def link_script(main):
     (Path(main) / "scripts/nightly-tooling.py").symlink_to(SCRIPTS / "nightly-tooling.py")
 
 
-class SessionFolder(unittest.TestCase):
+class SessionFolder(SharedFixture):
     """A card built in the session's own worktree, which `next` switches to the card's branch and
     `decide` switches back, in a real clone whose git takes per-worktree config, as the Claude app
     sets the main checkout's."""
 
+    @classmethod
+    def build(cls, root):
+        main = root / "main"
+        scratch_git("init", "-q", "--bare", "-b", "main", str(root / "origin.git"), cwd=root)
+        scratch_git("clone", "-q", str(root / "origin.git"), str(main), cwd=root)
+        (main / ".gitignore").write_text(".build/\n.slices/\nscripts/\n")
+        scratch_git("add", "-A", cwd=main)
+        scratch_git("commit", "-q", "-m", "base", cwd=main)
+        scratch_git("push", "-q", "origin", "main", cwd=main)
+        scratch_git("config", "extensions.worktreeConfig", "true", cwd=main)
+        link_script(main)
+        scratch_git("worktree", "add", "-q", "-b", "dc/session", str(main / ".claude/worktrees/session"), "origin/main",
+                    cwd=main)
+
     def setUp(self):
-        self.root = Path(os.path.realpath(tempfile.mkdtemp()))
-        self.addCleanup(shutil.rmtree, self.root, True)
+        self.root = self.copy()
         self.main = self.root / "main"
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.root / "origin.git")], check=True)
-        subprocess.run(["git", "clone", "-q", str(self.root / "origin.git"), str(self.main)], check=True, capture_output=True)
-        (self.main / ".gitignore").write_text(".build/\n.slices/\nscripts/\n")
-        self.git("add", "-A")
-        self.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "base")
-        self.git("push", "-q", "origin", "main")
-        self.git("config", "extensions.worktreeConfig", "true")
-        link_script(self.main)
         self.folder = self.main / ".claude/worktrees/session"
-        self.git("worktree", "add", "-q", "-b", "dc/session", str(self.folder), "origin/main")
         real = nightly.sh
         night = nightly.Night(self.main / ".build/retro/2026-10-28")
         night.write("state.json", {"start": NIGHT.isoformat(), "phase": None, "night_read": True})
@@ -2250,24 +2288,26 @@ class HookFailsClosed(unittest.TestCase):
         self.assertEqual(self.night.seen(), [["none", "lead"]])
 
 
-class PrePush(unittest.TestCase):
+class PrePush(SharedFixture):
     """The pre-push hook a card's worktree runs, whatever started the push."""
 
+    @classmethod
+    def build(cls, root):
+        main = root / "main"
+        scratch_git("init", "-q", "--bare", "-b", "main", str(root / "origin.git"), cwd=root)
+        scratch_git("clone", "-q", str(root / "origin.git"), str(main), cwd=root)
+        scratch_git("commit", "-q", "--allow-empty", "-m", "base", cwd=main)
+        scratch_git("push", "-q", "origin", "main", cwd=main)
+        scratch_git("config", "extensions.worktreeConfig", "true", cwd=main)
+        scratch_git("worktree", "add", "-q", "--no-track", str(main / ".claude/worktrees/night-card"), "-b", "card",
+                    "origin/main", cwd=main)
+        link_script(main)
+
     def setUp(self):
-        self.root = Path(os.path.realpath(tempfile.mkdtemp()))
-        self.addCleanup(shutil.rmtree, self.root, True)
+        self.root = self.copy()
         self.main, self.w = self.root / "main", self.root / "main/.claude/worktrees/night-card"
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.root / "origin.git")], check=True)
-        subprocess.run(["git", "clone", "-q", str(self.root / "origin.git"), str(self.main)], check=True,
-                       capture_output=True)
-        self.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "base",
-                 cwd=self.main)
-        self.git("push", "-q", "origin", "main", cwd=self.main)
-        self.git("config", "extensions.worktreeConfig", "true", cwd=self.main)
-        self.git("worktree", "add", "-q", "--no-track", str(self.w), "-b", "card", "origin/main", cwd=self.main)
         self.night = nightly.Night(self.main / ".build/retro/2026-10-28")
         self.night.write("state.json", {"start": NIGHT.isoformat(), "hours": 1})
-        link_script(self.main)
         nightly.install_pre_push(self.night, self.w)
 
     def git(self, *args, cwd=None):
@@ -2377,19 +2417,6 @@ class PushReminder(unittest.TestCase):
             with self.subTest(args):
                 self.assertNotIn("gh pr checks", self.git("push", "origin", *args, **env).stderr)
 
-    def test_tidy_turns_it_on_and_leaves_a_hooks_folder_someone_set(self):
-        root, run, tidy = scratch_clone(self)
-        main = root / "main"
-        set_to = lambda: subprocess.run(["git", "config", "core.hooksPath"], cwd=main, capture_output=True,
-                                        text=True).stdout.strip()
-        tidy("--dry-run")
-        self.assertEqual(set_to(), "")
-        tidy()
-        self.assertEqual(set_to(), str(main / ".claude/hooks"))
-        run("git", "config", "core.hooksPath", "/mine")
-        tidy()
-        self.assertEqual(set_to(), "/mine")
-
 
 class Malformed(unittest.TestCase):
     """Files the night reads but didn't write: none of them may crash it."""
@@ -2426,61 +2453,64 @@ def io_of(call):
     return buffer.getvalue()
 
 
-def scratch_clone(test):
+class ScratchClone(SharedFixture):
     """A main checkout at <root>/main with tidy.sh and common.sh, its origin a local bare repo, and
     a stand-in gh whose `pr list` prints <root>/merged ("<branch> <head sha> <number>" lines, none
-    until a test writes them). Returns the root, a command runner in the checkout, and a function
-    that runs tidy whole there and returns what it printed."""
-    root = Path(os.path.realpath(tempfile.mkdtemp()))
-    test.addCleanup(shutil.rmtree, root, True)
-    def run(*a, cwd=root / "main"):
-        return subprocess.run(a, cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
-    run("git", "init", "-q", "--bare", "-b", "main", str(root / "origin.git"), cwd=root)
-    run("git", "clone", "-q", str(root / "origin.git"), "main", cwd=root)
-    run("git", "config", "user.email", "t@example.com")
-    run("git", "config", "user.name", "t")
-    (root / "main/scripts").mkdir()
-    for name in ("tidy.sh", "common.sh", "shared-simulators.py"):
-        shutil.copy(SCRIPTS / name, root / "main/scripts" / name)
-    bin_dir = root / "bin"
-    bin_dir.mkdir()
-    (root / "merged").write_text("")
-    (bin_dir / "gh").write_text(f"#!/bin/bash\n[ \"$1 $2\" = 'pr list' ] && cat '{root / 'merged'}'\nexit 0\n")
-    (bin_dir / "gh").chmod(0o755)
-    fake_xcrun(root)
-    # As tidy-test.py's FAKE_LSOF: lsof over this test's own children, not the Mac's.
-    (bin_dir / "lsof").write_text('#!/bin/sh\n'
-                                  '[ "$(uname)" = Darwin ] && all=-a lsof=/usr/sbin/lsof || all= lsof=/usr/bin/lsof\n'
-                                  'pids=$(pgrep $all -P "$TIDY_TEST_PID" | paste -sd , -)\n'
-                                  '[ -n "$pids" ] || exit 1\nexec "$lsof" "$@" -p "$pids"\n')
-    (bin_dir / "lsof").chmod(0o755)
-    run("git", "commit", "-q", "--allow-empty", "-m", "base")
-    run("git", "push", "-q", "origin", "main")
-    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "TIDY_TEST_PID": str(os.getpid())}
-    def tidy(*args):
-        out = subprocess.run([str(root / "main/scripts/tidy.sh"), *args], cwd=root / "main", env=env,
-                             capture_output=True, text=True)
-        test.assertEqual(out.returncode, 0, out.stderr)
-        return out.stdout
-    return root, run, tidy
+    until a test writes them). A stand-in xcrun lists the simulators in <root>/simulators.json and
+    the runtime they need, and records each call in <root>/xcrun-calls: tidy never reaches this
+    machine's own simulators."""
 
-
-def fake_xcrun(root, *simulators):
-    """A stand-in xcrun that lists these simulators and the runtime they need, and records each
-    call in <root>/xcrun-calls: tidy never reaches this machine's own simulators."""
-    devices = {"devices": {"iOS": simulators}}
-    runtimes = {"runtimes": [{"platform": "iOS", "isAvailable": True, "version": "1.0", "supportedDeviceTypes": [
-        {"identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17"}]}]}
-    (root / "bin/xcrun").write_text(f"""#!/bin/bash
-echo "$*" >> '{root / "xcrun-calls"}'
+    @classmethod
+    def build(cls, root):
+        main = root / "main"
+        scratch_git("init", "-q", "--bare", "-b", "main", str(root / "origin.git"), cwd=root)
+        scratch_git("clone", "-q", str(root / "origin.git"), "main", cwd=root)
+        scratch_git("config", "user.email", "t@example.com", cwd=main)
+        scratch_git("config", "user.name", "t", cwd=main)
+        scratch_git("commit", "-q", "--allow-empty", "-m", "base", cwd=main)
+        scratch_git("push", "-q", "origin", "main", cwd=main)
+        (main / "scripts").mkdir()
+        for name in ("tidy.sh", "common.sh", "shared-simulators.py"):
+            # A copy, never the repo's own: a tidy that followed the link would tidy the repo.
+            cls.stand_in(main / "scripts" / name, (SCRIPTS / name).read_text())
+        (root / "merged").write_text("")
+        (root / "simulators.json").write_text('{"devices": {"iOS": []}}')
+        (root / "bin").mkdir()
+        cls.stand_in(root / "bin/gh", '#!/bin/bash\n[ "$1 $2" = "pr list" ] && cat "${0%/*}/../merged"\nexit 0\n')
+        runtimes = {"runtimes": [{"platform": "iOS", "isAvailable": True, "version": "1.0", "supportedDeviceTypes": [
+            {"identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17"}]}]}
+        cls.stand_in(root / "bin/xcrun", f"""#!/bin/bash
+echo "$*" >> "${{0%/*}}/../xcrun-calls"
 case "$*" in
     "--sdk iphonesimulator --show-sdk-version") echo 1.0 ;;
     "simctl list --json runtimes") echo '{json.dumps(runtimes)}' ;;
     "simctl runtime list -j") echo '{{}}' ;;
-    "simctl list devices"*) echo '{json.dumps(devices)}' ;;
+    "simctl list devices"*) cat "${{0%/*}}/../simulators.json" ;;
 esac
 """)
-    (root / "bin/xcrun").chmod(0o755)
+        # As tidy-test.py's FAKE_LSOF: lsof over the processes a test names, or itself alone.
+        cls.stand_in(root / "bin/lsof", """#!/bin/sh
+read -r pids 2> /dev/null < "${0%/*}/working" || { printf 'p%s\\ncsh\\nn/\\n' $$; exit; }
+[ -x /usr/sbin/lsof ] && exec /usr/sbin/lsof "$@" -p "$pids"
+exec /usr/bin/lsof "$@" -p "$pids"
+""")
+
+    def scratch_clone(self):
+        """The root, a command runner in the checkout, and a function that runs tidy whole there and
+        returns what it printed."""
+        root = self.copy()
+
+        def run(*a, cwd=root / "main"):
+            return subprocess.run(a, cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+        env = {**os.environ, "PATH": f"{root / 'bin'}:{os.environ['PATH']}"}
+
+        def tidy(*args):
+            out = subprocess.run([str(root / "main/scripts/tidy.sh"), *args], cwd=root / "main", env=env,
+                                 capture_output=True, text=True)
+            self.assertEqual(out.returncode, 0, out.stderr)
+            return out.stdout
+        return root, run, tidy
 
 
 def fake_board(main, rows="", fails=False):
@@ -2492,13 +2522,13 @@ def fake_board(main, rows="", fails=False):
     board.chmod(0o755)
 
 
-class TidySlices(unittest.TestCase):
+class TidySlices(ScratchClone):
     """scripts/tidy.sh's .slices/ cleanup, run whole in a scratch clone with gh and the board faked."""
 
     ROWS = "PVTI_done  Done\t-\tA\nPVTI_todo  In Progress\t-\tB\n"
 
     def tidy(self, slices, rows=ROWS, board_fails=False):
-        root, run, tidy = scratch_clone(self)
+        root, run, tidy = self.scratch_clone()
         fake_board(root / "main", rows, fails=board_fails)
         run("git", "worktree", "add", "-q", "-b", "live-card", str(root / "main/.claude/worktrees/live-card"))
         old = time.time() - 2 * 86400
@@ -2531,12 +2561,12 @@ class TidySlices(unittest.TestCase):
         self.assertIn("reading the board failed: quota spent", out)
 
 
-class TidyWorktrees(unittest.TestCase):
+class TidyWorktrees(ScratchClone):
     """scripts/tidy.sh keeps a finished worktree that a running process works in (2026-11-11: a
     verifier's tidy removed the live lead's worktree), and removes it once none does."""
 
     def finished_worktree(self):
-        root, run, tidy = scratch_clone(self)
+        root, run, tidy = self.scratch_clone()
         worktree = root / "main/.claude/worktrees/done-card"
         run("git", "worktree", "add", "-q", "-b", "done-card", str(worktree))
         run("git", "commit", "-q", "--allow-empty", "-m", "work", cwd=worktree)
@@ -2550,6 +2580,7 @@ class TidyWorktrees(unittest.TestCase):
         session = subprocess.Popen(["sleep", "60"], cwd=worktree / "Sources")
         self.addCleanup(session.wait)
         self.addCleanup(session.kill)
+        (worktree.parents[3] / "bin/working").write_text(f"{session.pid}\n")
         out = tidy()
         self.assertTrue(worktree.exists())
         self.assertIn(f"tidy: kept {worktree}: finished, but sleep (pid {session.pid}) works in it", out)
@@ -2606,7 +2637,7 @@ class TidyWorktrees(unittest.TestCase):
         # A session's fresh branch starts at main, so its tip is in main. On 2026-11-13 an agent
         # checked a PR's commit out in its lead's worktree, detached, and another agent's tidy then
         # deleted the lead's branch, which no worktree had checked out any more.
-        root, run, tidy = scratch_clone(self)
+        root, run, tidy = self.scratch_clone()
         worktree = root / "main/.claude/worktrees/lead-session"
         run("git", "worktree", "add", "-q", "-b", "lead-session", str(worktree))
         run("git", "checkout", "-q", "--detach", "HEAD", cwd=worktree)
@@ -2627,7 +2658,7 @@ class TidyWorktrees(unittest.TestCase):
     def test_a_removed_detached_worktree_frees_the_branch_it_left_in_the_same_run(self):
         # A detached worktree at main, idle for over a day, goes; the branch it left, at main and now
         # checked out nowhere, goes in the same run, and a dry run lists both and removes neither.
-        root, run, tidy = scratch_clone(self)
+        root, run, tidy = self.scratch_clone()
         worktree = self.agent_worktree(root, run, "a1")
         run("git", "checkout", "-q", "--detach", "HEAD", cwd=worktree)
         old = time.time() - 2 * 86400
@@ -2646,7 +2677,7 @@ class TidyWorktrees(unittest.TestCase):
         # A verifier checks the PR's commit out detached in its own worktree and commits a test there;
         # the PR's head, merged under the card's branch, has a builder commit on top. A worktree
         # detached at a commit no merged PR has stays, as does the branch it left.
-        root, run, tidy = scratch_clone(self)
+        root, run, tidy = self.scratch_clone()
         verifier = self.agent_worktree(root, run, "v1")
         run("git", "checkout", "-q", "--detach", "HEAD", cwd=verifier)
         run("git", "commit", "-q", "--allow-empty", "-m", "verifier test", cwd=verifier)
@@ -2667,7 +2698,7 @@ class TidyWorktrees(unittest.TestCase):
         # A PR must be up to date with main to merge, so each merged PR's head contains the main it
         # was merged onto. A worktree of main added to compare with, detached at a main commit, is
         # therefore in a merged PR's head; it goes by the day rule, not as a merged PR's commit.
-        root, run, tidy = scratch_clone(self)
+        root, run, tidy = self.scratch_clone()
         head = run("git", "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "a merged PR's head on main")
         (root / "merged").write_text(f"other-card {head} 8\n")
         compare = root / "main/.claude/worktrees/agent-v2-main"
@@ -2681,7 +2712,7 @@ class TidyWorktrees(unittest.TestCase):
         # A merged PR's head containing a detached worktree's commit says the commit landed, not what
         # was made after it: a commit on top of the merged head, or a file not committed there, keeps
         # the worktree and the branch it left, in a dry run too.
-        root, run, tidy = scratch_clone(self)
+        root, run, tidy = self.scratch_clone()
         head = run("git", "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "merged head")
         (root / "merged").write_text(f"night-card {head} 7\n")
         ahead = self.agent_worktree(root, run, "c1")
@@ -2710,8 +2741,8 @@ class TidyWorktrees(unittest.TestCase):
         (root / "device/data").mkdir(parents=True)
         (root / "device/device.plist").touch()
         os.utime(root / "device/device.plist", (0, 0))
-        fake_xcrun(root, {"name": "PlusPlus gone-card", "udid": "UDID-1", "state": "Shutdown",
-                          "dataPath": str(root / "device/data")})
+        (root / "simulators.json").write_text(json.dumps({"devices": {"iOS": [
+            {"name": "PlusPlus gone-card", "udid": "UDID-1", "state": "Shutdown", "dataPath": str(root / "device/data")}]}}))
         for args in (["--dry-run"], []):
             with self.subTest(args=args):
                 out = tidy(*args)
@@ -2732,7 +2763,7 @@ class TidyWorktrees(unittest.TestCase):
         self.assertEqual(run("git", "branch", "--list", "done-card"), "")
 
 
-class TidyFetch(unittest.TestCase):
+class TidyFetch(ScratchClone):
     """scripts/tidy.sh fetches from GitHub over HTTPS whatever the clone's remote, so a session with
     no SSH key can run it. Nothing leaves the machine: the clone's proxy is a closed local port, so
     the fetch fails there, naming the address it asked for, and ssh is a stand-in that records a call."""
@@ -2740,7 +2771,7 @@ class TidyFetch(unittest.TestCase):
     def test_an_ssh_remote_is_fetched_over_https_and_ssh_never_runs(self):
         for remote in ("git@github.com:scratch/repo.git", "ssh://git@github.com/scratch/repo.git"):
             with self.subTest(remote=remote):
-                root, run, _ = scratch_clone(self)
+                root, run, _ = self.scratch_clone()
                 run("git", "remote", "set-url", "origin", remote)
                 run("git", "config", "http.proxy", "http://127.0.0.1:1")
                 ssh = root / "bin/ssh"
@@ -2752,6 +2783,23 @@ class TidyFetch(unittest.TestCase):
                 self.assertFalse((root / "ssh-calls").exists(), out.stderr)
                 self.assertIn("'https://github.com/scratch/repo.git/'", out.stderr)
                 self.assertIn("127.0.0.1", out.stderr)
+
+
+class TidyHooks(ScratchClone):
+    """scripts/tidy.sh points the clone's git at .claude/hooks, whose pre-push PushReminder tests."""
+
+    def test_tidy_turns_it_on_and_leaves_a_hooks_folder_someone_set(self):
+        root, run, tidy = self.scratch_clone()
+        main = root / "main"
+        set_to = lambda: subprocess.run(["git", "config", "core.hooksPath"], cwd=main, capture_output=True,
+                                        text=True).stdout.strip()
+        tidy("--dry-run")
+        self.assertEqual(set_to(), "")
+        tidy()
+        self.assertEqual(set_to(), str(main / ".claude/hooks"))
+        run("git", "config", "core.hooksPath", "/mine")
+        tidy()
+        self.assertEqual(set_to(), "/mine")
 
 
 class Reverify(unittest.TestCase):
