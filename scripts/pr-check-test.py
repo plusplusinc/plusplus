@@ -114,7 +114,8 @@ class Reverts(Repository):
     def test_a_revert_made_with_git_revert_passes(self):
         self.git("merge", "-q", "--no-edit", "main")
         self.git("revert", "--no-edit", self.landed)
-        self.assertEqual(self.check().returncode, 0, self.check().stderr)
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_a_rename_of_every_line_the_commit_added_fails_until_it_says_it_rewrites_it(self):
         # #249's shape: #233 only added two lines to a file, and a rename changed both.
@@ -129,7 +130,8 @@ class Reverts(Repository):
         self.assertEqual(result.returncode, 1)
         self.assertIn("This rewrites commit", result.stderr)
         self.git("commit", "-q", "--allow-empty", "-m", f"Note it\n\nThis rewrites commit {added[:9]}.")
-        self.assertEqual(self.check().returncode, 0, self.check().stderr)
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_a_revert_by_hand_fails(self):
         self.git("merge", "-q", "--no-edit", "main")

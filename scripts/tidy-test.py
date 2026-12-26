@@ -35,15 +35,13 @@ RUNTIMES = [{"platform": "iOS", "isAvailable": True, "version": "27.2", "identif
                                        "name": "iPhone 17"}]}]
 OLD_RUNTIME = {"old": {"identifier": "OLD-IMAGE", "version": "27.0", "runtimeIdentifier": "iOS-27-0",
                        "platformIdentifier": "com.apple.platform.iphonesimulator"}}
-# Stands in for lsof: the real one, but over the test's own child processes (tidy, and any the
-# test starts), since every process on the Mac takes it about a second, most of a tidy run.
-# The Mac's pgrep leaves out its own ancestors, tidy among them, unless given -a; Linux's never
-# does, and its -a prints more than the pid. nightly-tooling-test.py holds a copy.
+# Stands in for lsof: the real one, but over the processes the test started and named in the file
+# "working" beside it, since every process on the Mac takes it about a second, most of a tidy run.
+# With none, it lists itself, at the root. nightly-tooling-test.py holds a copy.
 FAKE_LSOF = """#!/bin/sh
-[ "$(uname)" = Darwin ] && all=-a lsof=/usr/sbin/lsof || all= lsof=/usr/bin/lsof
-pids=$(pgrep $all -P "$TIDY_TEST_PID" | paste -sd , -)
-[ -n "$pids" ] || { echo "fake lsof: no child of $TIDY_TEST_PID" >&2; exit 1; }
-exec "$lsof" "$@" -p "$pids"
+read -r pids 2> /dev/null < "${0%/*}/working" || { printf 'p%s\\ncsh\\nn/\\n' $$; exit; }
+[ -x /usr/sbin/lsof ] && exec /usr/sbin/lsof "$@" -p "$pids"
+exec /usr/bin/lsof "$@" -p "$pids"
 """
 READS = ("simctl list", "simctl runtime list", "--sdk")
 SWEEP = "simctl delete unavailable"  # tidy's last step, for simulators left without a runtime
@@ -82,7 +80,7 @@ class Tidy(unittest.TestCase):
         self.env = {key: value for key, value in os.environ.items()
                     if not key.startswith(("PLUSPLUS_", "GIT_CONFIG_"))}
         self.env.update(
-            PATH=self.fake + os.pathsep + os.environ["PATH"], TIDY_TEST_PID=str(os.getpid()),
+            PATH=self.fake + os.pathsep + os.environ["PATH"],
             GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
             GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com",
             GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.com")
@@ -281,6 +279,7 @@ class Tidy(unittest.TestCase):
         for process in (used, named):
             self.addCleanup(process.wait)
             self.addCleanup(process.kill)
+        Path(self.fake, "working").write_text(f"{used.pid},{named.pid}\n")
 
         out, _ = self.tidy()
         idle = self.worktree("agent-idle")

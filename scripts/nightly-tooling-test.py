@@ -2488,11 +2488,12 @@ case "$*" in
     "simctl list devices"*) cat "${{0%/*}}/../simulators.json" ;;
 esac
 """)
-        # As tidy-test.py's FAKE_LSOF: lsof over this test's own children, not the Mac's.
-        cls.stand_in(root / "bin/lsof", '#!/bin/sh\n'
-                     '[ "$(uname)" = Darwin ] && all=-a lsof=/usr/sbin/lsof || all= lsof=/usr/bin/lsof\n'
-                     'pids=$(pgrep $all -P "$TIDY_TEST_PID" | paste -sd , -)\n'
-                     '[ -n "$pids" ] || exit 1\nexec "$lsof" "$@" -p "$pids"\n')
+        # As tidy-test.py's FAKE_LSOF: lsof over the processes a test names, or itself alone.
+        cls.stand_in(root / "bin/lsof", """#!/bin/sh
+read -r pids 2> /dev/null < "${0%/*}/working" || { printf 'p%s\\ncsh\\nn/\\n' $$; exit; }
+[ -x /usr/sbin/lsof ] && exec /usr/sbin/lsof "$@" -p "$pids"
+exec /usr/bin/lsof "$@" -p "$pids"
+""")
 
     def scratch_clone(self):
         """The root, a command runner in the checkout, and a function that runs tidy whole there and
@@ -2502,7 +2503,7 @@ esac
         def run(*a, cwd=root / "main"):
             return subprocess.run(a, cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
-        env = {**os.environ, "PATH": f"{root / 'bin'}:{os.environ['PATH']}", "TIDY_TEST_PID": str(os.getpid())}
+        env = {**os.environ, "PATH": f"{root / 'bin'}:{os.environ['PATH']}"}
 
         def tidy(*args):
             out = subprocess.run([str(root / "main/scripts/tidy.sh"), *args], cwd=root / "main", env=env,
@@ -2579,6 +2580,7 @@ class TidyWorktrees(ScratchClone):
         session = subprocess.Popen(["sleep", "60"], cwd=worktree / "Sources")
         self.addCleanup(session.wait)
         self.addCleanup(session.kill)
+        (worktree.parents[3] / "bin/working").write_text(f"{session.pid}\n")
         out = tidy()
         self.assertTrue(worktree.exists())
         self.assertIn(f"tidy: kept {worktree}: finished, but sleep (pid {session.pid}) works in it", out)
