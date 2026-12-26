@@ -303,7 +303,7 @@ minimized. On any other simulator it leaves the settings alone, since that one i
 `scripts/sim.sh erase` is the last resort, and agents erase only through it.
 
 - The software keyboard stays minimized after `axe type`, whose hardware key events turn
-  keyboard minimization back on: `reset` turns it off, rebooting only when it was on.
+  keyboard minimization back on: `reset` turns it off for the next app launched.
 - An "AutoFill" bubble over the title fails its pixel checks: it is UIKit's edit menu, shown
   when a tap lands in a focused field while it is empty or on its caret, as in Reminders; no
   AutoFill setting removes it. Find the tap that hit the focused title; a reboot cleared it once.
