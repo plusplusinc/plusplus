@@ -43,7 +43,7 @@ script_tests() {
 import doctest, importlib.util, os, sys, unittest
 folder, split = sys.argv[1], sys.argv.index("--")
 # The classes whose tests take longest each go first, so the last groups to start are short.
-SLOWEST = ["Tidy", "TidyWorktrees", "TidySlices", "PushReminder", "Shared", "Push", "Arguments", "Reverts"]
+SLOWEST = ["Tidy", "TidyWorktrees", "TidySlices", "TidyHooks", "Shared", "Push", "Arguments", "Reverts"]
 def load(path):
     spec = importlib.util.spec_from_file_location("listed", path)
     module = importlib.util.module_from_spec(spec)
