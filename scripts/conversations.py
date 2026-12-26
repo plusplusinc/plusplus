@@ -433,6 +433,22 @@ def last_run(argv):
         print(path.read_text().strip())
 
 
+def whole_sessions(sized):
+    """Of (path, size) pairs, each session's one transcript. A session that moves to another
+    worktree is copied whole into that worktree's folder under the same file name and carries on
+    there, its subagents with it, so the biggest copy holds all of the others.
+
+    >>> whole_sessions([("a/1.jsonl", 5), ("b/1.jsonl", 9), ("a/2.jsonl", 3), ("c/1.jsonl", 5)])
+    ['b/1.jsonl', 'a/2.jsonl']
+    """
+    biggest = {}
+    for path, size in sized:
+        name = str(path).rsplit("/", 1)[-1]
+        if name not in biggest or size > biggest[name][1]:
+            biggest[name] = (path, size)
+    return [path for path, _ in biggest.values()]
+
+
 def main():
     if sys.argv[1:] == ["--retro-reply"]:
         print_retro_reply()
@@ -444,15 +460,19 @@ def main():
         usage()
     since = Since(parse_since(sys.argv[1]))
     found = []
+    sized = []
     checkout = main_checkout()
     folders = [(folder, False) for folder in project_folders()] + [(folder, True) for folder in parent_folders()]
     for folder, must_have_worked_in in folders:
         for path in folder.glob("*.jsonl"):
-            if path.stat().st_mtime < since.epoch or (must_have_worked_in and not worked_in(path, checkout)):
+            status = path.stat()
+            if status.st_mtime < since.epoch or (must_have_worked_in and not worked_in(path, checkout)):
                 continue
-            result = session(path, since)
-            if result:
-                found.append(result)
+            sized.append((path, status.st_size))
+    for path in whole_sessions(sized):
+        result = session(path, since)
+        if result:
+            found.append(result)
     shown_since = since.moment.astimezone().strftime("%a %d %b %H:%M")
     summary = f"# {len(found)} sessions since {shown_since}" if found else f"No sessions since {shown_since}."
     text = "\n\n".join([summary] + [text for _, text in sorted(found)]) + "\n"
