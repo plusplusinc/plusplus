@@ -41,6 +41,17 @@ PHONE_AND_WATCH = json.dumps({"result": {"devices": [
 class StandIns(unittest.TestCase):
     device = DEVICE
 
+    @classmethod
+    def setUpClass(cls):
+        """The scripts, which each test links to: macOS checks each new script before it first
+        runs, which takes longer than most of these do."""
+        folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        cls.shared = Path(folder.name)
+        (cls.shared / "stand-in").write_text(STAND_IN)
+        (cls.shared / "stand-in").chmod(0o755)
+        shutil.copy2(DEVICE, cls.shared / "device.sh")
+
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.calls = Path(self.dir.name) / "calls"
@@ -48,8 +59,7 @@ class StandIns(unittest.TestCase):
         tools = Path(self.dir.name) / "bin"
         tools.mkdir()
         for name in ("xcrun", "xcodebuild"):
-            (tools / name).write_text(STAND_IN)
-            (tools / name).chmod(0o755)
+            os.link(self.shared / "stand-in", tools / name)
         # No wrangler on this PATH, so a run that reaches the link stops before it archives.
         self.env = {"PATH": f"{tools}:/usr/bin:/bin", "HOME": os.environ["HOME"],
                     "CALLS": str(self.calls), "PLUSPLUS_OLDER_SCHEMA": "1",
@@ -116,7 +126,8 @@ class ScratchRepository(StandIns):
         root = Path(self.dir.name) / "repo"
         (root / "scripts").mkdir(parents=True)
         (root / "App").mkdir()
-        for name in ("device.sh", "common.sh", "build-slots.py"):
+        os.link(self.shared / "device.sh", root / "scripts/device.sh")
+        for name in ("common.sh", "build-slots.py"):
             shutil.copy2(DEVICE.parent / name, root / "scripts" / name)
         subprocess.run(["git", "init", "-q", str(root)], check=True)
         self.store = root / "Packages/Sources/WorkoutStore"
@@ -157,8 +168,10 @@ class BuildNote(ScratchRepository):
         self.seen = Path(self.dir.name) / "seen.json"
         self.env["SEEN"] = str(self.seen)
         self.env["NOTE"] = str(self.root / "App/BuildNote.json")
-        (Path(self.dir.name) / "bin/xcodebuild").write_text(
-            '#!/bin/bash\ncp "$NOTE" "$SEEN"\nexit 1\n')
+        xcodebuild = Path(self.dir.name) / "bin/xcodebuild"
+        xcodebuild.unlink()  # or the write would reach every test's
+        xcodebuild.write_text('#!/bin/bash\ncp "$NOTE" "$SEEN"\nexit 1\n')
+        xcodebuild.chmod(0o755)
         (self.root / ".gitignore").write_text(".build/\nApp/BuildNote.json\n")
         self.git("add", ".")
         self.git("commit", "-qm", "Start")
