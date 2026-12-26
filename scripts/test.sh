@@ -32,41 +32,66 @@ failed() {
 # The scripts' own tests, every scripts/*-test.py and the doctests of xcresult.py,
 # conversations.py, and ci-times.py, into the folder given. They need no simulator or network, and
 # "PR check" runs them on every PR. One after another they took over a minute, most of it the git
-# and shell scripts each test starts, so each file's tests are dealt into groups of about six that
-# run side by side, a process a core. A group's output is its log, <name>.log, or <name>.failed when
-# it fails; a listing that fails leaves listing.failed. Fails only when xargs cannot run.
+# and shell scripts each test starts, so each class's tests are dealt into groups of at most four
+# that run side by side, a process a core, each forked from one that has loaded every file. A
+# group's output is its log, <file>.<class>.<n>.log, or .failed when it fails; when a file can't be
+# loaded, or the run stops midway, run.failed says why.
 script_tests() {
     local folder=$1
     touch "$folder/started"
-    # A line a group: its log's name, then python3's arguments. The biggest files go first, so
-    # the last groups to start are short.
     python3 -I -c '
-import importlib.util, shlex, sys, unittest
-def ids(tests):
-    for test in tests:
-        yield from ids(test) if isinstance(test, unittest.TestSuite) else [test.id().split(".", 1)[1]]
-split = sys.argv.index("--")
-files = []
-for path in sys.argv[1:split]:
+import doctest, importlib.util, os, sys, unittest
+folder, split = sys.argv[1], sys.argv.index("--")
+# The classes whose tests take longest each go first, so the last groups to start are short.
+SLOWEST = ["Tidy", "TidyWorktrees", "TidySlices", "PushReminder", "Shared", "Push", "Arguments", "Reverts"]
+def load(path):
     spec = importlib.util.spec_from_file_location("listed", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    files.append((path, list(ids(unittest.defaultTestLoader.loadTestsFromModule(module)))))
-for path, names in sorted(files, key=lambda f: -len(f[1])):
-    name, groups = path.rsplit("/", 1)[-1], -(-len(names) // 6)
-    for group in range(groups):
-        print(shlex.quote(f"{name}.{group}"), shlex.quote(path), *names[group::groups])
-for path in sys.argv[split + 1:]:
-    print(shlex.quote(path.rsplit("/", 1)[-1]), "-m doctest -v", shlex.quote(path))
-' "$ROOT"/scripts/*-test.py -- "$ROOT/scripts/xcresult.py" "$ROOT/scripts/conversations.py" \
-        "$ROOT/scripts/ci-times.py" \
-        > "$folder/groups" 2> "$folder/listing.stderr" || {
-        mv "$folder/listing.stderr" "$folder/listing.failed"
-        return 0
-    }
-    LOGS="$folder" xargs -P "$(getconf _NPROCESSORS_ONLN)" -L 1 sh -c \
-        'out="$LOGS/$1"; shift; python3 -I "$@" > "$out.log" 2>&1 || mv "$out.log" "$out.failed"' sh \
-        < "$folder/groups"
+    return module
+def tests_pass(tests):
+    return unittest.TextTestRunner().run(unittest.TestSuite(tests)).wasSuccessful()
+def doctests_pass(path):
+    return doctest.testmod(load(path), verbose=True).failed == 0
+groups = []
+for path in sys.argv[2:split]:
+    for tests in map(list, unittest.defaultTestLoader.loadTestsFromModule(load(path))):
+        count = -(-len(tests) // 4)
+        for n in range(count):
+            kind = type(tests[0]).__name__
+            rank = SLOWEST.index(kind) if kind in SLOWEST else len(SLOWEST)
+            groups.append((rank, f"{os.path.basename(path)}.{kind}.{n}", tests_pass, tests[n::count]))
+groups.sort(key=lambda group: group[0])
+groups += [(None, os.path.basename(path), doctests_pass, path) for path in sys.argv[split + 1:]]
+running = {}
+def wait_for_one():
+    pid, status = os.wait()
+    log = running.pop(pid)
+    if status:
+        os.rename(log + ".log", log + ".failed")
+for _, name, passes, tests in groups:
+    if len(running) == os.cpu_count():
+        wait_for_one()
+    log = os.path.join(folder, name)
+    pid = os.fork()
+    if not pid:
+        status = 1
+        try:
+            os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
+            os.dup2(os.open(log + ".log", os.O_WRONLY | os.O_CREAT, 0o644), 1)
+            os.dup2(1, 2)
+            status = 0 if passes(tests) else 1
+            sys.stdout.flush()
+        except BaseException:
+            sys.excepthook(*sys.exc_info())
+        finally:
+            sys.stderr.flush()
+            os._exit(status)
+    running[pid] = log
+while running:
+    wait_for_one()
+' "$folder" "$ROOT"/scripts/*-test.py -- "$ROOT/scripts/xcresult.py" "$ROOT/scripts/conversations.py" \
+        "$ROOT/scripts/ci-times.py" 2> "$folder/run.stderr" || mv "$folder/run.stderr" "$folder/run.failed"
 }
 
 # Prints the count and time of the tests script_tests left in the folder given, and each failed
@@ -101,7 +126,7 @@ case "$MODE" in
         scripts="$RESULTS/scripts"
         rm -rf "$scripts"
         mkdir -p "$scripts"
-        script_tests "$scripts" || { echo "xargs could not run the script tests" >&2; failed 1; }
+        script_tests "$scripts"
         report_script_tests "$scripts" || failed 1
         ;;
     fast)
@@ -127,7 +152,7 @@ case "$MODE" in
                 sed -n $'s/\x1b\\[[0-9;]*m//g; /: error: /p' | sort -u | tee -a "$log" || true
         fi
         xcresult package "$log"
-        wait "$scripts_pid" || { echo "xargs could not run the script tests" >&2; status=1; }
+        wait "$scripts_pid" || status=1
         report_script_tests "$scripts" || [ "$status" -ne 0 ] || status=1
         [ "$status" -eq 0 ] || failed "$status"
         ;;
