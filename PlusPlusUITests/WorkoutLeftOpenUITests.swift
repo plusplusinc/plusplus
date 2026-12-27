@@ -2,8 +2,7 @@ import XCTest
 
 /// A workout left open hours ago asks, as the app opens on it, whether it is done; kept going, it
 /// runs on, and is not asked about at the next launch; asked again, Finish then Done goes to Log.
-/// When
-/// it is left open and where its Finish ends it are `LeftOpenTests`' and
+/// When it is left open and where its Finish ends it are `LeftOpenTests`' and
 /// `AppSessionLeftOpenTests`'; this is the system dialog coming up with the screen, in a launch,
 /// and its buttons' wires, which only the running app gives.
 ///
@@ -16,6 +15,7 @@ final nonisolated class WorkoutLeftOpenUITests: XCTestCase {
     @MainActor
     func testWorkoutLeftOpenAsksAtLaunch() {
         let app = XCUIApplication()
+        var key = CGRect.zero
         XCTContext.runActivity(named: "Kept going, it runs on and doesn't ask again") { _ in
             app.launchSeeding(["dumbbell-bench-press"], arguments: Self.leftOpen)
             XCTAssertTrue(app.alerts[Self.question].appears(), "The launch asked nothing")
@@ -26,15 +26,24 @@ final nonisolated class WorkoutLeftOpenUITests: XCTestCase {
             app.relaunch()
             XCTAssertTrue(app.workoutTime.appears(), "The relaunch lost the workout")
             XCTAssertTrue(app.staticTexts[Self.question].staysAway(), "The relaunch asked again")
+            key = app.workoutKey.frame
         }
-        XCTContext.runActivity(named: "Finish, then Done, goes to Log") { _ in
+        // Done tapped where it comes to rest as soon as it is there, still rising: only the running
+        // app's hit testing says that lands.
+        XCTContext.runActivity(named: "Finish, then Done as it rises, goes to Log") { _ in
             app.launchSeeding(["dumbbell-bench-press"], arguments: Self.leftOpen)
             let finish = app.buttons["Finish workout"].firstMatch
             XCTAssertTrue(finish.appears(), "The question offered no Finish")
             finish.tap()
+            // Ended at its last set, as Log has it, not at the tap hours later.
+            XCTAssertEqual(
+                app.workoutTime.value(becoming: "0 seconds"), "0 seconds", "The time ran on",
+            )
             let done = app.buttons["Done"]
             XCTAssertTrue(done.appears(within: 8), "The key never turned into Done")
-            done.tap()
+            app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: key.midX, dy: key.midY))
+                .tap()
             let logged = app.buttons.matching(identifier: "log.workout").firstMatch
             XCTAssertTrue(logged.appears(within: 8), "The workout never came into Log")
         }

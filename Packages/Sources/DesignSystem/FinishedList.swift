@@ -297,3 +297,30 @@ private struct FinishedChartGround: View {
             .allowsHitTesting(false)
     }
 }
+
+private struct PreviewExercise: Identifiable {
+    let id: String
+    let done: String
+}
+
+#Preview {
+    FinishedList(
+        [
+            PreviewExercise(id: "Barbell bench press", done: "3 × 5 reps · 55 lb"),
+            PreviewExercise(id: "Pull-up", done: "6, 5, 4 reps"),
+            PreviewExercise(id: "Dumbbell row", done: "3 × 10 reps per side · 25 lb"),
+        ],
+        links: ["Barbell bench press"],
+        undone: [],
+        hasChart: false,
+    ) {
+        FinishedDay(day: "Thu, Dec 24", length: "42 min", spoken: "")
+            .padding(Spacing.md)
+    } chart: { _, _ in
+    } row: { exercise, state in
+        FinishedRow(exercise.id, line: .init(done: exercise.done, spoken: ""), state: state) {
+            NextTimeHeading(nil) { }
+        }
+    }
+    .background(Color.pp(.background))
+}

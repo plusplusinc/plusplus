@@ -260,6 +260,26 @@ extension LiveWorkoutPhaseTests {
         #expect(!phase.isEndBegun)
     }
 
+    @Test(
+        "A finish closes the current exercise under its key, once begun and before the key leaves",
+    )
+    func listSettles() {
+        var running = LiveWorkoutPhase.running
+        let early = running.listSettles()
+        #expect(!early)
+        #expect(running == .running)
+        var phase = Self.ending(from: .running)
+        #expect(!phase.isListSettled)
+        let settled = phase.listSettles()
+        #expect(settled)
+        #expect(phase.isListSettled)
+        #expect(phase.isEndBegun, "the key stays up")
+        #expect(phase.drawnRest == nil)
+        _ = Self.applying([.keyLeaves], to: &phase)
+        let late = phase.listSettles()
+        #expect(!late)
+    }
+
     @Test("The line under the name reads the sets done from Start's end until an ending's key goes")
     func setsDoneThroughAFinish() {
         for phase in Self.everyPhase {

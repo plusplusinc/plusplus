@@ -249,3 +249,19 @@ extension HeartRateTrace {
         Int((range.lowerBound + place.y * (range.upperBound - range.lowerBound)).rounded())
     }
 }
+
+#Preview {
+    let trace = HeartRateTrace(
+        runs: [(0 ... 60).map { .init(x: Double($0) / 60, y: 0.5 + sin(Double($0)) / 3) }],
+        lines: [.init("120", at: 0.3), .init("140", at: 0.7)],
+        figures: ["low 106", "avg 123", "high 151"],
+        spoken: "",
+    )
+    FinishedChart(
+        trace,
+        sets: [[0.1 ... 0.2, 0.3 ... 0.42]],
+        part: .init(exercise: 0, bands: [0 ... 0.45], highest: trace.place(at: 0.13), beats: "151"),
+    ) { _ in }
+        .padding(Spacing.md)
+        .background(Color.pp(.background))
+}

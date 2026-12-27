@@ -21,7 +21,7 @@ extension WorkoutScreen {
         // then back after it: the bar put an item in or took it out on the frame. Each draws its
         // own glass, which fades with it: the bar's own stayed as an empty circle.
         let barIsLive = barShowsWorkout
-        let timed = session.workoutSession ?? endingTime ?? finishedTime
+        let timed = session.workoutSession ?? finishedTime ?? endingTime
         ToolbarItem(placement: .topBarLeading) {
             ZStack(alignment: .leading) {
                 if !barIsLive, !isPushed, !isFinished {
@@ -118,17 +118,19 @@ extension WorkoutScreen {
         }
     }
 
-    /// The time of a workout finished, where this screen came up on it so.
+    /// The time of the workout finished, as Log has it.
     private var finishedTime: WorkoutSession? {
         isFinished ? session.finished?.workoutSession : nil
     }
 
     /// The ending workout's time, stopped at End while a finish holds the screen still, so it
-    /// stops counting. One paused keeps its pause, so it looks the same.
+    /// stops counting; one left open, at its last set, where Finish ended it. One paused keeps its
+    /// pause, so it looks the same.
     private var endingTime: WorkoutSession? {
         guard var ending = phase.endingWorkoutSession else { return nil }
         if phase.isEndBegun, let end = phase.drawnEnd, !ending.isPaused {
-            ending.endedAt = end
+            let finished = session.finished?.workoutSession
+            ending.endedAt = finished?.id == ending.id ? finished?.endedAt : end
         }
         return ending
     }

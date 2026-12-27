@@ -17,7 +17,10 @@ extension WorkoutFinishUITests {
     func keyFinishGoesToLog(named name: String, in app: XCUIApplication) {
         XCTContext
             .runActivity(named: "Finish workout, then Done, goes to Log, no dialog") { _ in
-                app.tapWorkoutKey(reading: "Finish workout")
+                // Twice, as a finger can: the second must not go on past the finished workout.
+                XCTAssertEqual(app.workoutKey.label, "Finish workout")
+                XCTAssertTrue(app.workoutKey.settles(), "The key kept moving")
+                app.workoutKey.doubleTap()
                 XCTAssertFalse(app.buttons["Discard workout"].exists, "Finish workout asked first")
                 setsNextTime(in: app)
                 leaveFinishedScreen(named: name, in: app)

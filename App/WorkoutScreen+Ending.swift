@@ -21,7 +21,8 @@ extension WorkoutScreen {
     /// off the key a beat apart, each with an impact, and meet as "++" over a still screen
     /// (`end(holdingStill:_:)`); once they have gone the screen turns into the finished workout
     /// (`FinishedView`), whose Done goes on to Log (`leaveFinished()`). An exercise still current
-    /// closes first. Until then no touch reaches the app (`windowTouchesOff(_:)`,
+    /// closes first, as the "++" fades, and the screen turns as it has closed. Until then no touch
+    /// reaches the app (`windowTouchesOff(_:)`,
     /// `AppSession.isHeldStill`). With VoiceOver, straight to it, with no burst, the two impacts
     /// still playing a beat apart.
     /// From the dialog, the workout ends as of End's tap (`EndAsk`).
@@ -43,14 +44,16 @@ extension WorkoutScreen {
         // The burst draws its second "+" on the same constant as the second impact, from the
         // first's trigger.
         finishBeats.strike()
+        let start = ContinuousClock.now
         guard !reduceMotion, currentID != nil || phase.drawnRest != nil else {
+            doneReads = start + .seconds(hold + Motion.quickChange)
             session.showFinished(after: .seconds(hold))
             return
         }
-        let start = ContinuousClock.now
-        session.showFinished(after: .seconds(hold + Self.endBeat))
+        let closes = PrimaryKeyButtonStyle.finishFade
+        session.showFinished(after: .seconds(closes + Self.endBeat))
         sequence.run {
-            try await beat(until: start + .seconds(hold))
+            try await beat(until: start + .seconds(closes))
             withAnimation(Self.endCurve) {
                 _ = phase.listSettles()
                 resizes += 1
@@ -65,8 +68,10 @@ extension WorkoutScreen {
 
     /// Done goes to Log through the drawer, where the workout comes in, and is the one way off a
     /// finished workout: the drawer keeps shut (`AppSession.isDrawerLocked`), so ++ isn't there.
-    /// With VoiceOver it goes straight there.
+    /// With VoiceOver it goes straight there. A tap while the key still reads Finish workout is
+    /// that key's, late, and does nothing.
     func leaveFinished() {
+        if let doneReads, doneReads > .now { return }
         guard !voiceOver else {
             session.showLog()
             return

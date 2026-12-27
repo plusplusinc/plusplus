@@ -87,7 +87,7 @@ extension WorkoutScreen {
                     .id(role == .done)
                     // The words go before Done comes, so the two are never read together.
                     .transition(.asymmetric(
-                        insertion: .opacity.animation(.quickChange.delay(0.15)),
+                        insertion: .opacity.animation(.quickChange.delay(Motion.quickChange)),
                         removal: .opacity.animation(.quickChange),
                     ))
             }
