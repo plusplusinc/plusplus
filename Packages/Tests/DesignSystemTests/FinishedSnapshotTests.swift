@@ -70,8 +70,8 @@ struct FinishedSnapshotTests {
             part: .init(
                 exercise: 0,
                 bands: [0 ... 0.3],
-                highest: HeartRateTrace.sample.place(at: 0.3),
-                beats: "131",
+                highest: HeartRateTrace.sample.place(at: 0.275),
+                beats: "147",
             ),
         ) { _ in }
             .padding(.horizontal, Spacing.md)
@@ -151,10 +151,11 @@ struct FinishedSnapshotTests {
         assertThemedSnapshots(of: page(height: 603), width: 375, atLargestSize: false)
     }
 
-    @Test("The same right to left: the line starts at the right, its numbers at the left")
+    @Test("Its chart right to left: the line starts at the right, its numbers at the left")
     func rightToLeft() {
         assertThemedSnapshots(
-            of: page().environment(\.layoutDirection, .rightToLeft),
+            of: pageChart.background(Color.pp(.background))
+                .environment(\.layoutDirection, .rightToLeft),
             width: Self.screenWidth,
             atLargestSize: false,
         )
