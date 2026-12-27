@@ -87,7 +87,8 @@ struct PrimaryKeyBarTests {
         // Each move until its animation is over.
         for isPresented in [false, true] {
             var isOver = false
-            withAnimation(.easeInOut(duration: 0.3)) {
+            // Long enough for several frames, as its length isn't what's tested.
+            withAnimation(.easeInOut(duration: 0.15)) {
                 presence.isPresented = isPresented
             } completion: {
                 isOver = true

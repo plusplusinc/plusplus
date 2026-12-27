@@ -27,27 +27,29 @@ extension RailArrival {
     /// as a later add takes its place; `reachEnd` returns once the list's end is in view, at
     /// once if it already is; after it, or the give-up, the row waits `pause`, so the list at
     /// rest and the row's entry read one after the other; `enter` lets the row go onto the
-    /// rail; `entered` runs once it has landed.
+    /// rail; `entered` runs once it has landed. Its waits are `clock`'s, so a test need not wait
+    /// them out.
     public static func play(
         givingUpAfter giveUp: Duration = endGiveUp,
         pausing pause: Duration = .zero,
+        on clock: some Clock<Duration> = ContinuousClock(),
         isArriving: () -> Bool,
         reachEnd: @escaping @MainActor () async -> Void,
         enter: () -> Void,
         entered: () -> Void,
     ) async {
-        try? await Task.sleep(for: appended, tolerance: .zero)
+        try? await clock.sleep(for: appended, tolerance: .zero)
         guard isArriving() else { return }
         await withTaskGroup { group in
             group.addTask { await reachEnd() }
-            group.addTask { try? await Task.sleep(for: giveUp, tolerance: .zero) }
+            group.addTask { try? await clock.sleep(for: giveUp, tolerance: .zero) }
             await group.next()
             group.cancelAll()
         }
-        try? await Task.sleep(for: pause, tolerance: .zero)
+        try? await clock.sleep(for: pause, tolerance: .zero)
         guard isArriving() else { return }
         enter()
-        try? await Task.sleep(for: entry, tolerance: .zero)
+        try? await clock.sleep(for: entry, tolerance: .zero)
         entered()
     }
 }
