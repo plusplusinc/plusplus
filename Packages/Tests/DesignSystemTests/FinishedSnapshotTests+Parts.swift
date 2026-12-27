@@ -5,49 +5,59 @@ import SwiftUI
 import Testing
 @testable import DesignSystem
 
-/// What an exercise's sheet holds, part by part.
+/// A finished workout's parts on their own, and what a set's sheet holds.
 extension FinishedSnapshotTests {
-    @Test("What was done: as planned, under, over and under, and none with a heart rate")
-    func record() {
+    @Test("Its numbers: next time's, one of them changed, a range, and what was done taken")
+    func nextTime() {
+        func figure(_ id: Int, _ number: String, _ unit: String, was: String? = nil) -> StepFigure {
+            StepFigure(
+                id: id,
+                number: number,
+                unit: unit,
+                was: was,
+                spoken: "",
+                canGoUp: true,
+                canGoDown: number != "0",
+            )
+        }
         assertThemedSnapshots(
             of: screen {
-                SetRecord([
-                    .init(id: 1, title: "Set 1", beats: "98 bpm", done: "8 × 135 lb", spoken: ""),
-                    .init(
-                        id: 2,
-                        title: "Set 2",
-                        beats: "126 bpm",
-                        done: "10 × 137.5 lb",
-                        standings: [.more],
-                        spoken: "",
-                    ),
-                    .init(
-                        id: 3,
-                        title: "Set 3",
-                        done: "6 × 145 lb",
-                        standings: [.more, .less],
-                        spoken: "",
-                    ),
-                ])
-                SetRecord([
-                    .init(id: 1, title: "Set 1", done: "8 reps", spoken: ""),
-                    .init(id: 2, title: "Set 2 · Left", done: "10/8 reps", spoken: ""),
-                ])
+                NextTimeHeading(.useDone) { }
+                StepFigures(
+                    [figure(0, "5", "reps"), figure(1, "55", "lb", was: "was 45")],
+                    step: { _, _ in },
+                    open: { _ in },
+                )
+                NextTimeHeading(.undo) { }
+                StepFigures(
+                    [figure(0, "6–10", "reps per side"), figure(1, "102.5", "lb/side")],
+                    step: { _, _ in },
+                    open: { _ in },
+                )
+                NextTimeHeading(nil) { }
+                StepFigures([figure(0, "0", "seconds")], step: { _, _ in }, open: { _ in })
             },
             width: Self.screenWidth,
             includingLight: true,
         )
     }
 
-    @Test("Under next time's numbers: use what you did, and back to a plan of two values")
-    func offers() {
+    @Test("Its chart: an exercise come back to, a finger on it, and one that hardly moves")
+    func chart() {
+        let sets = (0 ..< 9).map { Double($0) / 9 + 0.05 ... Double($0) / 9 + 0.08 }
         assertThemedSnapshots(
             of: screen {
-                PlanOffer("Use what you did", numbers: "6, 5, 4\u{00A0}reps") { }
-                PlanOffer(
-                    "Go back to the plan",
-                    numbers: "8, 8, 8, 8, 8\u{00A0}reps · 135, 135, 135, 135, 135\u{00A0}lb",
-                ) { }
+                FinishedChart(
+                    .sample,
+                    sets: sets,
+                    part: .init(
+                        bands: [0 ... 0.3, 0.7 ... 0.8],
+                        highest: HeartRateTrace.sample.place(at: 0.75),
+                        beats: "148",
+                    ),
+                ) { _ in }
+                FinishedChart(.sample, sets: sets, part: nil, finger: 0.98) { _ in }
+                FinishedChart(.flatSample, sets: [0.5 ... 0.5], part: nil) { _ in }
             },
             width: Self.screenWidth,
             includingLight: true,
@@ -71,39 +81,6 @@ extension FinishedSnapshotTests {
                 choice("8 × 27.5 lb", picked: 1)
             },
             width: Self.screenWidth,
-        )
-    }
-
-    @Test("Sets being put right: a card for each number, the first line picked, and two sides")
-    func editSets() {
-        func card(_ label: String, _ values: [String], ruler: Bool) -> some View {
-            SetLinesCard(
-                label: label,
-                lines: values.enumerated().map { index, value in
-                    .init(
-                        id: index + 1,
-                        name: "Set \(index + 1)",
-                        value: value,
-                        number: Double(index),
-                        spokenValue: value,
-                        canDecrease: true,
-                        canIncrease: true,
-                        ruler: ruler ? ValueRuler(value: 135, range: 0 ... 1000) { _ in } : nil,
-                    )
-                },
-            ) { _, _ in }
-        }
-        assertThemedSnapshots(
-            of: screen {
-                SideChoice(
-                    [.init(id: 0, name: "Left"), .init(id: 1, name: "Right")],
-                    picked: 1,
-                ) { _ in }
-                card("Reps", ["8", "10", "6"], ruler: false)
-                card("Weight", ["135.0", "137.5", "145.0"], ruler: true)
-            },
-            width: Self.screenWidth,
-            includingLight: true,
         )
     }
 }

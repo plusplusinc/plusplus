@@ -25,7 +25,7 @@ struct HeartRateTraceTests {
         )
     }
 
-    @Test("Reading it: the line's own height at the finger, off either end too, and whose it is")
+    @Test("Reading it: the line's own height at the finger, off either end too")
     func reading() {
         let trace = HeartRateTrace(
             runs: [
@@ -34,24 +34,42 @@ struct HeartRateTraceTests {
             ],
             lines: [],
             figures: [],
-            marks: [],
-            times: [
-                .init(exercise: "Row", set: "set 1", start: 0),
-                .init(exercise: "Row", set: "set 2", start: 0.25),
-                .init(exercise: "Curl", set: "set 1", start: 0.6),
-            ],
             range: 100 ... 160,
             spoken: "",
         )
-        func read(_ x: Double) -> [Int] {
-            trace.reading(at: x).map { [$0.beats, $0.time] } ?? []
+        func read(_ x: Double) -> Int? {
+            trace.place(at: x).map(trace.beats)
         }
-        #expect(read(0.2) == [130, 0])
-        #expect(read(0.25) == [145, 1], "A set's time starts where it does")
-        #expect(read(-1) == [100, 0])
-        #expect(read(2) == [130, 2])
-        #expect(read(0.45) == [160, 1], "In a gap, the nearer end of the line")
-        #expect(self.trace([]).reading(at: 0.5) == nil, "No sets to name")
+        #expect(read(0.2) == 130)
+        #expect(read(-1) == 100)
+        #expect(read(2) == 130)
+        #expect(read(0.45) == 160, "In a gap, the nearer end of the line")
+        #expect(HeartRateTrace(runs: [], lines: [], figures: [], spoken: "").place(at: 0) == nil)
+    }
+
+    @Test("A set's stretch keeps to the line, with its corners, and parts at a gap")
+    func stretch() {
+        let trace = HeartRateTrace(
+            runs: [run, [CGPoint(x: 2, y: 0), CGPoint(x: 3, y: 1)]],
+            lines: [],
+            figures: [],
+            spoken: "",
+        )
+        #expect(trace.stretch(from: 0.25, to: 2.5) == [
+            [CGPoint(x: 0.25, y: 0.5), CGPoint(x: 0.5, y: 1), CGPoint(x: 1, y: 0)],
+            [CGPoint(x: 2, y: 0), CGPoint(x: 2.5, y: 0.5)],
+        ])
+        #expect(trace.stretch(from: 1.2, to: 1.8).isEmpty, "All of it in a gap")
+    }
+
+    @Test("A short set is widened to be seen, and never over the set beside it")
+    func widened() {
+        let sets = [0.5 ... 0.5, 0.51 ... 0.6, 0.98 ... 0.98]
+        let wide = FinishedChartMetrics.widened(sets, to: 0.04)
+        #expect(abs(wide[0].lowerBound - 0.48) < 1e-9)
+        #expect(abs(wide[0].upperBound - 0.505) < 1e-9, "Halfway to the next")
+        #expect(wide[1] == sets[1], "Long enough as it is")
+        #expect(abs(wide[2].upperBound - 0.99) < 1e-9, "Kept off the chart's end")
     }
 
     @Test("A finger picks the nearest set, off either end too")

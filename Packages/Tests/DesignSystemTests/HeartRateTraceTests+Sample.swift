@@ -9,47 +9,19 @@ extension HeartRateTrace {
         }],
         lines: [.init("100", at: 0), .init("120", at: 0.5), .init("140", at: 1)],
         figures: ["low 116", "avg 119", "high 122"],
-        marks: [],
         spoken: "Heart rate",
     )
 
-    /// `sets` of each of `exercises`, one exercise after another, on one line.
-    static func sample(
-        _ exercises: [String],
-        sets: Int = 3,
-    ) -> HeartRateTrace {
-        let line = (0 ... 120).map { (index: Int) -> CGPoint in
+    /// A workout's, up and down with each of nine sets.
+    static let sample = HeartRateTrace(
+        runs: [(0 ... 120).map { index in
             let place = Double(index) / 120
-            let wave = sin(place * Double(exercises.count * sets) * 2 * .pi - 1.2)
+            let wave = sin(place * 9 * 2 * .pi - 1.2)
             return CGPoint(x: place, y: 0.45 + 0.25 * place + 0.3 * wave)
-        }
-        let count = exercises.count * sets
-        let order = (0 ..< count).map { $0 / sets }
-        let width = 1 / Double(count)
-        return HeartRateTrace(
-            runs: [line],
-            lines: [.init("100", at: 0.1), .init("120", at: 0.4), .init("140", at: 0.7)],
-            figures: ["low 102", "avg 132", "high 161"],
-            marks: order.enumerated().map { index, exercise in
-                let place = line[Int((Double(index) + 0.6) * width * 120)]
-                return .init(
-                    id: index,
-                    exercise: exercises[exercise],
-                    name: exercises[exercise],
-                    detail: "Set 1 of \(sets) · 148 bpm",
-                    spoken: "",
-                    at: place,
-                )
-            },
-            times: order.enumerated().map { index, exercise in
-                .init(
-                    exercise: exercises[exercise],
-                    set: "set \(index % sets + 1)",
-                    start: Double(index) * width,
-                )
-            },
-            range: 95 ... 160,
-            spoken: "Heart rate",
-        )
-    }
+        }],
+        lines: [.init("100", at: 0.1), .init("120", at: 0.4), .init("140", at: 0.7)],
+        figures: ["low 102", "avg 132", "high 161"],
+        range: 95 ... 160,
+        spoken: "Heart rate",
+    )
 }

@@ -6,7 +6,7 @@ import Testing
 @testable import DesignSystem
 
 /// A finished workout, right after it and in Log, built from the components the app's
-/// `FinishedWorkoutView` composes it from.
+/// `FinishedView` composes it from.
 @Suite("A finished workout")
 struct FinishedSnapshotTests {
     static let screenWidth: CGFloat = 390
@@ -16,89 +16,132 @@ struct FinishedSnapshotTests {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Spacing.md)
             .background(Color.pp(.background))
-            // The heart rate is drawn whole, not as it starts.
-            .transformEnvironment(\._accessibilityReduceMotion) { $0 = true }
     }
 
-    private static let figures = WorkoutFigures(
-        length: .init("42", "minutes"),
-        sets: .init("9", "sets"),
-        spoken: "42 minutes",
-    )
+    struct Exercise: Identifiable {
+        let id: String
+        var line: FinishedLine
+        var labels: [String] = []
+        var figures: [(number: String, unit: String)] = []
+    }
 
-    /// The page as `ExerciseScroll` has it at rest: its figures, its chart, and its list.
+    private static let exercises = [
+        Exercise(
+            id: "Barbell bench press",
+            line: .init(done: "3 × 5 reps · 55 lb", standing: .more, spoken: ""),
+            labels: ["5×55", "5×55", "5×55"],
+            figures: [("5", "reps"), ("45", "lb")],
+        ),
+        Exercise(
+            id: "Pull-up",
+            line: .init(done: "6, 5, 4 reps", standing: .less, spoken: ""),
+            labels: ["6", "5", "4"],
+            figures: [("6", "reps")],
+        ),
+        Exercise(
+            id: "Single-leg Romanian deadlift with a dumbbell",
+            line: .init(
+                done: "8, 8, 6 reps per side · 65 lb",
+                note: .init("next 60 lb", .next),
+                spoken: "",
+            ),
+            labels: ["8×65", "8×65", "6×65"],
+            figures: [("8", "reps per side"), ("60", "lb")],
+        ),
+        Exercise(id: "Plank", line: .init(done: "Not done", isDone: false, spoken: "")),
+    ]
+
+    /// The page as it comes up from Log, its title over it.
     private func page(
-        _ trace: HeartRateTrace?,
-        figures: WorkoutFigures = Self.figures,
-        @ViewBuilder rows: () -> some View,
+        _ exercises: [Exercise] = Self.exercises,
+        links: Set<String> = ["Barbell bench press"],
+        hasChart: Bool = true,
+        height: CGFloat = 700,
     ) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.sm) {
-            figures
-            if let trace {
-                HeartRateChart(trace)
-                    .padding(.top, Spacing.sm)
-                    // Drawn whole, not as it starts.
-                    .transformEnvironment(\._accessibilityReduceMotion) { $0 = true }
+        FinishedList(
+            exercises,
+            links: links,
+            undone: Set(exercises.filter { !$0.line.isDone }.map(\.id)),
+            hasChart: hasChart,
+        ) {
+            VStack(alignment: .leading, spacing: Spacing.md) {
+                Text("Upper body push and pull with shoulder prehab")
+                    .ppScreenTitleFont()
+                    .foregroundStyle(.pp(.textPrimary))
+                FinishedDay(day: "Thu, Dec 24", length: "42 min", spoken: "")
             }
-            VStack(alignment: .leading, spacing: Spacing.sm, content: rows)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Spacing.md)
+        } chart: { _, _ in
+            if hasChart {
+                FinishedChart(
+                    .sample,
+                    sets: (0 ..< 9).map { Double($0) / 9 + 0.05 ... Double($0) / 9 + 0.08 },
+                    part: .init(
+                        bands: [0 ... 0.3],
+                        highest: HeartRateTrace.sample.place(at: 0.3),
+                        beats: "131",
+                    ),
+                ) { _ in }
+                    .padding(.horizontal, Spacing.md)
+                    .padding(.vertical, Spacing.sm)
+            }
+        } row: { exercise, state in
+            FinishedRow(exercise.id, line: exercise.line, state: state) {
+                VStack(alignment: .leading, spacing: Spacing.lg) {
+                    FinishedSets(
+                        exercise.labels.map {
+                            SetMark(full: $0, short: $0, state: .logged, standing: .more)
+                        },
+                        isPerSide: false,
+                    )
+                    NextTimeHeading(.useDone) { }
+                    StepFigures(
+                        exercise.figures.enumerated().map {
+                            .init(
+                                id: $0,
+                                number: $1.number,
+                                unit: $1.unit,
+                                was: nil,
+                                spoken: "",
+                                canGoUp: true,
+                                canGoDown: true,
+                            )
+                        },
+                        step: { _, _ in },
+                        open: { _ in },
+                    )
+                }
+                .padding(.bottom, Spacing.md)
+            }
         }
-        .padding(Spacing.md)
+        .frame(height: height)
         .background(Color.pp(.background))
     }
 
-    private func row(
-        _ name: String,
-        _ figures: String,
-        _ note: ExerciseNote? = nil,
-        joins: Edge.Set = [],
-    ) -> some View {
-        ExerciseRow(name: name, figures: figures, note: note, spoken: name, joins: joins) { }
-    }
-
-    /// Right after Finish: a superset, one as planned, and a long one that asks for less next time.
-    private var after: some View {
-        page(.sample(["Barbell bench press", "Pull-up", "Plank"])) {
-            SupersetRows {
-                row(
-                    "Barbell bench press",
-                    "3 × 5 reps · 55 lb",
-                    .more("10 lb over"),
-                    joins: .bottom,
-                )
-                row("Pull-up", "6, 5, 4 reps", .less("3 reps short"), joins: .top)
-            }
-            row("Plank", "3 × 45s")
-            row(
-                "Single-leg Romanian deadlift with a dumbbell",
-                "8, 8, 6 reps per side · 65 lb",
-                .quiet("Next time 60 lb"),
-            )
-        }
-    }
-
-    @Test("Right after Finish: over, under, as planned, and a long one")
-    func afterFinish() {
-        assertThemedSnapshots(of: after, width: Self.screenWidth, includingLight: true)
+    @Test("A superset, a long name, next time changed, and one not done")
+    func finished() {
+        assertThemedSnapshots(of: page(), width: Self.screenWidth, includingLight: true)
     }
 
     @Test("The same with Void")
-    func afterFinishInVoid() {
+    func inVoid() {
         assertThemedSnapshots(
-            of: after.environment(\.isVoid, true),
+            of: page().environment(\.isVoid, true),
             width: Self.screenWidth,
             atLargestSize: false,
         )
     }
 
-    @Test("The same on the narrowest phone")
-    func narrow() {
-        assertThemedSnapshots(of: after, width: 320, atLargestSize: false)
+    @Test("The same on an iPhone SE")
+    func small() {
+        assertThemedSnapshots(of: page(height: 603), width: 375, atLargestSize: false)
     }
 
     @Test("The same right to left: the line starts at the right, its numbers at the left")
     func rightToLeft() {
         assertThemedSnapshots(
-            of: after.environment(\.layoutDirection, .rightToLeft),
+            of: page().environment(\.layoutDirection, .rightToLeft),
             width: Self.screenWidth,
             atLargestSize: false,
         )
@@ -107,13 +150,11 @@ struct FinishedSnapshotTests {
     @Test("A short one with no heart rate: no chart")
     func withoutHeartRate() {
         assertThemedSnapshots(
-            of: page(nil, figures: WorkoutFigures(
-                length: .init("48", "seconds"),
-                sets: .init("1", "set"),
-                spoken: "48 seconds",
-            )) {
-                row("Plank", "45s", .less("15s short"))
-            },
+            of: page(
+                [Self.exercises[1]],
+                links: [],
+                hasChart: false,
+            ),
             width: Self.screenWidth,
             includingLight: true,
         )
