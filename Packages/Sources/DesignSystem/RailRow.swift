@@ -37,7 +37,7 @@ struct RailPlace {
     var groupEndsBelow = false
 }
 
-/// How a row's node shows where a workout is: one of four looks, so a done row that is also
+/// How a row's node shows where a workout is: one of five looks, so a done row that is also
 /// current, or a set held on a row that is not, cannot be written.
 enum RailNodeLook: Equatable {
     /// Neither current nor done: the node at its plain size, in the rail's color.
@@ -49,14 +49,16 @@ enum RailNodeLook: Equatable {
     case setHeld
     /// A row whose sets are all done in a workout: its node is filled purple.
     case done
+    /// The row open in a finished workout's list: done, its node as large as a current one.
+    case opened
 
     /// A row's look: current if the workout is on it, with a set held there if `isSetHeld`;
     /// otherwise done or resting. Current wins over done, as the node was always drawn.
-    init(isCurrent: Bool, isSetHeld: Bool, isDone: Bool) {
+    init(isCurrent: Bool, isSetHeld: Bool, isDone: Bool, isOpen: Bool = false) {
         self = if isCurrent {
             isSetHeld ? .setHeld : .current
         } else {
-            isDone ? .done : .resting
+            isOpen ? .opened : isDone ? .done : .resting
         }
     }
 }
@@ -111,6 +113,7 @@ private struct RailNode: View {
                 differentiates ? currentSize : size,
                 place.isRaised ? .textPrimary : .done,
             )
+        case .opened: (currentSize, .done)
         case .resting: (size, place.isRaised ? .textPrimary : .rail)
         }
         let isHeld = place.look == .setHeld && !reduceMotion
@@ -124,7 +127,7 @@ private struct RailNode: View {
                 // end place while its name still waited on the move's delay.
                 .frame(width: currentSize, height: currentSize)
                 .overlay {
-                    if differentiates, place.look == .done {
+                    if differentiates, place.look == .done || place.look == .opened {
                         Image(systemName: "checkmark")
                             .font(.system(size: currentSize * 0.55, weight: .heavy))
                             .foregroundStyle(.pp(.background))

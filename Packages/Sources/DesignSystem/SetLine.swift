@@ -17,6 +17,9 @@ public struct SetMark: Equatable {
     /// Whether it names the side the set is on, "Left", or "L" where that doesn't fit, in place
     /// of its numbers.
     public var isSide: Bool
+    /// How a finished workout's set went against its plan, an arrow after its numbers where it
+    /// did.
+    public var standing: PlanStanding
     /// Its button as VoiceOver reads it: "Set 1, logged, 8 reps, 35 pounds".
     public var spoken: String
 
@@ -26,6 +29,7 @@ public struct SetMark: Equatable {
         state: State,
         opens: Bool,
         isSide: Bool = false,
+        standing: PlanStanding = .same,
         spoken: String = "",
     ) {
         self.full = full
@@ -33,7 +37,22 @@ public struct SetMark: Equatable {
         self.state = state
         self.opens = opens
         self.isSide = isSide
+        self.standing = standing
         self.spoken = spoken
+    }
+}
+
+extension SetMark {
+    /// `numbers` in SF Mono, with its standing's arrow after them.
+    func text(_ numbers: String) -> AttributedString {
+        var text = AttributedString.monoNumbers(numbers, font: .ppCurrentProgress)
+        if standing != .same {
+            var arrow = AttributedString(standing.arrow)
+            arrow.foregroundColor = .pp(standing.color)
+            arrow.font = .ppCurrentProgress.weight(.semibold)
+            text += arrow
+        }
+        return text
     }
 }
 
@@ -74,9 +93,9 @@ struct SetLine: View {
             SetLineLayout(gap: gap) {
                 ForEach(Array(marks.enumerated()), id: \.offset) { _, mark in
                     let color = mark.isSide ? .textPrimary : Self.color(of: mark.state)
-                    numbers(mark.full, color)
+                    numbers(mark.text(mark.full), color)
                         .layoutValue(key: SetLineLayout.IsSide.self, value: mark.isSide)
-                    numbers(mark.short, color)
+                    numbers(mark.text(mark.short), color)
                 }
             }
         }
@@ -106,8 +125,8 @@ struct SetLine: View {
 
     /// A way a label may read, at its own width where given room, cut to nothing where given
     /// none.
-    private func numbers(_ text: String, _ color: ColorToken) -> some View {
-        Text(AttributedString.monoNumbers(text, font: .ppCurrentProgress))
+    private func numbers(_ text: AttributedString, _ color: ColorToken) -> some View {
+        Text(text)
             .font(.ppCurrentProgress)
             .foregroundStyle(.pp(color))
             .lineLimit(1)

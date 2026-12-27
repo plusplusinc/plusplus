@@ -66,6 +66,23 @@ extension LiveWorkoutPhase {
         return (rest, ending.workoutSession)
     }
 
+    /// Whether a finish has closed the current exercise, and any rest with it, so the workout's
+    /// rows stand as the finished workout takes them.
+    public var isListSettled: Bool {
+        guard case let .ending(ending) = self else { return false }
+        return ending.isListSettled
+    }
+
+    /// Closes the current exercise and any rest of a workout finished before its last set.
+    @discardableResult
+    public mutating func listSettles() -> Bool {
+        guard case var .ending(ending) = self, ending.beat == .began else { return false }
+        ending.isListSettled = true
+        ending.rest = nil
+        self = .ending(ending)
+        return true
+    }
+
     /// The list leaves the workout End took from the store: it shrinks, or crossfades, out of it.
     @discardableResult
     public mutating func listLeaves() -> Bool {

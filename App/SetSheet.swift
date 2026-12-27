@@ -122,13 +122,13 @@ struct SetSheet: View {
 
 /// The rows that step one set's numbers. A ruler's drag sends its value at the lift and as it
 /// comes to rest, not on every tick.
-private struct SetValueRows: View {
+struct SetValueRows: View {
     @Binding var item: WorkoutExercise
     let parts: [PlanPart]
     @Binding var open: PlanPart?
     /// Whether the set is being taken back: a ruler still coasting then sends nothing, or the set,
     /// up again, would hold its value in place of the plan's.
-    let isGoing: Bool
+    var isGoing = false
 
     /// The row as a ruler's drag has it, until the drag lifts: each change is a store write and
     /// a message to the Watch, and neither queue drops the older ones.

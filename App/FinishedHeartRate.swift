@@ -3,49 +3,66 @@ import DesignSystem
 import Foundation
 import WorkoutStore
 
-/// A finished workout's heart rate as its page draws it: the chart, and what each exercise and
-/// set says of it.
+/// A finished workout's heart rate as its chart draws it, and which part of it is each exercise's.
 struct FinishedHeartRate {
-    let chart: HeartRateTrace
-    let beats: [Exercise.ID: HeartRateBeats.Exercise]
+    let trace: HeartRateTrace
+    private let line: HeartRateLine
+    private let spans: [HeartRateSpan]
+    private let items: [FinishedItem]
+    private let locale: Locale
 
-    /// `heartRate` with the sets of `exercises` on it, done from `workout`, or nil where that is
+    /// `readings` with the sets of `items` on them, done from `workout`, or nil where that is
     /// gone; nil with too little of it to draw.
     init?(
-        _ heartRate: HeartRateReadings,
-        exercises: [LoggedExercise],
+        _ readings: HeartRateReadings,
+        items: [FinishedItem],
         workout: Workout?,
         locale: Locale,
     ) {
-        guard let line = heartRate.line, let summary = heartRate.summary else { return nil }
-        let sets = heartRate.sets(of: exercises, on: line, locale: locale)
-        beats = HeartRateBeats(sets).exercises
-        chart = HeartRateTrace(
+        guard let line = readings.line, let summary = readings.summary else { return nil }
+        self.line = line
+        self.items = items
+        self.locale = locale
+        spans = readings.spans(of: items.compactMap(\.logged), in: workout)
+        trace = HeartRateTrace(
             runs: line.runs.map { $0.map(CGPoint.init) },
             lines: line.marks.map {
                 .init($0.beats.formatted(.number.locale(locale)), at: $0.level)
             },
             figures: summary.figures(locale: locale),
-            marks: sets.enumerated().map { index, set in
-                .init(
-                    id: index,
-                    exercise: set.exercise,
-                    name: set.name,
-                    detail: set.detail(locale: locale),
-                    spoken: set.spoken(locale: locale),
-                    at: CGPoint(x: set.at, y: set.level),
-                )
-            },
-            times: heartRate.times(of: exercises, in: workout).map {
-                .init(
-                    exercise: $0.name,
-                    set: "set " + $0.set.formatted(.number.locale(locale)),
-                    start: $0.start,
-                )
-            },
             range: line.range,
             spoken: "Heart rate during the workout. " + summary.spoken(locale: locale),
         )
+    }
+
+    /// Each set's stretch of the line.
+    var sets: [ClosedRange<Double>] {
+        spans.map { $0.start ... max($0.start, $0.end) }
+    }
+
+    /// The part of `item`, with the highest it got there.
+    func part(of item: FinishedItem.ID) -> FinishedChart.Part {
+        let highest = items.highest(of: item, on: line, in: spans)
+        return .init(
+            bands: items.stretches(of: item, on: spans),
+            highest: highest.map(CGPoint.init),
+            beats: highest?.beats.formatted(
+                .number.precision(.fractionLength(0)).locale(locale),
+            ) ?? "",
+        )
+    }
+
+    /// "Highest 151 beats per minute", for VoiceOver.
+    func spokenHighest(of item: FinishedItem.ID) -> String? {
+        items.highest(of: item, on: line, in: spans).map {
+            let beats = $0.beats.formatted(.number.precision(.fractionLength(0)).locale(locale))
+            return "Highest \(beats) beats per minute"
+        }
+    }
+
+    /// The exercise whose time `place` is.
+    func item(at place: Double) -> FinishedItem.ID? {
+        items.item(at: place, on: spans)
     }
 }
 

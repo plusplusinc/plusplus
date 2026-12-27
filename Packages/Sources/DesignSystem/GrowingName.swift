@@ -282,6 +282,19 @@ private struct GrowingNameLayout: Layout {
 
     /// As wide as the row, where it is given, so the name knows the width it has to grow in.
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        let (small, large) = standing(proposal, subviews)
+        return CGSize(
+            width: proposal.width.flatMap { $0.isFinite ? $0 : nil }
+                ?? max(small.width, large.width),
+            height: small.height + (large.height - small.height) * growth,
+        )
+    }
+
+    /// Each size, as tall as it stands at the width offered.
+    private func standing(
+        _ proposal: ProposedViewSize,
+        _ subviews: Subviews,
+    ) -> (small: CGSize, large: CGSize) {
         var (small, large) = sizes(proposal, subviews)
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }
         if subviews.count == 8 {
@@ -295,10 +308,7 @@ private struct GrowingNameLayout: Layout {
             }
             small.height = row.height(of: current.count(in: large.height))
         }
-        return CGSize(
-            width: width ?? max(small.width, large.width),
-            height: small.height + (large.height - small.height) * growth,
-        )
+        return (small, large)
     }
 
     func placeSubviews(
@@ -351,9 +361,13 @@ private struct GrowingNameLayout: Layout {
         subviews: Subviews,
         cache _: inout (),
     ) -> CGFloat? {
-        guard guide == .firstTextBaseline || guide == .railNodeBaseline, subviews.count == 8 else {
-            return nil
+        switch guide {
+        case .closedNameHeight: return standing(proposal, subviews).small.height
+        case .openNameHeight: return standing(proposal, subviews).large.height
+        case .firstTextBaseline, .railNodeBaseline: break
+        default: return nil
         }
+        guard subviews.count == 8 else { return nil }
         let offer = ProposedViewSize(width: proposal.width, height: nil)
         let small = subviews[0].dimensions(in: offer)[.firstTextBaseline]
         let large = subviews[1].dimensions(in: offer)[.firstTextBaseline]

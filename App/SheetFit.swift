@@ -35,17 +35,16 @@ private nonisolated struct SheetRoom: Equatable {
 }
 
 /// A sheet as tall as what it holds, with an inline title, a long one on two lines, the system's
-/// Close, and the drag indicator. While it shows a step of its own, `onDone` puts the app's
-/// checkmark in Close's place, which goes back from it. It grows and shrinks with its content, in
-/// the motion of the row that opens or closes in it (`motion`), and scrolls only where the screen
-/// is too short for it: to its end as `needsEnd` turns true, when something to act on has come in
-/// there.
+/// Close, and the drag indicator. It grows and shrinks with its content, in the motion of the row
+/// that opens or closes in it (`motion`), and scrolls only where the screen is too short for it:
+/// to its end as `needsEnd` turns true, when something to act on has come in there.
 struct FittingSheet<Content: View>: View {
     let title: String
+    /// Smaller, under the title.
+    var subtitle: String?
     var needsEnd = false
     /// The motion its content is changing in.
     var motion = Animation.tapChange
-    var onDone: (() -> Void)?
     @ViewBuilder let content: Content
 
     @State private var fitted = SheetFit()
@@ -76,23 +75,27 @@ struct FittingSheet<Content: View>: View {
             .toolbar {
                 // As the exercise's own sheet has its name (`ExerciseSheet`).
                 ToolbarItem(placement: .principal) {
-                    BalancedText(title, lineLimit: 2, maxWidth: room.title)
+                    VStack(spacing: 0) {
+                        BalancedText(
+                            title,
+                            lineLimit: subtitle == nil ? 2 : 1,
+                            maxWidth: room.title,
+                        )
                         .font(.ppBarTitle)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityShowsLargeContentViewer()
+                        if let subtitle {
+                            Text(subtitle)
+                                .font(.ppCaption)
+                                .foregroundStyle(.pp(.textSecondary))
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityShowsLargeContentViewer()
                 }
-                if let onDone {
-                    ToolbarItem(placement: .confirmationAction) {
-                        SaveButton(action: onDone)
-                    }
-                } else {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(role: .close) { dismiss() }
-                    }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .close) { dismiss() }
                 }
             }
-            // What it goes to starts at its top.
-            .onChange(of: onDone == nil) { position.scrollTo(edge: .top) }
         }
         .onGeometryChange(for: SheetRoom.self, of: SheetRoom.init) { room = $0 }
         .modifier(FittedSheet(shown: fitted.height ?? 0, fit: fitted))

@@ -32,7 +32,9 @@ extension WorkoutScreen {
         // transaction, not at the log's: changed at the log, it went at once and the rows below
         // jumped up before the rest opened and pushed them back down.
         // Between two sets of one exercise, it stays grown.
-        phase.drawnRest.map { $0.isWithinExercise || $0.beat == .logged } ?? true
+        // Finished before its last set, it closes before the finished workout takes its place.
+        !phase.isListSettled
+            && phase.drawnRest.map { $0.isWithinExercise || $0.beat == .logged } ?? true
             ? shown?.currentSet?.row : nil
     }
 
@@ -368,7 +370,7 @@ extension WorkoutScreen {
     /// "Start in" or its 0:00 hold, where its room stays (`keyKeepsRoom`) and the set's key comes
     /// in as the set is up (decided 2026-11-24).
     var showsKey: Bool {
-        !footShowsEmpty && phase.keyGone == nil && !liveKey.waitsToStart
+        isFinished || !footShowsEmpty && phase.keyGone == nil && !liveKey.waitsToStart
     }
 
     /// Whether the bar keeps the key's room with no key in it, so the list doesn't move.

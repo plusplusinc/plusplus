@@ -21,10 +21,10 @@ extension WorkoutScreen {
         // then back after it: the bar put an item in or took it out on the frame. Each draws its
         // own glass, which fades with it: the bar's own stayed as an empty circle.
         let barIsLive = barShowsWorkout
-        let timed = session.workoutSession ?? endingTime
+        let timed = session.workoutSession ?? endingTime ?? finishedTime
         ToolbarItem(placement: .topBarLeading) {
             ZStack(alignment: .leading) {
-                if !barIsLive, !isPushed {
+                if !barIsLive, !isPushed, !isFinished {
                     MenuButton(session: session, drawsGlass: true)
                         .transition(.opacity)
                 }
@@ -62,15 +62,15 @@ extension WorkoutScreen {
                 // where it sat before the glass grew.
                 moreMenu
                     .fixedSize()
-                    .opacity(barIsLive ? 0 : 1)
+                    .opacity(barIsLive || isFinished ? 0 : 1)
                     .allowsHitTesting(timed == nil)
                     .accessibilityShown(timed == nil)
                 if let timed {
-                    LiveWorkoutTimeKey(workoutSession: timed) {
+                    LiveWorkoutTimeKey(workoutSession: timed, isOver: isFinished) {
                         closeHeartRate()
                         togglePause()
                     }
-                    .opacity(barIsLive ? 1 : 0)
+                    .opacity(barIsLive || isFinished ? 1 : 0)
                     // Under a finish's "++" there is nothing to pause, nor to flash.
                     .allowsHitTesting(session.workoutSession != nil)
                     .transition(.opacity)
@@ -79,6 +79,8 @@ extension WorkoutScreen {
             .animation(.fade, value: barIsLive)
             .animation(.fade, value: timed == nil)
         }
+        // Finished, the time stays, no longer a key.
+        .sharedBackgroundVisibility(isFinished ? .hidden : .automatic)
     }
 
     /// The dialog went with the workout not ended: it stays as it was, paused where End was
@@ -96,7 +98,12 @@ extension WorkoutScreen {
     /// time, and no ++. Held under a finish's
     /// "++", where the store has already ended it, so the bar changes only as the ending plays.
     var barShowsWorkout: Bool {
-        session.workoutSession != nil || phase.isEndBegun
+        !isFinished && (session.workoutSession != nil || phase.isEndBegun)
+    }
+
+    /// The time of a workout finished, where this screen came up on it so.
+    private var finishedTime: WorkoutSession? {
+        isFinished ? session.finished?.workoutSession : nil
     }
 
     /// The ending workout's time, stopped at End while a finish holds the screen still, so it
@@ -148,6 +155,9 @@ extension WorkoutScreen {
     private func smallTitle(_ shownName: String?) -> some View {
         Button {
             closeHeartRate()
+            if isFinished {
+                finishedToTop += 1
+            }
             withAnimation(.snappy) {
                 scrollPosition.scrollTo(edge: .top)
             }

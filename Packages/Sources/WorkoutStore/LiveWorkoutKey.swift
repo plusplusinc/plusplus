@@ -283,6 +283,8 @@ extension LiveWorkoutKey {
         /// Finish workout with the workout paused: another key than `finish`, with End beside it,
         /// so a workout with every set logged can still be discarded.
         case finishPaused
+        /// The workout finished: Finish workout's own key, its words changed, which goes on to Log.
+        case done
         /// During a rest, Skip rest and +15 s in the log key's place: another key, so they swap
         /// with it as any two keys do, never crossfading through it in its place.
         case rest
@@ -323,7 +325,7 @@ extension LiveWorkoutKey {
             case .start: .start
             case .log: .log
             case .back: .back
-            case .finish: .finish
+            case .finish, .done: .finish
             case .finishPaused: .finishPaused
             case .rest: .rest
             case .count: .count

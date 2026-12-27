@@ -10,14 +10,14 @@ import WorkoutStore
 /// of the workouts in view as they scroll, and scrolls by hand. "Log" is the bar's own inline
 /// title, centered, with ++ leading and the days the calendar shows trailing: "Oct 25 –
 /// Nov 21", plain secondary text, not a control.
-/// After a finish it opens from the screen after it (`FinishedScreen`), through the drawer: the
+/// After a finish it opens from Done on the workout finished, through the drawer: the
 /// workout just finished comes into the list once the drawer has closed
 /// (`bringIn()`). Once a workout has been
 /// finished, whenever Apple Health reads as never asked and Log holds a finished workout,
 /// Log opens on a green button to sync workouts there (`healthPromptSlot`), until its ×
 /// dismisses it for good.
 /// Purple marks what is done: the count and the calendar's days. A
-/// workout session's row pushes it, read-only, with the system push, as a saved workout is
+/// workout session's row pushes it (`LoggedWorkoutScreen`) with the system push, as a saved workout is
 /// pushed on Workouts, and swiped left offers Delete, as a saved workout's row does there.
 struct LogScreen: View {
     @Bindable var session: AppSession
@@ -76,12 +76,7 @@ struct LogScreen: View {
                 }
             }
             .navigationDestination(item: pushedWorkoutSession) { id in
-                FinishedWorkoutView(
-                    session: session,
-                    id: id,
-                    place: .log,
-                    finished: session.finished,
-                )
+                LoggedWorkoutScreen(session: session, id: id)
             }
             .navigationTitle("Log")
             .navigationBarTitleDisplayMode(.inline)

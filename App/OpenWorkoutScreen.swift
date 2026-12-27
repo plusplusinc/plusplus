@@ -45,7 +45,7 @@ extension View {
                 }
             }
             .navigationDestination(isPresented: Binding {
-                session.screen == pushed
+                session.workoutScreen == pushed
             } set: { isPushed in
                 if !isPushed {
                     session.popWorkout()

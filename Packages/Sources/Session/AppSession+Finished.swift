@@ -1,8 +1,8 @@
 import Foundation
 import WorkoutStore
 
-/// The screen after a workout (`Screen.finished`): what was done against the plan, which
-/// exercises' plans take it, a set put right, there or later from Log, and the Watch's heart rate.
+/// A workout just finished (`Screen.finished`): what was done against the plan, which exercises'
+/// plans take it, a set put right, there or later from Log, and the Watch's heart rate.
 extension AppSession {
     /// Shows the workout just finished, once `lead` has passed: a finish's "++" and the rest
     /// after it, through which the screen holds still (`isHeldStill`), as a trip through the

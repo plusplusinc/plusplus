@@ -21,8 +21,7 @@ struct WorkoutLauncher: View {
     @State private var link: PhoneLink?
     /// The workout's Live Activity, beside the session it follows.
     @State private var activity: WorkoutActivityKeeper?
-    /// A finish's two impacts, held here so they outlive the workout screen, which a finish
-    /// with VoiceOver takes away at once.
+    /// A finish's two impacts, held here so they outlive the workout screen.
     @State private var finishBeats = FinishBeats()
     /// Whether the app has been in the background since it was last active, so the Watch is
     /// asked for what it holds as it comes back.
@@ -42,7 +41,7 @@ struct WorkoutLauncher: View {
     var body: some View {
         if let session {
             // A workout pushed onto the Workouts screen takes the edge swipe back, and one in
-            // progress, a finish's hold and the screen after it, or a row's sheet asked for, keeps
+            // progress, a finish's hold and the workout finished, or a row's sheet asked for, keeps
             // the drawer shut: the swipe never begins,
             // and the session refuses any other open. A swipe under way keeps a row's sheet out.
             SideDrawer(
@@ -59,8 +58,8 @@ struct WorkoutLauncher: View {
             } content: {
                 screen(session)
             }
-            // A finish's hold before the screen after it is still: no touch reaches the workout's
-            // screen, its bar, or the drawer.
+            // A finish's hold is still: no touch reaches the workout's screen, its bar, or the
+            // drawer.
             .windowTouchesOff(session.isHeldStill)
             .keepsScreenOn(session.isInProgress)
             // A binding, so a finish redraws only the haptics, not this whole view.
@@ -179,8 +178,9 @@ struct WorkoutLauncher: View {
 
     @ViewBuilder
     private func screen(_ session: AppSession) -> some View {
-        switch session.screen {
-        case .workout:
+        // A finished workout is on the screen it was done on.
+        switch session.workoutScreen {
+        case .workout, .finished:
             OpenWorkoutScreen(session: session, namer: namer, finishBeats: $finishBeats)
         case .workouts, .pushedWorkout:
             WorkoutsScreen(session: session, namer: namer, finishBeats: $finishBeats)
@@ -188,8 +188,6 @@ struct WorkoutLauncher: View {
             RoutineScreen(session: session, namer: namer, finishBeats: $finishBeats)
         case .log, .workoutSession:
             LogScreen(session: session)
-        case .finished:
-            FinishedScreen(session: session)
         }
     }
 

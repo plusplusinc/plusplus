@@ -22,7 +22,7 @@ struct LoggedSets: View {
             // By the set's index, which `.set(index)` opens, so a line keeps its identity.
             ForEach(logged, id: \.offset) { index, mark in
                 HStack(alignment: .center, spacing: Spacing.sm) {
-                    Text(AttributedString.monoNumbers(mark.full, font: .ppCurrentProgress))
+                    Text(mark.text(mark.full))
                         .font(.ppCurrentProgress)
                         .foregroundStyle(.pp(SetLine.color(of: .logged)))
                         .lineLimit(1)

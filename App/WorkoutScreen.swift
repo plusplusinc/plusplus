@@ -7,6 +7,9 @@ import WorkoutStore
 ///
 /// Every change saves on its own, with no drafts. A new workout is saved once something is put
 /// in it, and deleted once it is cleared back to nothing.
+///
+/// Finishing goes nowhere else: the screen turns into the finished workout where it is
+/// (`FinishedView`), until Done.
 struct WorkoutScreen: View {
     // What the `WorkoutScreen+` extensions read is internal, not private, so they can be apart.
 
@@ -148,6 +151,10 @@ struct WorkoutScreen: View {
     @State var rideHold = RideHold()
     /// Counts VoiceOver's escapes from that card.
     @State var heartRateEscapes = 0
+    /// Where the list's first row is, which a finished workout's takes up from.
+    @State var firstRow = FirstRow()
+    /// Counts taps on the small title of the workout finished, each back to its top.
+    @State var finishedToTop = 0
     @Environment(\.locale) var locale
     @Environment(\.weightUnit) var weightUnit
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
@@ -213,6 +220,89 @@ struct WorkoutScreen: View {
     }
 
     private var screen: some View {
+        // One over the other, for Reduce Motion's crossfade.
+        ZStack {
+            if isFinished, let finished = session.finished {
+                FinishedView(
+                    session: session,
+                    id: finished.workoutSession.id,
+                    place: .afterFinish(from: firstRow.top),
+                    finished: finished,
+                    isTitleUnderBar: $isTitleUnderBar,
+                    toTop: finishedToTop,
+                )
+                .transition(reduceMotion ? .opacity : .identity)
+                .zIndex(1)
+            } else {
+                list.transition(
+                    reduceMotion ? .opacity
+                        : AnyTransition(HeadLeaves(firstRow: firstRow)).animation(.fade),
+                )
+            }
+        }
+        // Only for the crossfade: an animation of nil would hold for the list's arrival too.
+        .animation(.fade, value: reduceMotion && isFinished)
+        .primaryKeyBar(
+            isPresented: showsKey,
+            face: keyRole,
+            keepsRoom: keyKeepsRoom,
+            finishes: finishBeats.first,
+            drop: startDrop,
+        ) { role, isOut in
+            key(role, isOut: isOut)
+        } floating: {
+            addButton
+                .opacity(isFinished ? 0 : 1)
+                .scaleEffect(isFinished && !reduceMotion ? 0.7 : 1)
+                .allowsHitTesting(!isFinished)
+                .accessibilityShown(!isFinished)
+                .animation(.fade, value: isFinished)
+        }
+        .onAppear { attach() }
+        .onChange(of: reduceMotion) { attach() }
+        // A workout started since, as on the Watch, on this same screen.
+        .onChange(of: isFinished) {
+            if !isFinished {
+                settleAtOnce()
+            }
+        }
+        .onDisappear {
+            session.detachScreen(screenID)
+            stopSequence()
+        }
+        .modifier(AddExerciseOnArrival(session: session))
+        // Cancelled as the screen goes, so the wait never outlives it.
+        .task(id: createdWait) { await showCreated() }
+        .task(id: restWatch) { await watchRest() }
+        .timedSets(self)
+        .announcesReturn(self)
+        // One row open at a time, closed by a scroll or a tap anywhere else, Start included,
+        // so the container holds Start's bar as well as the scroll view.
+        .swipeActionsContainer()
+        // A shape-style background stops at the keyboard's safe area, which left the
+        // window's black behind the keyboard's rounded top corners.
+        .background { Color.pp(.background).ignoresSafeArea() }
+        .navigationBarTitleDisplayMode(.inline)
+        // A workout in progress pushed on the Workouts screen has no back button, and no back
+        // swipe: nothing leaves it until it ends, by End once paused or by Finish workout, and
+        // then Done does.
+        .navigationBarBackButtonHidden(isPushed && (barShowsWorkout || isFinished))
+        .sheet(item: addExerciseOpening, content: picker)
+        // By item, so the sheet keeps its content as it slides away; by opening, so each opening
+        // starts from fresh state (`RowSheet.opening`).
+        .sheet(item: Binding { editing } set: {
+            if $0 == nil {
+                session.closeRowSheet()
+            }
+        }) { opened in
+            rowSheet(opened)
+                .id(opened.opening)
+        }
+        .toolbar { barItems }
+    }
+
+    /// The workout to edit or in progress.
+    private var list: some View {
         let generatedName = generatedName
         // Read once here, so the rows' closure holds them as values: a list crossfading out keeps
         // drawing its rows with what it had, rather than the workout it is fading into.
@@ -260,6 +350,9 @@ struct WorkoutScreen: View {
                                 $0.frame(in: .global).minY
                             } action: { listEnd.top = $0 }
                     }
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.frame(in: .scrollView(axis: .vertical)).minY
+                    } action: { firstRow.top = $0 }
                 }
                 .padding(.horizontal, Spacing.md)
                 // With the floating +'s room above it, so at the end of a long list the last row
@@ -325,51 +418,6 @@ struct WorkoutScreen: View {
             tappedList(at: tap.location)
         })
         .overlay(alignment: .top) { heartRateCard }
-        .primaryKeyBar(
-            isPresented: showsKey,
-            face: liveKey.role,
-            keepsRoom: keyKeepsRoom,
-            finishes: finishBeats.first,
-            drop: startDrop,
-        ) { role, isOut in
-            key(role, isOut: isOut)
-        } floating: {
-            addButton
-        }
-        .onAppear { attach() }
-        .onChange(of: reduceMotion) { attach() }
-        .onDisappear {
-            session.detachScreen(screenID)
-            stopSequence()
-        }
-        .modifier(AddExerciseOnArrival(session: session))
-        // Cancelled as the screen goes, so the wait never outlives it.
-        .task(id: createdWait) { await showCreated() }
-        .task(id: restWatch) { await watchRest() }
-        .timedSets(self)
-        .announcesReturn(self)
-        // One row open at a time, closed by a scroll or a tap anywhere else, Start included,
-        // so the container holds Start's bar as well as the scroll view.
-        .swipeActionsContainer()
-        // A shape-style background stops at the keyboard's safe area, which left the
-        // window's black behind the keyboard's rounded top corners.
-        .background { Color.pp(.background).ignoresSafeArea() }
-        .navigationBarTitleDisplayMode(.inline)
-        // A workout in progress pushed on the Workouts screen has no back button, and no back
-        // swipe: nothing leaves it until it ends, by End once paused or by Finish workout.
-        .navigationBarBackButtonHidden(isPushed && barShowsWorkout)
-        .sheet(item: addExerciseOpening, content: picker)
-        // By item, so the sheet keeps its content as it slides away; by opening, so each opening
-        // starts from fresh state (`RowSheet.opening`).
-        .sheet(item: Binding { editing } set: {
-            if $0 == nil {
-                session.closeRowSheet()
-            }
-        }) { opened in
-            rowSheet(opened)
-                .id(opened.opening)
-        }
-        .toolbar { barItems }
     }
 }
 

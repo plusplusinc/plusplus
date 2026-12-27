@@ -19,10 +19,11 @@ struct FinishBeats {
 extension WorkoutScreen {
     /// Finishes the workout, from the key with no dialog, or from End's Finish: two "+"s pop
     /// off the key a beat apart, each with an impact, and meet as "++" over a still screen
-    /// (`end(holdingStill:_:)`); once they have gone the screen after a workout takes its place
-    /// (`FinishedScreen`), whose Done goes on to Log. Until then no touch reaches the app
-    /// (`windowTouchesOff(_:)`, `AppSession.isHeldStill`). With VoiceOver, straight to that
-    /// screen, with no burst, the two impacts still playing a beat apart.
+    /// (`end(holdingStill:_:)`); once they have gone the screen turns into the finished workout
+    /// (`FinishedView`), whose Done goes on to Log (`leaveFinished()`). An exercise still current
+    /// closes first. Until then no touch reaches the app (`windowTouchesOff(_:)`,
+    /// `AppSession.isHeldStill`). With VoiceOver, straight to it, with no burst, the two impacts
+    /// still playing a beat apart.
     /// From the dialog, the workout ends as of End's tap (`EndAsk`).
     func finish() {
         finish(at: session.finishDate())
@@ -32,7 +33,7 @@ extension WorkoutScreen {
     /// can reach the phone late when it was out of reach.
     func finish(at date: Date) {
         guard !voiceOver else {
-            guard end({ session.finish(at: date) }) else { return }
+            guard end(holdingStill: true, { session.finish(at: date) }) else { return }
             finishBeats.strike()
             session.showFinished()
             return
@@ -42,7 +43,66 @@ extension WorkoutScreen {
         // The burst draws its second "+" on the same constant as the second impact, from the
         // first's trigger.
         finishBeats.strike()
-        session.showFinished(after: .seconds(hold))
+        guard !reduceMotion, currentID != nil || phase.drawnRest != nil else {
+            session.showFinished(after: .seconds(hold))
+            return
+        }
+        let start = ContinuousClock.now
+        session.showFinished(after: .seconds(hold + Self.endBeat))
+        sequence.run {
+            try await beat(until: start + .seconds(hold))
+            withAnimation(Self.endCurve) {
+                _ = phase.listSettles()
+                resizes += 1
+            }
+        }
+    }
+
+    /// Whether the screen shows the workout just finished, until Done.
+    var isFinished: Bool {
+        session.screen == .finished
+    }
+
+    /// Done goes to Log through the drawer, where the workout comes in, and is the one way off a
+    /// finished workout: the drawer keeps shut (`AppSession.isDrawerLocked`), so ++ isn't there.
+    /// With VoiceOver it goes straight there.
+    func leaveFinished() {
+        guard !voiceOver else {
+            session.showLog()
+            return
+        }
+        session.showThroughDrawer(.log, reduceMotion: reduceMotion)
+    }
+}
+
+/// Where the list's first row is, from the bar down, read as the workout finishes and never in
+/// `body`, so a scroll draws nothing again.
+final class FirstRow {
+    var top: CGFloat?
+}
+
+/// The workout's list as it goes: at once its rows, which the finished workout's stand in for, and
+/// in a fade what is above them, its title and equipment, under the chart coming down.
+struct HeadLeaves: Transition {
+    let firstRow: FirstRow
+
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content
+            .clipShape(Above(line: phase.isIdentity ? nil : firstRow.top))
+            .opacity(phase.isIdentity ? 1 : 0)
+    }
+
+    /// Everything above `line`, or everything.
+    private nonisolated struct Above: Shape {
+        let line: CGFloat?
+
+        func path(in rect: CGRect) -> Path {
+            let everything = rect.insetBy(dx: 0, dy: -1000)
+            guard let line else { return Path(everything) }
+            return Path(everything.intersection(
+                CGRect(x: rect.minX, y: -1000, width: rect.width, height: 1000 + line),
+            ))
+        }
     }
 }
 

@@ -54,6 +54,8 @@ public final class AppSession {
     @ObservationIgnored var beatClock: any Clock<Duration> = ContinuousClock()
     /// Where the app is, under the drawer (`Screen`).
     public internal(set) var screen = Screen.workout
+    /// Where the workout just finished was as it was finished (`workoutScreen`).
+    var finishedOn = Screen.workout
     /// The finished workout sessions as of the last read (`refreshLog()`), with any finished since
     /// (`finish(at:)`); nil until the first read.
     public internal(set) var log: WorkoutLog?
@@ -82,7 +84,7 @@ public final class AppSession {
     /// End's dialog, waiting for its answer (`askToEnd(at:)`).
     @ObservationIgnored var endAsk: EndAsk?
     @ObservationIgnored let leftOpenMemory: LeftOpenMemory
-    /// The workout last finished, for the screen after it (`Screen.finished`), from its Finish
+    /// The workout last finished, for its screen to show it so (`Screen.finished`), from its Finish
     /// until the next one.
     public internal(set) var finished: FinishedWorkout?
     /// Whether a workout is in progress: unlike `workoutSession`, no set logged changes it.
