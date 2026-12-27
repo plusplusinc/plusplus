@@ -140,8 +140,8 @@ moment of motion is drawn through an internal initializer, as a held row is thro
 and the drawer through `SideDrawer`'s `progress:`; a suggestion's arrival comes from
 `typingFrame(of:at:)`'s values.
 
-Read an image's pixels through `Coverage` or Accelerate's C functions: in a Debug build, a loop
-over its bytes takes longer than drawing it.
+Read an image's pixels through `Coverage`, Accelerate, or `memcmp`: in a Debug build, a closure
+for each byte takes longer than drawing the image.
 
 A failed snapshot's images are attachments in the result bundle: `xcrun xcresulttool export
 attachments --path .build/results/test.xcresult --output-path <folder>`.

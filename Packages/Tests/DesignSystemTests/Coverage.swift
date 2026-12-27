@@ -107,8 +107,9 @@ struct Coverage {
 }
 
 extension [UInt8] {
-    /// The bytes as floats, for Accelerate to compare or search. Through the C function:
-    /// `vDSP.integerToFloatingPoint` is generic, and took as long in a Debug build as a loop.
+    /// The bytes as floats, for Accelerate to compare or search. Through the C function, unlike
+    /// the arithmetic on them: in a Debug build, `vDSP.integerToFloatingPoint` alone of the Swift
+    /// ones took as long as a loop.
     var asFloats: [Float] {
         withUnsafeBufferPointer { bytes in
             [Float](unsafeUninitializedCapacity: bytes.count) { floats, filled in
