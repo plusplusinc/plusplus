@@ -81,9 +81,16 @@ extension WorkoutScreen {
         case .log, .finish, .finishPaused, .done, .rest, .count, .continueWorkout:
             // One branch, so words that stay are the same view: a branch per role crossfaded
             // "Log last set" into itself as the last set's row closed, which dimmed it.
-            Text(verbatim: spokenKey(role))
-                .contentTransition(.opacity)
-                .animation(.fade, value: role == .done)
+            // But for Done, which the key turns into in place, one over the other.
+            ZStack {
+                Text(verbatim: spokenKey(role))
+                    .id(role == .done)
+                    // The words go before Done comes, so the two are never read together.
+                    .transition(.asymmetric(
+                        insertion: .opacity.animation(.quickChange.delay(0.15)),
+                        removal: .opacity.animation(.quickChange),
+                    ))
+            }
         }
     }
 

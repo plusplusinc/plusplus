@@ -22,6 +22,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
     private let hasChart: Bool
     private let isReady: Bool
     private let from: CGFloat?
+    private let moves: Bool
     private let toTop: Int
     private let title: Title
     private let chart: (Item.ID?, @escaping (Item.ID) -> Void) -> Chart
@@ -46,8 +47,9 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// `undone` are the exercises with nothing done, which don't open. `chart` gets the open row
-    /// and what opens another. `isReady` is false until what it shows is known. A new `toTop`
-    /// scrolls it to its title.
+    /// and what opens another. `isReady` is false until what it shows is known. Where it doesn't
+    /// `moves`, for Reduce Motion, it is whole from the first, under its title, to be faded in over
+    /// the workout under the same one. A new `toTop` scrolls it to its title.
     public init(
         _ items: [Item],
         links: Set<Item.ID>,
@@ -55,6 +57,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         hasChart: Bool,
         isReady: Bool = true,
         from: CGFloat? = nil,
+        moves: Bool = true,
         toTop: Int = 0,
         @ViewBuilder title: () -> Title,
         @ViewBuilder chart: @escaping (Item.ID?, @escaping (Item.ID) -> Void) -> Chart,
@@ -65,15 +68,17 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         self.undone = undone
         self.hasChart = hasChart
         self.isReady = isReady
-        self.from = from
+        self.from = moves ? from : nil
+        self.moves = moves
         self.toTop = toTop
         self.title = title()
         self.chart = chart
         self.row = row
-        _hasArrived = State(initialValue: from == nil)
-        _showsChart = State(initialValue: from == nil && hasChart)
+        let hasArrived = from == nil || !moves
+        _hasArrived = State(initialValue: hasArrived)
+        _showsChart = State(initialValue: hasArrived && hasChart)
         _opened = State(
-            initialValue: from == nil ? items.first { !undone.contains($0.id) }?.id : nil,
+            initialValue: hasArrived ? items.first { !undone.contains($0.id) }?.id : nil,
         )
     }
 
@@ -163,12 +168,13 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
             scroll.y = y
             follow(places, isPinned: isPinned)
         }
-        // In a turn of its own, after the workout's list has gone: in that update it would run under
+        // In a turn of its own, after the workout's list has gone: in that update it would run
+        // under
         // that change's animation, or none.
         .task(id: isMeasured) { arrive() }
         .onChange(of: hasChart) {
             guard hasArrived else { return }
-            withAnimation(isReady ? arrival : nil) { showsChart = hasChart }
+            withAnimation(isReady && moves ? FinishedMotion.arrival : nil) { showsChart = hasChart }
         }
         .onChange(of: toTop) {
             withAnimation(.snappy) { position.scrollTo(edge: .top) }
@@ -221,8 +227,10 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
             target = places.scrolled(opening: index, from: scroll.y)
         } else {
             // An open row above closes: up by what it gives, so the tapped one stays put.
-            let above = items.firstIndex { $0.id == opened }.map { $0 < index ? $0 : nil } ?? nil
-            let gives = above.map { places.rows[$0].open - places.rows[$0].closed } ?? 0
+            var gives: CGFloat = 0
+            if let above = items.firstIndex(where: { $0.id == opened }), above < index {
+                gives = places.rows[above].open - places.rows[above].closed
+            }
             target = max(scroll.y - gives, 0)
         }
         if target != scroll.y {
@@ -232,10 +240,6 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
             opened = id
             moved += target - scroll.y
         }
-    }
-
-    private var arrival: Animation {
-        reduceMotion ? .fade : FinishedMotion.arrival
     }
 
     private var motion: Animation {
@@ -249,7 +253,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         if !voiceOver {
             position.scrollTo(y: titleHeight)
         }
-        withAnimation(arrival) {
+        withAnimation(FinishedMotion.arrival) {
             hasArrived = true
             showsChart = hasChart
             opened = items.first { !undone.contains($0.id) }?.id

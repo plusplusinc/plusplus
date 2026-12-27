@@ -60,6 +60,8 @@ struct WorkoutScreen: View {
     @State var footShowsEmpty: Bool
     /// Whether the title has scrolled up under the bar, where a small copy of it shows instead.
     @State var isTitleUnderBar = false
+    /// The same of the finished workout's title, nil until it has gone under once.
+    @State var isFinishedTitleUnderBar: Bool?
     /// How far Start rides down with the rows below the current exercise as it grows at Start.
     @State var startDrop: CGFloat = 0
     /// While the current exercise is scrolled away, which way the key points back to it,
@@ -228,7 +230,12 @@ struct WorkoutScreen: View {
                     id: finished.workoutSession.id,
                     place: .afterFinish(from: firstRow.top),
                     finished: finished,
-                    isTitleUnderBar: $isTitleUnderBar,
+                    isTitleUnderBar: Binding { isFinishedTitleUnderBar ?? false } set: { isUnder in
+                        // With VoiceOver it starts in sight.
+                        if isUnder || voiceOver || isFinishedTitleUnderBar != nil {
+                            isFinishedTitleUnderBar = isUnder
+                        }
+                    },
                     toTop: finishedToTop,
                 )
                 .transition(reduceMotion ? .opacity : .identity)
@@ -263,6 +270,7 @@ struct WorkoutScreen: View {
         // A workout started since, as on the Watch, on this same screen.
         .onChange(of: isFinished) {
             if !isFinished {
+                isFinishedTitleUnderBar = nil
                 settleAtOnce()
             }
         }

@@ -138,9 +138,15 @@ public struct FinishedChart: View {
         // Round ends, inside the stretch.
         let cap = FinishedChartMetrics.set / 2
         let across = max(line.width - 2 * Self.side, 1)
-        let stretches = FinishedChartMetrics.widened(sets, to: FinishedChartMetrics.leastSet / across)
+        let stretches = FinishedChartMetrics.widened(
+            sets,
+            to: FinishedChartMetrics.leastSet / across,
+        )
         let runs = stretches.flatMap { stretch in
-            trace.stretch(from: stretch.lowerBound + cap / across, to: stretch.upperBound - cap / across)
+            trace.stretch(
+                from: stretch.lowerBound + cap / across,
+                to: stretch.upperBound - cap / across,
+            )
         }
         return HeartRateShape(runs: runs, side: Self.side)
             .stroke(.pp(.done), style: HeartRatePlot.stroke(FinishedChartMetrics.set))
@@ -155,7 +161,10 @@ public struct FinishedChart: View {
             let point = line.point(place, side: Self.side)
             HeartRateDot(radius: FinishedChartMetrics.dot, color: .textPrimary)
                 .position(point)
-            label(trace.beats(at: place).formatted(.number.locale(locale)) + " bpm", over: CGPoint(x: point.x, y: 0))
+            label(
+                trace.beats(at: place).formatted(.number.locale(locale)) + " bpm",
+                over: CGPoint(x: point.x, y: 0),
+            )
         } else if let part, let highest = part.highest {
             label(part.beats, over: line.point(highest, side: Self.side))
                 .animation(reduceMotion ? nil : .tapChange, value: part)

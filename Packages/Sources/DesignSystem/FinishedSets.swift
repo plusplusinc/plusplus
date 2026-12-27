@@ -319,10 +319,24 @@ public struct FinishedDay: View {
         NextTimeHeading(.useDone) { }
         StepFigures(
             [
-                .init(id: 0, number: "6–10", unit: "reps", was: "was 8", spoken: "",
-                      canGoUp: true, canGoDown: true),
-                .init(id: 1, number: "55", unit: "lb", was: nil, spoken: "",
-                      canGoUp: true, canGoDown: false),
+                .init(
+                    id: 0,
+                    number: "6–10",
+                    unit: "reps",
+                    was: "was 8",
+                    spoken: "",
+                    canGoUp: true,
+                    canGoDown: true,
+                ),
+                .init(
+                    id: 1,
+                    number: "55",
+                    unit: "lb",
+                    was: nil,
+                    spoken: "",
+                    canGoUp: true,
+                    canGoDown: false,
+                ),
             ],
             step: { _, _ in },
             open: { _ in },

@@ -48,7 +48,8 @@ extension FinishedWorkout {
             )
         }
         let ids = Set(rows.map(\.id))
-        return rows + logged(in: list) { !ids.contains(.init(row: $0.row, exercise: $0.exerciseID)) }
+        return rows +
+            logged(in: list) { !ids.contains(.init(row: $0.row, exercise: $0.exerciseID)) }
             .map(FinishedItem.init)
     }
 

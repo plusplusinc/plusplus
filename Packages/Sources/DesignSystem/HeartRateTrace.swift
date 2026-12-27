@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// What a `FinishedChart`, or a running workout's plot, draws: its heart rate from its start, 0 across, to its end, 1,
+/// What a `FinishedChart`, or a running workout's plot, draws: its heart rate from its start, 0
+/// across, to its end, 1,
 /// and from the bottom of its scale, 0 up, to the top, 1.
 public nonisolated struct HeartRateTrace: Equatable, Sendable {
     /// A set done.

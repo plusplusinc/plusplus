@@ -104,7 +104,8 @@ extension WorkoutExercise {
             let part = index == 0 ? PlanPart.target : .weight
             let amounts = plannedSets.amounts(of: part)
             guard isVariable(part), let low = amounts.min(), let high = amounts.max(),
-                  let lowest = amounts.firstIndex(of: low), let highest = amounts.firstIndex(of: high)
+                  let lowest = amounts.firstIndex(of: low),
+                  let highest = amounts.firstIndex(of: high)
             else { return figure }
             let ends = (low == high ? [highest] : [lowest, highest]).map { at(round: $0 + 1) }
                 .map { (figures: $0.shownFigures(side: nil, locale: locale), row: $0) }

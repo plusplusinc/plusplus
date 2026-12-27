@@ -160,6 +160,7 @@ struct FinishedView: View {
             hasChart: heartRate != nil,
             isReady: isReady,
             from: from,
+            moves: !reduceMotion,
             toTop: toTop,
         ) {
             title(workoutSession, offersHeartRate: readings == nil && fromHealth == .offers)

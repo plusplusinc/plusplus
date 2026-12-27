@@ -19,7 +19,9 @@ struct FinishedSetSheet: View {
     var body: some View {
         FittingSheet(title: name, subtitle: "\(set.title), what you did") {
             VStack(alignment: .leading, spacing: Spacing.sm) {
-                if let shown = set.editable.first(where: { $0.id == picked }) ?? set.editable.first {
+                if let shown = set.editable.first(where: { $0.id == picked }) ?? set.editable
+                    .first
+                {
                     if set.editable.count > 1 {
                         SideChoice(
                             set.editable.map { .init(id: $0.id, item: $0.row, locale: locale) },
