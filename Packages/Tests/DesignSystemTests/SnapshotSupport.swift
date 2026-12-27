@@ -59,7 +59,8 @@ func assertThemedSnapshots(
                 perceptualPrecision: 0.98,
                 layout: .fixed(width: width, height: 0),
                 traits: appearance.traits,
-            ),
+            )
+            .passingEqualBytesFirst(),
             named: appearance.name,
             snapshotDirectory: directory,
             fileID: fileID,
@@ -77,6 +78,49 @@ func assertThemedSnapshots(
             )
         }
     }
+}
+
+extension Snapshotting where Format == UIImage {
+    /// Passes two images whose pixels are the same bytes before SnapshotTesting compares them,
+    /// which nearly every snapshot's are. Its own comparison starts the same way, but fills a
+    /// buffer for each image a byte at a time, unoptimized in a Debug build, which took more of a
+    /// snapshot's time than reading the pixels did. Images that differ by any byte, or in size, go
+    /// on to it, so what passes and what a failure says are the library's.
+    fileprivate func passingEqualBytesFirst() -> Self {
+        var copy = self
+        let library = diffing.diffV2
+        copy.diffing.diffV2 = { reference, new in
+            haveEqualBytes(reference, new) ? nil : library(reference, new)
+        }
+        return copy
+    }
+}
+
+/// Whether two images are the same size and draw the same bytes, as SnapshotTesting draws them:
+/// sRGB, 8 bits a component. False when either can't be drawn.
+func haveEqualBytes(_ first: UIImage, _ second: UIImage) -> Bool {
+    guard let first = first.cgImage, let second = second.cgImage,
+          first.width == second.width, first.height == second.height,
+          let one = drawn(first), let other = drawn(second),
+          let oneBytes = one.data, let otherBytes = other.data
+    else { return false }
+    return memcmp(oneBytes, otherBytes, one.bytesPerRow * one.height) == 0
+}
+
+/// `image` drawn into memory Core Graphics allocates, 4 bytes a pixel with no padding.
+private func drawn(_ image: CGImage) -> CGContext? {
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+    let context = CGContext(
+        data: nil,
+        width: image.width,
+        height: image.height,
+        bitsPerComponent: 8,
+        bytesPerRow: image.width * 4,
+        space: space,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue,
+    )
+    context?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    return context
 }
 
 /// The test target's root in the source tree: this file's folder, which `Package.swift` copies
