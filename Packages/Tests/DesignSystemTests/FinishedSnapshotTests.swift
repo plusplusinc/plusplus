@@ -66,8 +66,9 @@ struct FinishedSnapshotTests {
     private var pageChart: some View {
         FinishedChart(
             .sample,
-            sets: (0 ..< 9).map { Double($0) / 9 + 0.05 ... Double($0) / 9 + 0.08 },
+            sets: [[0.05 ... 0.08, 0.16 ... 0.19, 0.27 ... 0.3]],
             part: .init(
+                exercise: 0,
                 bands: [0 ... 0.3],
                 highest: HeartRateTrace.sample.place(at: 0.3),
                 beats: "131",

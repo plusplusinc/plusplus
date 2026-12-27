@@ -42,22 +42,23 @@ extension FinishedSnapshotTests {
         )
     }
 
-    @Test("Its chart: an exercise come back to, a finger on it, and one that hardly moves")
+    @Test("Its chart: jagged, an exercise come back to; a finger on it; a flat one; and none yet")
     func chart() {
-        let sets = (0 ..< 9).map { Double($0) / 9 + 0.05 ... Double($0) / 9 + 0.08 }
         assertThemedSnapshots(
             of: screen {
                 FinishedChart(
-                    .sample,
-                    sets: sets,
+                    .jagged,
+                    sets: [[0.02 ... 0.09, 0.14 ... 0.2, 0.26 ... 0.29, 0.71 ... 0.78]],
                     part: .init(
+                        exercise: 0,
                         bands: [0 ... 0.3, 0.7 ... 0.8],
-                        highest: HeartRateTrace.sample.place(at: 0.75),
+                        highest: HeartRateTrace.jagged.place(at: 0.165),
                         beats: "148",
                     ),
                 ) { _ in }
-                FinishedChart(.sample, sets: sets, part: nil, finger: 0.98) { _ in }
-                FinishedChart(.flatSample, sets: [0.5 ... 0.5], part: nil) { _ in }
+                FinishedChart(.sample, part: nil, finger: 0.98) { _ in }
+                FinishedChart(.flatSample, part: nil) { _ in }
+                FinishedChart(nil, part: nil, note: "none recorded") { _ in }
             },
             width: Self.screenWidth,
             includingLight: true,

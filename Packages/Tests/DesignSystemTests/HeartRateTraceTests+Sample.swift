@@ -12,6 +12,37 @@ extension HeartRateTrace {
         spoken: "Heart rate",
     )
 
+    /// As uneven as a real one, made up: up and down at every point, unevenly apart, with two
+    /// stretches missing.
+    static let jagged: HeartRateTrace = {
+        var state: UInt64 = 7
+        func random() -> Double {
+            state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return Double(state >> 33) / Double(UInt64(1) << 31)
+        }
+        var runs: [[CGPoint]] = [[]]
+        var x = 0.0
+        while x < 1 {
+            if (0.3 ... 0.36).contains(x) || (0.61 ... 0.64).contains(x) {
+                if runs.last?.isEmpty == false {
+                    runs.append([])
+                }
+            } else {
+                runs[runs.count - 1].append(
+                    CGPoint(x: x, y: 0.5 + 0.3 * sin(x * 40) + 0.36 * (random() - 0.5)),
+                )
+            }
+            x += 0.002 + 0.012 * random()
+        }
+        return HeartRateTrace(
+            runs: runs,
+            lines: [.init("120", at: 0.35), .init("140", at: 0.7)],
+            figures: ["low 96", "avg 124", "high 158"],
+            range: 90 ... 160,
+            spoken: "",
+        )
+    }()
+
     /// A workout's, up and down with each of nine sets.
     static let sample = HeartRateTrace(
         runs: [(0 ... 120).map { index in

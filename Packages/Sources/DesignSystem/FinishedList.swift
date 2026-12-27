@@ -20,7 +20,6 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
     private let links: Set<Item.ID>
     private let undone: Set<Item.ID>
     private let hasChart: Bool
-    private let isReady: Bool
     private let from: CGFloat?
     private let moves: Bool
     private let toTop: Int
@@ -47,7 +46,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// `undone` are the exercises with nothing done, which don't open. `chart` gets the open row
-    /// and what opens another. `isReady` is false until what it shows is known. Where it doesn't
+    /// and what opens another. Where it doesn't
     /// `moves`, for Reduce Motion, it is whole from the first, under its title, to be faded in over
     /// the workout under the same one. A new `toTop` scrolls it to its title.
     public init(
@@ -55,7 +54,6 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         links: Set<Item.ID>,
         undone: Set<Item.ID>,
         hasChart: Bool,
-        isReady: Bool = true,
         from: CGFloat? = nil,
         moves: Bool = true,
         toTop: Int = 0,
@@ -67,7 +65,6 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         self.links = links
         self.undone = undone
         self.hasChart = hasChart
-        self.isReady = isReady
         self.from = moves ? from : nil
         self.moves = moves
         self.toTop = toTop
@@ -145,7 +142,6 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
                 height: isPinned && isMeasured ? visible + titleHeight + places.length : nil,
                 alignment: .top,
             )
-            .opacity(isReady ? 1 : 0)
         }
         // The chart has a ground of its own under the bar (`pinnedUnderBar(_:)`).
         .scrollEdgeEffectHidden(isPinned && hasChart, for: .top)
@@ -174,7 +170,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         .task(id: isMeasured) { arrive() }
         .onChange(of: hasChart) {
             guard hasArrived else { return }
-            withAnimation(isReady && moves ? FinishedMotion.arrival : nil) { showsChart = hasChart }
+            withAnimation(moves ? FinishedMotion.arrival : nil) { showsChart = hasChart }
         }
         .onChange(of: toTop) {
             withAnimation(.snappy) { position.scrollTo(edge: .top) }

@@ -6,6 +6,8 @@ import WorkoutStore
 /// A finished workout's heart rate as its chart draws it, and which part of it is each exercise's.
 struct FinishedHeartRate {
     let trace: HeartRateTrace
+    /// From when to when each exercise's sets were done, in the order of the list.
+    let sets: [[ClosedRange<Double>]]
     private let line: HeartRateLine
     private let spans: [HeartRateSpan]
     private let items: [FinishedItem]
@@ -23,7 +25,11 @@ struct FinishedHeartRate {
         self.line = line
         self.items = items
         self.locale = locale
-        spans = readings.spans(of: items.compactMap(\.logged), in: workout)
+        let spans = readings.spans(of: items.compactMap(\.logged), in: workout)
+        self.spans = spans
+        sets = items.map { item in
+            items.spans(of: item.id, in: spans).map { $0.start ... max($0.start, $0.end) }
+        }
         trace = HeartRateTrace(
             runs: line.runs.map { $0.map(CGPoint.init) },
             lines: line.marks.map {
@@ -35,15 +41,12 @@ struct FinishedHeartRate {
         )
     }
 
-    /// Each set's stretch of the line.
-    var sets: [ClosedRange<Double>] {
-        spans.map { $0.start ... max($0.start, $0.end) }
-    }
-
-    /// The part of `item`, with the highest it got there.
-    func part(of item: FinishedItem.ID) -> FinishedChart.Part {
+    /// The part of `item`, its sets and the highest it got there.
+    func part(of item: FinishedItem.ID) -> FinishedChart.Part? {
+        guard let exercise = items.firstIndex(where: { $0.id == item }) else { return nil }
         let highest = items.highest(of: item, on: line, in: spans)
         return .init(
+            exercise: exercise,
             bands: items.stretches(of: item, on: spans),
             highest: highest.map(CGPoint.init),
             beats: highest?.beats.formatted(

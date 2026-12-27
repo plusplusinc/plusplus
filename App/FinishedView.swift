@@ -47,11 +47,13 @@ struct FinishedView: View {
     var toTop = 0
 
     @State var opened: Opened?
-    /// What Apple Health has, read as this shows and gone with it.
-    @State private var fromHealth = HealthHeartRate.nothing
-    /// Whether that is known, or has been waited for long enough (`longestWait`): until then Log
-    /// shows nothing, so nothing moves as it comes. After a finish nothing waits.
-    @State private var isReady: Bool
+    /// What Apple Health has, gone with this; nil until it is known, which in Log it nearly always
+    /// is from the first frame (`AppSession.openLogged(_:)`).
+    @State private var fromHealth: HealthHeartRate?
+    /// Whether the chart's room is there whatever comes, so nothing moves once Log has opened this
+    /// without knowing.
+    @State private var holdsChart: Bool
+    @State private var wasAway = false
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var isNameFocused: Bool
     @Environment(\.locale) var locale
@@ -72,11 +74,11 @@ struct FinishedView: View {
         self.finished = finished
         _isTitleUnderBar = isTitleUnderBar
         self.toTop = toTop
-        _isReady = State(initialValue: place != .log)
+        let known = place == .log ? session.loggedHeartRate(of: id) : nil
+        _fromHealth = State(initialValue: known)
+        _holdsChart = State(initialValue: place == .log && known == nil)
     }
 
-    /// Longer than Apple Health takes to answer, but where it is stuck.
-    private static let longestWait: Duration = .seconds(1)
     /// How long the workout is seen finished before Apple's sheet may cover it.
     private static let seenFor: Duration = .seconds(1)
 
@@ -91,13 +93,10 @@ struct FinishedView: View {
             list(workoutSession)
                 // Again on coming back to the app, as from allowing it in the Health app.
                 .task(id: scenePhase == .active) {
-                    guard scenePhase == .active else { return }
-                    await readHealth(workoutSession)
-                }
-                .task {
-                    guard !isReady, await (try? Task.sleep(for: Self.longestWait)) != nil
-                    else { return }
-                    show { }
+                    guard scenePhase == .active else { return wasAway = true }
+                    if fromHealth == nil || wasAway {
+                        await readHealth(workoutSession)
+                    }
                 }
                 .task(id: mayAsk) {
                     guard mayAsk, await (try? Task.sleep(for: Self.seenFor)) != nil
@@ -110,18 +109,8 @@ struct FinishedView: View {
     private func readHealth(_ workoutSession: WorkoutSession) async {
         let read = await session.healthHeartRate(of: workoutSession)
         guard !Task.isCancelled else { return }
-        show { fromHealth = read }
-    }
-
-    /// Makes `change`, to what the heart rate is, and shows the workout: all of it together at
-    /// first, and a chart that comes later slides in.
-    private func show(_ change: () -> Void) {
-        guard isReady else {
-            change()
-            withAnimation(.fade) { isReady = true }
-            return
-        }
-        withAnimation(reduceMotion ? .fade : .tapChange, change)
+        let isFading = reduceMotion || holdsChart
+        withAnimation(isFading ? .fade : .tapChange) { fromHealth = read }
     }
 
     /// The Watch's readings right after its finish; until they come, or where none do, the more of
@@ -157,21 +146,21 @@ struct FinishedView: View {
             items,
             links: Set(items.filter(\.joinsNext).map(\.id)),
             undone: Set(items.filter { $0.logged == nil }.map(\.id)),
-            hasChart: heartRate != nil,
-            isReady: isReady,
+            hasChart: heartRate != nil || holdsChart,
             from: from,
             moves: !reduceMotion,
             toTop: toTop,
         ) {
             title(workoutSession, offersHeartRate: readings == nil && fromHealth == .offers)
         } chart: { opened, open in
-            if let heartRate {
+            if heartRate != nil || holdsChart {
                 FinishedChart(
-                    heartRate.trace,
-                    sets: heartRate.sets,
-                    part: opened.map(heartRate.part),
+                    heartRate?.trace,
+                    sets: heartRate?.sets ?? [],
+                    part: opened.flatMap { heartRate?.part(of: $0) },
+                    note: heartRate == nil && fromHealth != nil ? "none recorded" : nil,
                 ) { place in
-                    heartRate.item(at: place).map(open)
+                    heartRate?.item(at: place).map(open)
                 }
                 .padding(.horizontal, Spacing.md)
                 .padding(.vertical, Spacing.sm)

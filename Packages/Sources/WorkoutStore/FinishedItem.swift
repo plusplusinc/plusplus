@@ -126,14 +126,18 @@ extension [FinishedItem] {
         return first { $0.did(span) }?.id
     }
 
+    /// The sets of `item` itself.
+    public func spans(of item: FinishedItem.ID, in spans: [HeartRateSpan]) -> [HeartRateSpan] {
+        first { $0.id == item }.map { spans.filter($0.did) } ?? []
+    }
+
     /// The highest `line` gets within the sets of `item`, or nil where it is broken there.
     public func highest(
         of item: FinishedItem.ID,
         on line: HeartRateLine,
         in spans: [HeartRateSpan],
     ) -> HeartRateLine.Point? {
-        guard let item = first(where: { $0.id == item }) else { return nil }
-        return spans.filter(item.did).flatMap { line.points(from: $0.start, to: $0.end) }
+        self.spans(of: item, in: spans).flatMap { line.points(from: $0.start, to: $0.end) }
             .max { $0.beats < $1.beats }
     }
 

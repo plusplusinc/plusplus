@@ -48,6 +48,7 @@ struct LogScreen: View {
     @State var firstWeek: Date?
     /// The workouts in view as last told, for the calendar to follow again when its weeks change.
     @State var inView: [WorkoutSession.ID] = []
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) var locale
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) var reduceMotion
@@ -102,6 +103,14 @@ struct LogScreen: View {
             Text("\(Self.name(of: workoutSession)), \(day)")
         }
         .task { await bringIn() }
+        // Again on coming back to the app: the Health app may have been where it was allowed.
+        .onChange(of: scenePhase) {
+            session.forgetLoggedHeartRates()
+            if scenePhase == .active {
+                session.readHeartRates(ofLogged: inView)
+            }
+        }
+        .onDisappear { session.forgetLoggedHeartRates() }
     }
 
     /// Reads the log, and brings a workout just finished into the list once the drawer has
@@ -193,7 +202,7 @@ struct LogScreen: View {
     }
 
     func openWorkoutSession(_ id: WorkoutSession.ID) {
-        session.openWorkoutSession(id)
+        Task { await session.openLogged(id) }
     }
 
     /// Workouts at the root, never pushed onto Log, by way of the drawer: a quick version of

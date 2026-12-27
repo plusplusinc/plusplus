@@ -62,16 +62,6 @@ struct HeartRateTraceTests {
         #expect(trace.stretch(from: 1.2, to: 1.8).isEmpty, "All of it in a gap")
     }
 
-    @Test("A short set is widened to be seen, and never over the set beside it")
-    func widened() {
-        let sets = [0.5 ... 0.5, 0.51 ... 0.6, 0.98 ... 0.98]
-        let wide = FinishedChartMetrics.widened(sets, to: 0.04)
-        #expect(abs(wide[0].lowerBound - 0.48) < 1e-9)
-        #expect(abs(wide[0].upperBound - 0.505) < 1e-9, "Halfway to the next")
-        #expect(wide[1] == sets[1], "Long enough as it is")
-        #expect(abs(wide[2].upperBound - 0.99) < 1e-9, "Kept off the chart's end")
-    }
-
     @Test("A finger picks the nearest set, off either end too")
     func nearest() {
         let trace = trace([("a", 0.1), ("b", 0.4), ("a", 0.8)])

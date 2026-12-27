@@ -1,31 +1,44 @@
 import SwiftUI
 
 /// A finished workout's heart rate, under the bar: one line from its start to its end over faint
-/// lines at round heart rates, each set done a purple stretch of it, as long as the set lasted.
-/// Behind the part that was the open exercise's, a gray band, more than one where it was gone
-/// back to, with the highest it got there over the line. The bands glide from one exercise to the
-/// next; the line never changes.
+/// lines at round heart rates. Behind the part that was the open exercise's, a gray band, more than
+/// one where it was gone back to, with the highest it got there over the line; and each of its
+/// sets is purple, the line's own stretch as long as the set lasted (`HeartRateStroke`). The bands
+/// glide from one exercise to the next as the purple fades from its sets to the next one's; the
+/// line itself never moves.
+///
+/// With no trace, not read yet, it keeps the room it will take, and what it draws fades in there.
 ///
 /// A finger on it reads it, a dot and the heart rate there, and opens the exercise whose time it
 /// is, `pick` told each place it is at, from 0 to 1. VoiceOver reads it all as one element.
 public struct FinishedChart: View {
     /// The open exercise's part.
     public struct Part: Equatable, Sendable {
+        let exercise: Int
         let bands: [ClosedRange<Double>]
         let highest: CGPoint?
         let beats: String
 
-        /// `highest` is where on the line `beats` is, "151".
-        public init(bands: [ClosedRange<Double>], highest: CGPoint?, beats: String) {
+        /// `exercise` is which of the chart's `sets` are its own, and `highest` where on the line
+        /// `beats` is,
+        /// "151".
+        public init(
+            exercise: Int,
+            bands: [ClosedRange<Double>],
+            highest: CGPoint?,
+            beats: String,
+        ) {
+            self.exercise = exercise
             self.bands = bands
             self.highest = highest
             self.beats = beats
         }
     }
 
-    private let trace: HeartRateTrace
-    private let sets: [ClosedRange<Double>]
+    private let trace: HeartRateTrace?
+    private let sets: [[ClosedRange<Double>]]
     private let part: Part?
+    private let note: String?
     private let pick: (Double) -> Void
 
     @State private var width: CGFloat = 0
@@ -36,32 +49,37 @@ public struct FinishedChart: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
 
+    /// `sets` is from when to when each exercise's were done. `note` is said after the title where
+    /// there turned out to be nothing to draw.
     public init(
-        _ trace: HeartRateTrace,
-        sets: [ClosedRange<Double>],
+        _ trace: HeartRateTrace?,
+        sets: [[ClosedRange<Double>]] = [],
         part: Part?,
+        note: String? = nil,
         pick: @escaping (Double) -> Void,
     ) {
-        self.init(trace, sets: sets, part: part, finger: nil, pick: pick)
+        self.init(trace, sets: sets, part: part, note: note, finger: nil, pick: pick)
     }
 
     /// With a finger on it, for a picture of that.
     init(
-        _ trace: HeartRateTrace,
-        sets: [ClosedRange<Double>],
+        _ trace: HeartRateTrace?,
+        sets: [[ClosedRange<Double>]] = [],
         part: Part?,
+        note: String? = nil,
         finger: Double?,
         pick: @escaping (Double) -> Void,
     ) {
         self.trace = trace
         self.sets = sets
         self.part = part
+        self.note = note
         self.pick = pick
         _finger = State(initialValue: finger)
     }
 
     /// The line starts at the page's own edge, with only its own width to keep whole.
-    private static let side = FinishedChartMetrics.set / 2
+    private static let side = HeartRateMetrics.line / 2
 
     /// Room over the line for the number over its highest.
     private var insets: EdgeInsets {
@@ -72,25 +90,40 @@ public struct FinishedChart: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HeartRateHeading(figures: trace.figures)
+            HeartRateHeading(
+                title: note.map { "\(HeartRateHeading.usualTitle): \($0)" }
+                    ?? HeartRateHeading.usualTitle,
+                figures: trace?.figures ?? [],
+                room: trace?.figures ?? Self.unread,
+            )
             plot
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(trace.spoken)
+        .accessibilityLabel(
+            trace?.spoken ?? HeartRateHeading
+                .usualTitle + (note.map { ": \($0)" } ?? ""),
+        )
         .accessibilityIdentifier("finished.chart")
     }
+
+    /// As long as figures come, for the room they take.
+    private static let unread = ["low 100", "avg 100", "high 100"]
 
     private var plot: some View {
         let insets = insets
         return ZStack(alignment: .topLeading) {
-            bands
-            HeartRateGrid(lines: trace.lines, insets: insets, digit: room.digit)
-            HeartRateShape(runs: trace.runs, side: Self.side)
-                .stroke(.pp(.textPrimary), style: HeartRatePlot.stroke(HeartRateMetrics.line))
-                .padding(insets)
-            setStretches
-            mark
+            if let trace {
+                ZStack(alignment: .topLeading) {
+                    bands
+                    HeartRateGrid(lines: trace.lines, insets: insets, digit: room.digit)
+                    HeartRateStroke(trace: trace, sets: sets, open: part?.exercise, side: Self.side)
+                        .padding(insets)
+                    mark(on: trace)
+                }
+                .transition(.opacity)
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .frame(height: FinishedChartMetrics.line + insets.top + insets.bottom)
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
         .contentShape(.rect)
@@ -98,6 +131,7 @@ public struct FinishedChart: View {
             trailing: insets.trailing,
             side: Self.side,
             pick: { place in
+                guard trace != nil else { return }
                 let place = min(max(place, 0), 1)
                 finger = place
                 pick(place)
@@ -134,29 +168,10 @@ public struct FinishedChart: View {
         .animation(reduceMotion ? .fade : .tapChange, value: part)
     }
 
-    private var setStretches: some View {
-        // Round ends, inside the stretch.
-        let cap = FinishedChartMetrics.set / 2
-        let across = max(line.width - 2 * Self.side, 1)
-        let stretches = FinishedChartMetrics.widened(
-            sets,
-            to: FinishedChartMetrics.leastSet / across,
-        )
-        let runs = stretches.flatMap { stretch in
-            trace.stretch(
-                from: stretch.lowerBound + cap / across,
-                to: stretch.upperBound - cap / across,
-            )
-        }
-        return HeartRateShape(runs: runs, side: Self.side)
-            .stroke(.pp(.done), style: HeartRatePlot.stroke(FinishedChartMetrics.set))
-            .padding(insets)
-    }
-
     /// The highest of the open exercise, or a dot under a finger, with the number over it: over
     /// all of the line for the finger, which can be anywhere on it.
     @ViewBuilder
-    private var mark: some View {
+    private func mark(on trace: HeartRateTrace) -> some View {
         if let finger, let place = trace.place(at: finger) {
             let point = line.point(place, side: Self.side)
             HeartRateDot(radius: FinishedChartMetrics.dot, color: .textPrimary)
@@ -206,35 +221,9 @@ private struct OverPoint: ViewModifier, Animatable {
 nonisolated enum FinishedChartMetrics {
     /// How tall the line is drawn.
     static let line: CGFloat = 92
-    static let set: CGFloat = 4
-    /// The least of a set's stretch, so the shortest is seen.
-    static let leastSet: CGFloat = 5
     static let dot: CGFloat = 5.5
     static let bandSide: CGFloat = 3
     static let labelGap: CGFloat = 7
-
-    /// `stretches`, in order, each at least `least` long, grown about its middle, and none over
-    /// the next: where two would meet, they part halfway.
-    static func widened(
-        _ stretches: [ClosedRange<Double>],
-        to least: Double,
-    ) -> [ClosedRange<Double>] {
-        stretches.indices.map { index in
-            let stretch = stretches[index]
-            let grow = max(least - (stretch.upperBound - stretch.lowerBound), 0) / 2
-            let before = index > 0 ? stretches[index - 1].upperBound : 0
-            let after = index + 1 < stretches.count ? stretches[index + 1].lowerBound : 1
-            let start = max(
-                stretch.lowerBound - grow,
-                min((before + stretch.lowerBound) / 2, stretch.lowerBound),
-            )
-            let end = min(
-                stretch.upperBound + grow,
-                max((after + stretch.upperBound) / 2, stretch.upperBound),
-            )
-            return start ... max(start, end)
-        }
-    }
 }
 
 extension HeartRateTrace {
