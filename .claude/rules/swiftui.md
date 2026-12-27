@@ -46,9 +46,9 @@ Leaf views take plain values and closures so they preview and snapshot without a
   state, so screens use it too.
 - Motion and haptics come from `Tokens+Motion.swift` (the Watch's haptics, `WatchHaptic`): the
   token named for what the motion is for (`.tapChange`, `.nudge`, `.scroll`, `.fade`) or the
-  moment (`.picked`, `.made`), else `.snappy`; never a bare `withAnimation` or the default
-  spring. Choreography (`SetMotion`, `RailEntry`, `WatchMotion`) keeps its type. A longer
-  motion that has to stop dead, as End's shrink (`endBeat`), eases out on a timing curve:
+  moment (`.picked`, `.made`), else `.snappy`; never the default spring
+  (`unnamed_animation`). Choreography (`SetMotion`, `RailEntry`, `WatchMotion`) keeps its type.
+  A longer motion that has to stop dead, as End's shrink (`endBeat`), eases out on a timing curve:
   `.snappy`'s tail read slow.
 - With Reduce Motion, replace or drop the motion (usually with a crossfade), never the haptics:
   gate animations and transitions on `accessibilityReduceMotion`, not `sensoryFeedback`.
@@ -149,8 +149,6 @@ The code at each named spot works around it.
   `phase`). A
   `TimelineView` in a navigation bar item looped layout with a count,
   stalling it: the time key ticks from a task (`WorkoutTimeKey`).
-- iOS 27 draws every `confirmationDialog` as a popover, its arrow at its view, without
-  its cancel button; a centered question is an `alert`.
 - A horizontal scroll view's offset set before the room around its content is laid out stays on
   the content it showed as the room arrives: the ruler's line sat half its width past the value.
   Place a value by a scroll anchor, a fraction of the content (`RulerScale.anchor(of:)`), which
@@ -165,11 +163,8 @@ The code at each named spot works around it.
 - A sheet's `.height` detent measures inside its safe area: grow it by the content's overflow
   alone (`ExerciseSheet.fit(_:)`). A floating one gets that room, as a safe area. Keep the
   height it leaves a detent until it arrives, or it jumps in one frame (`SheetFit`).
-- `ViewThatFits` on the workout screen hung the app as the title took focus; use a small
-  `Layout` (`FigureLayout`).
-- A hold on a row in a scroll view is a UIKit long press (`RailLiftGesture`) outside the row's
-  SwiftUI tap and swipe actions: SwiftUI's long press stops the scroll view scrolling, and
-  inside a SwiftUI tap the UIKit one never begins.
-- An edge swipe is a plain pan that checks where the touch came down (`DrawerSwipe`):
-  `UIScreenEdgePanGestureRecognizer` never begins on the simulator's synthesized touches.
-- `SensoryFeedback.alignment` plays nothing on iPhone; a tick is `.slotPassed`.
+- A hold on a row in a scroll view (`RailLiftGesture`) goes outside the row's SwiftUI tap and
+  swipe actions: inside a SwiftUI tap, a UIKit long press never begins.
+- SwiftLint stops the rest, each message saying what to use: `view_that_fits`,
+  `swiftui_long_press`, `screen_edge_pan`, `confirmation_dialog`, and, for
+  `SensoryFeedback.alignment`, `literal_haptic`.
