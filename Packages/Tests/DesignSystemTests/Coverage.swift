@@ -61,7 +61,7 @@ struct Coverage {
                 in: CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height),
             )
         }
-        self.alpha = vDSP.integerToFloatingPoint(alpha, floatingPointType: Float.self)
+        self.alpha = alpha.asFloats
     }
 
     /// The columns, left to right, with a pixel more than half covered in `rows`.
@@ -104,6 +104,20 @@ struct Coverage {
     }
 
     private struct Unrendered: Error { }
+}
+
+extension [UInt8] {
+    /// The bytes as floats, for Accelerate to compare or search. Through the C function:
+    /// `vDSP.integerToFloatingPoint` is generic, and took as long in a Debug build as a loop.
+    var asFloats: [Float] {
+        withUnsafeBufferPointer { bytes in
+            [Float](unsafeUninitializedCapacity: bytes.count) { floats, filled in
+                guard let from = bytes.baseAddress, let to = floats.baseAddress else { return }
+                vDSP_vfltu8(from, 1, to, 1, vDSP_Length(bytes.count))
+                filled = bytes.count
+            }
+        }
+    }
 }
 
 #endif

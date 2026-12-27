@@ -203,8 +203,12 @@ struct BarSearchTitleTests {
             for row in 0 ..< height {
                 for column in columns {
                     let index = (row * width + column) * 4
-                    let distance = (0 ..< 3).map { abs(Int(bytes[index + $0]) - Int(bytes[$0])) }
-                        .max() ?? 0
+                    // Written out: a `map` a pixel took most of the test in a Debug build.
+                    let distance = max(
+                        abs(Int(bytes[index]) - Int(bytes[0])),
+                        abs(Int(bytes[index + 1]) - Int(bytes[1])),
+                        abs(Int(bytes[index + 2]) - Int(bytes[2])),
+                    )
                     // Under a few levels is the ground's own noise.
                     guard distance > 8 else { continue }
                     let weight = Double(distance)

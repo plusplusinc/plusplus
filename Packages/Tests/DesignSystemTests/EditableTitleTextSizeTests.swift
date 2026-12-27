@@ -248,9 +248,7 @@ struct EditableTitleTextSizeTests {
         /// Debug build, walking the bytes took longer than drawing them.
         func matches(_ other: Self) -> Bool {
             guard width == other.width, height == other.height, !bytes.isEmpty else { return false }
-            let mine = vDSP.integerToFloatingPoint(bytes, floatingPointType: Float.self)
-            let theirs = vDSP.integerToFloatingPoint(other.bytes, floatingPointType: Float.self)
-            return vDSP.maximumMagnitude(vDSP.subtract(mine, theirs)) <= 8
+            return vDSP.maximumMagnitude(vDSP.subtract(bytes.asFloats, other.bytes.asFloats)) <= 8
         }
     }
 
