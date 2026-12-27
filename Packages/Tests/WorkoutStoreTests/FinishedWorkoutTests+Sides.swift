@@ -50,7 +50,7 @@ extension FinishedWorkoutTests {
         #expect(sets[0].editable.map { $0.row.plannedNumbers(round: 1) } == [
             numbers(10), numbers(8, 25),
         ])
-        #expect(sets[0].done.replacing("\u{00A0}", with: " ").hasPrefix("10/8 × 20/25 lb"))
+        #expect(sets[0].label.full == "10/8×20/25")
         #expect(sets[0].spoken.contains("left 10 reps at 20 pounds"))
         #expect(sets[0].spoken.contains("right 8 reps at 25 pounds"))
     }
@@ -87,7 +87,7 @@ extension FinishedWorkoutTests {
         }
         let exercise = try #require(after.loggedExercises(in: .builtIn).first)
         let first = try #require(exercise.sets(locale: locale).first)
-        #expect(first.done == "8/10\u{00A0}×\u{00A0}20\u{00A0}lb\(wholeSide)")
+        #expect(first.label.full == "8/10×20")
         #expect(first.isLess && !first.isMore)
         #expect(exercise.topSet == TopSet(numbers(8)))
         #expect(exercise.planNote(locale: locale)?.against == .less)

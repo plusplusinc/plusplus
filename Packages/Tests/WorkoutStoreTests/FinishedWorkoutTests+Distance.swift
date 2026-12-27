@@ -72,12 +72,12 @@ extension FinishedWorkoutTests {
         #expect(next.plannedNumbers(round: 3) == went(2, .kilometers))
 
         let sets = try Self.sets(finished, in: .kilograms)
-        #expect(sets.map(\.done) == ["1.61\u{00A0}km", "3.22\u{00A0}km", "2\u{00A0}km"])
+        #expect(sets.map(\.label.full) == ["1.61", "3.22", "2"])
         #expect(sets.map(\.isMore) == [false, true, true])
         #expect(sets[1].spokenPlan.hasSuffix("planned 1.61 kilometers"))
     }
 
-    @Test("Next time's distance set by hand lights a preset it matches, in either unit")
+    @Test("Next time's distance set by hand is as it was set, in either unit")
     func ownDistance() throws {
         var finished = try finished(Workout(name: "", exercises: [run(1)])) { _, _, _ in
             went(1.5, .miles)
@@ -89,11 +89,10 @@ extension FinishedWorkoutTests {
         plan.target = .distance(Distance(1.2, .miles))
         finished.setNext(row.id, plan)
         #expect(finished.next.exercises[0].plan.target == plan.target)
-        #expect(finished.preset(of: row.id) == nil)
 
         plan.target = .distance(Distance(1.5, .miles).shown(in: .kilometers))
         finished.setNext(row.id, plan)
-        #expect(finished.preset(of: row.id) == .done)
+        #expect(finished.nextText(of: row.id, locale: locale)?.text == "1.5\u{00A0}mi")
     }
 
     @Test("Reps logged before the exercise went by distance ask nothing of its plan")
@@ -117,7 +116,7 @@ extension FinishedWorkoutTests {
             round == 2 ? went(1.5, .miles) : nil
         }
         let sets = try Self.sets(finished, in: .pounds)
-        #expect(sets.map(\.done) == ["1\u{00A0}mi", "1.5\u{00A0}mi", "1\u{00A0}mi"])
+        #expect(sets.map(\.label.full) == ["1", "1.5", "1"])
         #expect(sets.map(\.isMore) == [false, true, false])
         #expect(sets[1].spoken == "Set 2, 1.5 miles")
         #expect(sets[1].spokenPlan == ", planned 1 mile")

@@ -65,14 +65,14 @@ extension AppSessionFinishedScreenTests {
 
         session.adopt(row.id, true)
         #expect(reps(session.current.exercises[0]) == done)
-        #expect(session.finished?.preset(of: row.id) == .done)
+        #expect(session.finished?.takesDone(row.id) == true)
         await session.writesLanded()
         let saved = try await fixture.store().workout(workout.id, weightUnit: .pounds)
         #expect(reps(saved?.exercises[0]) == done)
 
         session.adopt(row.id, false)
         #expect(session.current.exercises[0].plan == row.plan)
-        #expect(session.finished?.preset(of: row.id) == .planned)
+        #expect(session.finished?.takesDone(row.id) == false)
         await session.writesLanded()
         let back = try await fixture.store().workout(workout.id, weightUnit: .pounds)
         #expect(reps(back?.exercises[0]) == sets.map { _ in planned.target })

@@ -81,31 +81,26 @@ extension FinishedWorkoutTests {
         #expect(part.done == "12, 15\u{00A0}reps")
     }
 
-    @Test("Next time's numbers can be any, and a preset is lit only while they match it")
+    @Test("Next time's numbers can be any, and go back to the plan")
     func ownNumbers() throws {
         var finished = try finished(Workout(name: "", exercises: [bench()])) { _, _, _ in
             SetNumbers(target: .reps(6), weight: Weight(155, .pounds))
         }
         let row = finished.workout.exercises[0]
         #expect(finished.partsToSet(of: row.id) == [.target, .weight])
-        #expect(finished.preset(of: row.id) == .planned)
         finished.adopt(row.id, true)
-        #expect(finished.preset(of: row.id) == .done)
 
         var plan = finished.next.exercises[0].plan
         plan.weight = Weight(145, .pounds)
         finished.setNext(row.id, plan)
         #expect(finished.next.exercises[0].plan == plan)
-        #expect(finished.preset(of: row.id) == nil)
 
         plan.weight = Weight(155, .pounds)
         finished.setNext(row.id, plan)
-        #expect(finished.preset(of: row.id) == .done, "back by hand, it is lit again")
         plan.target = .reps(8)
         plan.repsBySet = SetValues(isVariable: true, values: [8, 8, 8])
         plan.weight = Weight(135, .pounds)
         finished.setNext(row.id, plan)
-        #expect(finished.preset(of: row.id) == .planned)
         #expect(finished.next.exercises[0].plan.repsBySet.isVariable, "each set stays its own")
 
         finished.adopt(row.id, false)
@@ -133,7 +128,6 @@ extension FinishedWorkoutTests {
         finished.setNext(rows[0].id, first)
         var second = finished.next.exercises[1].plan
         #expect(second.sets == 4)
-        #expect(finished.preset(of: rows[1].id) == .planned, "its partner's rounds aren't its own")
         second.target = .reps(7)
         finished.setNext(rows[1].id, second)
         #expect(finished.next.exercises.map(\.plan.sets) == [4, 4])
@@ -170,56 +164,8 @@ extension FinishedWorkoutTests {
         #expect(sets.map(\.isLess) == [false, true, false])
         #expect(sets[1].spoken == "Set 2, 6 reps at 135 pounds")
         #expect(sets.map(\.spokenPlan) == ["", ", planned 8 reps at 135 pounds", ""])
-        #expect(sets[1].done == "6\u{00A0}×\u{00A0}135\u{00A0}lb")
+        #expect(sets[1].label.full == "6×135")
         #expect(sets.allSatisfy { $0.editable.map(\.parts) == [[.target, .weight]] })
-    }
-
-    @Test("Its length is one figure: minutes, hours and minutes, or under a minute seconds")
-    func length() throws {
-        let finished = try finished(Workout(name: "", exercises: [plank()]))
-        #expect(finished.workoutSession.spokenLength(locale: locale) == "42 minutes")
-        func figure(_ seconds: Double) -> [String] {
-            var workoutSession = WorkoutSession(
-                workoutID: UUID(),
-                workoutName: "",
-                startedAt: start,
-            )
-            workoutSession.endedAt = start.addingTimeInterval(seconds)
-            let figure = workoutSession.lengthFigure(locale: locale)
-            return [figure.number, figure.unit]
-        }
-        #expect(figure(42 * 60) == ["42", "minutes"])
-        #expect(figure(48) == ["48", "seconds"])
-        #expect(figure(60) == ["1", "minute"])
-        #expect(figure(3900) == ["1:05", "hours"])
-        #expect(figure(7200) == ["2:00", "hours"])
-        // As Log rounds it, up to a whole hour too.
-        #expect(figure(42 * 60 + 40) == ["43", "minutes"])
-        #expect(figure(3595) == ["1:00", "hours"])
-    }
-
-    @Test("When it was reads as its day and its two times, the first without its half of the day")
-    func when() throws {
-        var workoutSession = try finished(Workout(name: "", exercises: [plank()])).workoutSession
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
-        // 800,000,000 seconds past 2001 is 6:13:20 AM; the workout takes 42 minutes.
-        func text(isSpoken: Bool = false, _ locale: Locale? = nil) -> String {
-            workoutSession.whenText(
-                isSpoken: isSpoken,
-                locale: locale ?? self.locale,
-                calendar: calendar,
-            )
-            .replacing("\u{202F}", with: " ")
-        }
-        #expect(text() == "Sat, May 9 · 6:13 to 6:55 AM")
-        #expect(text(isSpoken: true) == "Saturday, May 9, 6:13 to 6:55 AM")
-        #expect(text(Locale(identifier: "en_GB")).hasSuffix("06:13 to 06:55"))
-        workoutSession.endedAt = start.addingTimeInterval(6 * 3600)
-        #expect(text() == "Sat, May 9 · 6:13 AM to 12:13 PM")
-        // Past midnight, each with its half of the day and neither with a date.
-        workoutSession.endedAt = start.addingTimeInterval(18 * 3600)
-        #expect(text() == "Sat, May 9 · 6:13 AM to 12:13 AM")
     }
 
     @Test("Heart rate: outside the workout left out, broken at a gap, and nil with too little")
@@ -243,7 +189,6 @@ extension FinishedWorkoutTests {
         #expect(line.runs.count == 2)
         #expect(line.runs[0].allSatisfy { $0.level == 0 })
         #expect(line.runs[1].allSatisfy { $0.level == 1 })
-        #expect(finished.workoutSession.spokenFigures(locale: locale) == "42 minutes, 1 set")
     }
 
     @Test("Heart rate over the link: thinned to fit, and back as it was to the second and beat")
@@ -283,7 +228,7 @@ extension FinishedWorkoutTests {
             finished.workoutSession.loggedExercises(in: DistanceTests.list(.kilograms)).first,
         )
         .sets(locale: locale)
-        #expect(sets.allSatisfy { !$0.done.contains("lb") && !$0.spoken.contains("pound") })
+        #expect(sets.allSatisfy { !$0.spoken.contains("pound") })
 
         finished.adopt(difference.id, true)
         let next = finished.next.exercises[0]

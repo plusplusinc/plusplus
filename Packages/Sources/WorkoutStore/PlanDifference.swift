@@ -64,7 +64,7 @@ extension WorkoutSession {
     /// its plan's, in the workout's order. A set is held against the numbers planned as it was
     /// logged, so a plan edited mid-workout is no difference by itself; a count's +15 s is one. A
     /// set done a side at a time counts as its lesser side (`LoggedRound.counted`). One with no
-    /// set done is none of these (`notDone(in:)`), and a set the finish cut short is left out.
+    /// set done is none of these, and a set the finish cut short is left out.
     func differences(in workout: Workout, locale: Locale) -> [PlanDifference] {
         workout.exercises.compactMap { row in
             let members = row.supersetID.map { id in
@@ -78,12 +78,6 @@ extension WorkoutSession {
                 locale: locale,
             )
         }
-    }
-
-    /// The names of `workout`'s exercises with no set done, in its order.
-    func notDone(in workout: Workout) -> [String] {
-        let done = Set(sets.map(\.row))
-        return workout.exercises.filter { !done.contains($0.id) }.map(\.exercise.name)
     }
 
     /// `row`'s rounds done, by round.

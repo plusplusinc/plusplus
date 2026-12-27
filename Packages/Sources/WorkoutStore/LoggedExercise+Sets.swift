@@ -6,8 +6,8 @@ public struct ReviewedSet: Identifiable, Equatable, Sendable {
     public let id: PlannedSet
     /// "Set 1", and with one side alone done, which, "Set 1 · Left".
     public let title: String
-    /// "10 × 35 lb", or where its sides differ, both, "10/8 × 35/30 lb".
-    public let done: String
+    /// Its numbers as its bar's label reads them, "10×35", or where its sides differ, "10/8×35".
+    public let label: LineSet.Label
     /// Whether any of its numbers went over its plan's, and whether any fell short.
     public let isMore: Bool
     public let isLess: Bool
@@ -64,7 +64,12 @@ extension LoggedExercise {
             return ReviewedSet(
                 id: round.sides[0].planned.wholeSet,
                 title: number + (lone.map { " · \($0.text)" } ?? ""),
-                done: round.figure(load: load, locale: locale),
+                label: LineSet(
+                    round: round.round,
+                    state: .logged,
+                    sides: logged.map { .init(side: $0.side, numbers: $0.numbers) },
+                )
+                .label(resting: true, locale: locale),
                 isMore: ways.contains(.more),
                 isLess: ways.contains(.less),
                 spoken: number + (lone.map { ", \($0.rawValue)" } ?? "") + ", "

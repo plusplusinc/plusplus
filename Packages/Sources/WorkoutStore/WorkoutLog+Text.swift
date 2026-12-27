@@ -146,42 +146,19 @@ extension WorkoutSession {
         )
     }
 
-    /// "Thu, Dec 24 · 8:34 to 9:16 AM", when it was, from start to finish; with `isSpoken`,
-    /// "Thursday, December 24, 8:34 to 9:16 AM".
-    public func whenText(
-        isSpoken: Bool = false,
+    /// "Sun, Nov 22", the day it was started: what tells one time through a workout from another.
+    public func dayText(
         locale: Locale = .current,
         calendar: Calendar = .current,
     ) -> String {
-        let end = endedAt ?? startedAt
-        let time = dateStyle(locale: locale, calendar: calendar).hour().minute()
-        // The system writes the interval in the locale's own way, "8:34 – 9:16 AM", but adds the
-        // days to one past midnight, which the day before it makes plain enough.
-        let times = calendar.isDate(startedAt, inSameDayAs: end)
-            ? (startedAt ..< end).formatted(
-                Date.IntervalFormatStyle(
-                    locale: locale,
-                    calendar: calendar,
-                    timeZone: calendar.timeZone,
-                )
-                .hour().minute(),
-            )
-            .replacing(/\s*–\s*/, with: " to ")
-            : "\(startedAt.formatted(time)) to \(end.formatted(time))"
-        return isSpoken ? "\(spokenDay(locale: locale, calendar: calendar)), \(times)"
-            : "\(dayText(locale: locale, calendar: calendar)) · \(times)"
-    }
-
-    /// "Sun, Nov 22", the day it was started: what tells one time through a workout from another.
-    public func dayText(locale: Locale, calendar: Calendar) -> String {
         startedAt.formatted(
             dateStyle(locale: locale, calendar: calendar)
                 .weekday(.abbreviated).month(.abbreviated).day(),
         )
     }
 
-    /// "51 min", "1 hr 5 min".
-    private func lengthText(locale: Locale) -> String {
+    /// "51 min", "1 hr 5 min": how long it took.
+    public func lengthText(locale: Locale = .current) -> String {
         elapsed(at: endedAt ?? startedAt)
             .formatted(.units(allowed: [.hours, .minutes], width: .abbreviated).locale(locale))
             .replacing(",", with: "")

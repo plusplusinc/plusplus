@@ -66,7 +66,7 @@ struct FinishedWorkoutTests {
     func asPlanned() throws {
         let finished = try finished(Workout(name: "Upper", exercises: [bench(), pullUp()]))
         #expect(finished.differences(locale: locale).isEmpty)
-        #expect(finished.notDone.isEmpty)
+        #expect(finished.items(in: .builtIn).allSatisfy { $0.logged != nil && $0.standing == nil })
         #expect(finished.next == finished.workout)
     }
 
@@ -79,9 +79,7 @@ struct FinishedWorkoutTests {
         edited.exercises[0].plan.weight = Weight(145, .pounds)
         let finished = FinishedWorkout(workoutSession: before.workoutSession, workout: edited)
         #expect(finished.differences(locale: locale).isEmpty)
-        let exercise = try #require(finished.workoutSession.loggedExercises(in: .builtIn).first)
-        #expect(finished.planNote(of: exercise, locale: locale)
-            == .init(text: "10\u{00A0}lb over", against: .more))
+        #expect(finished.items(in: .builtIn).map(\.standing) == [.more])
     }
 
     @Test("More weight on every set lists every set's, and the plan takes it")
@@ -142,12 +140,13 @@ struct FinishedWorkoutTests {
         let difference = try #require(finished.differences(locale: locale).first)
         #expect(difference.parts.map(\.planned) == ["3\u{00A0}sets"])
         #expect(difference.parts.map(\.done) == ["2\u{00A0}sets"])
-        let exercise = try #require(finished.workoutSession.loggedExercises(in: .builtIn).first)
-        #expect(finished.setsPlanned(of: exercise) == 3)
-        #expect(finished.planNote(of: exercise, locale: locale)
-            == .init(text: "1\u{00A0}set short", against: .less))
+        let item = try #require(finished.items(in: .builtIn).first)
+        #expect(item.setsPlanned == 3)
+        #expect(item.standing == .less)
+        #expect(finished.nextSets(of: difference.id, locale: locale) == nil)
         finished.adopt(difference.id, true)
         #expect(finished.next.exercises[0].plan.sets == 2)
+        #expect(finished.nextSets(of: difference.id, locale: locale) == "2 sets, was 3")
         #expect(finished.next.exercises[0].plan.weight == Weight(135, .pounds))
     }
 
@@ -161,14 +160,16 @@ struct FinishedWorkoutTests {
         #expect(part.done == "45s")
     }
 
-    @Test("An exercise with no set done is named, not asked about")
+    @Test("An exercise with no set done is still in the list, not asked about")
     func notDone() throws {
         let finished = try finished(
             Workout(name: "", exercises: [bench(), pullUp(), plank()]),
             isLogged: { row, _ in row == 0 },
         )
         #expect(finished.differences(locale: locale).isEmpty)
-        #expect(finished.notDoneText(locale: locale) == "Not done: Pull-up, Plank")
+        let items = finished.items(in: .builtIn)
+        #expect(items.map(\.name) == ["Barbell bench press", "Pull-up", "Plank"])
+        #expect(items.map { $0.logged == nil } == [false, true, true])
     }
 
     @Test("A superset cut short asks once, and its rounds change for every row in it")

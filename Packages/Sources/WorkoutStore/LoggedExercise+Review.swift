@@ -41,30 +41,6 @@ extension LoggedExercise {
     }
 }
 
-extension FinishedWorkout {
-    /// How many sets the plan asked for of `exercise`, where fewer were done; else nil.
-    public func setsPlanned(of exercise: LoggedExercise) -> Int? {
-        let planned = workout.exercises.filter { $0.exercise.id == exercise.id }
-            .map(\.plan.sets).reduce(0, +)
-        return planned > exercise.rounds.count ? planned : nil
-    }
-
-    /// How `exercise` went against its plan (`LoggedExercise.planNote(locale:)`), or with its
-    /// sets at their numbers but fewer than planned, "1 set short".
-    public func planNote(
-        of exercise: LoggedExercise,
-        locale: Locale = .current,
-    ) -> StandingNote? {
-        exercise.planNote(locale: locale) ?? setsPlanned(of: exercise).map { planned in
-            let missing = counted(planned - exercise.rounds.count, "set", "sets", locale: locale)
-            return StandingNote(
-                text: missing.replacing(" ", with: noBreakSpace) + " short",
-                against: .less,
-            )
-        }
-    }
-}
-
 extension Gain {
     /// `gains` but for weights, together, less those that went the other way; nil where they even
     /// out. In more than one measure, as from an exercise customized midway, reps go first.
