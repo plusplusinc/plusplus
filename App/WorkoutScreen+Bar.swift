@@ -101,10 +101,21 @@ extension WorkoutScreen {
         !isFinished && (session.workoutSession != nil || phase.isEndBegun)
     }
 
-    /// Whether the title is under the bar. Once finished it is the finished list's to say, from the
-    /// moment that has scrolled past its own: the workout's, on its way out, can still report.
+    /// Whether the title is under the bar. Once finished it is the finished list's to say, from
+    /// when that is in its place: the workout's, on its way out, can still report.
     private var showsSmallTitle: Bool {
-        isFinished ? isFinishedTitleUnderBar ?? isTitleUnderBar : isTitleUnderBar
+        isFinished && finishedTitle != .arriving ? finishedTitle == .underBar : isTitleUnderBar
+    }
+
+    /// Whether the finished workout's title is under the bar, as its list says.
+    var finishedTitleUnderBar: Binding<Bool> {
+        Binding { finishedTitle == .underBar } set: { isUnder in
+            // It starts in sight only with VoiceOver and with Reduce Motion; else it is on its way
+            // under the bar.
+            if isUnder || voiceOver || reduceMotion || finishedTitle != .arriving {
+                finishedTitle = isUnder ? .underBar : .inSight
+            }
+        }
     }
 
     /// The time of a workout finished, where this screen came up on it so.
@@ -218,4 +229,12 @@ extension WorkoutScreen {
     var shownName: String? {
         namer.shownName(of: workout)
     }
+}
+
+/// Where the finished workout's title is, against the bar.
+enum FinishedTitle {
+    /// Not yet where the finished list starts.
+    case arriving
+    case inSight
+    case underBar
 }

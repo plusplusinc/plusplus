@@ -121,45 +121,6 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
     @Environment(\.isListResizing) private var isResizing
     @ScaledLoopPen var pen
 
-    /// A rail whose rows a hold lifts and a drag moves, when `onMove` is given: it is called
-    /// with the row and where it was dropped, unless that is where it started.
-    public init(
-        _ data: Data,
-        links: Set<Data.Element.ID> = [],
-        doneOnce: Set<Data.Element.ID> = [],
-        arriving: Data.Element.ID? = nil,
-        current: Data.Element.ID? = nil,
-        opened: Data.Element.ID? = nil,
-        done: Set<Data.Element.ID> = [],
-        isSetHeld: Bool = false,
-        pulse: RailPulse<Data.Element.ID>? = nil,
-        restDot: Data.Element.ID? = nil,
-        isMoving: Bool = false,
-        onMove: ((Data.Element.ID, RailSlot<Data.Element.ID>) -> Void)? = nil,
-        regroup: RailRegroup<Data.Element.ID>? = nil,
-        @ViewBuilder row: @escaping (Data.Element) -> Row,
-        @ViewBuilder end: () -> End,
-    ) {
-        self.init(
-            data,
-            links: links,
-            doneOnce: doneOnce,
-            arriving: arriving,
-            current: current,
-            opened: opened,
-            done: done,
-            isSetHeld: isSetHeld,
-            pulse: pulse,
-            restDot: restDot,
-            isMoving: isMoving,
-            onMove: onMove,
-            regroup: regroup,
-            drag: nil,
-            row: row,
-            end: end,
-        )
-    }
-
     /// A rail at a moment of a drag, so a preview or a snapshot can draw it.
     init(
         _ data: Data,
@@ -385,4 +346,45 @@ final nonisolated class RowHeights<ID: Hashable> {
     /// Each row's frame, and the end view's, in the rail's space.
     var frames: [ID: CGRect] = [:]
     var end: CGRect = .zero
+}
+
+extension Rail {
+    /// A rail whose rows a hold lifts and a drag moves, when `onMove` is given: it is called
+    /// with the row and where it was dropped, unless that is where it started.
+    public init(
+        _ data: Data,
+        links: Set<Data.Element.ID> = [],
+        doneOnce: Set<Data.Element.ID> = [],
+        arriving: Data.Element.ID? = nil,
+        current: Data.Element.ID? = nil,
+        opened: Data.Element.ID? = nil,
+        done: Set<Data.Element.ID> = [],
+        isSetHeld: Bool = false,
+        pulse: RailPulse<Data.Element.ID>? = nil,
+        restDot: Data.Element.ID? = nil,
+        isMoving: Bool = false,
+        onMove: ((Data.Element.ID, RailSlot<Data.Element.ID>) -> Void)? = nil,
+        regroup: RailRegroup<Data.Element.ID>? = nil,
+        @ViewBuilder row: @escaping (Data.Element) -> Row,
+        @ViewBuilder end: () -> End,
+    ) {
+        self.init(
+            data,
+            links: links,
+            doneOnce: doneOnce,
+            arriving: arriving,
+            current: current,
+            opened: opened,
+            done: done,
+            isSetHeld: isSetHeld,
+            pulse: pulse,
+            restDot: restDot,
+            isMoving: isMoving,
+            onMove: onMove,
+            regroup: regroup,
+            drag: nil,
+            row: row,
+            end: end,
+        )
+    }
 }

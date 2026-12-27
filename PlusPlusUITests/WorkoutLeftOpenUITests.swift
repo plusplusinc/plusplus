@@ -33,7 +33,7 @@ final nonisolated class WorkoutLeftOpenUITests: XCTestCase {
             XCTAssertTrue(finish.appears(), "The question offered no Finish")
             finish.tap()
             let done = app.buttons["Done"]
-            XCTAssertTrue(done.appears(within: 8), "The screen after the workout never came")
+            XCTAssertTrue(done.appears(within: 8), "The key never turned into Done")
             done.tap()
             let logged = app.buttons.matching(identifier: "log.workout").firstMatch
             XCTAssertTrue(logged.appears(within: 8), "The workout never came into Log")

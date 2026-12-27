@@ -52,6 +52,59 @@ struct FinishedSnapshotTests {
     ]
 
     /// The page as it comes up from Log, its title over it.
+    private var title: some View {
+        VStack(alignment: .leading, spacing: Spacing.md) {
+            Text("Upper body push and pull with shoulder prehab")
+                .ppScreenTitleFont()
+                .foregroundStyle(.pp(.textPrimary))
+            FinishedDay(day: "Thu, Dec 24", length: "42 min", spoken: "")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Spacing.md)
+    }
+
+    private var pageChart: some View {
+        FinishedChart(
+            .sample,
+            sets: (0 ..< 9).map { Double($0) / 9 + 0.05 ... Double($0) / 9 + 0.08 },
+            part: .init(
+                bands: [0 ... 0.3],
+                highest: HeartRateTrace.sample.place(at: 0.3),
+                beats: "131",
+            ),
+        ) { _ in }
+            .padding(.horizontal, Spacing.md)
+            .padding(.vertical, Spacing.sm)
+    }
+
+    private func work(of exercise: Exercise) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.lg) {
+            FinishedSets(
+                exercise.labels.map {
+                    SetMark(full: $0, short: $0, state: .logged, opens: true, standing: .more)
+                },
+                isPerSide: false,
+            )
+            NextTimeHeading(.useDone) { }
+            StepFigures(
+                exercise.figures.enumerated().map {
+                    .init(
+                        id: $0,
+                        number: $1.number,
+                        unit: $1.unit,
+                        was: nil,
+                        spoken: "",
+                        canGoUp: true,
+                        canGoDown: true,
+                    )
+                },
+                step: { _, _ in },
+                open: { _ in },
+            )
+        }
+        .padding(.bottom, Spacing.md)
+    }
+
     private func page(
         _ exercises: [Exercise] = Self.exercises,
         links: Set<String> = ["Barbell bench press"],
@@ -64,55 +117,14 @@ struct FinishedSnapshotTests {
             undone: Set(exercises.filter { !$0.line.isDone }.map(\.id)),
             hasChart: hasChart,
         ) {
-            VStack(alignment: .leading, spacing: Spacing.md) {
-                Text("Upper body push and pull with shoulder prehab")
-                    .ppScreenTitleFont()
-                    .foregroundStyle(.pp(.textPrimary))
-                FinishedDay(day: "Thu, Dec 24", length: "42 min", spoken: "")
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(Spacing.md)
+            title
         } chart: { _, _ in
             if hasChart {
-                FinishedChart(
-                    .sample,
-                    sets: (0 ..< 9).map { Double($0) / 9 + 0.05 ... Double($0) / 9 + 0.08 },
-                    part: .init(
-                        bands: [0 ... 0.3],
-                        highest: HeartRateTrace.sample.place(at: 0.3),
-                        beats: "131",
-                    ),
-                ) { _ in }
-                    .padding(.horizontal, Spacing.md)
-                    .padding(.vertical, Spacing.sm)
+                pageChart
             }
         } row: { exercise, state in
             FinishedRow(exercise.id, line: exercise.line, state: state) {
-                VStack(alignment: .leading, spacing: Spacing.lg) {
-                    FinishedSets(
-                        exercise.labels.map {
-                            SetMark(full: $0, short: $0, state: .logged, standing: .more)
-                        },
-                        isPerSide: false,
-                    )
-                    NextTimeHeading(.useDone) { }
-                    StepFigures(
-                        exercise.figures.enumerated().map {
-                            .init(
-                                id: $0,
-                                number: $1.number,
-                                unit: $1.unit,
-                                was: nil,
-                                spoken: "",
-                                canGoUp: true,
-                                canGoDown: true,
-                            )
-                        },
-                        step: { _, _ in },
-                        open: { _ in },
-                    )
-                }
-                .padding(.bottom, Spacing.md)
+                work(of: exercise)
             }
         }
         .frame(height: height)

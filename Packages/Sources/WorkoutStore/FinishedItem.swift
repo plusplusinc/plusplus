@@ -3,12 +3,12 @@ import Foundation
 /// A row of a finished workout's list: an exercise, and what was done of it.
 public struct FinishedItem: Identifiable, Equatable, Sendable {
     /// The row it was done in, and the exercise, as a row can have changed to another midway.
-    public struct ID: Hashable, Sendable {
+    public struct Key: Hashable, Sendable {
         public let row: WorkoutExercise.ID
         public let exercise: Exercise.ID
     }
 
-    public let id: ID
+    public let id: Key
     public let name: String
     /// What was done, or nil for an exercise with no set done.
     public let logged: LoggedExercise?

@@ -54,40 +54,33 @@ extension WorkoutFinishUITests {
             }
     }
 
-    /// The one exercise, done as planned, asks for more next time in its sheet, and its card says
-    /// so.
-    /// What that stores is `AppSessionFinishedScreenTests`'.
+    /// The one exercise is open, and its next time's number opens a sheet that raises it. What
+    /// that stores is `AppSessionFinishedScreenTests`'.
     private func setsNextTime(in app: XCUIApplication) {
-        // The workout's own row of the same name goes before Done comes.
         XCTAssertTrue(
             app.buttons["Done"].appears(within: 4),
-            "The screen after the workout never came",
+            "The key never turned into Done",
         )
-        let plank = app.buttons
-            .matching(NSPredicate(format: "label BEGINSWITH %@", "Plank"))
-            .firstMatch
-        XCTAssertTrue(plank.appears(), "Its exercise isn't there")
-        XCTAssertTrue(plank.settles(), "Its exercise kept moving")
-        XCTAssertFalse(plank.label.contains("Next time"), "It reads \(plank.label)")
-        plank.tap()
-        let time = app.buttons["Time"]
-        XCTAssertTrue(time.appears(), "Done as planned, it has no next time to set")
+        let time = app.buttons["next.figure.0"]
+        XCTAssertTrue(time.appears(), "Its exercise isn't open on its next time")
         XCTAssertTrue(time.settles(), "Next time's numbers kept moving")
-        time.tap()
+        let before = time.value as? String
+        // On the number, left of its chevrons.
+        time.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.3)).tap()
         let more = app.buttons["Increase"].firstMatch
         XCTAssertTrue(more.appears(), "The number opened no stepper")
         XCTAssertTrue(more.settles(), "The stepper kept moving")
         more.tap()
         closeSheet(in: app)
-        XCTAssertTrue(plank.label.contains("Next time"), "It reads \(plank.label)")
+        XCTAssertNotEqual(time.value as? String, before, "Next time reads as it did")
     }
 
-    /// The "++" and the rest after it, then the screen after a workout, with no tap; Done leaves
-    /// it by the drawer. What the screen shows and stores are `FinishedWorkoutTests`' and
+    /// The "++" and the rest after it, then the workout finished where it is, with no tap; Done
+    /// leaves it by the drawer. What the screen shows and stores are `FinishedWorkoutTests`' and
     /// `AppSessionFinishedScreenTests`'.
     private func leaveFinishedScreen(named name: String, in app: XCUIApplication) {
         let done = app.buttons["Done"]
-        XCTAssertTrue(done.appears(within: 4), "The screen after the workout never came")
+        XCTAssertTrue(done.appears(within: 4), "The key never turned into Done")
         XCTAssertTrue(app.staticTexts[name].exists, "It doesn't name the workout")
         XCTAssertFalse(app.buttons["Menu"].exists, "It shows ++, which Done alone should replace")
         XCTAssertTrue(done.settles(), "Done kept moving")
@@ -107,11 +100,8 @@ extension WorkoutFinishUITests {
             XCTAssertTrue(logged.appears(), "Log lists no finished workout")
             XCTAssertTrue(logged.label.hasPrefix(name), "Log's row reads \(logged.label)")
             logged.tap()
-            // A row is one element, read as its sentence, which starts with its name.
-            let plank = app.descendants(matching: .any)
-                .matching(NSPredicate(format: "label BEGINSWITH %@", "Plank"))
-                .firstMatch
-            XCTAssertTrue(plank.appears(), "The opened workout shows no Plank")
+            let plank = app.descendants(matching: .any)["finished.exercise"].firstMatch
+            XCTAssertTrue(plank.appears(), "The opened workout shows no exercise")
             fixesItsSet(of: plank, in: app)
             app.tapBack()
             XCTAssertTrue(logged.appears(), "Back did not return to Log")
@@ -126,30 +116,21 @@ extension WorkoutFinishUITests {
         dialogFinishGoesToLog(named: name, in: app)
     }
 
-    /// In the opened workout, its exercise's sheet reads its sets, and Edit there changes one, kept
-    /// as it is made. What a fix stores is `AppSessionFinishedScreenTests`'.
+    /// In the opened workout, a tap on its exercise's set opens a sheet that changes it, kept as
+    /// it is made. What a fix stores is `AppSessionFinishedScreenTests`'.
     private func fixesItsSet(of exercise: XCUIElement, in app: XCUIApplication) {
         let before = exercise.label
-        exercise.tap()
-        let edit = app.buttons["Edit"]
-        XCTAssertTrue(edit.appears(), "Tapping the exercise shows no sheet")
-        XCTAssertTrue(edit.settles(), "The sheet kept moving")
-        let set = app.staticTexts
+        XCTAssertFalse(app.buttons["next.figure.0"].exists, "Log offers a next time")
+        let set = app.buttons
             .matching(NSPredicate(format: "label BEGINSWITH %@", "Set 1, "))
             .firstMatch
-        XCTAssertTrue(set.exists, "The sheet reads no set")
-        let done = set.label
-        XCTAssertFalse(app.staticTexts["Next time"].exists, "Log offers a next time")
-        edit.tap()
+        XCTAssertTrue(set.appears(), "The open exercise shows no set")
+        XCTAssertTrue(set.settles(), "The set kept moving")
+        set.tap()
         let more = app.buttons["Increase"].firstMatch
-        XCTAssertTrue(more.appears(), "Edit shows no numbers")
+        XCTAssertTrue(more.appears(), "The set opened no numbers")
         XCTAssertTrue(more.settles(), "The numbers kept moving")
         more.tap()
-        let back = app.buttons["Done"]
-        XCTAssertTrue(back.exists, "Editing has no way back")
-        back.tap()
-        XCTAssertTrue(set.appears(), "Done did not go back to the sets")
-        XCTAssertNotEqual(set.label, done, "The set reads as it did")
         closeSheet(in: app)
         XCTAssertNotEqual(exercise.label, before, "The exercise reads as it did")
     }
