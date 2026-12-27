@@ -1,6 +1,7 @@
 // Runs only where UIKit exists, so `swift test` on macOS compiles it away and stays fast.
 #if canImport(UIKit) && !os(watchOS)
 
+import Accelerate
 import Foundation
 import SwiftUI
 import Testing
@@ -243,26 +244,13 @@ struct EditableTitleTextSizeTests {
         }
 
         /// Whether the two are the same size with every byte within a few levels, for
-        /// antialiasing that can land differently on the pixel grid. Identical bytes answer at
-        /// once, and the walk stops at the first byte past the tolerance: in a Debug build a
-        /// `zip` over every byte took seconds an image.
+        /// antialiasing that can land differently on the pixel grid. Compared by Accelerate: in a
+        /// Debug build, walking the bytes took longer than drawing them.
         func matches(_ other: Self) -> Bool {
             guard width == other.width, height == other.height, !bytes.isEmpty else { return false }
-            return bytes.withUnsafeBufferPointer { mine in
-                other.bytes.withUnsafeBufferPointer { theirs in
-                    guard let first = mine.baseAddress,
-                          let second = theirs.baseAddress else { return false }
-                    if memcmp(first, second, mine.count) == 0 {
-                        return true
-                    }
-                    for index in 0 ..< mine.count
-                        where abs(Int(first[index]) - Int(second[index])) > 8
-                    {
-                        return false
-                    }
-                    return true
-                }
-            }
+            let mine = vDSP.integerToFloatingPoint(bytes, floatingPointType: Float.self)
+            let theirs = vDSP.integerToFloatingPoint(other.bytes, floatingPointType: Float.self)
+            return vDSP.maximumMagnitude(vDSP.subtract(mine, theirs)) <= 8
         }
     }
 

@@ -1,6 +1,7 @@
 // Runs only where UIKit exists, as the suites that use it do.
 #if canImport(UIKit) && !os(watchOS)
 
+import Accelerate
 import SwiftUI
 import UIKit
 
@@ -12,7 +13,9 @@ struct Coverage {
     static let scale = 3
     let width: Int
     let height: Int
-    private let alpha: [UInt8]
+    /// Each pixel's coverage, 0 to 255, as floats for Accelerate: reading them one at a time in a
+    /// Debug build took far longer than drawing them.
+    private let alpha: [Float]
 
     init(of root: some View, at category: UIContentSizeCategory) throws {
         let host = UIHostingController(rootView: root)
@@ -58,19 +61,35 @@ struct Coverage {
                 in: CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height),
             )
         }
-        self.alpha = alpha
+        self.alpha = vDSP.integerToFloatingPoint(alpha, floatingPointType: Float.self)
     }
 
     /// The columns, left to right, with a pixel more than half covered in `rows`.
     func coveredColumns(in rows: Range<Int>? = nil) -> [Int] {
         let rows = rows ?? 0 ..< height
-        return (0 ..< width).filter { x in rows.contains { alpha[$0 * width + x] > 128 } }
+        return (0 ..< width).filter { x in
+            isCovered(from: rows.lowerBound * width + x, by: width, count: rows.count)
+        }
     }
 
     /// The rows, top to bottom, with a pixel more than half covered in `columns`.
     func coveredRows(in columns: Range<Int>? = nil) -> [Int] {
         let columns = columns ?? 0 ..< width
-        return (0 ..< height).filter { y in columns.contains { alpha[y * width + $0] > 128 } }
+        return (0 ..< height).filter { y in
+            isCovered(from: y * width + columns.lowerBound, by: 1, count: columns.count)
+        }
+    }
+
+    /// Whether any of `count` pixels, `stride` apart from `start`, is more than half covered.
+    private func isCovered(from start: Int, by stride: Int, count: Int) -> Bool {
+        guard count > 0 else { return false }
+        precondition(start >= 0 && start + (count - 1) * stride < alpha.count)
+        return alpha.withUnsafeBufferPointer { pixels in
+            guard let first = pixels.baseAddress else { return false }
+            var most: Float = 0
+            vDSP_maxv(first + start, stride, &most, vDSP_Length(count))
+            return most > 128
+        }
     }
 
     /// `indices`, ascending, as runs of consecutive ones.
