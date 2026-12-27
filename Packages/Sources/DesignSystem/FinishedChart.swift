@@ -147,14 +147,15 @@ public struct FinishedChart: View {
             .padding(insets)
     }
 
-    /// The highest of the open exercise, or a dot under a finger, with the number over it.
+    /// The highest of the open exercise, or a dot under a finger, with the number over it: over
+    /// all of the line for the finger, which can be anywhere on it.
     @ViewBuilder
     private var mark: some View {
         if let finger, let place = trace.place(at: finger) {
             let point = line.point(place, side: Self.side)
             HeartRateDot(radius: FinishedChartMetrics.dot, color: .textPrimary)
                 .position(point)
-            label(trace.beats(at: place).formatted(.number.locale(locale)) + " bpm", over: point)
+            label(trace.beats(at: place).formatted(.number.locale(locale)) + " bpm", over: CGPoint(x: point.x, y: 0))
         } else if let part, let highest = part.highest {
             label(part.beats, over: line.point(highest, side: Self.side))
                 .animation(reduceMotion ? nil : .tapChange, value: part)

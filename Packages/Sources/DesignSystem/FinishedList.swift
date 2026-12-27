@@ -154,12 +154,13 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
             }
         }
         .scrollPosition($position)
-        .onScrollGeometryChange(for: Scrolled.Geometry.self, of: Scrolled.Geometry.init) {
-            _, new in
-            scroll.y = new.y
-            if new.visible != visible {
-                visible = new.visible
-            }
+        // Its own height, not the scroll geometry's, whose container has the bars' insets in it on
+        // some passes and not on others.
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { visible = $0 }
+        .onScrollGeometryChange(for: CGFloat.self) {
+            $0.contentOffset.y + $0.contentInsets.top
+        } action: { _, y in
+            scroll.y = y
             follow(places, isPinned: isPinned)
         }
         // In a turn of its own, after the workout's list has gone: in that update it would run under
@@ -273,17 +274,6 @@ public struct FinishedRowState {
 /// How far a list is scrolled.
 private final class Scrolled {
     var y: CGFloat = 0
-
-    nonisolated struct Geometry: Equatable {
-        let y: CGFloat
-        let visible: CGFloat
-
-        init(_ geometry: ScrollGeometry) {
-            let insets = geometry.contentInsets
-            y = geometry.contentOffset.y + insets.top
-            visible = max(geometry.containerSize.height - insets.top - insets.bottom, 0)
-        }
-    }
 }
 
 /// The chart's ground, which the rows go under, up behind the bar and the title too, and out in a

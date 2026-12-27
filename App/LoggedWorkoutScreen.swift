@@ -26,7 +26,7 @@ struct LoggedWorkoutScreen: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Text(name)
-                    .font(.ppBarTitle)
+                    .font(.ppInlineTitle)
                     .lineLimit(1)
                     .opacity(isTitleUnderBar ? 1 : 0)
                     .animation(.fade, value: isTitleUnderBar)

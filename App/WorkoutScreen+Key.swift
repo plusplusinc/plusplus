@@ -82,6 +82,8 @@ extension WorkoutScreen {
             // One branch, so words that stay are the same view: a branch per role crossfaded
             // "Log last set" into itself as the last set's row closed, which dimmed it.
             Text(verbatim: spokenKey(role))
+                .contentTransition(.opacity)
+                .animation(.fade, value: role == .done)
         }
     }
 
