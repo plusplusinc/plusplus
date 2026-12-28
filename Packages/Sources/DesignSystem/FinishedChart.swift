@@ -9,28 +9,30 @@ import SwiftUI
 ///
 /// With no trace, not read yet, it keeps the room it will take, and what it draws fades in there.
 ///
-/// A finger on it reads it, a dot and the heart rate there: `follow` hears each place it is at,
-/// from
-/// 0 to 1, and nil once it was a scroll's after all; and `pick` where it lifted. VoiceOver reads it
+/// A finger on it reads it, a dot on the line, and over the chart whose part it is in and the heart
+/// rate there, as the running workout's says its sets. `follow` hears each place it is at, from 0
+/// to 1, and nil once it was a scroll's after all; and `pick` where it lifted. VoiceOver reads it
 /// all as one element.
 public struct FinishedChart: View {
     /// The open exercise's part.
     public struct Part: Equatable, Sendable {
         let exercise: Int
+        let name: String
         let bands: [ClosedRange<Double>]
         let highest: CGPoint?
         let beats: String
 
-        /// `exercise` is which of the chart's `sets` are its own, and `highest` where on the line
-        /// `beats` is,
-        /// "151".
+        /// `exercise` is which of the chart's `sets` are its own, `name` what it is called, and
+        /// `highest` where on the line `beats` is, "151".
         public init(
             exercise: Int,
+            name: String,
             bands: [ClosedRange<Double>],
             highest: CGPoint?,
             beats: String,
         ) {
             self.exercise = exercise
+            self.name = name
             self.bands = bands
             self.highest = highest
             self.beats = beats
@@ -109,6 +111,7 @@ public struct FinishedChart: View {
                     ?? HeartRateHeading.usualTitle,
                 figures: trace?.figures ?? [],
                 room: trace?.figures ?? Self.unread,
+                picked: read,
             )
             plot
         }
@@ -118,6 +121,20 @@ public struct FinishedChart: View {
                 .usualTitle + (note.map { ": \($0)" } ?? ""),
         )
         .accessibilityIdentifier("finished.chart")
+    }
+
+    /// What is under a finger: whose part it is in, and the heart rate there.
+    private var read: HeartRateTrace.Mark? {
+        guard let finger, let trace, let place = trace.place(at: finger) else { return nil }
+        let name = part?.name ?? HeartRateHeading.usualTitle
+        return .init(
+            id: part?.exercise ?? -1,
+            exercise: name,
+            name: name,
+            detail: trace.beats(at: place).formatted(.number.locale(locale)) + " bpm",
+            spoken: "",
+            at: place,
+        )
     }
 
     /// As long as figures come, for the room they take.
@@ -194,18 +211,12 @@ public struct FinishedChart: View {
         .animation(reduceMotion ? .fade : .tapChange, value: part)
     }
 
-    /// The highest of the open exercise, or a dot under a finger, with the number over it: over
-    /// all of the line for the finger, which can be anywhere on it.
+    /// The highest of the open exercise, the number over it, or a dot under a finger.
     @ViewBuilder
     private func mark(on trace: HeartRateTrace) -> some View {
         if let finger, let place = trace.place(at: finger) {
-            let point = line.point(place, side: Self.side)
             HeartRateDot(radius: FinishedChartMetrics.dot, color: .textPrimary)
-                .position(point)
-            label(
-                trace.beats(at: place).formatted(.number.locale(locale)) + " bpm",
-                over: CGPoint(x: point.x, y: 0),
-            )
+                .position(line.point(place, side: Self.side))
         } else if let part, let highest = part.highest {
             // Each exercise's its own, one going where it is as the other comes, so no number is
             // ever over a part of the line it isn't true of.
@@ -217,7 +228,11 @@ public struct FinishedChart: View {
                 },
             )
             .id(part.exercise)
-            .transition(.opacity)
+            // Gone before the band has left it.
+            .transition(.asymmetric(
+                insertion: .opacity,
+                removal: .opacity.animation(.quickChange),
+            ))
         }
     }
 
@@ -307,7 +322,13 @@ extension HeartRateTrace {
     FinishedChart(
         trace,
         sets: [[0.1 ... 0.2, 0.3 ... 0.42]],
-        part: .init(exercise: 0, bands: [0 ... 0.45], highest: trace.place(at: 0.13), beats: "151"),
+        part: .init(
+            exercise: 0,
+            name: "Pull-up",
+            bands: [0 ... 0.45],
+            highest: trace.place(at: 0.13),
+            beats: "151",
+        ),
     ) { _ in }
         .padding(Spacing.md)
         .background(Color.pp(.background))

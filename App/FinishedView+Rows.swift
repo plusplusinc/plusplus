@@ -21,7 +21,7 @@ extension FinishedView {
                 if let logged = item.logged {
                     sets(of: logged, in: item, isOpen: state.isOpen, showsPlan: finished != nil)
                     if let finished {
-                        next(item.id.row, finished)
+                        next(item.id.row, finished, in: state)
                     } else if let since = change?.sinceText(locale: locale) {
                         Text(since)
                             .font(.ppRowDetail)
@@ -108,7 +108,11 @@ extension FinishedView {
     }
 
     @ViewBuilder
-    private func next(_ row: WorkoutExercise.ID, _ finished: FinishedWorkout) -> some View {
+    private func next(
+        _ row: WorkoutExercise.ID,
+        _ finished: FinishedWorkout,
+        in state: FinishedRowState,
+    ) -> some View {
         let figures = finished.nextFigures(of: row, locale: locale)
         if let item = finished.next.exercises.first(where: { $0.id == row }), !figures.isEmpty {
             let takesDone = finished.takesDone(row)
@@ -139,10 +143,12 @@ extension FinishedView {
                     },
                     open: { opened = .next(row, figures[$0].part) },
                 )
+                .comesLast(inRow: state)
                 if let sets = finished.nextSets(of: row, locale: locale) {
                     Text(AttributedString.monoNumbers(sets, font: .ppRowDetailNumber))
                         .font(.ppRowDetail)
                         .foregroundStyle(.pp(.textSecondary))
+                        .comesLast(inRow: state)
                 }
             }
         }

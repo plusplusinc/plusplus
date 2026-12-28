@@ -18,6 +18,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
     private let undone: Set<Item.ID>
     private let hasChart: Bool
     private let from: CGFloat?
+    private let isAfterFinish: Bool
     private let moves: Bool
     private let toTop: Int
     private let title: Title
@@ -42,8 +43,12 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
     /// With Reduce Motion, how many times the list has crossfaded, and how far from where it is
     /// scrolled the one going out is drawn.
     @State private var crossfades = 0
+    /// The same of what is over the list, where that goes elsewhere too.
+    @State private var headerCrossfades = 0
     @State private var lift: CGFloat = 0
     @State private var hasArrived: Bool
+    /// Whether it has been scrolled past its title after Finish.
+    @State private var isPlaced = false
     /// `hasChart`, once the list has begun to make room for it.
     @State private var showsChart: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -51,9 +56,9 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// `undone` are the exercises with nothing done, which don't open. `chart` gets the open row
-    /// and what opens another. Where it doesn't `moves`, for Reduce Motion, it is whole from the
-    /// first, under its title, to be faded in over the workout under the same one. A new `toTop`
-    /// scrolls it to its title.
+    /// and what opens another. Where it doesn't `moves`, for Reduce Motion, it is whole and
+    /// in its place from the first, to be faded in over the workout. A new `toTop` scrolls it to
+    /// its title.
     public init(
         _ items: [Item],
         links: Set<Item.ID>,
@@ -72,6 +77,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         self.hasChart = hasChart
         self.from = moves ? from : nil
         self.moves = moves
+        isAfterFinish = from != nil
         gap = from == nil ? 0 : Spacing.lg
         self.toTop = toTop
         self.title = title()
@@ -134,6 +140,8 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
                 title
                     .onGeometryChange(for: CGFloat.self, of: \.size.height) { titleHeight = $0 }
                     .modifier(placing(.title))
+                    .id(headerCrossfades)
+                    .transition(.opacity)
                     // Over the chart's ground, which reaches up behind it.
                     .zIndex(2)
                 // The chart's in a stack that is there before it, so one that comes late slides in
@@ -146,6 +154,8 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
                         }
                         .background { FinishedChartGround() }
                         .modifier(placing(.chart))
+                        .id(headerCrossfades)
+                        .transition(.opacity)
                         .accessibilityShown(hasChart)
                         .zIndex(1)
                     rail
@@ -183,8 +193,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
             scroll.y = y
         }
         // In a turn of its own, after the workout's list has gone: in that update it would run
-        // under
-        // that change's animation, or none.
+        // under that change's animation, or none.
         .task(id: isMeasured) { arrive() }
         .onChange(of: hasChart) {
             guard hasArrived else { return }
@@ -221,7 +230,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
     /// All of the list, and after Finish at least enough to scroll its title out of sight.
     private func height(_ places: FinishedPlaces, opened: Int?) -> CGFloat? {
         guard isMeasured else { return nil }
-        return max(places.height(opening: opened), from == nil ? 0 : visible + titleHeight)
+        return max(places.height(opening: opened), isAfterFinish ? visible + titleHeight : 0)
     }
 
     /// Opens row `id`, from a tap on it or a finger lifted from the chart. The scroll position
@@ -250,18 +259,27 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         moved += target - start
         // VoiceOver stays on the row it opened, which a crossfade would replace.
         guard !voiceOver else { return opened = id }
-        crossfade(to: id, lifted: target - start)
+        crossfade(
+            to: id,
+            lifted: target - start,
+            withHeader: target != start && (start < titleHeight || !isPinned(places)),
+        )
     }
 
     /// With Reduce Motion, the changed list fades in over the one going out, as the workout's own
     /// does: that is drawn where it was, `lift` from where the scroll jumped, and goes in a turn of
     /// its own, or it would go without.
-    private func crossfade(to id: Item.ID, lifted lift: CGFloat) {
+    private func crossfade(
+        to id: Item.ID,
+        lifted lift: CGFloat,
+        withHeader: Bool,
+    ) {
         self.lift += lift
         Task {
             withAnimation(.fade) {
                 opened = id
                 crossfades += 1
+                headerCrossfades += withHeader ? 1 : 0
                 self.lift = 0
             }
         }
@@ -270,10 +288,12 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
     /// After Finish, once laid out over the workout's rows: scrolled past the title, unseen, then
     /// to its place, the first exercise opening as Start opens it.
     private func arrive() {
-        guard isMeasured, !hasArrived else { return }
+        guard isMeasured, isAfterFinish, !isPlaced else { return }
+        isPlaced = true
         if !voiceOver {
             position.scrollTo(y: titleHeight)
         }
+        guard !hasArrived else { return }
         withAnimation(FinishedMotion.arrival) {
             hasArrived = true
             showsChart = hasChart

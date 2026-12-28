@@ -51,7 +51,9 @@ extension WorkoutScreen {
             return
         }
         let closes = PrimaryKeyButtonStyle.finishFade
-        session.showFinished(after: .seconds(closes + Self.endBeat))
+        let shows = closes + Self.endBeat
+        doneReads = start + .seconds(shows + Motion.quickChange)
+        session.showFinished(after: .seconds(shows))
         sequence.run {
             try await beat(until: start + .seconds(closes))
             withAnimation(Self.endCurve) {

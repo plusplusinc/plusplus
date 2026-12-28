@@ -47,6 +47,7 @@ struct FinishedHeartRate {
         let highest = items.highest(of: item, on: line, in: spans)
         return .init(
             exercise: exercise,
+            name: items[exercise].name,
             bands: items.stretches(of: item, on: spans),
             highest: highest.map(CGPoint.init),
             beats: highest?.beats.formatted(

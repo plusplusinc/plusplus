@@ -194,6 +194,14 @@ struct Ramp: ViewModifier, Animatable {
     }
 }
 
+extension View {
+    /// The last of an opening row's content, its large numbers: it comes in once the row has made
+    /// room for all of it, so none is seen in part, and goes before the row closes over it.
+    public func comesLast(inRow state: FinishedRowState) -> some View {
+        modifier(Ramp(state.isOpen ? 1 : 0, from: 0.75, to: 1))
+    }
+}
+
 /// Cuts a row off at its bottom as it opens and closes, over a fade rather than an edge, so what
 /// the row uncovers comes out of the page and no number is sliced. At either end nothing is cut.
 private struct SoftEnd: ViewModifier, Animatable {

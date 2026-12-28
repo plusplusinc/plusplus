@@ -51,12 +51,24 @@ extension FinishedSnapshotTests {
                     sets: [[0.02 ... 0.09, 0.14 ... 0.2, 0.26 ... 0.29, 0.71 ... 0.78]],
                     part: .init(
                         exercise: 0,
+                        name: "Barbell bench press",
                         bands: [0 ... 0.3, 0.7 ... 0.8],
                         highest: HeartRateTrace.jagged.place(at: 0.165),
                         beats: "148",
                     ),
                 ) { _ in }
-                FinishedChart(.sample, part: nil, finger: 0.98) { _ in }
+                FinishedChart(
+                    .sample,
+                    sets: [[0.8 ... 0.96]],
+                    part: .init(
+                        exercise: 0,
+                        name: "Single-leg Romanian deadlift with a kettlebell",
+                        bands: [0.78 ... 1],
+                        highest: nil,
+                        beats: "",
+                    ),
+                    finger: 0.98,
+                ) { _ in }
                 FinishedChart(.flatSample, part: nil) { _ in }
                 FinishedChart(nil, part: nil, note: "none recorded") { _ in }
             },

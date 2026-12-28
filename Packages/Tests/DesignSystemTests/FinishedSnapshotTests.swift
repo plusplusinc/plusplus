@@ -69,6 +69,7 @@ struct FinishedSnapshotTests {
             sets: [[0.05 ... 0.08, 0.16 ... 0.19, 0.27 ... 0.3]],
             part: .init(
                 exercise: 0,
+                name: "Barbell bench press",
                 bands: [0 ... 0.3],
                 highest: HeartRateTrace.sample.place(at: 0.275),
                 beats: "147",
