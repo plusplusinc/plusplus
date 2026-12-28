@@ -9,7 +9,7 @@ import XCTest
 /// groups (`-fallbackNames`), so the same name shows on any simulator. The
 /// title's color, white for a name whether typed or generated and gray for New workout, is read
 /// from pixels against the placeholder's own gray at the start. The drawer over saved workouts is
-/// `WorkoutDrawerUITests`'; this test, which ends with none saved, checks Workouts empty.
+/// `WorkoutDrawerUITests`'; `testDeletingTheOnlyExerciseLeavesNoWorkouts` checks Workouts empty.
 ///
 /// `nonisolated` because XCTestCase's initializers are; the test drives the UI on the main actor.
 final nonisolated class WorkoutAutosaveUITests: XCTestCase {
@@ -54,8 +54,16 @@ final nonisolated class WorkoutAutosaveUITests: XCTestCase {
             attach(named: "typed-name")
         }
         try clearedWorkoutIsNewWorkout(in: app, title: title, gray: gray)
+    }
+
+    /// From an empty workout, one emptied by deleting the exercise created in it, and Workouts
+    /// with none saved.
+    @MainActor
+    func testDeletingTheOnlyExerciseLeavesNoWorkouts() {
+        let app = XCUIApplication()
+        let margin = app.launchNewWorkout(arguments: ["-fallbackNames", "YES"]).frame.minX
         deleteCreatedEmptiesWorkout(in: app)
-        emptyWorkoutsFillsTheWidth(in: app, margin: field.minX)
+        emptyWorkoutsFillsTheWidth(in: app, margin: margin)
     }
 
     /// With the workout cleared to nothing, no workout is saved, and Workouts has no row to
