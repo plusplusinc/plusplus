@@ -8,7 +8,7 @@ extension FinishedWorkoutTests {
     func nextOnPlan() throws {
         var finished = try finished(Workout(name: "", exercises: [bench(), pullUp()]))
         let row = finished.workout.exercises[0]
-        #expect(finished.partsToSet(of: row.id) == [.target, .weight])
+        #expect(finished.partsToSet(of: row.id) == [.sets, .target, .weight])
         #expect(finished.nextText(of: row.id, locale: locale) == nil)
 
         var plan = row.plan
@@ -92,6 +92,7 @@ extension FinishedWorkoutTests {
             }
         }
         #expect(read() == ["8 reps", "135 lb"])
+        #expect(finished.nextSets(of: row.id, locale: locale) == "3 sets", "as many as planned")
         finished.adopt(row.id, true)
         #expect(read() == ["6–10 reps was 8", "135 lb"])
 

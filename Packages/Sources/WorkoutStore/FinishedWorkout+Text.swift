@@ -57,12 +57,10 @@ extension FinishedWorkout {
         }
     }
 
-    /// How many sets next time asks for, where another number of them was done or is asked for:
-    /// "3 sets", or once that isn't the plan's, "2 sets, was 3"; else nil.
+    /// How many sets next time asks for, "3 sets", or once that isn't the plan's, "2 sets, was
+    /// 3"; nil for a superset's rows after its first, which says their rounds.
     public func nextSets(of row: WorkoutExercise.ID, locale: Locale = .current) -> String? {
-        guard let (before, after) = rows(row), let word = setWord(before),
-              partsToSet(of: row).contains(.sets) || before.plan.sets != after.plan.sets
-        else { return nil }
+        guard let (before, after) = rows(row), let word = setWord(before) else { return nil }
         let sets = counted(after.plan.sets, word, word + "s", locale: locale)
         return before.plan.sets == after.plan.sets ? sets
             : sets + ", was \(before.plan.sets.localized(locale))"

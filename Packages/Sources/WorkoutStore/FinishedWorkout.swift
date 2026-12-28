@@ -75,13 +75,11 @@ public struct FinishedWorkout: Equatable, Sendable {
         setAside[row] = nil
     }
 
-    /// The numbers of `row` to set for next time, in order: its reps or time, its weight, and
-    /// first its sets where fewer were done than planned.
+    /// The numbers of `row` to set for next time, in order: its sets, its reps or time, and its
+    /// weight. A superset's rounds are its first row's to set.
     public func partsToSet(of row: WorkoutExercise.ID) -> [PlanPart] {
         guard let before = workout.exercises.first(where: { $0.id == row }) else { return [] }
-        let difference = differences().first { $0.id == row }
-        let setsDiffer = difference.map { $0.plan.sets != before.plan.sets } ?? false
-        return before.exercise.planParts.filter { $0 != .sets || setsDiffer }
+        return before.exercise.planParts.filter { $0 != .sets || workout.speaksForRounds(before) }
     }
 
     /// Takes those of `readings` that are the workout's (`HeartRateReadings`).

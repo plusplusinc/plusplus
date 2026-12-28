@@ -83,7 +83,7 @@ extension FinishedWorkoutTests {
             went(1.5, .miles)
         }
         let row = finished.workout.exercises[0]
-        #expect(finished.partsToSet(of: row.id) == [.target])
+        #expect(finished.partsToSet(of: row.id) == [.sets, .target])
 
         var plan = row.plan
         plan.target = .distance(Distance(1.2, .miles))

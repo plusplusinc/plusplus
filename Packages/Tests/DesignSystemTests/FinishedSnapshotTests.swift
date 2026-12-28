@@ -87,22 +87,25 @@ struct FinishedSnapshotTests {
                 },
                 isPerSide: false,
             )
-            NextTimeHeading(.useDone) { }
-            StepFigures(
-                exercise.figures.enumerated().map {
-                    .init(
-                        id: $0,
-                        number: $1.number,
-                        unit: $1.unit,
-                        was: nil,
-                        spoken: "",
-                        canGoUp: true,
-                        canGoDown: true,
-                    )
-                },
-                step: { _, _ in },
-                open: { _ in },
-            )
+            VStack(alignment: .leading, spacing: Spacing.sm) {
+                NextTimeHeading(.useDone) { }
+                NextSets("3 sets") { }
+                StepFigures(
+                    exercise.figures.enumerated().map {
+                        .init(
+                            id: $0,
+                            number: $1.number,
+                            unit: $1.unit,
+                            was: nil,
+                            spoken: "",
+                            canGoUp: true,
+                            canGoDown: true,
+                        )
+                    },
+                    step: { _, _ in },
+                    open: { _ in },
+                )
+            }
         }
         .padding(.bottom, Spacing.md)
     }

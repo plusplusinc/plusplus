@@ -87,7 +87,7 @@ extension FinishedWorkoutTests {
             SetNumbers(target: .reps(6), weight: Weight(155, .pounds))
         }
         let row = finished.workout.exercises[0]
-        #expect(finished.partsToSet(of: row.id) == [.target, .weight])
+        #expect(finished.partsToSet(of: row.id) == [.sets, .target, .weight])
         finished.adopt(row.id, true)
 
         var plan = finished.next.exercises[0].plan
@@ -122,6 +122,8 @@ extension FinishedWorkoutTests {
         let rows = finished.workout.exercises
         #expect(finished.partsToSet(of: rows[0].id) == [.sets, .target, .weight])
         #expect(finished.partsToSet(of: rows[1].id) == [.target])
+        #expect(finished.nextSets(of: rows[0].id, locale: locale) == "3 rounds")
+        #expect(finished.nextSets(of: rows[1].id, locale: locale) == nil)
 
         var first = finished.next.exercises[0].plan
         first.sets = 4

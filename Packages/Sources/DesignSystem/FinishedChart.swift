@@ -52,6 +52,7 @@ public struct FinishedChart: View {
     @State private var finger: Double?
     private var room = HeartRateRoom()
     @ScaledMetric(relativeTo: .subheadline) private var labelHeight: CGFloat = 20
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
 
@@ -97,6 +98,12 @@ public struct FinishedChart: View {
 
     /// The line starts at the page's own edge, with only its own width to keep whole.
     private static let side = HeartRateMetrics.line / 2
+
+    /// How tall the line is drawn: at the accessibility sizes taller, beside its larger labels.
+    private var lineHeight: CGFloat {
+        dynamicTypeSize.isAccessibilitySize ? FinishedChartMetrics.tallLine : FinishedChartMetrics
+            .line
+    }
 
     /// Room over the line for the number over its highest.
     private var insets: EdgeInsets {
@@ -158,7 +165,7 @@ public struct FinishedChart: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .frame(height: FinishedChartMetrics.line + insets.top + insets.bottom)
+        .frame(height: lineHeight + insets.top + insets.bottom)
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
         .contentShape(.rect)
         .modifier(HeartRateTouch(
@@ -187,7 +194,7 @@ public struct FinishedChart: View {
             x: 0,
             y: 0,
             width: width,
-            height: FinishedChartMetrics.line + insets.top + insets.bottom,
+            height: lineHeight + insets.top + insets.bottom,
         )
         .inset(by: insets)
     }
@@ -297,6 +304,7 @@ private struct OverPoint: ViewModifier, Animatable {
 nonisolated enum FinishedChartMetrics {
     /// How tall the line is drawn.
     static let line: CGFloat = 92
+    static let tallLine: CGFloat = 184
     static let dot: CGFloat = 5.5
     static let bandSide: CGFloat = 3
     static let labelGap: CGFloat = 7
