@@ -4,7 +4,8 @@ import SwiftUI
 /// lines at round heart rates. Behind the part that was the open exercise's, a gray band, more than
 /// one where it was gone back to, with the highest it got there over the line; and each of its
 /// sets is purple, the line's own stretch as long as the set lasted (`HeartRateStroke`). The bands
-/// glide from one exercise to the next as the purple fades from its sets to the next one's; the
+/// glide from one exercise to the next, the number riding along, as the purple fades from its sets
+/// to the next one's; the
 /// line itself never moves.
 ///
 /// With no trace, not read yet, it keeps the room it will take, and what it draws fades in there.
@@ -145,11 +146,11 @@ public struct FinishedChart: View {
         return ZStack(alignment: .topLeading) {
             if let trace {
                 ZStack(alignment: .topLeading) {
-                    bands
+                    highlight
                     HeartRateGrid(lines: trace.lines, insets: insets, digit: room.digit)
                     HeartRateStroke(trace: trace, sets: sets, open: part?.exercise, side: Self.side)
                         .padding(insets)
-                    mark(on: trace)
+                    dot(on: trace)
                 }
                 .animation(.fade, value: part?.exercise)
                 .transition(.opacity)
@@ -194,7 +195,9 @@ public struct FinishedChart: View {
         line.point(CGPoint(x: place, y: 0), side: Self.side).x
     }
 
-    private var bands: some View {
+    /// The open exercise's bands, and the number over its highest, which rides with its band,
+    /// turning into the next exercise's on the way.
+    private var highlight: some View {
         ZStack(alignment: .topLeading) {
             ForEach(Array((part?.bands ?? []).enumerated()), id: \.offset) { _, band in
                 let (start, end) = (x(band.lowerBound), x(band.upperBound))
@@ -204,6 +207,18 @@ public struct FinishedChart: View {
                     .offset(x: start - FinishedChartMetrics.bandSide)
                     .transition(.opacity)
             }
+            if let part, let highest = part.highest {
+                let band = part.bands.first { $0.contains(highest.x) } ?? highest.x ... highest.x
+                label(
+                    part.beats,
+                    over: line.point(highest, side: Self.side),
+                    from: x(band.lowerBound),
+                    to: x(band.upperBound),
+                )
+                .transition(.opacity)
+                // Out of a finger's way, still riding.
+                .animation(.quickChange) { $0.opacity(finger == nil ? 1 : 0) }
+            }
         }
         // With Reduce Motion one goes where it is as the other comes.
         .id(reduceMotion ? part?.exercise : nil)
@@ -211,42 +226,32 @@ public struct FinishedChart: View {
         .animation(reduceMotion ? .fade : .tapChange, value: part)
     }
 
-    /// The highest of the open exercise, the number over it, or a dot under a finger.
+    /// Where a finger is.
     @ViewBuilder
-    private func mark(on trace: HeartRateTrace) -> some View {
+    private func dot(on trace: HeartRateTrace) -> some View {
         if let finger, let place = trace.place(at: finger) {
             HeartRateDot(radius: FinishedChartMetrics.dot, color: .textPrimary)
                 .position(line.point(place, side: Self.side))
-        } else if let part, let highest = part.highest {
-            // Each exercise's its own, one going where it is as the other comes, so no number is
-            // ever over a part of the line it isn't true of.
-            label(
-                part.beats,
-                over: line.point(highest, side: Self.side),
-                within: part.bands.first { $0.contains(highest.x) }.map {
-                    (x($0.lowerBound), x($0.upperBound))
-                },
-            )
-            .id(part.exercise)
-            // Gone before the band has left it.
-            .transition(.asymmetric(
-                insertion: .opacity,
-                removal: .opacity.animation(.quickChange),
-            ))
         }
     }
 
     private func label(
         _ text: String,
         over point: CGPoint,
-        within band: (start: CGFloat, end: CGFloat)? = nil,
+        from start: CGFloat,
+        to end: CGFloat,
     ) -> some View {
         Text(AttributedString.monoNumbers(text, font: .ppRowDetailNumber.weight(.medium)))
             .font(.ppRowDetail)
             .foregroundStyle(.pp(.textPrimary))
-            .contentTransition(.identity)
+            .contentTransition(reduceMotion ? .opacity : .numericText())
             .fixedSize()
-            .modifier(OverPoint(point: point, band: band, width: line.maxX))
+            .modifier(OverPoint(
+                point: point,
+                start: start,
+                end: end,
+                width: line.maxX,
+            ))
             .allowsHitTesting(false)
     }
 }
@@ -255,12 +260,20 @@ public struct FinishedChart: View {
 /// too narrow, and `width`.
 private struct OverPoint: ViewModifier, Animatable {
     var point: CGPoint
-    let band: (start: CGFloat, end: CGFloat)?
+    /// Where its band starts and ends.
+    var start: CGFloat
+    var end: CGFloat
     let width: CGFloat
 
-    var animatableData: CGPoint.AnimatableData {
-        get { point.animatableData }
-        set { point.animatableData = newValue }
+    var animatableData: AnimatablePair<
+        CGPoint.AnimatableData,
+        AnimatablePair<CGFloat, CGFloat>,
+    > {
+        get { .init(point.animatableData, .init(start, end)) }
+        set {
+            point.animatableData = newValue.first
+            (start, end) = (newValue.second.first, newValue.second.second)
+        }
     }
 
     func body(content: Content) -> some View {
@@ -274,8 +287,7 @@ private struct OverPoint: ViewModifier, Animatable {
     }
 
     private func middle(of label: CGFloat) -> CGFloat {
-        guard let band else { return point.x }
-        let (first, last) = (band.start + label / 2, band.end - label / 2)
+        let (first, last) = (start + label / 2, end - label / 2)
         return first <= last ? min(max(point.x, first), last) : (first + last) / 2
     }
 }
