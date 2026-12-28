@@ -33,7 +33,7 @@ struct FinishedPlacesTests {
     func whole() {
         let places = places(20)
         let low = places.scrolled(opening: 12, closing: 15, from: 500, isPinned: true)
-        // 594 would have it just whole, and the tenth row half under the chart.
+        // 610 would have it just whole, and the tenth row half under the chart.
         #expect(top(12, open: 12, at: low) + 276 == 564)
         #expect(top(10, open: 12, at: low) == 160)
         let high = places.scrolled(opening: 6, closing: 8, from: 520, isPinned: true)
@@ -56,7 +56,7 @@ struct FinishedPlacesTests {
                     )
                     #expect(to >= min(scrolled, 100))
                     #expect(to <= places.height(opening: row) - 610)
-                    #expect(top(row, open: row, at: to) + 276 <= 594)
+                    #expect(top(row, open: row, at: to) + 276 <= 610)
                 }
             }
         }
@@ -65,9 +65,9 @@ struct FinishedPlacesTests {
     @Test("A title left mostly gone goes the rest of the way, where there is the room")
     func title() {
         let places = places(20)
-        // 6 more than its room.
-        #expect(places.scrolled(opening: 1, closing: 5, from: 0, isPinned: true) == 6)
-        // 70 more than its room.
+        // 10 less than its room.
+        #expect(places.scrolled(opening: 1, closing: 5, from: 0, isPinned: true) == 0)
+        // 54 more than its room.
         #expect(places.scrolled(opening: 2, closing: 5, from: 0, isPinned: true) == 100)
     }
 

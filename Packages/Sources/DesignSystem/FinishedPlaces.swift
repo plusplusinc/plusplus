@@ -17,7 +17,7 @@ nonisolated struct FinishedPlaces: Equatable {
     /// The workout's title, first in the list, and the chart under it.
     var header: CGFloat = 0
     var chart: CGFloat = 0
-    /// The room under the last row, and under an open one brought up from under the key.
+    /// The room under the last row.
     var end: CGFloat = 0
 
     /// Whether every row fits, open, between the chart and the key.
@@ -33,7 +33,8 @@ nonisolated struct FinishedPlaces: Equatable {
     /// Where a list scrolled to `scrolled` goes as the row at `row` opens from a tap and the one
     /// at `open` closes. The tapped row stays where it is, unless that leaves some of it under the
     /// key or the chart, kept under the bar where it `isPinned`; then it goes just far enough to
-    /// show whole. It never comes back to a title already gone: near the top, where there is no
+    /// show whole, its own room under it clear of the key. It never comes back to a title already
+    /// gone: near the top, where there is no
     /// more to scroll back, the row moves up as the one over it closes. Nor, where there is the
     /// room, does it stop with a title in sight mostly gone, or having moved the row, with one
     /// over it cut through: that goes the rest of the way.
@@ -45,7 +46,7 @@ nonisolated struct FinishedPlaces: Equatable {
     ) -> CGFloat {
         let above = open.map { $0 < row ? grown($0) : 0 } ?? 0
         let top = header + chart + top(of: row)
-        let whole = max(scrolled - above, top + rows[row].open + end - visible)
+        let whole = max(scrolled - above, top + rows[row].open - visible)
         let shown = min(whole, top - (isPinned ? chart : 0))
         let most = max(height(opening: row) - visible, header)
         let end = min(max(shown, min(scrolled, header)), most)
