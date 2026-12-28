@@ -69,14 +69,14 @@ struct HeartRateSpansTests {
         #expect(seconds(heartRate.spans(of: exercises, in: workout)) == [[40, 100], [100, 130]])
     }
 
-    @Test("A set logged before its rest was over begins no later than its log")
-    func early() throws {
+    @Test("A set whose rest can't have fit, as one made longer since, has half the time there was")
+    func restTooLong() throws {
         let workout = try Workout(
             name: "",
             exercises: [row("Barbell bench press", sets: 2, rest: 300)],
         )
         let (heartRate, exercises) = try done(workout, at: [100, 200])
-        #expect(seconds(heartRate.spans(of: exercises, in: workout)) == [[0, 100], [200, 200]])
+        #expect(seconds(heartRate.spans(of: exercises, in: workout)) == [[0, 100], [150, 200]])
     }
 
     @Test("With no rest, a set runs from the log before it")

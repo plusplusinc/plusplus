@@ -14,8 +14,9 @@ extension HeartRateReadings {
     /// When each set of `exercises` was done, first to last, never one over another. A set ends at
     /// its log and begins as the rest before it was over: the one `workout` plans, with its +15 s
     /// taps or its skip, or with the row gone, the exercise's own; the first, as the workout
-    /// did. A timed set begins its own time before its log. A set's other side goes on with it,
-    /// unless another set came between them.
+    /// did. Where that rest can't have fit, as one made longer since, the set takes the later half
+    /// of the time there was, so none is lost. A timed set begins its own time before its log. A
+    /// set's other side goes on with it, unless another set came between them.
     public func spans(of exercises: [LoggedExercise], in workout: Workout?) -> [HeartRateSpan] {
         let done = exercises.flatMap { exercise in
             exercise.rounds.flatMap { round in
@@ -36,12 +37,16 @@ extension HeartRateReadings {
             let start = if case let .time(seconds) = one.logged.numbers.target {
                 end - Double(seconds) / length
             } else if let last {
-                floor + rest(
-                    after: last.logged,
-                    of: last.exercise,
-                    before: one.logged,
-                    in: workout,
-                ) / length
+                begin(
+                    after: floor,
+                    resting: rest(
+                        after: last.logged,
+                        of: last.exercise,
+                        before: one.logged,
+                        in: workout,
+                    ) / length,
+                    by: end,
+                )
             } else {
                 floor
             }
@@ -53,6 +58,11 @@ extension HeartRateReadings {
             ))
         }
         return spans
+    }
+
+    /// Where a set logged at `end` began, after a rest of `rest` from the log at `last`.
+    private func begin(after last: Double, resting rest: Double, by end: Double) -> Double {
+        last + rest < end ? last + rest : (last + end) / 2
     }
 
     /// How long the rest after `set` ran, in seconds.
