@@ -129,9 +129,7 @@ extension FinishedView {
                     session.adopt(row, !takesDone)
                 }
                 if let sets = finished.nextSets(of: row, locale: locale) {
-                    Text(AttributedString.monoNumbers(sets, font: .ppRowDetailNumber))
-                        .font(.ppRowDetail)
-                        .foregroundStyle(.pp(.textSecondary))
+                    NextSets(sets) { opened = .next(row, .sets) }
                         .comesLast(inRow: state)
                 }
                 StepFigures(

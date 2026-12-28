@@ -29,6 +29,7 @@ extension FinishedSnapshotTests {
                     open: { _ in },
                 )
                 NextTimeHeading(.undo) { }
+                NextSets("2 sets, was 3") { }
                 StepFigures(
                     [figure(0, "6–10", "reps per side"), figure(1, "102.5", "lb/side")],
                     step: { _, _ in },
