@@ -72,7 +72,7 @@ extension FinishedView {
         return FinishedLine(
             planned: planned,
             done: RowLabel.detailText(
-                logged.doneParts(locale: locale),
+                logged.doneParts(plannedSets: item.setsPlanned, locale: locale),
                 stacked: dynamicTypeSize.isAccessibilitySize,
             ) ?? "",
             standing: finished == nil ? .same : PlanStanding(item.standing),

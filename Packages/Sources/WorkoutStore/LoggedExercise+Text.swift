@@ -13,13 +13,18 @@ extension LoggedExercise {
 
     /// What was done, as a row reads its plan (`[SetNumbers].lineParts`): "3 × 5 reps · 55 lb",
     /// "6, 5, 4 reps", "3 × 45s per side", a set done a side at a time as its lesser side; in
-    /// parts,
-    /// for the row to join.
-    public func doneParts(locale: Locale = .current) -> [String] {
-        guard isAlike else {
-            return rounds.map { $0.figure(load: load, locale: locale) }
+    /// parts, for the row to join. With fewer sets than `plannedSets` it says so first: "1 of 3
+    /// sets", "10 reps".
+    public func doneParts(plannedSets: Int? = nil, locale: Locale = .current) -> [String] {
+        let short = plannedSets.map {
+            "\(rounds.count.localized(locale)) of \(counted($0, "set", "sets", locale: locale))"
+                .replacing(" ", with: noBreakSpace)
         }
-        return rounds.map(\.counted.numbers).lineParts(qualifier, locale: locale)
+        let done = isAlike
+            ? rounds.map(\.counted.numbers)
+            .lineParts(qualifier, counted: short == nil, locale: locale)
+            : rounds.map { $0.figure(load: load, locale: locale) }
+        return (short.map { [$0] } ?? []) + done
     }
 
     /// Whether its sets are all in one measure, and all with a weight or all without, as sets

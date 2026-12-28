@@ -56,6 +56,12 @@ struct LoggedExerciseTextTests {
         #expect(text(sets("goblet-squat", [(8, 55), (8, 60), (8, 65)]))
             == "3 × 8 reps · 55, 60, 65 lb")
         #expect(text(sets("barbell-bench-press", [(5, 55)])) == "5 reps · 55 lb")
+        func short(_ exercise: LoggedExercise) -> String? {
+            plain(exercise.doneParts(plannedSets: 3, locale: locale).joined(separator: " · "))
+        }
+        #expect(short(sets("goblet-squat", [(8, 65)])) == "1 of 3 sets · 8 reps · 65 lb")
+        #expect(short(sets("goblet-squat", [(8, 65), (8, 65)])) == "2 of 3 sets · 8 reps · 65 lb")
+        #expect(short(sets("pull-up", [(6, nil), (5, nil)])) == "2 of 3 sets · 6, 5 reps")
         // More than a line holds: their range, after the count.
         #expect(text(sets("pull-up", (0 ..< 7).map { (12 - $0, nil) })) == "7 × 6–12 reps")
         #expect(text(sets("dumbbell-bench-press", [(10, 25), (10, 25)]))

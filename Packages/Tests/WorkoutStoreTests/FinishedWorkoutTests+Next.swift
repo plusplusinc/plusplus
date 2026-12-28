@@ -94,24 +94,24 @@ extension FinishedWorkoutTests {
         #expect(read() == ["8 reps", "135 lb"])
         #expect(finished.nextSets(of: row.id, locale: locale) == "3 sets", "as many as planned")
         finished.adopt(row.id, true)
-        #expect(read() == ["6–10 reps was 8", "135 lb"])
+        #expect(read() == ["6–10 10, 6, 6 reps", "135 lb"])
 
         var next = finished.next.exercises[0]
         next.stepEverySet(.target, by: .up)
         next.stepEverySet(.weight, by: .up)
         finished.setNext(row.id, next.plan)
-        #expect(read() == ["7–11 reps was 8", "140 lb was 135"])
+        #expect(read() == ["7–11 11, 7, 7 reps", "140 lb was 135"])
         #expect((1 ... 3).map { next.plannedNumbers(round: $0).target }
             == [.reps(11), .reps(7), .reps(7)])
     }
 
-    @Test("Sets planned to vary are listed in order until changed, or where their order alone was")
+    @Test("Sets that vary are listed in order, as planned and as changed")
     func variedFigures() throws {
         var row = try bench()
         row.plan.repsBySet = SetValues(isVariable: true, values: [10, 8, 6])
         for (done, reads) in [
-            ([12, 8, 8], "8–12 reps was 6–10"),
-            ([6, 8, 10], "6–10 6, 8, 10 reps was 6–10"),
+            ([12, 8, 8], "8–12 12, 8, 8 reps"),
+            ([6, 8, 10], "6–10 6, 8, 10 reps"),
         ] {
             var finished = finished(Workout(name: "", exercises: [row])) { _, round, _ in
                 SetNumbers(target: .reps(done[round - 1]), weight: Weight(135, .pounds))
@@ -148,13 +148,20 @@ extension FinishedWorkoutTests {
         }])) { _, round, _ in
             SetNumbers(target: .time(seconds: round == 1 ? 90 : 45), weight: nil)
         }
-        finished.adopt(finished.workout.exercises[0].id, true)
-        let figure = try #require(
-            finished.nextFigures(of: finished.workout.exercises[0].id, locale: locale).first,
-        )
-        #expect(figure.number == "0:45–1:30")
-        #expect(figure.unit == "min")
-        #expect(figure.was == "was 45 seconds")
+        let row = finished.workout.exercises[0]
+        finished.adopt(row.id, true)
+        let varied = try #require(finished.nextFigures(of: row.id, locale: locale).first)
+        #expect(varied.number == "0:45–1:30")
+        #expect(varied.unit == "1m\u{00A0}30s, 45s")
+        #expect(varied.was == nil, "Each set's time, not what they were")
+
+        var plan = row.plan
+        plan.target = .time(seconds: 90)
+        finished.setNext(row.id, plan)
+        let alike = try #require(finished.nextFigures(of: row.id, locale: locale).first)
+        #expect(alike.number == "1:30")
+        #expect(alike.unit == "min")
+        #expect(alike.was == "was 45 seconds")
     }
 
     @Test("Sets that vary stop together, so none runs into the next")

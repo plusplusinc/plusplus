@@ -19,7 +19,8 @@ extension FinishedWorkout {
 
     /// `row`'s numbers for next time, as the current exercise's figures read
     /// (`WorkoutExercise.shownFigures(side:locale:namesMinutes:)`), a number that varies by set as
-    /// its range, "6–10", and each that isn't the plan's with what it was.
+    /// its range, "6–10", over what each set will be, and any other that isn't the plan's with
+    /// what it was.
     public func nextFigures(
         of row: WorkoutExercise.ID,
         locale: Locale = .current,
@@ -42,15 +43,13 @@ extension FinishedWorkout {
             // Its own unit where that changed with it, as 45 seconds to 1:00 min.
             let wasText = was.map { $0.unit == shown.unit ? $0.number : "\($0.number) \($0.unit)" }
             let spoken = after.spokenValue(of: part, locale: locale)
-            // In order only while its caption has nothing else to say, or where the order is all
-            // that changed, its range the same.
+            // What each set will be says more than the range they were.
             let lists = isListed && after.isVariable(part)
-                && (was == nil || was?.number == shown.number)
             return NextFigure(
                 part: part,
                 number: shown.number,
                 unit: lists ? inOrder[index].text : shown.unit,
-                was: wasText.map { String(localized: "was \($0)") },
+                was: lists ? nil : wasText.map { String(localized: "was \($0)") },
                 spoken: was == nil ? spoken
                     : spoken + ", was " + before.spokenValue(of: part, locale: locale),
             )
@@ -88,9 +87,9 @@ public struct NextFigure: Equatable, Sendable {
     public let part: PlanPart
     /// "55", or "6–10" where the sets vary.
     public let number: String
-    /// "lb", "reps per side", or where the sets vary as planned, each in order, "10, 8, 6 reps".
+    /// "lb", "reps per side", or where the sets vary, each in order, "10, 8, 6 reps".
     public let unit: String
-    /// "was 45", where it isn't the plan's.
+    /// "was 45", where it isn't the plan's and `unit` doesn't list the sets.
     public let was: String?
     /// "55 pounds, was 45 pounds", for VoiceOver.
     public let spoken: String
