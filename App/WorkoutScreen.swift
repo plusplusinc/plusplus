@@ -239,7 +239,7 @@ struct WorkoutScreen: View {
             } else {
                 list.transition(
                     reduceMotion ? .opacity
-                        : AnyTransition(HeadLeaves(firstRow: firstRow)).animation(.fade),
+                        : AnyTransition(HeadLeaves(firstRow: firstRow)).animation(.quickChange),
                 )
             }
         }

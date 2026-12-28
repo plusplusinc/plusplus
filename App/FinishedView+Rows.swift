@@ -86,6 +86,9 @@ extension FinishedView {
         showsPlan: Bool,
     ) -> some View {
         let sets = logged.sets(locale: locale)
+        // A set never done has a bar and nothing to say under it.
+        let undone = SetMark(full: "", short: "", state: .toCome, opens: false)
+        let left = max((item.setsPlanned ?? 0) - sets.count, 0)
         return FinishedSets(
             sets.map { set in
                 SetMark(
@@ -97,7 +100,7 @@ extension FinishedView {
                         : set.isMore ? .more : .less,
                     spoken: set.spoken + (showsPlan ? set.spokenPlan : ""),
                 )
-            },
+            } + Array(repeating: undone, count: left),
             isPerSide: logged.isPerSide,
             halves: Set(sets.indices.filter { sets[$0].isOneSide }),
         )

@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// What was done of a finished workout's open exercise: its sets as the current exercise's are
-/// drawn, all of them logged, each opening on a tap (`openSet`), an arrow where one went over or
-/// under its plan. A set with one side alone done (`halves`) has half its bar purple. At the
+/// drawn, those done opening on a tap (`openSet`), an arrow where one went over or under its plan,
+/// and any left undone a gray bar. A set with one side alone done (`halves`) has half its bar
+/// purple. At the
 /// accessibility sizes they are listed under their bars, one to a line.
 public struct FinishedSets: View {
     private let marks: [SetMark]
@@ -18,11 +19,12 @@ public struct FinishedSets: View {
     }
 
     public var body: some View {
+        let done = marks.indices.filter { marks[$0].state == .logged }
         let progress = SetProgress(
-            done: marks.count,
+            done: done.count,
             total: marks.count,
             sidesDone: isPerSide ? 0 : nil,
-            doneSets: Set(marks.indices).subtracting(halves),
+            doneSets: Set(done).subtracting(halves),
             halfSets: halves,
             spoken: "",
         )

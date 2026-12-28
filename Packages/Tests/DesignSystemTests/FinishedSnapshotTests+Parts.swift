@@ -42,6 +42,24 @@ extension FinishedSnapshotTests {
         )
     }
 
+    @Test("Its sets cut short: one side of the second, and none of the third; and one of two")
+    func cutShort() {
+        func mark(_ numbers: String, _ state: SetMark.State = .logged) -> SetMark {
+            SetMark(full: numbers, short: numbers, state: state, opens: state == .logged)
+        }
+        assertThemedSnapshots(
+            of: screen {
+                FinishedSets(
+                    [mark("10×25"), mark("10×25"), mark("", .toCome)],
+                    isPerSide: true,
+                    halves: [1],
+                )
+                FinishedSets([mark("6 reps"), mark("", .toCome)], isPerSide: false)
+            },
+            width: Self.screenWidth,
+        )
+    }
+
     @Test("Its chart: jagged, an exercise come back to; a finger on it; a flat one; and none yet")
     func chart() {
         assertThemedSnapshots(
