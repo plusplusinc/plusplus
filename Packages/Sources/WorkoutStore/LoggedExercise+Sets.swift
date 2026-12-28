@@ -6,7 +6,8 @@ public struct ReviewedSet: Identifiable, Equatable, Sendable {
     public let id: PlannedSet
     /// "Set 1", and with one side alone done, which, "Set 1 · Left".
     public let title: String
-    /// Its numbers as its bar's label reads them, "10×35", or where its sides differ, "10/8×35".
+    /// Its numbers as its bar's label reads them, "10×35", or where its sides differ, "10/8×35";
+    /// of one number, with what it counts, "6 reps", "1.2 mi", as nothing by it says.
     public let label: LineSet.Label
     /// Whether any of its numbers went over its plan's, and whether any fell short.
     public let isMore: Bool
@@ -64,12 +65,7 @@ extension LoggedExercise {
             return ReviewedSet(
                 id: round.sides[0].planned.wholeSet,
                 title: number + (lone.map { " · \($0.text)" } ?? ""),
-                label: LineSet(
-                    round: round.round,
-                    state: .logged,
-                    sides: logged.map { .init(side: $0.side, numbers: $0.numbers) },
-                )
-                .label(resting: true, locale: locale),
+                label: label(of: round, locale: locale),
                 isMore: ways.contains(.more),
                 isLess: ways.contains(.less),
                 spoken: number + (lone.map { ", \($0.rawValue)" } ?? "") + ", "
@@ -80,6 +76,21 @@ extension LoggedExercise {
                 },
             )
         }
+    }
+
+    private func label(of round: LoggedRound, locale: Locale) -> LineSet.Label {
+        let logged = round.ordered
+        var label = LineSet(
+            round: round.round,
+            state: .logged,
+            sides: logged.map { .init(side: $0.side, numbers: $0.numbers) },
+        )
+        .label(resting: true, locale: locale)
+        let targets = logged.map { $0.numbers.target.text(locale: locale) }
+        if logged.allSatisfy({ $0.numbers.weight == nil }), Set(targets).count == 1 {
+            label.full = targets[0]
+        }
+        return label
     }
 
     private func row(of set: LoggedSet) -> WorkoutExercise? {

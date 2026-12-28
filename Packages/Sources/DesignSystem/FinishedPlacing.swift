@@ -27,6 +27,8 @@ struct FinishedPlacing: ViewModifier, Animatable {
     /// How tall the title is, over the chart, and the chart, with the room around each.
     let header: CGFloat
     let chart: CGFloat
+    /// The room over the list where there is no chart.
+    let gap: CGFloat
     /// Whether the chart stays under the bar; else all of it scrolls as it lies.
     let isPinned: Bool
     let moved: CGFloat
@@ -40,6 +42,7 @@ struct FinishedPlacing: ViewModifier, Animatable {
         _ part: FinishedPart,
         header: CGFloat,
         chart: CGFloat,
+        gap: CGFloat = 0,
         hasChart: Bool,
         isPinned: Bool,
         moved: CGFloat,
@@ -48,6 +51,7 @@ struct FinishedPlacing: ViewModifier, Animatable {
         self.part = part
         self.header = header
         self.chart = chart
+        self.gap = gap
         self.isPinned = isPinned
         self.moved = moved
         from = arrival.from
@@ -93,7 +97,7 @@ struct FinishedPlacing: ViewModifier, Animatable {
             return y > 0 ? y : (1 - charted) * -chart
         case .list:
             // Pushed down by the chart as it comes in.
-            return arriving(from: from, to: y - chart) + charted * chart
+            return arriving(from: from, to: y - chart + gap) + charted * (chart - gap)
         }
     }
 

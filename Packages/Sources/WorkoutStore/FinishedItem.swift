@@ -131,13 +131,18 @@ extension [FinishedItem] {
         first { $0.id == item }.map { spans.filter($0.did) } ?? []
     }
 
-    /// The highest `line` gets within the sets of `item`, or nil where it is broken there.
+    /// The highest `line` gets in the time `item` took, from its first set to its last and the
+    /// rests between, but for the sets of another exercise there; nil where it is broken all along.
     public func highest(
         of item: FinishedItem.ID,
         on line: HeartRateLine,
         in spans: [HeartRateSpan],
     ) -> HeartRateLine.Point? {
-        self.spans(of: item, in: spans).flatMap { line.points(from: $0.start, to: $0.end) }
+        guard let row = first(where: { $0.id == item }) else { return nil }
+        let others = spans.filter { !row.did($0) }
+        return stretches(of: item, on: spans)
+            .flatMap { line.points(from: $0.lowerBound, to: $0.upperBound) }
+            .filter { point in !others.contains { $0.start < point.at && point.at < $0.end } }
             .max { $0.beats < $1.beats }
     }
 

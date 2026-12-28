@@ -72,7 +72,7 @@ extension FinishedWorkoutTests {
         #expect(next.plannedNumbers(round: 3) == went(2, .kilometers))
 
         let sets = try Self.sets(finished, in: .kilograms)
-        #expect(sets.map(\.label.full) == ["1.61", "3.22", "2"])
+        #expect(sets.map(\.label.full) == ["1.61", "3.22", "2"].map { "\($0)\u{00A0}km" })
         #expect(sets.map(\.isMore) == [false, true, true])
         #expect(sets[1].spokenPlan.hasSuffix("planned 1.61 kilometers"))
     }
@@ -116,7 +116,7 @@ extension FinishedWorkoutTests {
             round == 2 ? went(1.5, .miles) : nil
         }
         let sets = try Self.sets(finished, in: .pounds)
-        #expect(sets.map(\.label.full) == ["1", "1.5", "1"])
+        #expect(sets.map(\.label.full) == ["1", "1.5", "1"].map { "\($0)\u{00A0}mi" })
         #expect(sets.map(\.isMore) == [false, true, false])
         #expect(sets[1].spoken == "Set 2, 1.5 miles")
         #expect(sets[1].spokenPlan == ", planned 1 mile")

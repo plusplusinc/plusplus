@@ -134,6 +134,7 @@ public struct FinishedChart: View {
                         .padding(insets)
                     mark(on: trace)
                 }
+                .animation(.fade, value: part?.exercise)
                 .transition(.opacity)
             }
         }
@@ -177,14 +178,19 @@ public struct FinishedChart: View {
     }
 
     private var bands: some View {
-        ForEach(Array((part?.bands ?? []).enumerated()), id: \.offset) { _, band in
-            let (start, end) = (x(band.lowerBound), x(band.upperBound))
-            RoundedRectangle(cornerRadius: Radius.sm)
-                .fill(.pp(.pill))
-                .frame(width: max(end - start, 0) + 2 * FinishedChartMetrics.bandSide)
-                .offset(x: start - FinishedChartMetrics.bandSide)
-                .transition(.opacity)
+        ZStack(alignment: .topLeading) {
+            ForEach(Array((part?.bands ?? []).enumerated()), id: \.offset) { _, band in
+                let (start, end) = (x(band.lowerBound), x(band.upperBound))
+                RoundedRectangle(cornerRadius: Radius.sm)
+                    .fill(.pp(.pill))
+                    .frame(width: max(end - start, 0) + 2 * FinishedChartMetrics.bandSide)
+                    .offset(x: start - FinishedChartMetrics.bandSide)
+                    .transition(.opacity)
+            }
         }
+        // With Reduce Motion one goes where it is as the other comes.
+        .id(reduceMotion ? part?.exercise : nil)
+        .transition(.opacity)
         .animation(reduceMotion ? .fade : .tapChange, value: part)
     }
 
@@ -201,25 +207,40 @@ public struct FinishedChart: View {
                 over: CGPoint(x: point.x, y: 0),
             )
         } else if let part, let highest = part.highest {
-            label(part.beats, over: line.point(highest, side: Self.side))
-                .animation(reduceMotion ? nil : .tapChange, value: part)
+            // Each exercise's its own, one going where it is as the other comes, so no number is
+            // ever over a part of the line it isn't true of.
+            label(
+                part.beats,
+                over: line.point(highest, side: Self.side),
+                within: part.bands.first { $0.contains(highest.x) }.map {
+                    (x($0.lowerBound), x($0.upperBound))
+                },
+            )
+            .id(part.exercise)
+            .transition(.opacity)
         }
     }
 
-    private func label(_ text: String, over point: CGPoint) -> some View {
+    private func label(
+        _ text: String,
+        over point: CGPoint,
+        within band: (start: CGFloat, end: CGFloat)? = nil,
+    ) -> some View {
         Text(AttributedString.monoNumbers(text, font: .ppRowDetailNumber.weight(.medium)))
             .font(.ppRowDetail)
             .foregroundStyle(.pp(.textPrimary))
             .contentTransition(.identity)
             .fixedSize()
-            .modifier(OverPoint(point: point, width: line.maxX))
+            .modifier(OverPoint(point: point, band: band, width: line.maxX))
             .allowsHitTesting(false)
     }
 }
 
-/// Centered over `point`, clear of the line there, and inside `width`.
+/// Centered over `point`, clear of the line there, and inside its `band`, or over the middle of one
+/// too narrow, and `width`.
 private struct OverPoint: ViewModifier, Animatable {
     var point: CGPoint
+    let band: (start: CGFloat, end: CGFloat)?
     let width: CGFloat
 
     var animatableData: CGPoint.AnimatableData {
@@ -230,11 +251,17 @@ private struct OverPoint: ViewModifier, Animatable {
     func body(content: Content) -> some View {
         content
             .alignmentGuide(.leading) { size in
-                -min(max(point.x - size.width / 2, 0), max(width - size.width, 0))
+                -min(max(middle(of: size.width) - size.width / 2, 0), max(width - size.width, 0))
             }
             .alignmentGuide(.top) { size in
                 -max(point.y - FinishedChartMetrics.labelGap - size.height, 0)
             }
+    }
+
+    private func middle(of label: CGFloat) -> CGFloat {
+        guard let band else { return point.x }
+        let (first, last) = (band.start + label / 2, band.end - label / 2)
+        return first <= last ? min(max(point.x, first), last) : (first + last) / 2
     }
 }
 

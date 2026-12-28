@@ -34,7 +34,7 @@ public struct FinishedRow<Content: View>: View {
             GrowingName(
                 title: name,
                 growth: isOpen ? 1 : 0,
-                color: isOpen ? .textPrimary : .textSecondary,
+                color: isOpen || line.isDone && state.isDone ? .textPrimary : .textSecondary,
             )
             // The row in words, its line with it.
             .accessibilityElement(children: .ignore)
@@ -43,16 +43,16 @@ public struct FinishedRow<Content: View>: View {
             .accessibilityAction { state.open() }
             .accessibilityIdentifier("finished.exercise")
             line.view(isDone: state.isDone)
-                .modifier(Ramp(isOpen ? 1 : 0, from: 0.4, to: 0))
+                .modifier(Ramp(isOpen ? 1 : 0, from: 0.3, to: 0))
                 .accessibilityHidden(true)
             content
-                .modifier(Ramp(isOpen ? 1 : 0, from: 0.45, to: 1))
+                .modifier(Ramp(isOpen ? 1 : 0, from: 0.25, to: 0.75))
                 .allowsHitTesting(isOpen)
                 .accessibilityShown(isOpen)
             HeightProbe(shape: .closed)
             HeightProbe(shape: .open)
         }
-        .clipShape(BottomClip())
+        .modifier(SoftEnd(progress: isOpen ? 1 : 0))
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
         .onTapGesture { state.open() }
@@ -191,6 +191,35 @@ struct Ramp: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         content.opacity(min(max((progress - from) / (to - from), 0), 1))
+    }
+}
+
+/// Cuts a row off at its bottom as it opens and closes, over a fade rather than an edge, so what
+/// the row uncovers comes out of the page and no number is sliced. At either end nothing is cut.
+private struct SoftEnd: ViewModifier, Animatable {
+    var progress: CGFloat
+
+    private static let length: CGFloat = 56
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.mask {
+            VStack(spacing: 0) {
+                Rectangle()
+                LinearGradient(
+                    colors: [.black, .clear],
+                    startPoint: .top,
+                    endPoint: .bottom,
+                )
+                .frame(height: Self.length * min(4 * progress * (1 - progress), 1))
+            }
+            // The bottom alone.
+            .padding([.top, .horizontal], -Spacing.xl)
+        }
     }
 }
 

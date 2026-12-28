@@ -24,6 +24,10 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
     private let chart: (Item.ID?, @escaping (Item.ID) -> Void) -> Chart
     private let row: (Item, FinishedRowState) -> Row
 
+    /// The room over the first row with no chart: right after Finish, under the bar as the current
+    /// exercise is; opened from Log, the title's.
+    private let gap: CGFloat
+
     @State private var opened: Item.ID?
     @State private var heights: [Item.ID: FinishedRowHeights] = [:]
     @State private var titleHeight: CGFloat = 0
@@ -35,6 +39,9 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
     @State private var scroll = Scrolled()
     /// All the jumps the position has made to rows tapped (`FinishedPlacing`).
     @State private var moved: CGFloat = 0
+    /// With Reduce Motion, the row to open once the list has faded out, and whether it has.
+    @State private var asked: Item.ID?
+    @State private var isHidden = false
     @State private var hasArrived: Bool
     /// `hasChart`, once the list has begun to make room for it.
     @State private var showsChart: Bool
@@ -64,6 +71,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         self.hasChart = hasChart
         self.from = moves ? from : nil
         self.moves = moves
+        gap = from == nil ? 0 : Spacing.lg
         self.toTop = toTop
         self.title = title()
         self.chart = chart
@@ -88,7 +96,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
             },
             visible: visible,
             header: titleHeight,
-            chart: hasChart ? chartHeight : 0,
+            chart: hasChart ? chartHeight : gap,
             // With the rail's own, over its end.
             end: Spacing.md + Spacing.xxs,
         )
@@ -112,6 +120,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
                 part,
                 header: titleHeight,
                 chart: chartHeight,
+                gap: gap,
                 hasChart: showsChart,
                 isPinned: isPinned,
                 moved: moved,
@@ -129,7 +138,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
                 // too. The rows keep its room by its height as measured, so they move only as
                 // `placing` has them.
                 ZStack(alignment: .top) {
-                    VStack(spacing: 0) { chart(opened) { open($0) } }
+                    VStack(spacing: 0) { chart(asked ?? opened) { ask(for: $0) } }
                         .onGeometryChange(for: CGFloat.self, of: \.size.height) {
                             chartHeight = $0
                         }
@@ -138,6 +147,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
                         .accessibilityShown(hasChart)
                         .zIndex(1)
                     rail
+                        .opacity(isHidden ? 0 : 1)
                         .padding(.horizontal, Spacing.md)
                         .modifier(placing(.list))
                         .animation(nil) { $0.padding(.top, chartHeight) }
@@ -192,7 +202,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
             isMoving: true,
         ) { item in
             row(item, FinishedRowState(isOpen: item.id == opened, isDone: hasArrived) {
-                open(item.id)
+                ask(for: item.id)
             })
             .onPreferenceChange(FinishedRowHeights.Key.self) { height in
                 if let height, heights[item.id] != height {
@@ -211,7 +221,24 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         return max(places.height(opening: opened), from == nil ? 0 : visible + titleHeight)
     }
 
-    /// Opens row `id`, from a tap on it or a finger lifted from the chart. The scroll position
+    /// Opens row `id`, from a tap on it or a finger lifted from the chart. With Reduce Motion the
+    /// list fades out, changes unseen, and fades in, to the row last asked for.
+    private func ask(for id: Item.ID) {
+        guard reduceMotion else { return open(id) }
+        guard hasArrived, id != opened, !undone.contains(id) else { return }
+        let isFading = asked != nil
+        asked = id
+        guard !isFading else { return }
+        withAnimation(.fade) { isHidden = true } completion: {
+            if let asked {
+                open(asked)
+            }
+            asked = nil
+            withAnimation(.fade) { isHidden = false }
+        }
+    }
+
+    /// The scroll position
     /// jumps to where the list goes, and the list moves there from where it was drawn.
     private func open(_ id: Item.ID) {
         guard hasArrived, id != opened, !undone.contains(id),
@@ -228,14 +255,10 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         if target != start {
             position.scrollTo(y: target)
         }
-        withAnimation(motion) {
+        withAnimation(reduceMotion ? nil : .tapChange) {
             opened = id
             moved += target - start
         }
-    }
-
-    private var motion: Animation {
-        reduceMotion ? .fade : .tapChange
     }
 
     /// After Finish, once laid out over the workout's rows: scrolled past the title, unseen, then

@@ -35,7 +35,8 @@ public struct FinishedSets: View {
     }
 }
 
-/// "Next time" over the numbers it asks for, with a pill that has them all take what was done, or
+/// "Next time" over the numbers it asks for, as "Start in" is over its count, with a pill that has
+/// them all take what was done, or
 /// once they have, puts them back. The heading keeps the pill's height without one.
 public struct NextTimeHeading: View {
     /// What the pill does.
@@ -66,8 +67,8 @@ public struct NextTimeHeading: View {
             : AnyLayout(HStackLayout(spacing: Spacing.sm))
         layout {
             Text("Next time")
-                .font(.ppRowTitle)
-                .foregroundStyle(.pp(.textPrimary))
+                .font(.ppFigureCaption)
+                .foregroundStyle(.pp(.textSecondary))
                 .fixedSize()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
@@ -166,6 +167,8 @@ public struct StepFigures: View {
     }
 
     private static let chevrons = Touch.minimum
+    /// How tall SF Mono's digits are, of its size.
+    private static let digits: CGFloat = 0.705
 
     /// The figures' size, all of them the one that fits the longest.
     private var fitted: CGFloat {
@@ -214,8 +217,11 @@ public struct StepFigures: View {
                         .fixedSize()
                         .contentTransition(reduceMotion ? .opacity : .numericText())
                         .figureBox(size: fitted)
-                        // As tall as a full-size one, so a longer number moves nothing.
-                        .frame(height: size, alignment: .center)
+                        // As tall as a full-size one's digits, so a longer number moves nothing,
+                        // and as far over its caption.
+                        .frame(height: size * Self.digits, alignment: .bottom)
+                        // Taller than its chevrons, it keeps its own room.
+                        .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? Spacing.sm : 0)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
@@ -258,7 +264,9 @@ public struct StepFigures: View {
             Image(systemName: symbol)
                 .font(.ppRowTitle)
                 .foregroundStyle(.pp(isOn ? .textSecondary : .rail))
-                .frame(width: Self.chevrons, height: Touch.minimum)
+                // By its number, as near as the current exercise's.
+                .padding(.leading, Spacing.sm)
+                .frame(width: Self.chevrons, height: Touch.minimum, alignment: .leading)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
