@@ -197,6 +197,20 @@ extension WorkoutDrawerUITests {
                 "The deleted exercise's row stayed",
             )
         }
+        workoutsListsChestAsItWas(in: app)
+    }
+
+    /// Once the created exercise is deleted, Workouts still lists the one workout by its first
+    /// name, and its row pushes it with the exercise it had before.
+    private func workoutsListsChestAsItWas(in app: XCUIApplication) {
+        XCTContext.runActivity(named: "The delete leaves Workouts and the workout alone") { _ in
+            app.openDrawer(andTap: "Workouts")
+            XCTAssertEqual(reading(app.workoutRowLabels, becoming: ["Chest"], within: 2), ["Chest"])
+            app.listedWorkout(named: "Chest").tap()
+            let title = app.workoutTitle
+            XCTAssertEqual(title.value(becoming: "Chest"), "Chest", "The row pushed no workout")
+            XCTAssertEqual(app.exerciseNames, ["Barbell bench press"])
+        }
     }
 
     /// From Add exercise's list, Create "Zq" on a workout of `count` rows: the sheet closes, the

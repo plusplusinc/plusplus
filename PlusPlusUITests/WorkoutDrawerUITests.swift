@@ -40,7 +40,7 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
     }
 
     /// From one saved workout, its row's Customize…, a built-in's hold menu in Add exercise, and
-    /// a created exercise deleted there.
+    /// a created exercise deleted there, which leaves the workout as it was.
     @MainActor
     func testCustomizeInTheSheetAndAddExercise() {
         let app = XCUIApplication()
