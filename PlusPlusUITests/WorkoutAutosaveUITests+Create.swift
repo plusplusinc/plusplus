@@ -24,7 +24,6 @@ extension WorkoutAutosaveUITests {
         XCTContext
             .runActivity(named: "An exercise created from the search joins the workout") { _ in
                 let search = app.openPicker()
-                addTheMissingPiece(in: app)
                 app.search(for: "Ring")
                 let create = app.buttons["picker.create"]
                 XCTAssertEqual(
@@ -77,13 +76,13 @@ extension WorkoutAutosaveUITests {
             }
     }
 
-    /// On an empty workout, an exercise created in Add exercise lands as the first row, and
-    /// its sheet opens on Customize; deleted there, with a question naming this workout, it
-    /// shuts the sheet, and only then takes its row, and the workout shows empty again: No
-    /// exercises, no Start, and the + back down where it sat before. Only the running app shows
-    /// the screen taking up the stored workout from inside the sheet; that a delete removes its
-    /// rows, and the question's wording, are the package's (`StoreCustomizeTests`,
-    /// `DeleteQuestionTests`).
+    /// On an empty workout, an exercise created in Add exercise, after `addTheMissingPiece`
+    /// there, lands as the first row, and its sheet opens on Customize; deleted there, with a
+    /// question naming this workout, it shuts the sheet, and only then takes its row, and the
+    /// workout shows empty again: No exercises, no Start, and the + back down where it sat
+    /// before. Only the running app shows the screen taking up the stored workout from inside
+    /// the sheet; that a delete removes its rows, and the question's wording, are the package's
+    /// (`StoreCustomizeTests`, `DeleteQuestionTests`).
     @MainActor
     func deleteCreatedEmptiesWorkout(in app: XCUIApplication) {
         XCTContext.runActivity(named: "Deleting a created exercise that empties the workout") { _ in
@@ -92,6 +91,7 @@ extension WorkoutAutosaveUITests {
             XCTAssertTrue(plus.settles(), "The + kept moving")
             let low = plus.frame
             _ = app.openPicker()
+            addTheMissingPiece(in: app)
             app.search(for: "zq")
             let create = app.buttons["picker.create"]
             XCTAssertTrue(create.appears(), "The search offered no Create")
