@@ -156,6 +156,8 @@ public struct StepFigures: View {
     @State private var column: CGFloat = 0
     @State private var steps = 0
     @ScaledMetric(relativeTo: CurrentFigure.textStyle) private var size = CurrentFigure.size
+    /// About a chevron's width.
+    @ScaledMetric(relativeTo: .title2) private var chevron: CGFloat = 24
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -170,13 +172,17 @@ public struct StepFigures: View {
         self.open = open
     }
 
-    private static let chevrons = Touch.minimum
+    /// The chevrons' column: a touch wide, or as wide as they are drawn at the largest text.
+    private var chevrons: CGFloat {
+        max(Touch.minimum, Spacing.sm + chevron)
+    }
+
     /// How tall SF Mono's digits are, of its size.
     private static let digits: CGFloat = 0.705
 
     /// The figures' size, all of them the one that fits the longest.
     private var fitted: CGFloat {
-        let room = column - Self.chevrons
+        let room = column - chevrons
         guard widest > 0, column > 0, widest > room else { return size }
         return size * max(room, 0) / widest
     }
@@ -277,7 +283,7 @@ public struct StepFigures: View {
                 .padding(.leading, Spacing.sm)
                 .padding(isUp ? .bottom : .top, Spacing.sm * fitted / size)
                 .frame(
-                    width: Self.chevrons,
+                    width: chevrons,
                     height: Touch.minimum,
                     alignment: isUp ? .bottomLeading : .topLeading,
                 )
