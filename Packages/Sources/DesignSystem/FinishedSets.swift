@@ -279,9 +279,10 @@ public struct StepFigures: View {
             Image(systemName: symbol)
                 .font(.system(.title2, weight: .semibold))
                 .foregroundStyle(.pp(isOn ? .textPrimary : .rail))
-                // A pair by its number, as the current exercise's, each with a touch's room.
+                // A pair by its number, as the current exercise's, each with a touch's room, and
+                // closer beside a smaller number, so the lower keeps off the caption.
                 .padding(.leading, Spacing.sm)
-                .padding(isUp ? .bottom : .top, Spacing.sm)
+                .padding(isUp ? .bottom : .top, Spacing.sm * fitted / size)
                 .frame(
                     width: Self.chevrons,
                     height: Touch.minimum,
