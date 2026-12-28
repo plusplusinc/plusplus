@@ -55,7 +55,13 @@ extension WorkoutScreen {
                     }
                     .onGeometryChange(for: CGFloat.self) {
                         $0.frame(in: .scrollView(axis: .vertical)).minY
-                    } action: { firstRow.top = $0 }
+                    } action: { top in
+                        // Once finished, this list is only going, and the room it was scrolled
+                        // in with it.
+                        if !isFinished {
+                            firstRow.top = top
+                        }
+                    }
                 }
                 .padding(.horizontal, Spacing.md)
                 // With the floating +'s room above it, so at the end of a long list the last row

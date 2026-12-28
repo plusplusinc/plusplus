@@ -99,6 +99,7 @@ extension FinishedView {
                 )
             },
             isPerSide: logged.isPerSide,
+            halves: Set(sets.indices.filter { sets[$0].isOneSide }),
         )
         .environment(\.openSet, isOpen ? SetOpener(row: item.id.row) { target in
             if case let .set(index) = target {

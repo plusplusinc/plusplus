@@ -6,6 +6,8 @@ public struct ReviewedSet: Identifiable, Equatable, Sendable {
     public let id: PlannedSet
     /// "Set 1", and with one side alone done, which, "Set 1 · Left".
     public let title: String
+    /// Whether one side alone of it was done.
+    public let isOneSide: Bool
     /// Its numbers as its bar's label reads them, "10×35", or where its sides differ, "10/8×35";
     /// of one number, with what it counts, "6 reps", "1.2 mi", as nothing by it says.
     public let label: LineSet.Label
@@ -65,6 +67,7 @@ extension LoggedExercise {
             return ReviewedSet(
                 id: round.sides[0].planned.wholeSet,
                 title: number + (lone.map { " · \($0.text)" } ?? ""),
+                isOneSide: lone != nil,
                 label: label(of: round, locale: locale),
                 isMore: ways.contains(.more),
                 isLess: ways.contains(.less),

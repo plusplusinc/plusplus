@@ -71,11 +71,14 @@ extension FinishedWorkoutTests {
         let left = try reviewed([.left])
         #expect(left.editable.map(\.id.side) == [.left])
         #expect(left.title == "Set 1 · Left")
+        #expect(left.isOneSide)
+        #expect(try !reviewed([.left, .right]).isOneSide)
         #expect(try reviewed([nil]).editable.map(\.id.side) == [nil])
         // The left done, then Per side turned off and the set done whole.
         let whole = try reviewed([.left, nil])
         #expect(whole.editable.map(\.id.side) == [nil])
         #expect(whole.title == "Set 1")
+        #expect(!whole.isOneSide)
     }
 
     @Test("What was done, its plan, and its top set follow the lesser side")

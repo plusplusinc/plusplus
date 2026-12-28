@@ -2,16 +2,19 @@ import SwiftUI
 
 /// What was done of a finished workout's open exercise: its sets as the current exercise's are
 /// drawn, all of them logged, each opening on a tap (`openSet`), an arrow where one went over or
-/// under its plan. At the accessibility sizes they are listed under their bars, one to a line.
+/// under its plan. A set with one side alone done (`halves`) has half its bar purple. At the
+/// accessibility sizes they are listed under their bars, one to a line.
 public struct FinishedSets: View {
     private let marks: [SetMark]
     private let isPerSide: Bool
+    private let halves: Set<Int>
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    public init(_ marks: [SetMark], isPerSide: Bool) {
+    public init(_ marks: [SetMark], isPerSide: Bool, halves: Set<Int> = []) {
         self.marks = marks
         self.isPerSide = isPerSide
+        self.halves = halves
     }
 
     public var body: some View {
@@ -19,6 +22,8 @@ public struct FinishedSets: View {
             done: marks.count,
             total: marks.count,
             sidesDone: isPerSide ? 0 : nil,
+            doneSets: Set(marks.indices).subtracting(halves),
+            halfSets: halves,
             spoken: "",
         )
         Group {
