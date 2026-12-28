@@ -71,7 +71,10 @@ extension FinishedView {
         ]
         return FinishedLine(
             planned: planned,
-            done: logged.doneText(locale: locale),
+            done: RowLabel.detailText(
+                logged.doneParts(locale: locale),
+                stacked: dynamicTypeSize.isAccessibilitySize,
+            ) ?? "",
             standing: finished == nil ? .same : PlanStanding(item.standing),
             note: next.map { .init("next \($0.text)", .next) }
                 ?? moved.map { .init($0.text, $0.against == .more ? .up : .quiet) },
@@ -125,6 +128,12 @@ extension FinishedView {
                 NextTimeHeading(differs ? takesDone ? .undo : .useDone : nil) {
                     session.adopt(row, !takesDone)
                 }
+                if let sets = finished.nextSets(of: row, locale: locale) {
+                    Text(AttributedString.monoNumbers(sets, font: .ppRowDetailNumber))
+                        .font(.ppRowDetail)
+                        .foregroundStyle(.pp(.textSecondary))
+                        .comesLast(inRow: state)
+                }
                 StepFigures(
                     figures.enumerated().map { index, figure in
                         StepFigure(
@@ -148,12 +157,6 @@ extension FinishedView {
                     open: { opened = .next(row, figures[$0].part) },
                 )
                 .comesLast(inRow: state)
-                if let sets = finished.nextSets(of: row, locale: locale) {
-                    Text(AttributedString.monoNumbers(sets, font: .ppRowDetailNumber))
-                        .font(.ppRowDetail)
-                        .foregroundStyle(.pp(.textSecondary))
-                        .comesLast(inRow: state)
-                }
             }
         }
     }

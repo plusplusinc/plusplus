@@ -12,7 +12,7 @@ extension LoggedExercise {
     /// How its sets went against their plan: "10 lb over", the farthest any went from its weight;
     /// with every weight as planned, all of them together, "3 reps short", "15s over". Nil with
     /// that as planned. A set done a side at a time counts as its lesser side, as in
-    /// `doneText(locale:)`.
+    /// `doneParts(locale:)`.
     public func planNote(locale: Locale = .current) -> StandingNote? {
         let gains = rounds.compactMap { round -> (gain: Gain, isMore: Bool)? in
             switch round.topSet.change(from: TopSet(round.planned)) {

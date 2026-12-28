@@ -277,8 +277,8 @@ public struct StepFigures: View {
     ) -> some View {
         Button { go(figure, isUp: isUp) } label: {
             Image(systemName: symbol)
-                .font(.ppRowTitle)
-                .foregroundStyle(.pp(isOn ? .textSecondary : .rail))
+                .font(.system(.title2, weight: .semibold))
+                .foregroundStyle(.pp(isOn ? .textPrimary : .rail))
                 // A pair by its number, as the current exercise's, each with a touch's room.
                 .padding(.leading, Spacing.sm)
                 .padding(isUp ? .bottom : .top, Spacing.sm)

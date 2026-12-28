@@ -47,7 +47,7 @@ struct LoggedExerciseTextTests {
     @Test("Sets alike are counted; those that differ are listed, their weights too")
     func done() {
         func text(_ exercise: LoggedExercise) -> String? {
-            plain(exercise.doneText(locale: locale))
+            plain(exercise.doneParts(locale: locale).joined(separator: " · "))
         }
         #expect(text(sets("barbell-bench-press", [(5, 55), (5, 55), (5, 55)]))
             == "3 × 5 reps · 55 lb")
@@ -74,8 +74,11 @@ struct LoggedExerciseTextTests {
             Fixture.set("plank", round: 1, .reps(10)),
             Fixture.set("plank", round: 2, .time(seconds: 45)),
         ])
-        #expect(plain(mixed.doneText(locale: locale)) == "10 reps · 45s")
-        #expect(plain(sets("goblet-squat", [(8, 65), (8, nil)]).doneText(locale: locale))
+        #expect(plain(mixed.doneParts(locale: locale).joined(separator: " · ")) == "10 reps · 45s")
+        #expect(plain(
+            sets("goblet-squat", [(8, 65), (8, nil)]).doneParts(locale: locale)
+                .joined(separator: " · "),
+        )
             == "8 × 65 lb · 8 reps")
     }
 
