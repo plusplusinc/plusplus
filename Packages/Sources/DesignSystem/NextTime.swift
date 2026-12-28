@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// "Next time" over the numbers it asks for, as "Start in" is over its count, with a pill that has
 /// them all take what was done, or once they have, puts them back. The heading keeps the pill's
@@ -136,6 +139,11 @@ public struct StepFigure: Equatable, Identifiable {
         self.canGoDown = canGoDown
     }
 
+    /// Whether its sets differ, "4–6".
+    var isRange: Bool {
+        number.contains("–")
+    }
+
     var caption: String {
         was.map { "\(unit), \($0)" } ?? unit
     }
@@ -152,7 +160,6 @@ public struct StepFigures: View {
     private let step: (Int, Bool) -> Void
     private let open: (Int) -> Void
 
-    @State private var widest: CGFloat = 0
     @State private var column: CGFloat = 0
     @State private var steps = 0
     @ScaledMetric(relativeTo: CurrentFigure.textStyle) private var size = CurrentFigure.size
@@ -180,6 +187,18 @@ public struct StepFigures: View {
     /// How tall SF Mono's digits are, of its size.
     private static let digits: CGFloat = 0.705
 
+    /// How wide the longest is at full size, SF Mono's characters all being as wide. Worked out
+    /// rather than measured once drawn, which has a new number's size come after it, in a jump.
+    private var widest: CGFloat {
+        #if canImport(UIKit)
+        let font = UIFont.monospacedSystemFont(ofSize: size, weight: .bold)
+        let character = "0".size(withAttributes: [.font: font]).width
+        #else
+        let character = CGFloat(0)
+        #endif
+        return character * CGFloat(figures.map(\.number.count).max() ?? 0)
+    }
+
     /// The figures' size, all of them the one that fits the longest.
     private var fitted: CGFloat {
         let room = column - chevrons
@@ -204,17 +223,6 @@ public struct StepFigures: View {
                 Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
             }
         }
-        .background(alignment: .topLeading) {
-            ZStack(alignment: .topLeading) {
-                ForEach(figures) { figure in
-                    Text(figure.number)
-                        .font(.system(size: size, weight: .bold, design: .monospaced))
-                        .fixedSize()
-                }
-            }
-            .hidden()
-            .onGeometryChange(for: CGFloat.self, of: \.size.width) { widest = $0 }
-        }
         .sensoryFeedback(.picked, trigger: steps)
     }
 
@@ -229,6 +237,14 @@ public struct StepFigures: View {
                         .fixedSize()
                         .contentTransition(reduceMotion ? .opacity : .numericText())
                         .figureBox(size: fitted)
+                        // Digits roll from one number to another, but not to a range, whose dash
+                        // they'd cross: one fades as the other comes, and sooner, as the
+                        // chevrons slide over it.
+                        .id(figure.isRange)
+                        .transition(.asymmetric(
+                            insertion: .opacity,
+                            removal: .opacity.animation(.quickChange),
+                        ))
                         // As tall as a full-size one's digits, so a longer number moves nothing,
                         // and as far over its caption.
                         .frame(height: size * Self.digits)
@@ -251,7 +267,8 @@ public struct StepFigures: View {
                 // As near a smaller number as a full-size one.
                 .offset(y: (fitted - size) * Self.digits / 2)
         }
-        .animation(reduceMotion ? .fade : .nudge, value: figure)
+        // By them all, as one that grows shrinks the other.
+        .animation(reduceMotion ? .fade : .nudge, value: figures)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Next time")
         .accessibilityValue(figure.spoken)
