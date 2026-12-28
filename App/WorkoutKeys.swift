@@ -243,6 +243,7 @@ struct LiveWorkoutTimeKey: View {
         return LiveWorkoutTimeLabel(
             WorkoutSession.elapsedText(elapsed, locale: locale),
             isPaused: workoutSession.isPaused && !isOver,
+            isOver: isOver,
             flash: flash,
         )
         .accessibilityElement(children: .ignore)
