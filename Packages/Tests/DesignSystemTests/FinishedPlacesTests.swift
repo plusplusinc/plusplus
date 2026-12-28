@@ -29,11 +29,13 @@ struct FinishedPlacesTests {
         #expect(above == 600)
     }
 
-    @Test("One left partly under the key or the chart is brought just whole")
+    @Test("One left partly under the key or the chart is brought just whole, cutting none over it")
     func whole() {
         let places = places(20)
         let low = places.scrolled(opening: 12, closing: 15, from: 500, isPinned: true)
-        #expect(top(12, open: 12, at: low) + 276 == 594)
+        // 594 would have it just whole, and the tenth row half under the chart.
+        #expect(top(12, open: 12, at: low) + 276 == 564)
+        #expect(top(10, open: 12, at: low) == 160)
         let high = places.scrolled(opening: 6, closing: 8, from: 520, isPinned: true)
         #expect(top(6, open: 6, at: high) == 160)
         let loose = places.scrolled(opening: 6, closing: 8, from: 520, isPinned: false)

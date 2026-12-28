@@ -34,8 +34,9 @@ nonisolated struct FinishedPlaces: Equatable {
     /// at `open` closes. The tapped row stays where it is, unless that leaves some of it under the
     /// key or the chart, kept under the bar where it `isPinned`; then it goes just far enough to
     /// show whole. It never comes back to a title already gone: near the top, where there is no
-    /// more to scroll back, the row moves up as the one over it closes. Nor does it stop with a
-    /// title in sight mostly gone: where there is the room, that goes the rest of the way.
+    /// more to scroll back, the row moves up as the one over it closes. Nor, where there is the
+    /// room, does it stop with a title in sight mostly gone, or having moved the row, with one
+    /// over it cut through: that goes the rest of the way.
     func scrolled(
         opening row: Int,
         closing open: Int?,
@@ -50,7 +51,21 @@ nonisolated struct FinishedPlaces: Equatable {
         let end = min(max(shown, min(scrolled, header)), most)
         let takesTitle = scrolled < end && end > header / 2 && end < header
             && height(opening: row) - visible >= header
-        return takesTitle ? header : end
+        guard !takesTitle else { return header }
+        guard end > scrolled - above, let past = pastCut(at: end, isPinned: isPinned), past <= most
+        else { return end }
+        return past
+    }
+
+    /// Where the closed row that the bar, or a chart kept under it, cuts through at `scrolled` is
+    /// just gone; nil with none cut.
+    private func pastCut(at scrolled: CGFloat, isPinned: Bool) -> CGFloat? {
+        let start = header + (isPinned ? 0 : chart)
+        return rows.indices.first { index in
+            let over = scrolled - start - top(of: index)
+            return over > Spacing.xs && over < rows[index].closed
+        }
+        .map { start + top(of: $0 + 1) }
     }
 
     private func top(of row: Int) -> CGFloat {
