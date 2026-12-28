@@ -49,7 +49,7 @@ public struct NextTimeHeading: View {
                     .multilineTextAlignment(.leading)
                     .layoutPriority(1)
                     .id(offer)
-                    .transition(.opacity)
+                    .transition(.swap)
             }
         }
         .frame(minHeight: Touch.minimum)
@@ -238,13 +238,9 @@ public struct StepFigures: View {
                         .contentTransition(reduceMotion ? .opacity : .numericText())
                         .figureBox(size: fitted)
                         // Digits roll from one number to another, but not to a range, whose dash
-                        // they'd cross: one fades as the other comes, and sooner, as the
-                        // chevrons slide over it.
+                        // they'd cross.
                         .id(figure.isRange)
-                        .transition(.asymmetric(
-                            insertion: .opacity,
-                            removal: .opacity.animation(.quickChange),
-                        ))
+                        .transition(.swap)
                         // As tall as a full-size one's digits, so a longer number moves nothing,
                         // and as far over its caption.
                         .frame(height: size * Self.digits)
@@ -264,6 +260,8 @@ public struct StepFigures: View {
                 .foregroundStyle(.pp(.textSecondary))
                 .fixedSize(horizontal: false, vertical: true)
                 .contentTransition(.opacity)
+                .id(figure.isRange)
+                .transition(.swap)
                 // As near a smaller number as a full-size one.
                 .offset(y: (fitted - size) * Self.digits / 2)
         }

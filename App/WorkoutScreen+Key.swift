@@ -85,12 +85,7 @@ extension WorkoutScreen {
             ZStack {
                 Text(verbatim: spokenKey(role))
                     .id(role == .done)
-                    // The words are nearly gone as Done comes, so the two are never read
-                    // together and the key is never blank.
-                    .transition(.asymmetric(
-                        insertion: .opacity.animation(.quickChange.delay(Motion.quickChange / 2)),
-                        removal: .opacity.animation(.quickChange),
-                    ))
+                    .transition(.swap)
             }
         }
     }
