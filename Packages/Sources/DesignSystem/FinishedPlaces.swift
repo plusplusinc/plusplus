@@ -34,7 +34,8 @@ nonisolated struct FinishedPlaces: Equatable {
     /// at `open` closes. The tapped row stays where it is, unless that leaves some of it under the
     /// key or the chart, kept under the bar where it `isPinned`; then it goes just far enough to
     /// show whole. It never comes back to a title already gone: near the top, where there is no
-    /// more to scroll back, the row moves up as the one over it closes.
+    /// more to scroll back, the row moves up as the one over it closes. Nor does it stop with a
+    /// title in sight mostly gone: where there is the room, that goes the rest of the way.
     func scrolled(
         opening row: Int,
         closing open: Int?,
@@ -46,7 +47,10 @@ nonisolated struct FinishedPlaces: Equatable {
         let whole = max(scrolled - above, top + rows[row].open + end - visible)
         let shown = min(whole, top - (isPinned ? chart : 0))
         let most = max(height(opening: row) - visible, header)
-        return min(max(shown, min(scrolled, header)), most)
+        let end = min(max(shown, min(scrolled, header)), most)
+        let takesTitle = scrolled < end && end > header / 2 && end < header
+            && height(opening: row) - visible >= header
+        return takesTitle ? header : end
     }
 
     private func top(of row: Int) -> CGFloat {

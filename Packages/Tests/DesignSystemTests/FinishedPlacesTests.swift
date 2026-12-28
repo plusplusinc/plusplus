@@ -60,6 +60,15 @@ struct FinishedPlacesTests {
         }
     }
 
+    @Test("A title left mostly gone goes the rest of the way, where there is the room")
+    func title() {
+        let places = places(20)
+        // 6 more than its room.
+        #expect(places.scrolled(opening: 1, closing: 5, from: 0, isPinned: true) == 6)
+        // 70 more than its room.
+        #expect(places.scrolled(opening: 2, closing: 5, from: 0, isPinned: true) == 100)
+    }
+
     @Test("An open row taller than its room doesn't fit")
     func tooTall() {
         var places = places(3)

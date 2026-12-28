@@ -36,8 +36,8 @@ public struct FinishedSets: View {
 }
 
 /// "Next time" over the numbers it asks for, as "Start in" is over its count, with a pill that has
-/// them all take what was done, or
-/// once they have, puts them back. The heading keeps the pill's height without one.
+/// them all take what was done, or once they have, puts them back. The heading keeps the pill's
+/// height without one.
 public struct NextTimeHeading: View {
     /// What the pill does.
     public enum Offer: Equatable {
@@ -75,14 +75,18 @@ public struct NextTimeHeading: View {
             if let offer {
                 Button(offer.title, action: action)
                     .buttonStyle(SmallPillStyle())
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    // Whole, wrapping at the largest text sizes rather than cut short.
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                    .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.7)
+                    .multilineTextAlignment(.leading)
                     .layoutPriority(1)
                     .id(offer)
                     .transition(.opacity)
             }
         }
         .frame(minHeight: Touch.minimum)
+        // Taller than a touch, the pill keeps clear of the numbers.
+        .padding(.bottom, dynamicTypeSize.isAccessibilitySize ? Spacing.md : 0)
         .animation(.fade, value: offer)
     }
 }
@@ -184,7 +188,9 @@ public struct StepFigures: View {
         layout {
             ForEach(figures) { figure in
                 view(figure)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // Its share whatever the number's width, before that is fitted to it, so the
+                    // row's height is right from the first.
+                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                     .onGeometryChange(for: CGFloat.self, of: \.size.width) { column = $0 }
             }
             // One figure keeps to its half, as the current exercise's does.
@@ -219,7 +225,7 @@ public struct StepFigures: View {
                         .figureBox(size: fitted)
                         // As tall as a full-size one's digits, so a longer number moves nothing,
                         // and as far over its caption.
-                        .frame(height: size * Self.digits, alignment: .bottom)
+                        .frame(height: size * Self.digits)
                         // Taller than its chevrons, it keeps its own room.
                         .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? Spacing.sm : 0)
                         .contentShape(.rect)
@@ -236,6 +242,8 @@ public struct StepFigures: View {
                 .foregroundStyle(.pp(.textSecondary))
                 .fixedSize(horizontal: false, vertical: true)
                 .contentTransition(.opacity)
+                // As near a smaller number as a full-size one.
+                .offset(y: (fitted - size) * Self.digits / 2)
         }
         .animation(reduceMotion ? .fade : .nudge, value: figure)
         .accessibilityElement(children: .ignore)
@@ -264,9 +272,14 @@ public struct StepFigures: View {
             Image(systemName: symbol)
                 .font(.ppRowTitle)
                 .foregroundStyle(.pp(isOn ? .textSecondary : .rail))
-                // By its number, as near as the current exercise's.
+                // A pair by its number, as the current exercise's, each with a touch's room.
                 .padding(.leading, Spacing.sm)
-                .frame(width: Self.chevrons, height: Touch.minimum, alignment: .leading)
+                .padding(isUp ? .bottom : .top, Spacing.sm)
+                .frame(
+                    width: Self.chevrons,
+                    height: Touch.minimum,
+                    alignment: isUp ? .bottomLeading : .topLeading,
+                )
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)

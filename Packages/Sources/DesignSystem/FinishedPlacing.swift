@@ -20,7 +20,8 @@ nonisolated struct FinishedArrival: Equatable {
 ///
 /// It animates `shown`, chasing `moved`, all the jumps the scroll position has made to a row being
 /// opened: the jump lands at once, drawn from where it was, on the curve the rows change height on;
-/// and what comes in after Finish. The offset is worked out as the scroll view scrolls
+/// and what comes in after Finish. Held a `lift` short of it, it is drawn where it was. The offset
+/// is worked out as the scroll view scrolls
 /// (`visualEffect`), with no state of the screen's changing.
 struct FinishedPlacing: ViewModifier, Animatable {
     let part: FinishedPart
@@ -46,6 +47,7 @@ struct FinishedPlacing: ViewModifier, Animatable {
         hasChart: Bool,
         isPinned: Bool,
         moved: CGFloat,
+        lift: CGFloat = 0,
         arrival: FinishedArrival,
     ) {
         self.part = part
@@ -55,7 +57,7 @@ struct FinishedPlacing: ViewModifier, Animatable {
         self.isPinned = isPinned
         self.moved = moved
         from = arrival.from
-        shown = moved
+        shown = moved - lift
         arrived = arrival.progress
         charted = hasChart ? 1 : 0
     }
@@ -108,7 +110,7 @@ struct FinishedPlacing: ViewModifier, Animatable {
     /// How far the title, drawn at `y`, has gone under the bar, blurring and fading as it goes, as
     /// `fadesUnderBar(_:within:)` has it.
     private nonisolated func under(at y: CGFloat) -> CGFloat {
-        guard part == .title, isPinned else { return 0 }
+        guard part == .title else { return 0 }
         return min(max(-y / max(header, 1), 0), 1)
     }
 

@@ -33,6 +33,9 @@ extension FinishedWorkout {
             rounds.contains { !$0.now.hasSameWeight(as: $0.then) },
         ]
         let (then, now) = (before.rangeFigures(locale: locale), after.rangeFigures(locale: locale))
+        // Too many to list, a range already says what they are.
+        let isListed = after.plannedSets.isListed
+        let inOrder = after.numberParts(locale: locale)
         return zip([PlanPart.target, .weight], now).enumerated().map { index, figure in
             let (part, shown) = figure
             let was = changed[index] && then.indices.contains(index) ? then[index] : nil
@@ -42,7 +45,7 @@ extension FinishedWorkout {
             return NextFigure(
                 part: part,
                 number: shown.number,
-                unit: shown.unit,
+                unit: isListed && after.isVariable(part) ? inOrder[index].text : shown.unit,
                 was: wasText.map { String(localized: "was \($0)") },
                 spoken: was == nil ? spoken
                     : spoken + ", was " + before.spokenValue(of: part, locale: locale),
@@ -81,7 +84,7 @@ public struct NextFigure: Equatable, Sendable {
     public let part: PlanPart
     /// "55", or "6–10" where the sets vary.
     public let number: String
-    /// "lb", "reps per side".
+    /// "lb", "reps per side", or where the sets vary, each in order, "10, 8, 6 reps".
     public let unit: String
     /// "was 45", where it isn't the plan's.
     public let was: String?

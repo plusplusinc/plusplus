@@ -77,7 +77,9 @@ extension FinishedWorkoutTests {
         #expect(!finished.takesDone(row.id), "a step after it leaves nothing to undo")
     }
 
-    @Test("Large figures say what each was once changed, and a range where the sets vary")
+    @Test(
+        "Large figures say what each was once changed, and each set's in order where they vary",
+    )
     func figures() throws {
         var finished = try finished(Workout(name: "", exercises: [bench()])) { _, round, _ in
             SetNumbers(target: .reps(round == 1 ? 10 : 6), weight: Weight(135, .pounds))
@@ -86,19 +88,33 @@ extension FinishedWorkoutTests {
         func read() -> [String] {
             finished.nextFigures(of: row.id, locale: locale).map {
                 [$0.number, $0.unit, $0.was].compactMap(\.self).joined(separator: " ")
+                    .replacing("\u{00A0}", with: " ")
             }
         }
         #expect(read() == ["8 reps", "135 lb"])
         finished.adopt(row.id, true)
-        #expect(read() == ["6–10 reps was 8", "135 lb"])
+        #expect(read() == ["6–10 10, 6, 6 reps was 8", "135 lb"])
 
         var next = finished.next.exercises[0]
         next.stepEverySet(.target, by: .up)
         next.stepEverySet(.weight, by: .up)
         finished.setNext(row.id, next.plan)
-        #expect(read() == ["7–11 reps was 8", "140 lb was 135"])
+        #expect(read() == ["7–11 11, 7, 7 reps was 8", "140 lb was 135"])
         #expect((1 ... 3).map { next.plannedNumbers(round: $0).target }
             == [.reps(11), .reps(7), .reps(7)])
+    }
+
+    @Test("More sets than are listed read as their range alone")
+    func manySets() throws {
+        let finished = try finished(Workout(name: "", exercises: [bench(sets: 7)])) { _, round, _ in
+            SetNumbers(target: .reps(round), weight: Weight(135, .pounds))
+        }
+        var next = finished
+        let row = finished.workout.exercises[0].id
+        next.adopt(row, true)
+        let figure = try #require(next.nextFigures(of: row, locale: locale).first)
+        #expect(figure.number == "1–7")
+        #expect(figure.unit == "reps")
     }
 
     @Test("A time from under a minute to over reads on a clock, and what it was with its unit")
@@ -114,7 +130,7 @@ extension FinishedWorkoutTests {
             finished.nextFigures(of: finished.workout.exercises[0].id, locale: locale).first,
         )
         #expect(figure.number == "0:45–1:30")
-        #expect(figure.unit == "min")
+        #expect(figure.unit == "1m\u{00A0}30s, 45s")
         #expect(figure.was == "was 45 seconds")
     }
 

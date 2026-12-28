@@ -47,7 +47,7 @@ extension SetMark {
     func text(_ numbers: String) -> AttributedString {
         var text = AttributedString.monoNumbers(numbers, font: .ppCurrentProgress)
         if standing != .same {
-            var arrow = AttributedString(standing.arrow)
+            var arrow = AttributedString("\u{202F}" + standing.arrow)
             arrow.foregroundColor = .pp(standing.color)
             arrow.font = .ppCurrentProgress.weight(.semibold)
             text += arrow

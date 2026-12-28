@@ -39,9 +39,10 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
     @State private var scroll = Scrolled()
     /// All the jumps the position has made to rows tapped (`FinishedPlacing`).
     @State private var moved: CGFloat = 0
-    /// With Reduce Motion, the row to open once the list has faded out, and whether it has.
-    @State private var asked: Item.ID?
-    @State private var isHidden = false
+    /// With Reduce Motion, how many times the list has crossfaded, and how far from where it is
+    /// scrolled the one going out is drawn.
+    @State private var crossfades = 0
+    @State private var lift: CGFloat = 0
     @State private var hasArrived: Bool
     /// `hasChart`, once the list has begun to make room for it.
     @State private var showsChart: Bool
@@ -124,6 +125,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
                 hasChart: showsChart,
                 isPinned: isPinned,
                 moved: moved,
+                lift: lift,
                 arrival: .init(from: from, progress: hasArrived ? 1 : 0),
             )
         }
@@ -138,7 +140,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
                 // too. The rows keep its room by its height as measured, so they move only as
                 // `placing` has them.
                 ZStack(alignment: .top) {
-                    VStack(spacing: 0) { chart(asked ?? opened) { ask(for: $0) } }
+                    VStack(spacing: 0) { chart(opened) { open($0) } }
                         .onGeometryChange(for: CGFloat.self, of: \.size.height) {
                             chartHeight = $0
                         }
@@ -147,9 +149,10 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
                         .accessibilityShown(hasChart)
                         .zIndex(1)
                     rail
-                        .opacity(isHidden ? 0 : 1)
                         .padding(.horizontal, Spacing.md)
                         .modifier(placing(.list))
+                        .id(crossfades)
+                        .transition(.opacity)
                         .animation(nil) { $0.padding(.top, chartHeight) }
                 }
             }
@@ -202,7 +205,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
             isMoving: true,
         ) { item in
             row(item, FinishedRowState(isOpen: item.id == opened, isDone: hasArrived) {
-                ask(for: item.id)
+                open(item.id)
             })
             .onPreferenceChange(FinishedRowHeights.Key.self) { height in
                 if let height, heights[item.id] != height {
@@ -221,24 +224,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         return max(places.height(opening: opened), from == nil ? 0 : visible + titleHeight)
     }
 
-    /// Opens row `id`, from a tap on it or a finger lifted from the chart. With Reduce Motion the
-    /// list fades out, changes unseen, and fades in, to the row last asked for.
-    private func ask(for id: Item.ID) {
-        guard reduceMotion else { return open(id) }
-        guard hasArrived, id != opened, !undone.contains(id) else { return }
-        let isFading = asked != nil
-        asked = id
-        guard !isFading else { return }
-        withAnimation(.fade) { isHidden = true } completion: {
-            if let asked {
-                open(asked)
-            }
-            asked = nil
-            withAnimation(.fade) { isHidden = false }
-        }
-    }
-
-    /// The scroll position
+    /// Opens row `id`, from a tap on it or a finger lifted from the chart. The scroll position
     /// jumps to where the list goes, and the list moves there from where it was drawn.
     private func open(_ id: Item.ID) {
         guard hasArrived, id != opened, !undone.contains(id),
@@ -255,9 +241,29 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         if target != start {
             position.scrollTo(y: target)
         }
-        withAnimation(reduceMotion ? nil : .tapChange) {
-            opened = id
-            moved += target - start
+        guard reduceMotion else {
+            return withAnimation(.tapChange) {
+                opened = id
+                moved += target - start
+            }
+        }
+        moved += target - start
+        // VoiceOver stays on the row it opened, which a crossfade would replace.
+        guard !voiceOver else { return opened = id }
+        crossfade(to: id, lifted: target - start)
+    }
+
+    /// With Reduce Motion, the changed list fades in over the one going out, as the workout's own
+    /// does: that is drawn where it was, `lift` from where the scroll jumped, and goes in a turn of
+    /// its own, or it would go without.
+    private func crossfade(to id: Item.ID, lifted lift: CGFloat) {
+        self.lift += lift
+        Task {
+            withAnimation(.fade) {
+                opened = id
+                crossfades += 1
+                self.lift = 0
+            }
         }
     }
 
