@@ -15,112 +15,85 @@ nonisolated struct FinishedArrival: Equatable {
     var progress: CGFloat = 1
 }
 
-/// Draws a part of a finished workout's list where it goes, whatever the scroll view has scrolled
-/// it to (`FinishedPlaces`).
+/// Draws a part of a finished workout's list where the scroll view has it, but for the chart, which
+/// stays under the bar, and for its motions.
 ///
-/// It animates: which row is open, `weights`, so the list moves as its rows change height, on one
-/// curve; and `shown`, chasing `moved`, all the jumps the scroll position has made to a row opened
-/// from a tap: the jump lands at once, drawn from where it was. The offset is worked out as the
-/// scroll view scrolls (`visualEffect`), with no state of the screen's changing.
+/// It animates `shown`, chasing `moved`, all the jumps the scroll position has made to a row being
+/// opened: the jump lands at once, drawn from where it was, on the curve the rows change height on;
+/// and what comes in after Finish. The offset is worked out as the scroll view scrolls
+/// (`visualEffect`), with no state of the screen's changing.
 struct FinishedPlacing: ViewModifier, Animatable {
     let part: FinishedPart
-    let places: FinishedPlaces
-    /// The chart's height with the room around it.
+    /// How tall the title is, over the chart, and the chart, with the room around each.
+    let header: CGFloat
     let chart: CGFloat
-    /// Whether the chart stays under the bar and the list follows the scroll; else all of it
-    /// scrolls as it lies.
+    /// Whether the chart stays under the bar; else all of it scrolls as it lies.
     let isPinned: Bool
     let moved: CGFloat
     let from: CGFloat?
     var shown: CGFloat
-    /// How open each row is.
-    var weights: RailVector
     var arrived: CGFloat
     /// How far the chart is in.
     var charted: CGFloat
 
     init(
         _ part: FinishedPart,
-        places: FinishedPlaces,
+        header: CGFloat,
         chart: CGFloat,
         hasChart: Bool,
         isPinned: Bool,
-        opened: Int?,
         moved: CGFloat,
         arrival: FinishedArrival,
     ) {
         self.part = part
-        self.places = places
+        self.header = header
         self.chart = chart
         self.isPinned = isPinned
         self.moved = moved
         from = arrival.from
         shown = moved
-        weights = RailVector(places.rows.indices.map { $0 == opened ? 1 : 0 })
         arrived = arrival.progress
         charted = hasChart ? 1 : 0
     }
 
-    var animatableData: AnimatablePair<
-        AnimatablePair<CGFloat, RailVector>,
-        AnimatablePair<CGFloat, CGFloat>,
-    > {
-        get { AnimatablePair(AnimatablePair(shown, weights), AnimatablePair(arrived, charted)) }
+    var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(shown, AnimatablePair(arrived, charted)) }
         set {
-            (shown, weights) = (newValue.first.first, newValue.first.second)
+            shown = newValue.first
             (arrived, charted) = (newValue.second.first, newValue.second.second)
         }
     }
 
     func body(content: Content) -> some View {
-        content.visualEffect { [self] part, proxy in
-            let y = proxy.frame(in: .scrollView(axis: .vertical)).minY
-            let offset = offset(laidOutAt: y)
-            let under = under(at: y + offset)
-            return part
-                .offset(y: offset)
-                .blur(radius: under * Spacing.sm)
-                .opacity(opacity * (1 - under))
-        }
-    }
-
-    /// How far it is drawn from where it is laid out, `y` from the bar down.
-    nonisolated func offset(laidOutAt y: CGFloat) -> CGFloat {
-        let above = switch part {
-        case .title: CGFloat(0)
-        case .chart: places.header
-        case .list: places.header + chart
-        }
-        guard isPinned else {
-            let end = y + moved - shown - (part == .list ? (1 - charted) * chart : 0)
-            let start = switch part {
-            case .title: from.map { $0 - places.header }
-            case .chart: CGFloat?.none
-            case .list: from
+        // Each value it is drawn from is already on its way, so the effect is not animated again:
+        // that starts from where it was before the scroll jumped.
+        content.animation(nil) { content in
+            content.visualEffect { [self] part, proxy in
+                let y = proxy.frame(in: .scrollView(axis: .vertical)).minY
+                let place = place(laidOutAt: y)
+                let under = under(at: place)
+                return part
+                    .offset(y: place - y)
+                    .blur(radius: under * Spacing.sm)
+                    .opacity(opacity * (1 - under))
             }
-            return arriving(from: start, to: end) - y
         }
-        // Where the scroll is as drawn, on its way to where it has jumped.
-        return place(at: above - y + shown - moved) - y
     }
 
-    /// Where it goes, from the bar down, with the list scrolled to `scrolled`.
-    nonisolated func place(at scrolled: CGFloat) -> CGFloat {
-        let title = max(places.header - scrolled, 0)
+    /// Where it goes, from the bar down, laid out at `y`.
+    nonisolated func place(laidOutAt y: CGFloat) -> CGFloat {
+        // Where it is on its way to where the scroll has jumped.
+        let y = y + moved - shown
         switch part {
         case .title:
-            return arriving(from: from.map { $0 - places.header }, to: -scrolled)
+            return arriving(from: from.map { $0 - header }, to: y)
         case .chart:
+            guard isPinned else { return y }
             // Down from under the bar; under a title that shows, it only fades.
-            let hidden = title > 0 ? 0 : (1 - charted) * -chart
-            return title + hidden
+            return y > 0 ? y : (1 - charted) * -chart
         case .list:
-            let lift = weights.values.enumerated().reduce(CGFloat(0)) { lift, row in
-                lift + row.element * places.lift(opening: row.offset, at: scrolled)
-            }
-            // Pulled past its end, it gives as any list does.
-            let past = max(scrolled - places.header - places.length, 0)
-            return arriving(from: from, to: title + charted * chart - lift - past)
+            // Pushed down by the chart as it comes in.
+            return arriving(from: from, to: y - chart) + charted * chart
         }
     }
 
@@ -132,7 +105,7 @@ struct FinishedPlacing: ViewModifier, Animatable {
     /// `fadesUnderBar(_:within:)` has it.
     private nonisolated func under(at y: CGFloat) -> CGFloat {
         guard part == .title, isPinned else { return 0 }
-        return min(max(-y / max(places.header, 1), 0), 1)
+        return min(max(-y / max(header, 1), 0), 1)
     }
 
     private nonisolated var opacity: CGFloat {

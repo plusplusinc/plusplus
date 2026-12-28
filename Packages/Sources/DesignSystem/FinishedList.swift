@@ -3,14 +3,11 @@ import SwiftUI
 /// A finished workout, as the workout screen shows it: the same list on the same rail, with one
 /// exercise open, its heart rate held under the bar, and its title scrolled away over them.
 ///
-/// Scrolling goes from one exercise to the next: as it passes one, the next opens by itself and
-/// the last closes as fast, so the list keeps its length and nothing on it jumps. It stops
-/// wherever it is let go, and nothing pulls it after. The list moves only as far as it has to
-/// (`FinishedPlaces`). A tap on a closed row opens that one, with none of those between.
+/// It scrolls as any list does, and scrolling changes no row: a tap on a closed one opens it as the
+/// open one closes, the tapped row staying under the finger (`FinishedPlaces`).
 ///
 /// Where an open exercise doesn't fit under the chart, as at the accessibility sizes or on a short
-/// phone, and with VoiceOver, which goes through every row, it is a plain list: the chart scrolls
-/// away with the rest, and a tap alone opens a row.
+/// phone, and with VoiceOver, which goes through every row, the chart scrolls away with the rest.
 ///
 /// Right after Finish it starts from the workout's own rows, the first at `from` below the bar,
 /// and comes to its place in one motion, with the title out of sight above it. With VoiceOver the
@@ -46,9 +43,9 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// `undone` are the exercises with nothing done, which don't open. `chart` gets the open row
-    /// and what opens another. Where it doesn't
-    /// `moves`, for Reduce Motion, it is whole from the first, under its title, to be faded in over
-    /// the workout under the same one. A new `toTop` scrolls it to its title.
+    /// and what opens another. Where it doesn't `moves`, for Reduce Motion, it is whole from the
+    /// first, under its title, to be faded in over the workout under the same one. A new `toTop`
+    /// scrolls it to its title.
     public init(
         _ items: [Item],
         links: Set<Item.ID>,
@@ -89,8 +86,11 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
                     opens: !undone.contains(item.id),
                 )
             },
-            room: visible - (hasChart ? chartHeight : 0) - Spacing.md,
+            visible: visible,
             header: titleHeight,
+            chart: hasChart ? chartHeight : 0,
+            // With the rail's own, over its end.
+            end: Spacing.md + Spacing.xxs,
         )
     }
 
@@ -98,7 +98,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         visible > 0 && titleHeight > 0 && items.allSatisfy { heights[$0.id] != nil }
     }
 
-    /// Whether the list follows the scroll under a chart that stays.
+    /// Whether the chart stays under the bar.
     private func isPinned(_ places: FinishedPlaces) -> Bool {
         !voiceOver && !dynamicTypeSize.isAccessibilitySize && (!isMeasured || places.fits)
     }
@@ -110,11 +110,10 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         let placing = { (part: FinishedPart) in
             FinishedPlacing(
                 part,
-                places: places,
+                header: titleHeight,
                 chart: chartHeight,
                 hasChart: showsChart,
                 isPinned: isPinned,
-                opened: index,
                 moved: moved,
                 arrival: .init(from: from, progress: hasArrived ? 1 : 0),
             )
@@ -126,22 +125,29 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
                     .modifier(placing(.title))
                     // Over the chart's ground, which reaches up behind it.
                     .zIndex(2)
-                // In a stack that is there before it, so one that comes late slides in too.
-                VStack(spacing: 0) { chart(opened) { open($0, scrolls: isPinned) } }
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { chartHeight = $0 }
-                    .background { FinishedChartGround() }
-                    .modifier(placing(.chart))
-                    .accessibilityShown(hasChart)
-                    .zIndex(1)
-                rail
-                    .padding(.horizontal, Spacing.md)
-                    .modifier(placing(.list))
+                // The chart's in a stack that is there before it, so one that comes late slides in
+                // too. The rows keep its room by its height as measured, so they move only as
+                // `placing` has them.
+                ZStack(alignment: .top) {
+                    VStack(spacing: 0) { chart(opened) { open($0) } }
+                        .onGeometryChange(for: CGFloat.self, of: \.size.height) {
+                            chartHeight = $0
+                        }
+                        .background { FinishedChartGround() }
+                        .modifier(placing(.chart))
+                        .accessibilityShown(hasChart)
+                        .zIndex(1)
+                    rail
+                        .padding(.horizontal, Spacing.md)
+                        .modifier(placing(.list))
+                        .animation(nil) { $0.padding(.top, chartHeight) }
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(
-                height: isPinned && isMeasured ? visible + titleHeight + places.length : nil,
-                alignment: .top,
-            )
+            .fixedSize(horizontal: false, vertical: true)
+            // As tall as it will be, at once, as a row opens: what it scrolls to is within it, and
+            // is not pulled in as the rows change height.
+            .animation(nil) { $0.frame(height: height(places, opened: index), alignment: .top) }
         }
         // The chart has a ground of its own under the bar (`pinnedUnderBar(_:)`).
         .scrollEdgeEffectHidden(isPinned && hasChart, for: .top)
@@ -162,7 +168,6 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
             $0.contentOffset.y + $0.contentInsets.top
         } action: { _, y in
             scroll.y = y
-            follow(places, isPinned: isPinned)
         }
         // In a turn of its own, after the workout's list has gone: in that update it would run
         // under
@@ -187,7 +192,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
             isMoving: true,
         ) { item in
             row(item, FinishedRowState(isOpen: item.id == opened, isDone: hasArrived) {
-                open(item.id, scrolls: true)
+                open(item.id)
             })
             .onPreferenceChange(FinishedRowHeights.Key.self) { height in
                 if let height, heights[item.id] != height {
@@ -200,41 +205,32 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         }
     }
 
-    /// Opens the row the scroll has come to. Never from a jump to a row: its place opens none.
-    private func follow(_ places: FinishedPlaces, isPinned: Bool) {
-        guard isPinned, isMeasured, hasArrived, let opened,
-              let index = items.firstIndex(where: { $0.id == opened }),
-              let next = places.opened(at: scroll.y, from: index), next != index
-        else { return }
-        withAnimation(motion) { self.opened = items[next].id }
+    /// All of the list, and after Finish at least enough to scroll its title out of sight.
+    private func height(_ places: FinishedPlaces, opened: Int?) -> CGFloat? {
+        guard isMeasured else { return nil }
+        return max(places.height(opening: opened), from == nil ? 0 : visible + titleHeight)
     }
 
-    /// Opens row `id`, from a tap on it or a finger on the chart. The scroll position jumps to
-    /// where that row is come to, and the list moves there from where it was drawn.
-    private func open(_ id: Item.ID, scrolls: Bool) {
+    /// Opens row `id`, from a tap on it or a finger lifted from the chart. The scroll position
+    /// jumps to where the list goes, and the list moves there from where it was drawn.
+    private func open(_ id: Item.ID) {
         guard hasArrived, id != opened, !undone.contains(id),
               let index = items.firstIndex(where: { $0.id == id })
         else { return }
         let places = places
-        let target: CGFloat
-        if !scrolls {
-            target = scroll.y
-        } else if isPinned(places) {
-            target = places.scrolled(opening: index, from: scroll.y)
-        } else {
-            // An open row above closes: up by what it gives, so the tapped one stays put.
-            var gives: CGFloat = 0
-            if let above = items.firstIndex(where: { $0.id == opened }), above < index {
-                gives = places.rows[above].open - places.rows[above].closed
-            }
-            target = max(scroll.y - gives, 0)
-        }
-        if target != scroll.y {
+        let start = scroll.y
+        let target = places.scrolled(
+            opening: index,
+            closing: items.firstIndex { $0.id == opened },
+            from: start,
+            isPinned: isPinned(places),
+        )
+        if target != start {
             position.scrollTo(y: target)
         }
         withAnimation(motion) {
             opened = id
-            moved += target - scroll.y
+            moved += target - start
         }
     }
 

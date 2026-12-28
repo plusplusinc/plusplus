@@ -54,6 +54,8 @@ struct FinishedView: View {
     /// without knowing.
     @State private var holdsChart: Bool
     @State private var wasAway = false
+    /// The exercise whose time a finger on the chart is at, which its band and its purple go to.
+    @State private var touched: FinishedItem.ID?
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var isNameFocused: Bool
     @Environment(\.locale) var locale
@@ -157,11 +159,19 @@ struct FinishedView: View {
                 FinishedChart(
                     heartRate?.trace,
                     sets: heartRate?.sets ?? [],
-                    part: opened.flatMap { heartRate?.part(of: $0) },
+                    part: (touched ?? opened).flatMap { heartRate?.part(of: $0) },
                     note: heartRate == nil && fromHealth != nil ? "none recorded" : nil,
-                ) { place in
-                    heartRate?.item(at: place).map(open)
-                }
+                    follow: { place in
+                        let item = place.flatMap { heartRate?.item(at: $0) }
+                        if item != touched {
+                            touched = item
+                        }
+                    },
+                    pick: { place in
+                        heartRate?.item(at: place).map(open)
+                        touched = nil
+                    },
+                )
                 .padding(.horizontal, Spacing.md)
                 .padding(.vertical, Spacing.sm)
             }

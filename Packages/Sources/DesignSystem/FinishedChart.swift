@@ -9,8 +9,10 @@ import SwiftUI
 ///
 /// With no trace, not read yet, it keeps the room it will take, and what it draws fades in there.
 ///
-/// A finger on it reads it, a dot and the heart rate there, and opens the exercise whose time it
-/// is, `pick` told each place it is at, from 0 to 1. VoiceOver reads it all as one element.
+/// A finger on it reads it, a dot and the heart rate there: `follow` hears each place it is at,
+/// from
+/// 0 to 1, and nil once it was a scroll's after all; and `pick` where it lifted. VoiceOver reads it
+/// all as one element.
 public struct FinishedChart: View {
     /// The open exercise's part.
     public struct Part: Equatable, Sendable {
@@ -39,6 +41,7 @@ public struct FinishedChart: View {
     private let sets: [[ClosedRange<Double>]]
     private let part: Part?
     private let note: String?
+    private let follow: (Double?) -> Void
     private let pick: (Double) -> Void
 
     @State private var width: CGFloat = 0
@@ -56,9 +59,18 @@ public struct FinishedChart: View {
         sets: [[ClosedRange<Double>]] = [],
         part: Part?,
         note: String? = nil,
+        follow: @escaping (Double?) -> Void = { _ in },
         pick: @escaping (Double) -> Void,
     ) {
-        self.init(trace, sets: sets, part: part, note: note, finger: nil, pick: pick)
+        self.init(
+            trace,
+            sets: sets,
+            part: part,
+            note: note,
+            finger: nil,
+            follow: follow,
+            pick: pick,
+        )
     }
 
     /// With a finger on it, for a picture of that.
@@ -68,12 +80,14 @@ public struct FinishedChart: View {
         part: Part?,
         note: String? = nil,
         finger: Double?,
+        follow: @escaping (Double?) -> Void = { _ in },
         pick: @escaping (Double) -> Void,
     ) {
         self.trace = trace
         self.sets = sets
         self.part = part
         self.note = note
+        self.follow = follow
         self.pick = pick
         _finger = State(initialValue: finger)
     }
@@ -134,10 +148,16 @@ public struct FinishedChart: View {
                 guard trace != nil else { return }
                 let place = min(max(place, 0), 1)
                 finger = place
-                pick(place)
+                follow(place)
             },
-            lift: { finger = nil },
-            forget: { finger = nil },
+            lift: {
+                finger.map(pick)
+                finger = nil
+            },
+            forget: {
+                finger = nil
+                follow(nil)
+            },
         ))
     }
 
