@@ -143,7 +143,7 @@ struct FinishedWorkoutTests {
         let item = try #require(finished.items(in: .builtIn).first)
         #expect(item.setsPlanned == 3)
         #expect(item.standing == .less)
-        #expect(finished.nextSets(of: difference.id, locale: locale) == nil)
+        #expect(finished.nextSets(of: difference.id, locale: locale) == "3 sets")
         finished.adopt(difference.id, true)
         #expect(finished.next.exercises[0].plan.sets == 2)
         #expect(finished.nextSets(of: difference.id, locale: locale) == "2 sets, was 3")

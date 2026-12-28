@@ -150,10 +150,11 @@ public struct FinishedChart: View {
                     HeartRateGrid(lines: trace.lines, insets: insets, digit: room.digit)
                     HeartRateStroke(trace: trace, sets: sets, open: part?.exercise, side: Self.side)
                         .padding(insets)
-                    dot(on: trace)
                 }
                 .animation(.fade, value: part?.exercise)
                 .transition(.opacity)
+                // Outside that animation, so it is always right at the finger.
+                dot(on: trace)
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -287,7 +288,8 @@ private struct OverPoint: ViewModifier, Animatable {
     }
 
     private func middle(of label: CGFloat) -> CGFloat {
-        let (first, last) = (start + label / 2, end - label / 2)
+        let inset = FinishedChartMetrics.labelSide + label / 2
+        let (first, last) = (start + inset, end - inset)
         return first <= last ? min(max(point.x, first), last) : (first + last) / 2
     }
 }
@@ -298,6 +300,7 @@ nonisolated enum FinishedChartMetrics {
     static let dot: CGFloat = 5.5
     static let bandSide: CGFloat = 3
     static let labelGap: CGFloat = 7
+    static let labelSide = Spacing.xs
 }
 
 extension HeartRateTrace {

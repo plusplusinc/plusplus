@@ -53,13 +53,15 @@ extension FinishedWorkout {
         }
     }
 
-    /// "2 sets, was 3", where next time asks for another number of them; else nil.
+    /// How many sets next time asks for, where another number of them was done or is asked for:
+    /// "3 sets", or once that isn't the plan's, "2 sets, was 3"; else nil.
     public func nextSets(of row: WorkoutExercise.ID, locale: Locale = .current) -> String? {
         guard let (before, after) = rows(row), let word = setWord(before),
-              before.plan.sets != after.plan.sets
+              partsToSet(of: row).contains(.sets) || before.plan.sets != after.plan.sets
         else { return nil }
-        return counted(after.plan.sets, word, word + "s", locale: locale)
-            + ", was \(before.plan.sets.localized(locale))"
+        let sets = counted(after.plan.sets, word, word + "s", locale: locale)
+        return before.plan.sets == after.plan.sets ? sets
+            : sets + ", was \(before.plan.sets.localized(locale))"
     }
 
     /// What a set of `row` is called; nil where another row of its superset speaks for its rounds.
