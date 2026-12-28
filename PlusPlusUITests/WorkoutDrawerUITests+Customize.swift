@@ -115,6 +115,8 @@ extension WorkoutDrawerUITests {
             app.tapBack()
             app.buttons["Close"].tap()
             XCTAssertTrue(app.buttons["Sets"].disappears(), "Close left the sheet up")
+            XCTAssertEqual(app.workoutTitle.value(becoming: "Chest"), "Chest")
+            XCTAssertEqual(app.exerciseNames, ["Barbell bench press"], "Clear left the row's name")
         }
     }
 
