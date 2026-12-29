@@ -52,6 +52,9 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
     let marks: [Mark]
     /// The heart rates at its foot and its top.
     let range: ClosedRange<Double>
+    /// Where across are the points the line goes through however finely it is drawn
+    /// (`HeartRateDetail`).
+    let peaks: [Double]
     let spoken: String
 
     /// `figures` are as "low 106", "avg 123", "high 151".
@@ -61,6 +64,7 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
         figures: [String],
         marks: [Mark] = [],
         range: ClosedRange<Double> = 0 ... 1,
+        peaks: [Double] = [],
         spoken: String,
     ) {
         self.runs = runs
@@ -68,6 +72,7 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
         self.figures = figures
         self.marks = marks
         self.range = range
+        self.peaks = peaks
         self.spoken = spoken
     }
 }

@@ -77,6 +77,9 @@ struct FinishedSnapshotTests {
                 bands: [0 ... 0.3],
                 beats: .init(high: 142, average: 124),
             ),
+            zoom: .init(exercise: 0, window: 0 ... 0.35, opens: 0, least: 0.02) {
+                "\(Int($0 * 42)):00"
+            },
         ) { _ in }
             .padding(.horizontal, Spacing.md)
             .padding(.vertical, Spacing.sm)

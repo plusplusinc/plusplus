@@ -177,7 +177,7 @@ extension FinishedWorkoutTests {
             HeartRate(beatsPerMinute: beats, at: start.addingTimeInterval(second))
         }
         let few = [reading(10, 100), reading(15, 110)]
-        #expect(HeartRateReadings(few, of: finished.workoutSession).line() == nil)
+        #expect(HeartRateReadings(few, of: finished.workoutSession).line == nil)
 
         // Before the start and after the end, then two stretches ten minutes apart.
         let heartRate = HeartRateReadings(
@@ -186,7 +186,7 @@ extension FinishedWorkoutTests {
                 + (0 ..< 10).map { reading(600 + Double($0) * 5, 140) },
             of: finished.workoutSession,
         )
-        let line = try #require(heartRate.line())
+        let line = try #require(heartRate.line)
         #expect(heartRate.summary?.figures(locale: locale) == ["low 100", "avg 120", "high 140"])
         #expect(line.runs.count == 2)
         #expect(line.runs[0].allSatisfy { $0.level == 0 })

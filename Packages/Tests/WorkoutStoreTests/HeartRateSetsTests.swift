@@ -44,7 +44,7 @@ struct HeartRateSetsTests {
     @Test("Each set is on the line where it was logged, with its words and beats")
     func sets() throws {
         let (heartRate, exercises) = try finished()
-        let line = try #require(heartRate.line())
+        let line = try #require(heartRate.line)
         let sets = heartRate.sets(of: exercises, on: line, locale: locale)
         #expect(sets.map(\.place) == [1, 2, 3, 1, 2, 3].map { "Set \($0) of 3" })
         #expect(sets.map(\.beats) == [100, 100, 100, 150, 150, 150])
@@ -59,7 +59,7 @@ struct HeartRateSetsTests {
     func brokenLine() throws {
         // Out from the first minute to past the third set.
         let (heartRate, exercises) = try finished(gap: 65 ... 220)
-        let line = try #require(heartRate.line())
+        let line = try #require(heartRate.line)
         #expect(line.runs.count == 2)
         let sets = heartRate.sets(of: exercises, on: line, locale: locale)
         #expect(sets.map(\.place)
@@ -85,7 +85,7 @@ struct HeartRateSetsTests {
             readings,
             of: session.finishing(at: start.addingTimeInterval(320)),
         )
-        let line = try #require(heartRate.line())
+        let line = try #require(heartRate.line)
         #expect(heartRate.summary?.figures(locale: locale) == ["low 120", "avg 120", "high 120"])
         #expect(line.runs.count == 2)
         #expect(line.runs[0].last?.at == 0.5)

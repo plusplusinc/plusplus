@@ -69,8 +69,8 @@ struct FinishedListTests {
                 Color.clear.frame(height: 160)
             } chart: { open, pick in
                 Color.clear.frame(height: 160)
-                    .onChange(of: open, initial: true) {
-                        drawn.open = open
+                    .onChange(of: open.id, initial: true) {
+                        drawn.open = open.id
                         drawn.pick = pick
                     }
             } row: { item, state in

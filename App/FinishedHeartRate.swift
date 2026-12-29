@@ -33,16 +33,19 @@ struct FinishedHeartRate {
         sets = items.map { item in
             items.spans(of: item.id, in: spans).map { $0.start ... max($0.start, $0.end) }
         }
-        let highs = items.compactMap { item in
-            items.readings(of: item.id, in: readings, on: spans)
-                .max { $0.beatsPerMinute < $1.beatsPerMinute }
+        guard let line = readings.line else { return nil }
+        // Every heart rate named: the workout's highest and lowest, and each exercise's highest.
+        let named = [readings.readings] + items.map {
+            items.readings(of: $0.id, in: readings, on: spans)
         }
-        guard let line = readings.line(through: highs) else { return nil }
+        let highs = named.compactMap { $0.max { $0.beatsPerMinute < $1.beatsPerMinute } }
+        let low = readings.readings.min { $0.beatsPerMinute < $1.beatsPerMinute }
         trace = HeartRateTrace(
             runs: line.runs.map { $0.map(CGPoint.init) },
             lines: [],
             figures: [],
             range: line.range,
+            peaks: (highs + [low].compactMap(\.self)).map { readings.place(of: $0.at) },
             spoken: "Heart rate during the workout. " + summary.spoken(locale: locale),
         )
     }
@@ -60,6 +63,18 @@ struct FinishedHeartRate {
                 "\(items[exercise].name): \($0.spokenHigh(locale: locale))"
             } ?? "",
         )
+    }
+
+    /// What to draw with `item` open, the `opens`th time one was opened.
+    func zoom(to item: FinishedItem.ID?, opens: Int) -> FinishedChart.Zoom {
+        .init(
+            exercise: items.firstIndex { $0.id == item },
+            window: item.map { readings.window(on: $0, of: items, spans: spans) } ?? 0 ... 1,
+            opens: opens,
+            least: readings.leastWindow,
+        ) { [readings, locale] in
+            readings.timeText(at: $0, locale: locale)
+        }
     }
 
     /// "Average 134, high 151 beats per minute", for VoiceOver.

@@ -5,7 +5,8 @@ import UIKit.UIGestureRecognizerSubclass
 
 /// A finger on a heart rate chart's line, a tap or a drag along it: `pick` hears where it is
 /// across it, from 0 to 1, as it comes down and as it moves, and `lift` when it is done.
-/// `forget` hears that a touch already heard was a scroll's after all.
+/// `forget` hears that a touch already heard was a scroll's after all, or the first of two, which
+/// `pinch` hears, where there is one.
 struct HeartRateTouch: ViewModifier {
     /// How much at the leading edge is the numbers', not the line's.
     var leading: CGFloat = 0
@@ -16,6 +17,7 @@ struct HeartRateTouch: ViewModifier {
     let pick: (Double) -> Void
     let lift: () -> Void
     let forget: () -> Void
+    var pinch: ((HeartRatePinch) -> Void)?
 
     @State private var width: CGFloat = 1
     @Environment(\.layoutDirection) private var layoutDirection
@@ -24,7 +26,16 @@ struct HeartRateTouch: ViewModifier {
         content
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = max($0, 1) }
             #if os(iOS)
-            .gesture(HeartRatePress(pick: { pick(share($0)) }, lift: lift, forget: forget))
+            .gesture(HeartRatePress(
+                pick: { pick(share($0)) },
+                lift: lift,
+                forget: forget,
+                pinch: pinch.map { pinch in
+                    { x, scale in
+                        pinch(x.map { .moved(across: share($0), scale: scale) } ?? .ended)
+                    }
+                },
+            ))
             #endif
     }
 
@@ -35,11 +46,20 @@ struct HeartRateTouch: ViewModifier {
     }
 }
 
+/// Two fingers on a heart rate chart.
+enum HeartRatePinch {
+    /// Their middle, how far across the line, and how many times as far apart as they came down.
+    case moved(across: Double, scale: Double)
+    case ended
+}
+
 #if os(iOS)
 private struct HeartRatePress: UIGestureRecognizerRepresentable {
     let pick: (CGFloat) -> Void
     let lift: () -> Void
     let forget: () -> Void
+    /// Hears the fingers' middle and scale, and nil once one lifts.
+    let pinch: ((CGFloat?, Double) -> Void)?
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
         Coordinator(converter)
@@ -58,11 +78,14 @@ private struct HeartRatePress: UIGestureRecognizerRepresentable {
 
     private func update(_ recognizer: HeartRatePressRecognizer, context: Context) {
         let converter = context.coordinator.converter
+        recognizer.pinches = pinch != nil
         recognizer.heard = { touch in
             switch touch {
             case .on: pick(converter.location(in: .local).x)
             case .lifted: lift()
             case .scrolls: forget()
+            case let .pinched(scale): pinch?(converter.location(in: .local).x, scale)
+            case .pinchEnded: pinch?(nil, 1)
             }
         }
     }
@@ -88,15 +111,19 @@ private struct HeartRatePress: UIGestureRecognizerRepresentable {
 /// a moment first, so a flick that starts on the line lights nothing. It is this one's on a move
 /// more sideways than up or down, or on lifting with no move, and otherwise fails on its first
 /// move, so the scroll view scrolls. A move sideways from the screen's left edge is left to the
-/// back swipe.
+/// back swipe. A second finger down before it has failed makes it a pinch (`pinches`), until either
+/// lifts, so a pinch neither scrolls nor swipes back.
 private final class HeartRatePressRecognizer: UIGestureRecognizer {
     enum Touch {
         case on
         case lifted
         case scrolls
+        case pinched(Double)
+        case pinchEnded
     }
 
     var heard: (Touch) -> Void = { _ in }
+    var pinches = false
 
     /// How long a finger is down before it is heard: less than one waits to feel answered.
     private static let hold = Duration.milliseconds(70)
@@ -105,20 +132,35 @@ private final class HeartRatePressRecognizer: UIGestureRecognizer {
     /// How near the left edge a touch is the back swipe's.
     private static let edge: CGFloat = 20
 
+    /// How near each other two fingers count as, at least.
+    private static let nearest: CGFloat = 40
+
     private var finger: UITouch?
+    /// The other of a pinch.
+    private var second: UITouch?
+    private var apart: CGFloat = 1
     private var start = CGPoint.zero
     private var isHeard = false
     private var holding: Task<Void, Never>?
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         super.touchesBegan(touches, with: event)
-        // Another finger while one is down is not listened to.
-        guard finger == nil, let first = touches.first else {
-            touches.forEach { ignore($0, for: event) }
-            return
+        var touches = touches
+        if finger == nil, let first = touches.popFirst() {
+            finger = first
+            start = first.location(in: nil)
+            hold()
         }
-        finger = first
-        start = first.location(in: nil)
+        if pinches, second == nil, let other = touches.popFirst() {
+            second = other
+            beginPinch()
+        }
+        // Any more are not listened to.
+        touches.forEach { ignore($0, for: event) }
+    }
+
+    /// Hears a finger once it has been down a moment.
+    private func hold() {
         holding = Task { [weak self] in
             try? await Task.sleep(for: Self.hold)
             guard !Task.isCancelled else { return }
@@ -128,6 +170,11 @@ private final class HeartRatePressRecognizer: UIGestureRecognizer {
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
         super.touchesMoved(touches, with: event)
+        guard second == nil else {
+            state = .changed
+            heard(.pinched(spread() / apart))
+            return
+        }
         guard let place = finger?.location(in: nil) else { return }
         if state == .possible {
             let (across, down) = (abs(place.x - start.x), abs(place.y - start.y))
@@ -145,6 +192,11 @@ private final class HeartRatePressRecognizer: UIGestureRecognizer {
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
         super.touchesEnded(touches, with: event)
+        guard second == nil else {
+            heard(.pinchEnded)
+            state = .ended
+            return
+        }
         hear()
         state = .ended
         heard(.lifted)
@@ -160,6 +212,24 @@ private final class HeartRatePressRecognizer: UIGestureRecognizer {
         holding?.cancel()
         isHeard = false
         finger = nil
+        second = nil
+    }
+
+    private func beginPinch() {
+        holding?.cancel()
+        if isHeard {
+            heard(.scrolls)
+        }
+        apart = spread()
+        state = state == .possible ? .began : .changed
+        heard(.pinched(1))
+    }
+
+    /// How far apart the two are.
+    private func spread() -> CGFloat {
+        guard let one = finger?.location(in: nil), let other = second?.location(in: nil)
+        else { return apart }
+        return max(hypot(one.x - other.x, one.y - other.y), Self.nearest)
     }
 
     private func hear() {
@@ -170,7 +240,9 @@ private final class HeartRatePressRecognizer: UIGestureRecognizer {
 
     private func fail() {
         holding?.cancel()
-        if isHeard {
+        if second != nil {
+            heard(.pinchEnded)
+        } else if isHeard {
             heard(.scrolls)
         }
         state = state == .possible ? .failed : .cancelled
