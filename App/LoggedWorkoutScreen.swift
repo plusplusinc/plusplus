@@ -51,6 +51,9 @@ struct LoggedWorkoutScreen: View {
             isTitleUnderBar: $isTitleUnderBar,
             scroll: scroll,
         )
+        // Another of the workout's logs, chosen from its day: the stack hands it on without the
+        // animation it was chosen with.
+        .animation(reduceMotion ? .fade : FinishedMotion.turn, value: id)
         .navigationTitle(name)
         .toolbar {
             ToolbarItem(placement: .principal) {

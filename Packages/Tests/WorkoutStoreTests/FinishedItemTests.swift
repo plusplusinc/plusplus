@@ -73,6 +73,15 @@ struct FinishedItemTests {
         #expect(Set(keys.values).count == 3)
     }
 
+    @Test("Two logs of a workout share its rows, one done in a row since taken out too")
+    func sharedRows() throws {
+        let old = try done(workout("Pull-up", "Plank"))
+        let now = try done(workout("Plank", "Pull-up"))
+        let earlier = old.workoutSession.items(in: .builtIn, of: now.workout)
+        #expect(Set(earlier.map(\.id)) == Set(items(now).map(\.id)))
+        #expect(Set(earlier.map(\.id.row)) == Set(now.workout.exercises.map(\.id)))
+    }
+
     @Test("A superset is joined, and not once its workout is deleted")
     func superset() throws {
         let finished = try done(workout("Pull-up", "Push-up", "Plank", joins: true))

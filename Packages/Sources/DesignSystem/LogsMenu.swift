@@ -29,7 +29,6 @@ public struct LogsMenu: View {
             Menu("Logs", systemImage: "book.closed") {
                 ForEach(logs) { log in
                     Button(log.title) { open(log.id) }
-                        .accessibilityIdentifier("logs.log")
                 }
             }
             .accessibilityIdentifier("logs")

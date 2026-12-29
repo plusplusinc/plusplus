@@ -104,6 +104,16 @@ struct FinishedSnapshotTests {
         )
     }
 
+    @Test("The day's menu says when the workout is next, never a week late", arguments: [
+        (WorkoutRow.Next.coming("Thursday, 6:00 PM"), "Next: Thursday, 6:00 PM"),
+        (.coming("Next Thursday, 6:00 PM"), "Next Thursday, 6:00 PM"),
+        (.up("Today"), "Next: Today"),
+        (.notScheduled, "Not scheduled"),
+    ])
+    func nextLine(next: WorkoutRow.Next, line: String) {
+        #expect(FinishedDay.line(for: next) == line)
+    }
+
     @Test("A set's two sides, the left picked and the right, at one weight and at two")
     func sides() {
         func choice(_ right: String, picked: Int) -> some View {

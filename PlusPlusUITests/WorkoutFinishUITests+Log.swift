@@ -109,12 +109,40 @@ extension WorkoutFinishUITests {
         XCTAssertTrue(start.appears(), "The day's menu brought no Start")
         XCTAssertTrue(app.buttons["workout.next"].appears(), "The page never became the workout")
         XCTAssertFalse(day.exists, "The page stayed over the workout")
+        opensItsLog(day: day, start: start, in: app)
         app.tapBack()
         XCTAssertTrue(day.appears(), "Back did not return to what was done")
         XCTAssertTrue(start.disappears(), "Start stayed on what was done")
         XCTAssertTrue(app.buttons["workout.next"].disappears(), "The workout stayed under it")
         // The page in Log has the system's back button again once the turn is over.
         XCTAssertEqual(app.buttons["BackButton"].label(becoming: "Log"), "Log")
+    }
+
+    /// The system's submenu in the workout's own menu turns it into the log chosen, and back turns
+    /// that into the workout. Which logs it lists, and where back leads, are
+    /// `AppSessionLogsTests`'.
+    private func opensItsLog(day: XCUIElement, start: XCUIElement, in app: XCUIApplication) {
+        let next = app.buttons["workout.next"]
+        XCTAssertTrue(next.settles(), "The workout's day kept moving")
+        next.tap()
+        let logs = app.buttons["Logs"].firstMatch
+        XCTAssertTrue(logs.appears(), "The workout's menu has no Logs")
+        XCTAssertTrue(logs.settles(), "The menu kept moving")
+        logs.tap()
+        // By its words, "Mon, Dec 28 · 42 min": the system drops a submenu row's identifier.
+        let log = app.buttons
+            .matching(NSPredicate(format: "label MATCHES %@", "[A-Z][a-z]{2}, .+ · .+"))
+            .firstMatch
+        XCTAssertTrue(log.appears(), "Logs lists no workout")
+        XCTAssertTrue(log.settles(), "The submenu kept moving")
+        log.tap()
+        XCTAssertTrue(day.appears(), "The workout never became its log")
+        XCTAssertTrue(start.disappears(), "Start stayed on the log")
+        XCTAssertTrue(day.settles(), "The log kept moving")
+        app.tapBack()
+        XCTAssertTrue(start.appears(), "Back did not return to the workout")
+        XCTAssertTrue(day.disappears(), "The log stayed over the workout")
+        XCTAssertTrue(next.settles(), "The workout kept moving")
     }
 
     /// In the opened workout, a tap on its exercise, of one set, opens a sheet that changes it:
