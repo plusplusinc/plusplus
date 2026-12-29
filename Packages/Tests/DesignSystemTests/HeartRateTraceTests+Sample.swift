@@ -9,6 +9,7 @@ extension HeartRateTrace {
         }],
         lines: [.init("100", at: 0), .init("120", at: 0.5), .init("140", at: 1)],
         figures: ["low 116", "avg 119", "high 122"],
+        range: 99 ... 139,
         spoken: "Heart rate",
     )
 

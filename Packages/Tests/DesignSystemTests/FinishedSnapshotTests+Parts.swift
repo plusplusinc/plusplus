@@ -61,35 +61,44 @@ extension FinishedSnapshotTests {
         )
     }
 
-    @Test("Its chart: jagged, an exercise come back to; a finger on it; a flat one; and none yet")
+    @Test("Its chart: an exercise come back to; a finger on it; levels near each other; and none")
     func chart() {
         assertThemedSnapshots(
             of: screen {
                 FinishedChart(
                     .jagged,
+                    beats: .init(high: 158, average: 124, low: 96),
                     sets: [[0.02 ... 0.09, 0.14 ... 0.2, 0.26 ... 0.29, 0.71 ... 0.78]],
                     part: .init(
                         exercise: 0,
                         name: "Barbell bench press",
                         bands: [0 ... 0.3, 0.7 ... 0.8],
-                        highest: HeartRateTrace.jagged.place(at: 0.165),
-                        beats: "148",
+                        beats: .init(high: 148, average: 131),
                     ),
                 ) { _ in }
                 FinishedChart(
                     .sample,
+                    beats: .init(high: 155, average: 132, low: 102),
                     sets: [[0.8 ... 0.96]],
                     part: .init(
                         exercise: 0,
                         name: "Single-leg Romanian deadlift with a kettlebell",
                         bands: [0.78 ... 1],
-                        highest: nil,
-                        beats: "",
+                        beats: nil,
                     ),
                     finger: 0.98,
                 ) { _ in }
-                FinishedChart(.flatSample, part: nil) { _ in }
-                FinishedChart(nil, part: nil, note: "none recorded") { _ in }
+                FinishedChart(
+                    .flatSample,
+                    beats: .init(high: 122, average: 119, low: 116),
+                    part: .init(
+                        exercise: 0,
+                        name: "Plank",
+                        bands: [0.6 ... 0.62],
+                        beats: .init(high: 121, average: 121),
+                    ),
+                ) { _ in }
+                FinishedChart(nil, part: nil, note: "No heart rate recorded") { _ in }
             },
             width: Self.screenWidth,
             includingLight: true,

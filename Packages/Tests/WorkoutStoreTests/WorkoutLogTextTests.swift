@@ -62,6 +62,15 @@ struct WorkoutLogTextTests {
             == "left 48 seconds, right 1 minute")
     }
 
+    @Test("How long it took reads in minutes alone at the top of its page, over an hour too")
+    func minutes() {
+        var workoutSession = Fixture.workoutSession(daysAgo: 2, [])
+        #expect(workoutSession.minutesText(locale: locale) == "51 min")
+        workoutSession.endedAt = workoutSession.startedAt.addingTimeInterval(65 * 60)
+        #expect(workoutSession.minutesText(locale: locale) == "65 min")
+        #expect(workoutSession.lengthText(locale: locale) == "1 hr 5 min")
+    }
+
     @Test("Each row reads to VoiceOver as one sentence")
     func spokenRows() {
         let calendar = Fixture.calendar
@@ -71,6 +80,8 @@ struct WorkoutLogTextTests {
         ])
         #expect(workoutSession.spokenLogLine(locale: locale, calendar: calendar)
             == "Thursday, November 19, 51 minutes")
+        #expect(workoutSession.spokenDay(locale: locale, calendar: calendar)
+            == "Thursday, November 19")
         let pullUp = workoutSession.loggedExercises(in: .builtIn)[0]
         #expect(pullUp.spoken(
             change: .up(.reps(2)),

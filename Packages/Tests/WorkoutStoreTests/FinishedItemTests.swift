@@ -100,35 +100,85 @@ struct FinishedItemTests {
             == [items[0].id, items[0].id, items[1].id, items[1].id])
     }
 
-    @Test("Its highest is the line's in its own time, a rest in it too, not another's sets between")
-    func highest() throws {
-        let finished = try done(workout("Pull-up", "Push-up", joins: true))
-        // 100 but for a peak in the second row's first set, and a lower one in the first's second.
-        let readings = (0 ... 100).map { index in
+    private func readings(
+        _ finished: FinishedWorkout,
+        _ peaks: [Int: Double],
+    ) -> HeartRateReadings {
+        HeartRateReadings((0 ... 100).map { index in
             HeartRate(
-                beatsPerMinute: index == 15 ? 180 : index == 25 ? 150 : 100,
+                beatsPerMinute: peaks[index] ?? 100,
                 at: start.addingTimeInterval(Double(index) * 10),
             )
-        }
-        let line = try #require(HeartRateReadings(readings, of: finished.workoutSession).line)
-        let items = finished.items(in: .builtIn)
-        #expect(items.highest(of: items[0].id, on: line, in: spans(finished))?.beats == 150)
-        #expect(items.highest(of: items[1].id, on: line, in: spans(finished))?.beats == 180)
+        }, of: finished.workoutSession)
     }
 
-    @Test("Its highest counts one reached in a rest between its sets")
-    func highestInARest() throws {
+    @Test("Its heart rates are those in its own time, not in another's sets between")
+    func ownReadings() throws {
+        let finished = try done(workout("Pull-up", "Push-up", joins: true))
+        // A peak in the second row's first set, and a lower one in the first's second.
+        let readings = readings(finished, [15: 180, 25: 150])
+        let items = finished.items(in: .builtIn)
+        let summaries = items.map {
+            HeartRateSummary(of: items.readings(of: $0.id, in: readings, on: spans(finished)))
+        }
+        #expect(summaries.map { $0?.high } == [150, 180])
+        // Its own 21 or so at 100 but for the peak.
+        #expect(summaries.map { $0?.average } == [102, 104])
+    }
+
+    @Test("Its heart rates count one in a rest between its sets")
+    func readingsInARest() throws {
         let finished = try done(workout("Pull-up", rest: 60))
-        let readings = (0 ... 100).map { index in
+        let items = finished.items(in: .builtIn)
+        let own = items.readings(
+            of: items[0].id,
+            in: readings(finished, [12: 170]),
+            on: spans(finished),
+        )
+        let peak = try #require(own.max { $0.beatsPerMinute < $1.beatsPerMinute })
+        #expect(peak.beatsPerMinute == 170)
+        #expect(!spans(finished).contains { $0.start <= 0.12 && $0.end >= 0.12 })
+    }
+
+    @Test("One too short to have been read in has the reading nearest it, unless none is near")
+    func shortReadings() throws {
+        let row = try Workout(name: "", exercises: [.builtIn("Plank") {
+            $0.sets = 1
+            $0.target = .time(seconds: 2)
+        }])
+        let finished = try done(row)
+        let items = finished.items(in: .builtIn)
+        let own = { (seconds: [Double]) in
+            items.readings(
+                of: items[0].id,
+                in: HeartRateReadings(seconds.map {
+                    HeartRate(beatsPerMinute: $0, at: start.addingTimeInterval($0))
+                }, of: finished.workoutSession),
+                on: spans(finished),
+            ).map(\.beatsPerMinute)
+        }
+        #expect(own([80, 95, 104, 140]) == [104])
+        #expect(own([20, 160]) == [])
+    }
+
+    @Test(
+        "The line is thinned, but goes through the highs it is given, the highest, and the lowest",
+    )
+    func lineThroughHighs() throws {
+        let finished = try done(workout("Pull-up"))
+        let read = (0 ..< 1000).map { second in
             HeartRate(
-                beatsPerMinute: index == 12 ? 170 : 100,
-                at: start.addingTimeInterval(Double(index) * 10),
+                beatsPerMinute: [100: 150, 500: 170, 700: 80][second] ?? 120,
+                at: start.addingTimeInterval(Double(second)),
             )
         }
-        let line = try #require(HeartRateReadings(readings, of: finished.workoutSession).line)
-        let items = finished.items(in: .builtIn)
-        let peak = try #require(items.highest(of: items[0].id, on: line, in: spans(finished)))
-        #expect(peak.beats == 170)
-        #expect(!spans(finished).contains { $0.start <= peak.at && peak.at <= $0.end })
+        let readings = HeartRateReadings(read, of: finished.workoutSession)
+        let beats = { (line: HeartRateLine?) in line?.runs.joined().map(\.beats) ?? [] }
+        #expect(!beats(readings.line()).contains(150))
+        let line = beats(readings.line(through: [read[100]]))
+        #expect(line.contains(150))
+        #expect(line.contains(170))
+        #expect(line.contains(80))
+        #expect(line.count < 200)
     }
 }

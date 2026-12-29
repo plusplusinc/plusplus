@@ -158,9 +158,10 @@ struct FinishedView: View {
             if heartRate != nil || holdsChart {
                 FinishedChart(
                     heartRate?.trace,
+                    beats: heartRate?.beats,
                     sets: heartRate?.sets ?? [],
                     part: (touched ?? opened).flatMap { heartRate?.part(of: $0) },
-                    note: heartRate == nil && fromHealth != nil ? "none recorded" : nil,
+                    note: heartRate == nil && fromHealth != nil ? "No heart rate recorded" : nil,
                     follow: { place in
                         let item = place.flatMap { heartRate?.item(at: $0) }
                         if item != touched {
@@ -199,25 +200,27 @@ struct FinishedView: View {
         return Dictionary(exercises.map { ($0.exercise.id, $0.change) }) { first, _ in first }
     }
 
-    /// The workout's name as its own screen has it, and under it, where that has when it is next,
-    /// when it was and how long it took.
+    /// The workout's name as its own screen has it, with how long it took where that has how long
+    /// it takes, and under it, where that has when it is next, when it was.
     private func title(
         _ workoutSession: WorkoutSession,
         offersHeartRate: Bool,
     ) -> some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
-            Text(LogScreen.name(of: workoutSession))
-                .ppScreenTitleFont()
-                .foregroundStyle(.pp(.textPrimary))
-                .fixedSize(horizontal: false, vertical: true)
-                .marksTitle(underBar: $isTitleUnderBar)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityFocused($isNameFocused)
-                .accessibilityIdentifier("finished.title")
+            NameAndLength(length: workoutSession.minutesText(locale: locale)) {
+                Text(LogScreen.name(of: workoutSession))
+                    .ppScreenTitleFont()
+                    .foregroundStyle(.pp(.textPrimary))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .marksTitle(underBar: $isTitleUnderBar)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused($isNameFocused)
+                    .accessibilityIdentifier("finished.title")
+            }
             FinishedDay(
                 day: place == .log ? workoutSession.dayText(locale: locale) : "Today",
-                length: workoutSession.lengthText(locale: locale),
-                spoken: workoutSession.spokenLogLine(locale: locale),
+                spoken: workoutSession.spokenDay(locale: locale),
             )
             // In Log alone: right after Finish there are other things to do.
             if place == .log, offersHeartRate {

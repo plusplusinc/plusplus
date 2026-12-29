@@ -70,7 +70,8 @@ extension WorkoutScreen {
                         closeHeartRate()
                         togglePause()
                     }
-                    .opacity(barIsLive || isFinished ? 1 : 0)
+                    .opacity(showsTime ? 1 : 0)
+                    .accessibilityShown(showsTime)
                     // Under a finish's "++" there is nothing to pause, nor to flash.
                     .allowsHitTesting(session.workoutSession != nil)
                     .transition(.opacity)
@@ -79,7 +80,8 @@ extension WorkoutScreen {
             .animation(.fade, value: barIsLive)
             .animation(.fade, value: timed == nil)
         }
-        // Finished, the time stays, no longer a key.
+        // Finished, the time stays, no longer a key, while the title is under the bar: in sight,
+        // that says it.
         .sharedBackgroundVisibility(isFinished ? .hidden : .automatic)
     }
 
@@ -105,6 +107,10 @@ extension WorkoutScreen {
     /// when that is in its place: the workout's, on its way out, can still report.
     private var showsSmallTitle: Bool {
         isFinished && finishedTitle != .arriving ? finishedTitle == .underBar : isTitleUnderBar
+    }
+
+    private var showsTime: Bool {
+        isFinished ? showsSmallTitle || finishedTitle == .arriving : barShowsWorkout
     }
 
     /// Whether the finished workout's title is under the bar, as its list says.
@@ -164,9 +170,6 @@ extension WorkoutScreen {
 }
 
 extension WorkoutScreen {
-    /// How far the bar's title shrinks once two lines are not enough for it.
-    private static let smallTitleShrink = 0.8
-
     /// The title, small in the bar, on up to two lines. As a tap on the status bar does, a tap
     /// brings the title back.
     /// At the accessibility text sizes the bar keeps touches on its title for the large content
@@ -181,16 +184,9 @@ extension WorkoutScreen {
                 scrollPosition.scrollTo(edge: .top)
             }
         } label: {
-            // A name too long for the room the bar's other items leave wraps to a second line,
-            // its two lines about the same length, and shrinks only if two are not enough.
-            BalancedText(
-                shownName ?? WorkoutNamer.unnamed,
-                lineLimit: 2,
-                minimumScaleFactor: Self.smallTitleShrink,
-            )
-            .font(.ppInlineTitle)
-            // Gray only for New workout, as in the title.
-            .foregroundStyle(.pp(shownName == nil ? .textSecondary : .textPrimary))
+            BarTitle(shownName ?? WorkoutNamer.unnamed)
+                // Gray only for New workout, as in the title.
+                .foregroundStyle(.pp(shownName == nil ? .textSecondary : .textPrimary))
         }
         .buttonStyle(.plain)
         // A heading, as the system's own bar title is.

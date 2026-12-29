@@ -131,19 +131,24 @@ extension [FinishedItem] {
         first { $0.id == item }.map { spans.filter($0.did) } ?? []
     }
 
-    /// The highest `line` gets in the time `item` took, from its first set to its last and the
-    /// rests between, but for the sets of another exercise there; nil where it is broken all along.
-    public func highest(
+    /// Those of `readings` in the time `item` took, from its first set to its last and the rests
+    /// between, but for the sets of another exercise there; or for one so short there are none, the
+    /// nearest, if that is near.
+    public func readings(
         of item: FinishedItem.ID,
-        on line: HeartRateLine,
-        in spans: [HeartRateSpan],
-    ) -> HeartRateLine.Point? {
-        guard let row = first(where: { $0.id == item }) else { return nil }
+        in readings: HeartRateReadings,
+        on spans: [HeartRateSpan],
+    ) -> [HeartRate] {
+        guard let row = first(where: { $0.id == item }) else { return [] }
         let others = spans.filter { !row.did($0) }
-        return stretches(of: item, on: spans)
-            .flatMap { line.points(from: $0.lowerBound, to: $0.upperBound) }
-            .filter { point in !others.contains { $0.start < point.at && point.at < $0.end } }
-            .max { $0.beats < $1.beats }
+        let stretches = stretches(of: item, on: spans)
+        let own = readings.readings.filter { reading in
+            let place = readings.place(of: reading.at)
+            return stretches.contains { $0.contains(place) }
+                && !others.contains { $0.start < place && place < $0.end }
+        }
+        guard own.isEmpty, let end = stretches.last?.upperBound else { return own }
+        return readings.nearest(to: end).map { [$0] } ?? []
     }
 
     /// The rows of the superset the row at `index` is in, itself included.
@@ -156,13 +161,5 @@ extension [FinishedItem] {
             last += 1
         }
         return self[first ... last]
-    }
-}
-
-extension HeartRateLine {
-    /// The line's points from `start` to `end`, and where it is at each.
-    fileprivate func points(from start: Double, to end: Double) -> [Point] {
-        runs.joined().filter { start < $0.at && $0.at < end }
-            + [start, end].compactMap { point(at: $0, within: 0) }
     }
 }

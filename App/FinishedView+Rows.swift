@@ -67,7 +67,7 @@ extension FinishedView {
                 locale: locale,
             ),
             next.map { "Next time \($0.spoken)" },
-            heartRate?.spokenHighest(of: item.id),
+            heartRate?.spokenBeats(of: item.id),
         ]
         return FinishedLine(
             planned: planned,

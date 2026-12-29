@@ -140,7 +140,11 @@ extension WorkoutSession {
         return "\(spokenDay(locale: locale, calendar: calendar)), \(length)"
     }
 
-    private func spokenDay(locale: Locale, calendar: Calendar) -> String {
+    /// "Thursday, November 19", for VoiceOver.
+    public func spokenDay(
+        locale: Locale = .current,
+        calendar: Calendar = .current,
+    ) -> String {
         startedAt.formatted(
             dateStyle(locale: locale, calendar: calendar).weekday(.wide).month(.wide).day(),
         )
@@ -155,6 +159,12 @@ extension WorkoutSession {
             dateStyle(locale: locale, calendar: calendar)
                 .weekday(.abbreviated).month(.abbreviated).day(),
         )
+    }
+
+    /// "65 min": how long it took, as a workout's estimate reads.
+    public func minutesText(locale: Locale = .current) -> String {
+        elapsed(at: endedAt ?? startedAt)
+            .formatted(.units(allowed: [.minutes], width: .abbreviated).locale(locale))
     }
 
     /// "51 min", "1 hr 5 min": how long it took.

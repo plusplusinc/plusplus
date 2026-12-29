@@ -54,10 +54,13 @@ struct FinishedSnapshotTests {
     /// The page as it comes up from Log, its title over it.
     private var title: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
-            Text("Upper body push and pull with shoulder prehab")
-                .ppScreenTitleFont()
-                .foregroundStyle(.pp(.textPrimary))
-            FinishedDay(day: "Thu, Dec 24", length: "42 min", spoken: "")
+            NameAndLength(length: "42 min") {
+                Text("Upper body push and pull with shoulder prehab")
+                    .ppScreenTitleFont()
+                    .foregroundStyle(.pp(.textPrimary))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            FinishedDay(day: "Thu, Dec 24", spoken: "")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Spacing.md)
@@ -66,13 +69,13 @@ struct FinishedSnapshotTests {
     private var pageChart: some View {
         FinishedChart(
             .sample,
+            beats: .init(high: 155, average: 132, low: 102),
             sets: [[0.05 ... 0.08, 0.16 ... 0.19, 0.27 ... 0.3]],
             part: .init(
                 exercise: 0,
                 name: "Barbell bench press",
                 bands: [0 ... 0.3],
-                highest: HeartRateTrace.sample.place(at: 0.275),
-                beats: "147",
+                beats: .init(high: 142, average: 124),
             ),
         ) { _ in }
             .padding(.horizontal, Spacing.md)

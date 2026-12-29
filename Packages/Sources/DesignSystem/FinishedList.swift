@@ -359,7 +359,7 @@ private struct PreviewExercise: Identifiable {
         undone: [],
         hasChart: false,
     ) {
-        FinishedDay(day: "Thu, Dec 24", length: "42 min", spoken: "")
+        FinishedDay(day: "Thu, Dec 24", spoken: "")
             .padding(Spacing.md)
     } chart: { _, _ in
     } row: { exercise, state in

@@ -42,42 +42,33 @@ public struct FinishedSets: View {
     }
 }
 
-/// What a finished workout's title says under its name, when it was and how long it took: the
-/// day in a purple pill, where the workout screen has its own, and "42 min" beside it. It opens
-/// nothing, and VoiceOver reads it as text.
+/// What a finished workout's title says under its name, the day it was, in a purple pill where the
+/// workout screen has its own. It opens nothing, and VoiceOver reads it as text.
 public struct FinishedDay: View {
     private let day: String
-    private let length: String
     private let spoken: String
 
-    public init(day: String, length: String, spoken: String) {
+    public init(day: String, spoken: String) {
         self.day = day
-        self.length = length
         self.spoken = spoken
     }
 
     public var body: some View {
-        HStack(spacing: Spacing.sm) {
-            Text(day)
-                .fontWeight(.semibold)
-                .foregroundStyle(.pp(.background))
-                .padding(.horizontal, Spacing.md - Spacing.xs)
-                .padding(.vertical, Spacing.xs + Spacing.xxs)
-                .background(.pp(.done), in: .capsule)
-            Text(AttributedString.monoNumbers(length, font: .ppRowDetailNumber))
-                .foregroundStyle(.pp(.textSecondary))
-        }
-        .font(.ppRowDetail)
-        .lineLimit(1)
-        .minimumScaleFactor(0.55)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken)
+        Text(day)
+            .font(.ppRowDetail.weight(.semibold))
+            .lineLimit(1)
+            .foregroundStyle(.pp(.background))
+            .padding(.horizontal, Spacing.md - Spacing.xs)
+            .padding(.vertical, Spacing.xs + Spacing.xxs)
+            .background(.pp(.done), in: .capsule)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(spoken)
     }
 }
 
 #Preview {
     VStack(alignment: .leading, spacing: Spacing.lg) {
-        FinishedDay(day: "Thu, Dec 24", length: "42 min", spoken: "")
+        FinishedDay(day: "Thu, Dec 24", spoken: "")
         FinishedSets(
             [
                 SetMark(full: "5×55", short: "5", state: .logged, opens: true),
