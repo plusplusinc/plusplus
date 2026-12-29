@@ -33,9 +33,11 @@ print(plistlib.load(open(path, "rb"))[key])
 
 
 class Arguments(unittest.TestCase):
-    def setUp(self):
-        self.dir = tempfile.TemporaryDirectory()
-        root = Path(self.dir.name)
+    @classmethod
+    def setUpClass(cls):
+        folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        cls.built = root = Path(folder.name)
         (root / "scripts").mkdir()
         subprocess.run(["git", "init", "--quiet", str(root)], check=True)
         for name in ("run.sh", "common.sh", "build.sh", "sim.sh", "shared-simulators.py", "build-slots.py"):
@@ -54,11 +56,18 @@ class Arguments(unittest.TestCase):
         # The wait for the first frame, which has none to wait for here.
         (tools / "sleep").write_text("#!/bin/bash\n")
         (tools / "sleep").chmod(0o755)
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        root = Path(self.dir.name)
+        # Links, not copies: macOS checks each new script before it first runs, which takes longer
+        # than most of these do. So a test never writes to a file that is already here.
+        shutil.copytree(self.built, root, copy_function=os.link, dirs_exist_ok=True)
         self.run_sh = root / "scripts" / "run.sh"
         self.calls = root / "calls"
         self.calls.touch()
         # A person's simulator is never borrowed, so nothing is created or waited for.
-        self.env = {"PATH": f"{tools}:/usr/bin:/bin", "HOME": os.environ["HOME"],
+        self.env = {"PATH": f"{root / 'bin'}:/usr/bin:/bin", "HOME": os.environ["HOME"],
                     "CALLS": str(self.calls), "PLUSPLUS_SIMULATOR": "Test"}
 
     def tearDown(self):
@@ -216,14 +225,21 @@ class Checkout(unittest.TestCase):
     """`scripts/sim.sh compare` and `subagent-stop`, in a clone of a temporary origin whose main
     and branch each carry the simulator scripts and a run.sh stand-in: no build, no simulator."""
 
-    def setUp(self):
-        self.dir = tempfile.TemporaryDirectory()
-        top = Path(self.dir.name).resolve()
-        self.repo = top / "work"
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(top / "origin.git")],
-                       check=True)
-        subprocess.run(["git", "clone", "-q", str(top / "origin.git"), str(self.repo)], check=True,
-                       capture_output=True)
+    @classmethod
+    def setUpClass(cls):
+        """The repositories, built once and copied for each test: git takes ten times as long to
+        make them as a copy does."""
+        folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        cls.built = cls()
+        cls.built.repo = Path(folder.name) / "work"
+        cls.built.build()
+
+    def build(self):
+        self.repo.mkdir()
+        self.git("init", "-q", "--bare", "-b", "main", "../origin.git")
+        self.git("init", "-q", "-b", "main")
+        self.git("remote", "add", "origin", "../origin.git")
         (self.repo / "scripts").mkdir()
         for name in ("common.sh", "sim.sh", "shared-simulators.py"):
             shutil.copy2(SCRIPTS / name, self.repo / "scripts" / name)
@@ -234,6 +250,12 @@ class Checkout(unittest.TestCase):
         self.git("switch", "-q", "-c", "topic")
         self.write_run("branch")
         self.commit("Change the app")
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        top = Path(self.dir.name).resolve()
+        shutil.copytree(self.built.repo.parent, top, dirs_exist_ok=True)
+        self.repo = top / "work"
         tools = top / "bin"
         tools.mkdir()
         (tools / "xcrun").write_text('#!/bin/bash\necho "$*" >> "$CALLS"\n'
