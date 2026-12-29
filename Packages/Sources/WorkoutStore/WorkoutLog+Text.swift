@@ -1,13 +1,13 @@
 import Foundation
 
-// How Log reads: its figures, changes, and lines, and the sentences VoiceOver reads for them. Every
+// How Log reads: its figures and lines, and the sentences VoiceOver reads for them. Every
 // number keeps its unit beside it with a no-break space, so a line never breaks between them.
 
-extension TopSet {
+extension SetNumbers {
     /// "10 reps at 50 pounds", "10 reps at 25 pounds per side", "45 seconds".
     public func spokenFigure(load: Load?, locale: Locale = .current) -> String {
-        let amount = numbers.target.spokenText(locale: locale)
-        guard let weight = numbers.weight else { return amount }
+        let amount = target.spokenText(locale: locale)
+        guard let weight else { return amount }
         let perSide = load == .pair ? " per side" : ""
         return "\(amount) at \(weight.spokenText(locale: locale))\(perSide)"
     }
@@ -37,11 +37,11 @@ extension LoggedRound {
             + (load == .pair ? wholeSide : "")
     }
 
-    /// "left 10 reps at 30 pounds, right 8 reps at 30 pounds" where the sides differ, else as its
-    /// top set reads.
+    /// "left 10 reps at 30 pounds, right 8 reps at 30 pounds" where the sides differ, else as one
+    /// set reads.
     public func spokenFigure(load: Load?, locale: Locale = .current) -> String {
         spokenSides(ordered.map { set in
-            (set.side, TopSet(set.numbers).spokenFigure(load: load, locale: locale))
+            (set.side, set.numbers.spokenFigure(load: load, locale: locale))
         })
     }
 }
@@ -75,49 +75,6 @@ extension SetTarget {
     /// "0:45", "1:00", "12:30".
     static func clock(_ seconds: Int, locale: Locale) -> String {
         Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond).locale(locale))
-    }
-}
-
-extension Change {
-    /// "up 15 lb", "down 2 reps"; nil with neither.
-    public func note(locale: Locale = .current) -> String? {
-        switch self {
-        case let .up(gain): "up " + gain.text(locale: locale)
-        case let .down(gain): "down " + gain.text(locale: locale)
-        case .first, .same, .changed: nil
-        }
-    }
-
-    /// "Up 15 pounds", "Same as last time", "First time", "Down 10 pounds"; nil for `.changed`.
-    public func spokenText(locale: Locale = .current) -> String? {
-        switch self {
-        case .first: "First time"
-        case .same: "Same as last time"
-        case let .up(gain): "Up " + gain.spokenText(locale: locale)
-        case let .down(gain): "Down " + gain.spokenText(locale: locale)
-        case .changed: nil
-        }
-    }
-}
-
-extension Gain {
-    func text(locale: Locale) -> String {
-        switch self {
-        case let .weight(weight): weight.text(locale: locale)
-        case let .reps(reps):
-            counted(reps, "rep", "reps", locale: locale).replacing(" ", with: noBreakSpace)
-        case let .seconds(seconds): TimeText.text(seconds: seconds, locale: locale)
-        case let .distance(distance): distance.text(locale: locale)
-        }
-    }
-
-    func spokenText(locale: Locale) -> String {
-        switch self {
-        case let .weight(weight): weight.spokenText(locale: locale)
-        case let .reps(reps): counted(reps, "rep", "reps", locale: locale)
-        case let .seconds(seconds): TimeText.spoken(seconds: seconds, locale: locale)
-        case let .distance(distance): distance.spokenText(locale: locale)
-        }
     }
 }
 

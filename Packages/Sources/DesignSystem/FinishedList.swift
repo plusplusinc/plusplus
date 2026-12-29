@@ -230,7 +230,6 @@ private struct PreviewExercise: Identifiable {
     let id: String
     var planned: String?
     var done: String?
-    var since: String?
 }
 
 #Preview("Tap to turn it into the workout, and back") {
@@ -239,9 +238,8 @@ private struct PreviewExercise: Identifiable {
         id: "Barbell bench press",
         planned: SpacedParts.text(["3 × 5 reps", "60 lb"], stacked: false),
         done: SpacedParts.text(["3 × 5 reps", "55 lb"], stacked: false),
-        since: "up 10 lb from last time",
     )
-    let pullUp = PreviewExercise(id: "Pull-up", done: "6, 5, 4 reps", since: "Same as last time")
+    let pullUp = PreviewExercise(id: "Pull-up", done: "6, 5, 4 reps")
     let plank = PreviewExercise(id: "Plank", planned: "3 × 45s")
     FinishedList(
         FinishedRows([bench, pullUp], links: []),
@@ -256,7 +254,6 @@ private struct PreviewExercise: Identifiable {
             line: .init(
                 planned: exercise.planned,
                 done: exercise.done,
-                note: exercise.since.map { AttributedString($0) },
                 spoken: "",
             ),
             isDone: isDone,

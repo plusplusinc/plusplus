@@ -25,28 +25,11 @@ struct WorkoutLogTextTests {
         #expect(plain(figure(.reps(10), nil, load: nil)) == "10 reps")
         #expect(figure(.time(seconds: 60), nil, load: nil) == "1m")
         #expect(plain(figure(.time(seconds: 45), fifty, load: .bar)) == "45s × 50 lb")
-        #expect(TopSet(SetNumbers(target: .reps(10), weight: fifty)).spokenFigure(
+        #expect(SetNumbers(target: .reps(10), weight: fifty).spokenFigure(
             load: .pair,
             locale: locale,
         )
             == "10 reps at 50 pounds per side")
-    }
-
-    @Test("A change in a row's few words, only up or down")
-    func changes() {
-        let changes: [(change: Change, text: String?)] = [
-            (.up(.weight(Fixture.pounds(15))), "up 15 lb"),
-            (.up(.reps(1)), "up 1 rep"),
-            (.up(.seconds(15)), "up 15s"),
-            (.down(.weight(Fixture.pounds(10))), "down 10 lb"),
-            (.down(.reps(2)), "down 2 reps"),
-            (.same, nil),
-            (.first, nil),
-            (.changed, nil),
-        ]
-        for (change, text) in changes {
-            #expect(plain(change.note(locale: locale)) == text, "\(change)")
-        }
     }
 
     @Test("A set done a side at a time reads both, and both spoken")
@@ -81,11 +64,7 @@ struct WorkoutLogTextTests {
         #expect(workoutSession.spokenDay(locale: locale, calendar: calendar)
             == "Thursday, November 19")
         let pullUp = workoutSession.loggedExercises(in: .builtIn)[0]
-        #expect(pullUp.spoken(
-            change: .up(.reps(2)),
-            locale: locale,
-        ) == "Name. Up 2 reps. 2 sets: 8 and 6 reps")
-        #expect(Change.same.spokenText(locale: locale) == "Same as last time")
+        #expect(pullUp.spoken(locale: locale) == "Name. 2 sets: 8 and 6 reps")
     }
 
     @Test("A workout's line: its day and length; its day alone, for Delete's alert")

@@ -84,7 +84,6 @@ struct FinishedView: View {
     private func list(_ workoutSession: WorkoutSession) -> some View {
         let workout = session.workout(of: workoutSession)
         let items = workoutSession.items(in: session.exercises, of: workout)
-        let changes = changes(in: workoutSession)
         let isFromFinish = isJustFinished && !isLeaving
         let rows = rows(
             items,
@@ -103,7 +102,7 @@ struct FinishedView: View {
         ) { isDone in
             title(workoutSession, workout: workout?.id, isDone: isDone)
         } row: { item, isDone in
-            row(item, isDone: isDone, isFromFinish: isFromFinish, changes[item.id.exercise])
+            row(item, isDone: isDone, isFromFinish: isFromFinish)
         }
         .sheet(item: $opened) { sheet($0, of: items) }
         .onAppear {
@@ -124,11 +123,6 @@ struct FinishedView: View {
     /// How far the workout it comes back from was scrolled.
     private var comesBack: CGFloat? {
         if case let .workout(scrolled) = arrival { scrolled } else { nil }
-    }
-
-    private func changes(in workoutSession: WorkoutSession) -> [Exercise.ID: Change] {
-        let exercises = session.log?.exercises(of: workoutSession, in: session.exercises) ?? []
-        return Dictionary(exercises.map { ($0.exercise.id, $0.change) }) { first, _ in first }
     }
 
     /// The workout's name as its own screen has it, and under it, where that has when it is next

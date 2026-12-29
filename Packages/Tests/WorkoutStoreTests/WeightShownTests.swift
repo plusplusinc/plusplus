@@ -142,27 +142,10 @@ struct WeightShownTests {
         let exercises = session.loggedExercises(in: list)
         let units = exercises.flatMap(\.rounds).flatMap(\.sides).map(\.numbers.weight?.unit)
         #expect(units == [.kilograms, .kilograms, .kilograms])
-        #expect(exercises[0].topSet.numbers.weight?.text(locale: Self.locale) == "61.2\u{a0}kg")
-        #expect(session.loggedExercises(in: .builtIn)[0].topSet.numbers.weight
+        #expect(exercises[0].rounds[0].counted.numbers.weight?
+            .text(locale: Self.locale) == "61.2\u{a0}kg")
+        #expect(session.loggedExercises(in: .builtIn)[0].rounds[0].counted.numbers.weight
             == Weight(135, .pounds))
-    }
-
-    @Test("A gain between converted weights reads to one decimal")
-    func gain() {
-        func top(_ weight: Weight) -> TopSet {
-            TopSet(SetNumbers(target: .reps(5), weight: weight.shown(in: .kilograms)))
-        }
-        let gained = top(Weight(140, .pounds)).change(from: top(Weight(135, .pounds)))
-        #expect(gained == .up(.weight(Weight(2.3, .kilograms))))
-        #expect(top(Weight(135, .pounds)).change(from: top(Weight(135, .pounds))) == .same)
-    }
-
-    @Test("Two weights that read alike are no gain, so the reps decide")
-    func readsAlike() {
-        let kilograms = Weight(10, .kilograms).shown(in: .pounds)
-        let earlier = TopSet(SetNumbers(target: .reps(8), weight: kilograms))
-        let later = TopSet(SetNumbers(target: .reps(12), weight: Weight(22, .pounds)))
-        #expect(later.change(from: earlier) == .up(.reps(4)))
     }
 
     @Test("A weight past the most pounds a plan holds is edited from that most, never lost")
