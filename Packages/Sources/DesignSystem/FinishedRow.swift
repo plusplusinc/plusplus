@@ -79,7 +79,7 @@ public struct FinishedRow: View {
 public struct FinishedLine {
     /// What the workout has there, shown while the row is the workout's.
     var planned: String?
-    /// "3 × 5 reps · 55 lb"; nil in a row only the workout has.
+    /// "3 × 5 reps  55 lb" (`SpacedParts`); nil in a row only the workout has.
     var done: String?
     /// How it moved since the last time.
     var note: AttributedString?

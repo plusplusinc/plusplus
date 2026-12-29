@@ -11,8 +11,9 @@ extension LoggedExercise {
         SetsQualifier(isPerSide: isPerSide, load: load)
     }
 
-    /// What was done, as a row reads its plan (`[SetNumbers].lineParts`): "3 × 5 reps · 55 lb",
-    /// "6, 5, 4 reps", "3 × 45s per side", a set done a side at a time as its lesser side; in
+    /// What was done, as a row reads its plan (`[SetNumbers].lineParts`): "3 × 5 reps" and
+    /// "55 lb", "6, 5, 4 reps", "3 × 45s per side", a set done a side at a time as its lesser side;
+    /// in
     /// parts, for the row to join.
     public func doneParts(locale: Locale = .current) -> [String] {
         isAlike

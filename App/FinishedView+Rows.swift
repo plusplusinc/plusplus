@@ -58,9 +58,9 @@ extension FinishedView {
         )
     }
 
-    /// `parts` as the workout's own list has them, "3 × 5 reps · 45 lb".
+    /// `parts`, "3 × 5 reps" and "45 lb", as the workout's own list has them.
     private func detail(_ parts: [String]) -> String? {
-        RowLabel.detailText(parts, stacked: dynamicTypeSize.isAccessibilitySize)
+        SpacedParts.text(parts, stacked: dynamicTypeSize.isAccessibilitySize)
     }
 
     /// An exercise's sets, one alone opening at once.

@@ -122,12 +122,12 @@ extension Gain {
 }
 
 extension WorkoutSession {
-    /// "Thu, Nov 19 · 51 min".
-    public func logLine(
+    /// Its row's line in Log, in parts: "Thu, Nov 19", "51 min".
+    public func logParts(
         locale: Locale = .current,
         calendar: Calendar = .current,
-    ) -> String {
-        "\(dayText(locale: locale, calendar: calendar)) · \(lengthText(locale: locale))"
+    ) -> [String] {
+        [dayText(locale: locale, calendar: calendar), lengthText(locale: locale)]
     }
 
     /// "Thursday, November 19, 51 minutes", for VoiceOver.

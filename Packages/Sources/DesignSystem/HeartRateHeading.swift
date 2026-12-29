@@ -49,7 +49,7 @@ struct HeartRateHeading: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .contentTransition(.opacity)
             Text(AttributedString.monoNumbers(
-                figures.joined(separator: isStacked ? "\n" : " · "),
+                SpacedParts.text(figures, stacked: isStacked) ?? "",
                 font: .ppCaptionNumber,
             ))
             .font(.ppCaption)

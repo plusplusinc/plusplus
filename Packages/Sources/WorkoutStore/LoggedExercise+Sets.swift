@@ -4,7 +4,7 @@ import Foundation
 public struct ReviewedSet: Identifiable, Equatable, Sendable {
     /// The set, whole: a set done a side at a time is one, not two.
     public let id: PlannedSet
-    /// "Set 1", and with one side alone done, which, "Set 1 · Left".
+    /// "Set 1", and with one side alone done, which, "Set 1, Left".
     public let title: String
     /// Whether one side alone of it was done.
     public let isOneSide: Bool
@@ -42,7 +42,7 @@ extension LoggedExercise {
             let lone = logged.count == 1 ? logged[0].side : nil
             return ReviewedSet(
                 id: round.sides[0].planned.wholeSet,
-                title: number + (lone.map { " · \($0.text)" } ?? ""),
+                title: number + (lone.map { ", \($0.text)" } ?? ""),
                 isOneSide: lone != nil,
                 label: label(of: round, locale: locale),
                 spoken: number + (lone.map { ", \($0.rawValue)" } ?? "") + ", "

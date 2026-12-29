@@ -87,13 +87,15 @@ extension WorkoutScreen {
         }
     }
 
-    /// The sets done and the workout's length: both plain words, so on one line they are one
-    /// phrase, as a row's detail is.
+    /// The sets done and the workout's length: both plain words, so on one line they are set
+    /// apart as a row's detail is (`SpacedParts`).
     @ViewBuilder private func setsAndLength(_ sets: String) -> some View {
         if dynamicTypeSize.isAccessibilitySize {
             DayAndLength(length: workout.length) { setsDone(sets) }
         } else {
-            setsDone([sets, workout.length].compactMap(\.self).joined(separator: " · "))
+            let parts = [sets, workout.length].compactMap(\.self)
+            setsDone(SpacedParts.text(parts, stacked: false) ?? sets)
+                .accessibilityLabel(parts.joined(separator: ", "))
         }
     }
 

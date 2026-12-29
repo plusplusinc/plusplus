@@ -237,8 +237,8 @@ private struct PreviewExercise: Identifiable {
     @Previewable @State var isLeaving = false
     let bench = PreviewExercise(
         id: "Barbell bench press",
-        planned: "3 × 5 reps · 60 lb",
-        done: "3 × 5 reps · 55 lb",
+        planned: SpacedParts.text(["3 × 5 reps", "60 lb"], stacked: false),
+        done: SpacedParts.text(["3 × 5 reps", "55 lb"], stacked: false),
         since: "up 10 lb from last time",
     )
     let pullUp = PreviewExercise(id: "Pull-up", done: "6, 5, 4 reps", since: "Same as last time")

@@ -13,7 +13,7 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
         let spoken: String
         let place: CGPoint
 
-        /// `detail` is "Set 2 of 3 · 148 bpm".
+        /// `detail` is "Set 2 of 3, 148 bpm".
         public init(
             id: Int,
             exercise: String,

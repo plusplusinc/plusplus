@@ -175,6 +175,13 @@ custom_rules:
     excluded_match_kinds: [comment, doccomment, string]
     message: "Use a haptic token from Tokens+Motion.swift"
     severity: error
+  dot_separator:
+    name: "Dot separator"
+    # Three bullets are the More button's glyph.
+    regex: '(?<!•)[·•‧∙⋅・](?!•)|\\u\{0*(B7|2022|2027|2219|22C5|30FB)\}'
+    match_kinds: string
+    message: "Never separate with a dot (Dave, 2026-12-29): SpacedParts on a line, a comma in one string, a second line in a menu"
+    severity: error
   escaped_file_path:
     name: "Escaped file path"
     regex: '\.path\(\)'

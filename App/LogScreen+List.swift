@@ -150,7 +150,7 @@ extension LogScreen {
             } label: {
                 LogRow(
                     name,
-                    detail: workoutSession.logLine(locale: locale, calendar: calendar),
+                    detail: workoutSession.logParts(locale: locale, calendar: calendar),
                     spoken: "\(name), \(spoken)",
                 )
                 .overlay(alignment: .bottom) { RowLine() }

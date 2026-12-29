@@ -11,7 +11,7 @@ import WorkoutStore
 ///
 /// Of a set done one side at a time, the rows change one side alone. With both to change, "Left"
 /// and "Right" over the rows pick which (`SideChoice`), and the same number stays open from one
-/// to the other; with one, as on the left before its log, the title names it, "Set 2 of 3 · Left".
+/// to the other; with one, as on the left before its log, the title names it, "Set 2 of 3, Left".
 ///
 /// Last, "Un-log set" takes a logged set back, both its sides, or "Un-log left" the left while the
 /// right is still to do (`UnlogOffer`), and closes the sheet.
@@ -56,7 +56,7 @@ struct SetSheet: View {
 
     private var fullTitle: String {
         guard sets.count == 1, let side = sets[0].id.side else { return title }
-        return "\(title) · \(side.text)"
+        return "\(title), \(side.text)"
     }
 
     private var content: some View {

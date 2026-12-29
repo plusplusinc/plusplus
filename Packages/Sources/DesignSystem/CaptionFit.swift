@@ -17,7 +17,7 @@ public struct CaptionFit: Equatable, Sendable {
 
     /// The width across the caption's line.
     public var room: CGFloat = 0
-    /// The whole caption's width on one line, with any run that fits or goes (" · 2 × 12").
+    /// The whole caption's width on one line, with any run that fits or goes (", 2 × 12").
     public var whole: CGFloat = 0
     /// The caption's size on one line, and its width with its letters set closer.
     public var oneLine: CGSize = .zero
@@ -32,7 +32,7 @@ public struct CaptionFit: Equatable, Sendable {
     /// The least space between the caption and the heart rate on its line.
     public static let gap: CGFloat = 4
     /// How much closer the caption's letters set to keep the heart rate on its line: 1.2 pt,
-    /// about a sixth of the mono face's advance at 13 pt, its letters still apart. "2 of 3 ·
+    /// about a sixth of the mono face's advance at 13 pt, its letters still apart. "2 of 3
     /// Left" needs it on the 42 mm and the 40 mm SE.
     public static let closeTracking: CGFloat = -1.2
 

@@ -86,7 +86,7 @@ public struct RowLabel: View {
     }
 
     public var body: some View {
-        let detailText = Self.detailText(detail, stacked: dynamicTypeSize.isAccessibilitySize)
+        let detailText = SpacedParts.text(detail, stacked: dynamicTypeSize.isAccessibilitySize)
         content(detailText)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(spokenLabel)
@@ -283,21 +283,9 @@ public struct RowLabel: View {
         }
         return (parts + [bars?.spoken ?? ""]).filter { !$0.isEmpty }.joined(separator: ", ")
     }
-
-    /// The detail line from its parts, or nil for none. Joined with dots, each part kept whole,
-    /// so a long line wraps between parts; stacked, at the accessibility sizes, a part to a line
-    /// with no dots.
-    public static func detailText(_ parts: [String], stacked: Bool) -> String? {
-        guard !parts.isEmpty else { return nil }
-        guard !stacked else { return parts.joined(separator: "\n") }
-        // The space before a dot is no-break too, so a line never starts with one.
-        return parts
-            .map { $0.replacingOccurrences(of: " ", with: noBreakSpace) }
-            .joined(separator: "\(noBreakSpace)· ")
-    }
 }
 
-let noBreakSpace = "\u{00A0}"
+nonisolated let noBreakSpace = "\u{00A0}"
 
 #Preview {
     VStack(spacing: Spacing.md) {
