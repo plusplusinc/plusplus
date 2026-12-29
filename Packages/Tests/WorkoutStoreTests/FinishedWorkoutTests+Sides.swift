@@ -81,7 +81,7 @@ extension FinishedWorkoutTests {
         #expect(!whole.isOneSide)
     }
 
-    @Test("What was done and its top set follow the lesser side")
+    @Test("What was done and what each round counts as follow the lesser side")
     func figuresFollow() throws {
         let before = try finished(Workout(name: "", exercises: [splitSquat()]))
         var after = before.workoutSession
@@ -91,7 +91,7 @@ extension FinishedWorkoutTests {
         let exercise = try #require(after.loggedExercises(in: .builtIn).first)
         let first = try #require(exercise.sets(locale: locale).first)
         #expect(first.label.full == "8/10×20")
-        #expect(exercise.topSet == TopSet(numbers(8)))
+        #expect(exercise.rounds.map(\.counted.numbers) == [numbers(8), numbers(8), numbers(8)])
     }
 
     @Test("Sides at two weights count as the lighter, whatever its reps")
@@ -101,21 +101,5 @@ extension FinishedWorkoutTests {
             .correcting(side(.left, of: before), to: numbers(6, 25))
         let round = try #require(after.loggedExercises(in: .builtIn).first?.rounds.first)
         #expect(round.counted.numbers == numbers(10, 20))
-    }
-
-    @Test("Log's change since last time follows the lesser side, and not the other")
-    func logFollows() {
-        let earlier = LogFixture.workoutSession(daysAgo: 1, [Side.left, .right].map {
-            LogFixture.set("bulgarian-split-squat", .reps(10), LogFixture.pounds(20), side: $0)
-        })
-        let later = LogFixture.workoutSession(daysAgo: 0, earlier.sets)
-        func change(_ side: Side, to reps: Int) -> Change? {
-            let set = PlannedSet(row: LogFixture.row, round: 1, side: side)
-            let corrected = later.correcting(set, to: numbers(reps))
-            return WorkoutLog(workoutSessions: [corrected, earlier])
-                .exercises(of: corrected, in: .builtIn).first?.change
-        }
-        #expect(change(.left, to: 8) == .down(.reps(2)))
-        #expect(change(.right, to: 12) == .same)
     }
 }

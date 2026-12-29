@@ -1,11 +1,10 @@
 import SwiftUI
 
 /// A row of a finished workout's list (`FinishedList`): the workout screen's own, its name over
-/// what was done, in purple, and under that how it moved since the last time. A tap anywhere on it
-/// opens it.
+/// what was done, in purple. A tap anywhere on it opens it.
 ///
 /// It and the workout's row turn into each other: the plan's line has gone before what was done
-/// comes in, and the row grows for the line under it.
+/// comes in.
 public struct FinishedRow: View {
     private let name: String
     private let line: FinishedLine
@@ -48,7 +47,7 @@ public struct FinishedRow: View {
     }
 
     private var label: some View {
-        FinishedRowLayout(arrived: isDone ? 1 : 0, floor: floor) {
+        FinishedRowLayout(floor: floor) {
             GrowingName(
                 title: name,
                 growth: 0,
@@ -58,13 +57,6 @@ public struct FinishedRow: View {
                 hasArrived: isDone,
                 plannedInk: isFromFinish ? RowLabel.doneDetailInk : .textSecondary,
             )
-            if let note = line.note {
-                Text(note)
-                    .font(.ppRowDetail)
-                    .foregroundStyle(.pp(.textSecondary))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .modifier(Ramp(isDone ? 1 : 0, from: 0.55, to: 1))
-            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
@@ -81,20 +73,12 @@ public struct FinishedLine {
     var planned: String?
     /// "3 × 5 reps  55 lb" (`SpacedParts`); nil in a row only the workout has.
     var done: String?
-    /// How it moved since the last time.
-    var note: AttributedString?
     var spoken: String
 
     /// `spoken` is the whole row in words.
-    public init(
-        planned: String? = nil,
-        done: String?,
-        note: AttributedString? = nil,
-        spoken: String,
-    ) {
+    public init(planned: String? = nil, done: String?, spoken: String) {
         self.planned = planned
         self.done = done
-        self.note = note
         self.spoken = spoken
     }
 
@@ -140,28 +124,17 @@ struct Ramp: ViewModifier, Animatable {
     }
 }
 
-/// A name over a line, and once `arrived`, another under it. The node keeps to the name
-/// (`railNodeBaseline`).
+/// A name over a line. The node keeps to the name (`railNodeBaseline`).
 private struct FinishedRowLayout: Layout {
-    var arrived: CGFloat
     /// The least the workout's row stands at.
     let floor: CGFloat
-
-    var animatableData: CGFloat {
-        get { arrived }
-        set { arrived = newValue }
-    }
 
     private static let gap = Spacing.xxs
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
         let heights = heights(proposal.width, subviews)
-        let before = max(stacked(heights.prefix(2)), floor)
-        let after = max(stacked(heights[...]), floor)
-        return CGSize(
-            width: proposal.width ?? 0,
-            height: before + (after - before) * arrived,
-        )
+        let stacked = heights.reduce(0, +) + Self.gap * CGFloat(max(heights.count - 1, 0))
+        return CGSize(width: proposal.width ?? 0, height: max(stacked, floor))
     }
 
     func placeSubviews(
@@ -192,9 +165,5 @@ private struct FinishedRowLayout: Layout {
 
     private func heights(_ width: CGFloat?, _ subviews: Subviews) -> [CGFloat] {
         subviews.map { $0.sizeThatFits(.init(width: width, height: nil)).height }
-    }
-
-    private func stacked(_ heights: ArraySlice<CGFloat>) -> CGFloat {
-        heights.reduce(0, +) + Self.gap * CGFloat(max(heights.count - 1, 0))
     }
 }

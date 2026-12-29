@@ -29,18 +29,11 @@ extension LoggedExercise {
             && Set(numbers.map { $0.weight == nil }).count == 1
     }
 
-    /// Its row for VoiceOver: "Dumbbell row. Up 5 pounds. 3 sets of 10 reps per side, 25
-    /// pounds"; the change left out for nil.
-    public func spoken(change: Change?, locale: Locale = .current) -> String {
+    /// Its row for VoiceOver: "Dumbbell row. 3 sets of 10 reps per side, 25 pounds".
+    public func spoken(locale: Locale = .current) -> String {
         let done = isAlike
             ? rounds.map(\.counted.numbers).spokenLine(qualifier, locale: locale)
             : rounds.map { $0.spokenFigure(load: load, locale: locale) }.joined(separator: ", ")
-        return [
-            name,
-            change?.spokenText(locale: locale),
-            done,
-        ]
-        .compactMap(\.self)
-        .joined(separator: ". ")
+        return "\(name). \(done)"
     }
 }

@@ -49,7 +49,7 @@ struct FinishedListTests {
             } row: { item, isDone in
                 FinishedRow(
                     "Exercise \(item.id)",
-                    line: .init(planned: "3 × 5", done: "3 × 5", note: "First time", spoken: ""),
+                    line: .init(planned: "3 × 5", done: "3 × 5", spoken: ""),
                     isDone: isDone,
                 ) { }
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {

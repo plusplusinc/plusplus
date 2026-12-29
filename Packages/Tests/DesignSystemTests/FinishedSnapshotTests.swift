@@ -19,17 +19,14 @@ struct FinishedSnapshotTests {
     private static let exercises = [
         Exercise(id: "Barbell bench press", line: .init(
             done: SpacedParts.text(["3 × 5 reps", "55 lb"], stacked: false),
-            note: "up 10 lb from last time",
             spoken: "",
         )),
         Exercise(id: "Pull-up", line: .init(
             done: "6, 5, 4 reps",
-            note: "Same as last time",
             spoken: "",
         )),
         Exercise(id: "Single-leg Romanian deadlift with a dumbbell", line: .init(
             done: SpacedParts.text(["8, 8, 6 reps per side", "65 lb"], stacked: false),
-            note: "First time",
             spoken: "",
         )),
         Exercise(id: "Plank", line: .init(done: "3 × 45s", spoken: "")),
@@ -70,7 +67,7 @@ struct FinishedSnapshotTests {
         .background(Color.pp(.background))
     }
 
-    @Test("A superset, a long name, and an exercise with nothing to compare")
+    @Test("A superset, a long name, and sets that differ")
     func finished() {
         assertThemedSnapshots(of: page(), width: Self.screenWidth, includingLight: true)
     }

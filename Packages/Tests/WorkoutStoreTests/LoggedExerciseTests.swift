@@ -19,40 +19,6 @@ struct LoggedExerciseTests {
         #expect(exercises.map(\.rounds.count) == [2, 2])
     }
 
-    @Test("An opened workout's change is from the newest workout finished before it began")
-    func changeFromTimeBefore() {
-        let oldest = Fixture.workoutSession(daysAgo: 6, [Fixture.set("pull-up", .reps(4))])
-        let before = Fixture.workoutSession(daysAgo: 4, [Fixture.set("pull-up", .reps(6))])
-        let opened = Fixture.workoutSession(daysAgo: 2, [
-            Fixture.set("pull-up", .reps(8)),
-            Fixture.set("plank", .time(seconds: 30)),
-        ])
-        let after = Fixture.workoutSession(daysAgo: 0, [Fixture.set("pull-up", .reps(10))])
-        let log = WorkoutLog(workoutSessions: [oldest, after, opened, before])
-        let rows = log.exercises(of: opened, in: .builtIn)
-        #expect(rows.map(\.exercise.id) == ["pull-up", "plank"])
-        #expect(rows.map(\.change) == [.up(.reps(2)), .first])
-    }
-
-    @Test("Each exercise's change is from the newest workout with it, however far back")
-    func changeFromEachNewest() {
-        let log = WorkoutLog(workoutSessions: [
-            Fixture.workoutSession(daysAgo: 9, [
-                Fixture.set("pull-up", .reps(1)),
-                Fixture.set("plank", .time(seconds: 20)),
-            ]),
-            Fixture.workoutSession(daysAgo: 6, [Fixture.set("push-up", .reps(12))]),
-            Fixture.workoutSession(daysAgo: 4, [Fixture.set("pull-up", .reps(6))]),
-        ])
-        let opened = Fixture.workoutSession(daysAgo: 2, [
-            Fixture.set("pull-up", .reps(8)),
-            Fixture.set("plank", .time(seconds: 30)),
-            Fixture.set("goblet-squat", .reps(8)),
-        ])
-        #expect(log.exercises(of: opened, in: .builtIn).map(\.change)
-            == [.up(.reps(2)), .up(.seconds(10)), .first])
-    }
-
     @Test("One exercise in two rows reads once, with both rows' rounds")
     func twoRowsReadOnce() {
         let workoutSession = Fixture.workoutSession(daysAgo: 0, [

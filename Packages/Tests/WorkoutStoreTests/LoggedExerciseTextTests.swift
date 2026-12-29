@@ -82,12 +82,10 @@ struct LoggedExerciseTextTests {
             == "8 × 65 lb|8 reps")
     }
 
-    @Test("Its row in words: how it moved since the last time, then what was done")
+    @Test("Its row in words: its name, then what was done")
     func spoken() {
         let exercise = sets("barbell-bench-press", [(5, 55), (5, 55)], planned: (5, 45))
-        #expect(exercise.spoken(change: .first, locale: locale)
-            == "Name. First time. 2 sets of 5 reps, 55 pounds")
-        #expect(exercise.spoken(change: nil, locale: locale)
+        #expect(exercise.spoken(locale: locale)
             == "Name. 2 sets of 5 reps, 55 pounds")
     }
 

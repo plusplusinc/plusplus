@@ -35,12 +35,7 @@ extension FinishedView {
         return (done, plan)
     }
 
-    func row(
-        _ row: Row,
-        isDone: Bool,
-        isFromFinish: Bool,
-        _ change: Change?,
-    ) -> some View {
+    func row(_ row: Row, isDone: Bool, isFromFinish: Bool) -> some View {
         let opens = row.done?.logged.sets(locale: locale)
             .contains { !$0.editable.isEmpty } == true
         let name = isDone ? row.done?.name : row.plan?.exercise.name
@@ -49,8 +44,7 @@ extension FinishedView {
             line: FinishedLine(
                 planned: row.plan.flatMap { detail($0.detailParts(locale: locale)) },
                 done: row.done.flatMap { detail($0.logged.doneParts(locale: locale)) },
-                note: row.done == nil ? nil : change?.sinceText(locale: locale),
-                spoken: row.done?.logged.spoken(change: change, locale: locale) ?? "",
+                spoken: row.done?.logged.spoken(locale: locale) ?? "",
             ),
             isDone: isDone,
             isFromFinish: isFromFinish,
@@ -78,19 +72,5 @@ extension FinishedView {
 
     private func correct(_ set: PlannedSet, to numbers: SetNumbers) {
         session.correct(set, to: numbers, in: id)
-    }
-}
-
-extension Change {
-    /// "up 10 lb from last time", what went up in green; "Same as last time"; nil for `.changed`.
-    fileprivate func sinceText(locale: Locale) -> AttributedString? {
-        guard let note = note(locale: locale) else {
-            return spokenText(locale: locale).map { AttributedString($0) }
-        }
-        var moved = AttributedString.monoNumbers(note, font: .ppRowDetailNumber)
-        if case .up = self {
-            moved.foregroundColor = .pp(.accentThin)
-        }
-        return moved + AttributedString(" from last time")
     }
 }
