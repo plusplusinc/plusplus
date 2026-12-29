@@ -41,10 +41,8 @@ extension WorkoutScreen {
     /// "Wednesday, Dec 16" in white, with the day's time once Routine has one set,
     /// "Thursday, 6:00 PM", "Done today" in purple, "Not scheduled" in white, before any day is
     /// chosen too. None on a workout with no exercise yet, which comes in with its first, as the
-    /// equipment does, nor while a routine waits for the log. A tap opens a menu (`NextMenu`):
-    /// "Add to routine" for one not in the routine's order (`addToRoutine()`), Routine
-    /// (`AppSession.goToRoutine(voiceOver:reduceMotion:)`), and Logs, the times it was done
-    /// (`openLog(_:)`). It stays through
+    /// equipment does, nor while a routine waits for the log. A tap opens the workout's menu
+    /// (`WorkoutMenu`). It stays through
     /// Start's beats, and once the workout runs, with the
     /// list scrolled past it, the sets done take its place (`setsDone(_:)`) until End's beats
     /// bring it back, a fade if either is in sight; a finish keeps them until the next screen
@@ -56,7 +54,6 @@ extension WorkoutScreen {
     private func nextLine(hidesDay: Bool) -> some View {
         if !workout.exercises.isEmpty {
             let line = isNextLineAway ? keptNextLine.line : workedOutNextLine
-            let add = session.routine.order.contains(workout.id) ? nil : { addToRoutine() }
             let isShown = phase == .idle && line != nil && !hidesDay
             // Drawn through Start's beats and End's, when the list has it out of sight or is
             // bringing it back; only at rest does it take a tap.
@@ -66,12 +63,7 @@ extension WorkoutScreen {
                     NextMenu(
                         line?.next ?? .notScheduled,
                         spoken: line?.spoken ?? "",
-                        logs: isShown ? session.logRows(of: workout.id, locale: locale) : [],
-                        openLog: openLog,
-                        openRoutine: {
-                            session.goToRoutine(voiceOver: voiceOver, reduceMotion: reduceMotion)
-                        },
-                        addToRoutine: add,
+                        menu: isShown ? menu : nil,
                     )
                     .opacity(isDrawn ? 1 : 0)
                     .allowsHitTesting(isShown)
@@ -85,6 +77,19 @@ extension WorkoutScreen {
             .animation(.fade, value: isDrawn)
             .transition(.opacity)
         }
+    }
+
+    private var menu: WorkoutMenu {
+        let days = WorkoutNext(session, calendar: .current)
+        return WorkoutMenu(
+            next: days.afterFinish(of: workout.id, locale: locale)?.next ?? .notScheduled,
+            logs: session.logRows(of: workout.id, locale: locale),
+            addToRoutine: session.routine.order.contains(workout.id) ? nil : { addToRoutine() },
+            openRoutine: {
+                session.goToRoutine(voiceOver: voiceOver, reduceMotion: reduceMotion)
+            },
+            openLog: openLog,
+        )
     }
 
     /// The sets done and the workout's length: both plain words, so on one line they are set

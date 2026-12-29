@@ -23,21 +23,26 @@ struct AppSessionLogsTests {
         return session
     }
 
-    @Test("They are its own, under any name it had, newest first, without the one showing")
+    @Test("They are its own, under any name it had, newest first, the one showing among them")
     func own() {
         let before = done("Old name", daysAgo: 9, of: workout.id)
         let latest = done("Push", daysAgo: 1, of: workout.id)
         let session = session([before, done("Push", daysAgo: 2, of: UUID()), latest])
         #expect(session.logs(of: workout.id).map(\.id) == [latest.id, before.id])
-        #expect(session.logs(of: workout.id, besides: latest.id).map(\.id) == [before.id])
+        #expect(session.logs(of: workout.id, showing: latest.id).map(\.id)
+            == [latest.id, before.id])
         #expect(session.logs(of: UUID()).isEmpty)
     }
 
-    @Test("A workout done many times lists its newest")
+    @Test("A workout done many times lists its newest, and an older one showing after them")
     func many() {
         let all = (0 ..< 20).map { done("Push", daysAgo: $0, of: workout.id) }
-        let listed = session(all.shuffled()).logs(of: workout.id)
-        #expect(listed.map(\.id) == all.prefix(AppSession.listedLogs).map(\.id))
+        let session = session(all.shuffled())
+        let newest = all.prefix(AppSession.listedLogs).map(\.id)
+        #expect(session.logs(of: workout.id).map(\.id) == newest)
+        #expect(session.logs(of: workout.id, showing: newest[2]).map(\.id) == newest)
+        #expect(session.logs(of: workout.id, showing: all[15].id).map(\.id)
+            == newest.dropLast() + [all[15].id])
     }
 
     @Test(

@@ -80,7 +80,7 @@ struct WorkoutNext {
         return isWaiting ? nil : (.notScheduled, "Not scheduled")
     }
 
-    /// A finished workout's line for `id` (`FinishedDay`): the workout screen's, but for one done
+    /// The line for `id` in its menu (`WorkoutMenu`): the workout screen's, but for one done
     /// today the next day it comes up, not "Done today" under the day it was done.
     func afterFinish(
         of id: Workout.ID,

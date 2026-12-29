@@ -7,19 +7,14 @@ import SwiftUI
 /// green and "Done today" in purple, as theirs, a day and "Not scheduled" in white
 /// (`color(of:)`), on a capsule
 /// with a small chevron, as a filter's button is drawn (`FilterLabel`), so it reads as opening
-/// something. A tap opens the system's menu: Add to routine, for a workout not in the routine's
-/// order (`addToRoutine`), then, apart, where it can go, Routine and the workout's Logs
-/// (`PlacesMenu`). It takes touches `touchOutset`
+/// something. A tap opens the system's menu (`WorkoutMenu`). It takes touches `touchOutset`
 /// beyond its capsule, down toward what is
 /// under it and up into the gap above, without taking that room from the layout, so nothing
 /// near it moves. VoiceOver reads `spoken`, as a pop-up button, so it hears that it opens a menu.
 public struct NextMenu: View {
     let next: WorkoutRow.Next
     let spoken: String
-    let logs: [LogsMenu.Log]
-    let openLog: (LogsMenu.Log.ID) -> Void
-    let openRoutine: () -> Void
-    let addToRoutine: (() -> Void)?
+    let menu: WorkoutMenu
 
     /// How far past its words the line takes touches: up only as far as the gap to the name, so
     /// a tap on the name still edits it, and down and trailing a little more.
@@ -30,20 +25,10 @@ public struct NextMenu: View {
         trailing: Spacing.md,
     )
 
-    public init(
-        _ next: WorkoutRow.Next,
-        spoken: String,
-        logs: [LogsMenu.Log] = [],
-        openLog: @escaping (LogsMenu.Log.ID) -> Void = { _ in },
-        openRoutine: @escaping () -> Void = { },
-        addToRoutine: (() -> Void)? = nil,
-    ) {
+    public init(_ next: WorkoutRow.Next, spoken: String, menu: WorkoutMenu? = nil) {
         self.next = next
         self.spoken = spoken
-        self.logs = logs
-        self.openLog = openLog
-        self.openRoutine = openRoutine
-        self.addToRoutine = addToRoutine
+        self.menu = menu ?? WorkoutMenu(next: next)
     }
 
     /// The words' and the chevron's color: "Today" green and "Done today" purple, as a row's
@@ -63,15 +48,7 @@ public struct NextMenu: View {
 
     public var body: some View {
         Menu {
-            if let addToRoutine {
-                Button(
-                    "Add to routine",
-                    systemImage: "calendar.badge.plus",
-                    action: addToRoutine,
-                )
-                Divider()
-            }
-            PlacesMenu(openRoutine: openRoutine, logs: logs, openLog: openLog)
+            menu
         } label: {
             Self.capsule(next)
                 .padding(Self.touchOutset)
@@ -166,7 +143,7 @@ extension EdgeInsets {
         NextMenu(.up("Today"), spoken: "Up today")
         NextMenu(.coming("Thursday"), spoken: "Up Thursday")
         NextMenu(.doneToday, spoken: "Done today")
-        NextMenu(.notScheduled, spoken: "Not scheduled", addToRoutine: { })
+        NextMenu(.notScheduled, spoken: "Not scheduled")
     }
     .padding(Spacing.md)
     .background(Color.pp(.background))

@@ -66,9 +66,10 @@ private struct FinishedHeadLayout: Layout {
             FinishedDay(
                 day: "Thu, Dec 24",
                 spoken: "",
-                next: .coming("Thursday"),
                 turnsTo: isPlan ? .coming("Thursday") : nil,
-                action: { withAnimation(FinishedMotion.turn) { isPlan.toggle() } },
+                menu: WorkoutMenu(showing: .log(UUID()), next: .coming("Thursday"), openWorkout: {
+                    withAnimation(FinishedMotion.turn) { isPlan.toggle() }
+                }),
             )
         }
     } plan: {

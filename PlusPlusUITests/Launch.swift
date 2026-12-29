@@ -11,7 +11,10 @@ extension XCUIApplication {
     /// Goes to the workout from a finished one's `day`, by the one item in its menu.
     func viewWorkout(from day: XCUIElement) {
         day.tap()
-        let item = buttons["finished.toWorkout"].firstMatch
+        // "Workout, Next: Thursday": the system drops a menu row's identifier under a divider.
+        let item = buttons
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Workout, "))
+            .firstMatch
         XCTAssertTrue(item.appears(), "The day opened no menu to the workout")
         XCTAssertTrue(item.settles(), "The menu kept moving")
         item.tap()
