@@ -79,6 +79,9 @@ public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 title(hasArrived)
+                    // Over the rows, which cross it as they settle after Finish: under them, a
+                    // quick tap on the next day opened the exercise passing it.
+                    .zIndex(1)
                 rail(hasArrived ? done : plan ?? done)
                     .padding(.horizontal, Spacing.md)
                     .modifier(FinishedArrival(
