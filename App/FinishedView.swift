@@ -48,19 +48,13 @@ struct FinishedView: View {
     var planName: String?
     /// Turning into the workout.
     var isLeaving = false
-    /// Called as the way to the workout is tapped, before the workout shows.
-    var willEdit: () -> Void = { }
 
     @State var opened: Opened?
-    /// Counts Add to routine's taps, each a light impact: nothing on the page changes with it.
-    @State private var routineAdds = 0
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var isNameFocused: Bool
     @Environment(\.locale) var locale
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
-    @Environment(\.weightUnit) private var weightUnit
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     /// How long the workout is seen finished before Apple's sheet may cover it.
     private static let seenFor: Duration = .seconds(1)
@@ -112,7 +106,6 @@ struct FinishedView: View {
             row(item, isDone: isDone, isFromFinish: isFromFinish, changes[item.id.exercise])
         }
         .sheet(item: $opened) { sheet($0, of: items) }
-        .sensoryFeedback(.rowPlaced, trigger: routineAdds)
         .onAppear {
             guard isJustFinished else { return }
             isNameFocused = true
@@ -149,8 +142,7 @@ struct FinishedView: View {
         // Coming from a finish, the page's own head fades in, over rows already there.
         let isPlan = !isDone && (isLeaving || comesBack != nil)
         let showsName = if case .finish(_, showsName: true) = arrival { true } else { false }
-        let length = workoutSession.minutesText(locale: locale)
-        return VStack(alignment: .leading, spacing: Spacing.md) {
+        return VStack(alignment: .leading, spacing: 0) {
             Text(isPlan ? planName ?? name : name)
                 .ppScreenTitleFont()
                 .foregroundStyle(.pp(.textPrimary))
@@ -161,67 +153,11 @@ struct FinishedView: View {
                 .accessibilityFocused($isNameFocused)
                 .accessibilityIdentifier("finished.title")
                 .opacity(isDone || isPlan || showsName ? 1 : 0)
-            FinishedHead(isPlan: isPlan) {
-                DayAndLength(length: length, isGoing: isPlan) {
-                    day(of: workoutSession, workout: workout, isPlan: isPlan)
-                }
-                // From one log to another.
-                .rollsCharacters(on: length, reduceMotion: reduceMotion)
-            } plan: {
-                plan.map { plan in
-                    VStack(alignment: .leading, spacing: Spacing.md) { plan }
-                }
-            }
-            .opacity(isDone || isPlan ? 1 : 0)
+            FinishedHead(isPlan: isPlan) { plan }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Spacing.md)
         .padding(.top, RailRowMetrics.verticalInset)
         .padding(.bottom, Spacing.md)
-    }
-
-    /// The day it was, a button opening the workout's menu, with this log checked; as the page
-    /// turns into the workout, that screen's own button, in its words, which are "Done today"
-    /// where the menu gives the day after.
-    private func day(
-        of workoutSession: WorkoutSession,
-        workout: Workout.ID?,
-        isPlan: Bool,
-    ) -> some View {
-        let days = WorkoutNext(session, calendar: .current)
-        return FinishedDay(
-            day: workoutSession.dayText(locale: locale),
-            spoken: workoutSession.spokenDay(locale: locale),
-            turnsTo: isPlan ? workout
-                .flatMap { days.screenLine(of: $0, locale: locale)?.next } : nil,
-            menu: workout.map { menu(of: workoutSession, workout: $0, days: days) },
-        )
-    }
-
-    private func menu(
-        of workoutSession: WorkoutSession,
-        workout: Workout.ID,
-        days: WorkoutNext,
-    ) -> WorkoutMenu {
-        WorkoutMenu(
-            showing: .log(workoutSession.id),
-            next: days.afterFinish(of: workout, locale: locale)?.next ?? .notScheduled,
-            logs: session.logRows(of: workout, showing: workoutSession.id, locale: locale),
-            addToRoutine: session.routine.order.contains(workout) ? nil : {
-                routineAdds += 1
-                session.addToRoutine(workout)
-            },
-            openWorkout: {
-                willEdit()
-                Task { await session.editWorkout(of: workoutSession, weightUnit: weightUnit) }
-            },
-            openRoutine: {
-                session.goToRoutine(voiceOver: voiceOver, reduceMotion: reduceMotion)
-            },
-            openLog: { id in
-                // The same page, its day, its length, and its rows changing where they are.
-                withAnimation(reduceMotion ? .fade : FinishedMotion.turn) { session.openLog(id) }
-            },
-        )
     }
 }

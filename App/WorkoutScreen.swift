@@ -146,7 +146,6 @@ struct WorkoutScreen: View {
     @State var cues = SpokenCues()
     @State var rowFrames = RowFrames()
     @State var keptNextLine = KeptNextLine()
-    @State var routineAdds = 0
     /// The workout session whose heart rate graph is open: it goes as that one ends, and the
     /// next begins with it closed.
     @State var heartRateOpenIn: WorkoutSession.ID?
@@ -227,7 +226,6 @@ struct WorkoutScreen: View {
         .finishing(self)
         .sensoryFeedback(.reached, trigger: landings)
         .sensoryFeedback(.made, trigger: setLogs)
-        .sensoryFeedback(.rowPlaced, trigger: routineAdds)
         .sensoryFeedback(.ended, trigger: restEnds)
         .sensoryFeedback(.sideLogged, trigger: sideLogs)
         .sensoryFeedback(.made, trigger: isStarting) { !$0 && $1 }

@@ -51,7 +51,10 @@ extension WorkoutScreen {
     private func leave(_ pressed: Workout.ID) async throws {
         guard !reduceMotion else {
             try check(pressed)
-            beginCrossfade(scrollingTo: currentPlace?.landingY ?? scrollBeat.scrolledY)
+            beginCrossfade(
+                scrollingTo: currentPlace.map { $0.landingY + firstRow.setsRoom }
+                    ?? scrollBeat.scrolledY,
+            )
             // The change on a later turn of the run loop, once the list going out has been drawn
             // lifted and cut: in the same update, it went out with neither.
             try await laterTurn()
@@ -123,7 +126,8 @@ extension WorkoutScreen {
         // a screen's height down, out of sight by the time the growth ends.
         let drop = listHeight
         if let place = currentPlace {
-            let target = place.landingY
+            // The sets' line opens above the row in the same motion.
+            let target = place.landingY + firstRow.setsRoom
             let lift = target - scrollBeat.scrolledY
             withTransaction(\.disablesAnimations, true) {
                 growthLift = lift

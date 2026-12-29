@@ -12,10 +12,16 @@ extension WorkoutScreen {
             // Always there, faded out rather than taken out: the bar drew its edge effect only
             // while the item had something showing, so the band under the bar came and went
             // with the title, on the frame, and a title taken out went on the frame too.
-            smallTitle(logName ?? shownName)
-                .opacity(showsSmallTitle ? 1 : 0)
-                .allowsHitTesting(showsSmallTitle)
-                .accessibilityShown(showsSmallTitle)
+            ZStack {
+                smallTitle(logName ?? shownName)
+                    .animation(showsSmallTitle ? .fadeAfterOut : .fadeOut) {
+                        $0.opacity(showsSmallTitle ? 1 : 0)
+                    }
+                    .allowsHitTesting(showsSmallTitle)
+                    .accessibilityShown(showsSmallTitle)
+                barDay
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
         // Always there, ++ fading out for a workout and the heart rate in from Start,
         // then back after it: the bar put an item in or took it out on the frame. Each draws its
@@ -145,7 +151,7 @@ extension WorkoutScreen {
 
     /// Whether the title is under the bar. Once finished it is the finished list's to say, from
     /// when that is in its place: the workout's, on its way out, can still report.
-    private var showsSmallTitle: Bool {
+    var showsSmallTitle: Bool {
         // Turning, the page's title comes to rest in sight.
         guard turn == nil else { return false }
         return isPage && finishedTitle != .arriving

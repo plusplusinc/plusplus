@@ -20,6 +20,7 @@ struct LoggedWorkoutScreen: View {
     @State private var titleRoom: CGFloat?
     @State private var scroll = PageScroll()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.weightUnit) private var weightUnit
 
     var body: some View {
         let isWorkout = session.workoutScreen == .loggedWorkout(id)
@@ -62,10 +63,29 @@ struct LoggedWorkoutScreen: View {
         .navigationTitle(name)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                BarTitle(name, maxWidth: titleRoom)
-                    .opacity(isTitleUnderBar ? 1 : 0)
-                    .animation(.fade, value: isTitleUnderBar)
-                    .accessibilityHidden(!isTitleUnderBar)
+                ZStack {
+                    BarTitle(name, maxWidth: titleRoom)
+                        .animation(isTitleUnderBar ? .fadeAfterOut : .fadeOut) {
+                            $0.opacity(isTitleUnderBar ? 1 : 0)
+                        }
+                        .accessibilityHidden(!isTitleUnderBar)
+                    WorkoutDay(
+                        session: session,
+                        log: id,
+                        isShown: !isTitleUnderBar,
+                        openWorkout: { finished in
+                            Task {
+                                await session.editWorkout(of: finished, weightUnit: weightUnit)
+                            }
+                        },
+                        openLog: { id in
+                            withAnimation(reduceMotion ? .fade : FinishedMotion.turn) {
+                                session.openLog(id)
+                            }
+                        },
+                    )
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                }
             }
         }
     }

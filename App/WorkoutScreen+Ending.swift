@@ -93,6 +93,14 @@ extension WorkoutScreen {
 /// `body`, so a scroll draws nothing again.
 final class FirstRow {
     var top: CGFloat?
+    /// The lines under the title at rest and with the sets done among them.
+    var headAtRest: CGFloat = 0
+    var headWithSets: CGFloat = 0
+
+    /// How far the sets' line moves the rows down as it opens.
+    var setsRoom: CGFloat {
+        headWithSets - headAtRest
+    }
 }
 
 /// The workout's list as it goes: at once its rows, which the finished workout's stand in for, and

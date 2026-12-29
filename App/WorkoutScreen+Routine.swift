@@ -4,30 +4,67 @@ import SwiftUI
 import WorkoutStore
 
 extension WorkoutScreen {
-    /// Under the workout's name: when it is next and how long it takes, at the leading edge
-    /// (`nextLine`), and what it needs (`equipmentLine`), at the trailing edge on the same line
-    /// where all of it fits there, as a Workouts row sets its equipment to the right, else under
-    /// them, as always at the accessibility sizes. `hidesDay` leaves out the day's button, its
-    /// room kept, where a finished workout's turns into it (`FinishedHead`).
-    @ViewBuilder
-    func nextAndEquipment(hidesDay: Bool = false) -> some View {
-        if dynamicTypeSize.isAccessibilitySize {
-            nextLine(hidesDay: hidesDay)
-            equipmentLine
-        } else {
-            BesideOrUnder {
-                nextLine(hidesDay: hidesDay)
-                equipmentLine
-            }
+    /// Under the workout's name: what it needs (`equipmentLine`) and, while a workout runs, how
+    /// far along it is and how long it takes (`setsAndLength(_:)`), the equipment at the trailing
+    /// edge on the same line where all of it fits there, else under it. When the workout is next
+    /// and how long it takes are in the bar (`WorkoutDay`), whose place the running workout's
+    /// heart rate and time take.
+    @ViewBuilder var underTitle: some View {
+        let sets = opensSetsLine ? setsText : nil
+        if sets != nil || !equipmentNames.isEmpty {
+            headLines(sets)
         }
     }
 
+    @ViewBuilder private func headLines(_ sets: String?) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.md))
+            : AnyLayout(BesideOrUnder())
+        layout {
+            if let sets {
+                setsAndLength(sets)
+                    .transition(.opacity)
+            }
+            equipmentLine
+        }
+    }
+
+    /// How much taller the head gets as Start's grow opens the sets' line, measured, unseen, with
+    /// the line in it, so the grow can land the first exercise where it will be (`grow(_:)`).
+    var setsLineRoom: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            headLines(
+                LiveWorkout(
+                    workout: workout,
+                    workoutSession: WorkoutSession(
+                        workoutID: workout.id,
+                        workoutName: "",
+                        startedAt: .distantPast,
+                    ),
+                ).setsText(locale: locale),
+            )
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) {
+                firstRow.headWithSets = $0
+            }
+            let isBare = equipmentNames.isEmpty
+            headLines(nil)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) {
+                    // With nothing there, the gap under the title opens with the line too.
+                    firstRow.headAtRest = isBare ? -Spacing.md : $0
+                }
+        }
+        .hidden()
+    }
+
+    private var equipmentNames: [String] {
+        session.exercises.equipment.names(of: workout.exercises.map(\.exercise).equipment)
+    }
+
     /// What the workout needs, every piece named, each in a tight rectangle (`Tags`),
-    /// wrapping where they must: not capsules, so the day beside them is the one thing there
-    /// shaped like a button (decided 2026-12-03). None on a workout that needs nothing.
+    /// wrapping where they must: not capsules, so nothing there reads as a button (decided
+    /// 2026-12-03). None on a workout that needs nothing.
     @ViewBuilder var equipmentLine: some View {
-        let names = session.exercises.equipment
-            .names(of: workout.exercises.map(\.exercise).equipment)
+        let names = equipmentNames
         if !names.isEmpty {
             Tags(names)
                 .accessibilityIdentifier("workout.equipment")
@@ -35,61 +72,36 @@ extension WorkoutScreen {
         }
     }
 
-    /// Under the workout's name, the equipment beside it (`nextAndEquipment`): when the workout
-    /// comes up next in the routine, as Routine's and Workouts' rows say it
-    /// (`WorkoutNext.screenLine(of:)`): "Today" in green, "Thursday", "Next Wednesday", or
-    /// "Wednesday, Dec 16" in white, with the day's time once Routine has one set,
-    /// "Thursday, 6:00 PM", "Done today" in purple, "Not scheduled" in white, before any day is
-    /// chosen too. None on a workout with no exercise yet, which comes in with its first, as the
-    /// equipment does, nor while a routine waits for the log. A tap opens the workout's menu
-    /// (`WorkoutMenu`). It stays through
-    /// Start's beats, and once the workout runs, with the
-    /// list scrolled past it, the sets done take its place (`setsDone(_:)`) until End's beats
-    /// bring it back, a fade if either is in sight; a finish keeps them until the next screen
-    /// shows. While it is away it isn't worked out: its room
-    /// holds with the words it last had (`keptNextLine`). Right after the day, and after the
-    /// sets done, is how long the workout takes, the number its row on the Workouts list reads,
-    /// which stays the plan's while the workout runs.
-    @ViewBuilder
-    private func nextLine(hidesDay: Bool) -> some View {
-        if !workout.exercises.isEmpty {
-            let line = isNextLineAway ? keptNextLine.line : workedOutNextLine
-            let isShown = phase == .idle && line != nil && !hidesDay
-            // Drawn through Start's beats and End's, when the list has it out of sight or is
-            // bringing it back; only at rest does it take a tap.
-            let isDrawn = !isNextLineAway && line != nil && !hidesDay
-            ZStack(alignment: .leading) {
-                DayAndLength(length: workout.length) {
-                    NextMenu(
-                        line?.next ?? .notScheduled,
-                        spoken: line?.spoken ?? "",
-                        menu: isShown ? menu : nil,
-                    )
-                    .opacity(isDrawn ? 1 : 0)
-                    .allowsHitTesting(isShown)
-                    .accessibilityShown(isShown)
-                    .accessibilityIdentifier("workout.next")
-                }
-                .opacity(isNextLineAway ? 0 : 1)
-                .accessibilityShown(!isNextLineAway)
-                (isNextLineAway ? setsText : nil).map(setsAndLength)
-            }
-            .animation(.fade, value: isDrawn)
-            .transition(.opacity)
-        }
+    /// Whether the sets' line has its room: from Start's grow, which opens it as it scrolls away,
+    /// until End closes it.
+    private var opensSetsLine: Bool {
+        phase.showsSetsDone || (phase.isOnWayIn && phase != .starting(.pressed))
     }
 
-    private var menu: WorkoutMenu {
-        let days = WorkoutNext(session, calendar: .current)
-        return WorkoutMenu(
-            next: days.afterFinish(of: workout.id, locale: locale)?.next ?? .notScheduled,
-            logs: session.logRows(of: workout.id, locale: locale),
-            addToRoutine: session.routine.order.contains(workout.id) ? nil : { addToRoutine() },
-            openRoutine: {
-                session.goToRoutine(voiceOver: voiceOver, reduceMotion: reduceMotion)
-            },
-            openLog: openLog,
-        )
+    /// The day in the bar: the workout's, or the finished one's on its page. None on a workout
+    /// with no exercise yet, nor while a routine waits for the log, nor while a workout runs.
+    @ViewBuilder var barDay: some View {
+        if isPage || !workout.exercises.isEmpty {
+            let line = phase.showsSetsDone ? keptNextLine.line : workedOutNextLine
+            WorkoutDay(
+                session: session,
+                log: isPage ? pageShown : nil,
+                isShown: !barShowsWorkout && !showsSmallTitle && (isPage || line != nil),
+                kept: line,
+                openWorkout: { finished in
+                    leavePage()
+                    Task { await session.editWorkout(of: finished, weightUnit: weightUnit) }
+                },
+                openLog: { id in
+                    guard isPage else { return openLog(id) }
+                    // The same page, its day, its length, and its rows changing where they are.
+                    withAnimation(reduceMotion ? .fade : FinishedMotion.turn) {
+                        session.openLog(id)
+                    }
+                },
+            )
+            .allowsHitTesting(turn == nil && (isPage || phase == .idle))
+        }
     }
 
     /// The sets done and the workout's length: both plain words, so on one line they are set
@@ -116,12 +128,6 @@ extension WorkoutScreen {
             .accessibilityIdentifier("liveWorkout.setsDone")
     }
 
-    /// Whether the sets done are in the day's place (`LiveWorkoutPhase.showsSetsDone`), so nothing
-    /// draws the day.
-    private var isNextLineAway: Bool {
-        phase.showsSetsDone
-    }
-
     /// The sets done: the running workout's, or, once a finish has ended it in the store, as it
     /// was when Finish came.
     private var setsText: String? {
@@ -138,22 +144,6 @@ extension WorkoutScreen {
         )
         keptNextLine.line = line
         return line
-    }
-
-    /// Add to routine, staying on the workout (Dave, 2026-12-03): a light impact at the tap,
-    /// and once the menu has folded away (`menuGone`) the workout goes last in the order
-    /// (`AppSession.addToRoutine(_:)`) and the button's words roll from "Not scheduled" to the day
-    /// it now comes up, its capsule resizing with them, which says it took. Its menu then
-    /// offers it no more.
-    private func addToRoutine() {
-        routineAdds += 1
-        let id = workout.id
-        Task {
-            try? await Task.sleep(for: Self.menuGone, tolerance: .zero)
-            withAnimation(reduceMotion ? .fade : .roll) {
-                session.addToRoutine(id)
-            }
-        }
     }
 
     /// From a menu item's tap to the menu having folded back into the line, before the drawer

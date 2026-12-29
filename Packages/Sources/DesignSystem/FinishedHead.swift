@@ -1,18 +1,14 @@
 import SwiftUI
 
-/// What is under a finished workout's name: its day and length. As the page turns into the
-/// workout (`isPlan`), the day becomes the workout's own button where it is (`FinishedDay`), the
-/// length fades from beside it, and what the workout has beside and under its button, `plan`,
-/// fades in around it; and back again.
-public struct FinishedHead<Day: View, Plan: View>: View {
+/// What is under a finished workout's name: nothing, its day and length being in the bar. As the
+/// page turns into the workout (`isPlan`), what the workout has there, `plan`, fades in as its
+/// room opens; and back again.
+public struct FinishedHead<Plan: View>: View {
     private let isPlan: Bool
-    private let day: Day
     private let plan: Plan
 
-    /// `plan` is the workout's own line with its button left out, its room kept.
-    public init(isPlan: Bool, @ViewBuilder day: () -> Day, @ViewBuilder plan: () -> Plan) {
+    public init(isPlan: Bool, @ViewBuilder plan: () -> Plan) {
         self.isPlan = isPlan
-        self.day = day()
         self.plan = plan()
     }
 
@@ -22,13 +18,11 @@ public struct FinishedHead<Day: View, Plan: View>: View {
                 .modifier(Ramp(isPlan ? 1 : 0, from: 0.55, to: 1))
                 .allowsHitTesting(false)
                 .accessibilityShown(isPlan)
-            VStack(alignment: .leading, spacing: 0) { day }
         }
     }
 }
 
-/// The workout's line and the day over it, both from the top, as tall as the day or, `turned`, as
-/// the line.
+/// As tall as the workout's line once `turned`, and no height before.
 private struct FinishedHeadLayout: Layout {
     var turned: CGFloat
 
@@ -39,11 +33,8 @@ private struct FinishedHeadLayout: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
         let offer = ProposedViewSize(width: proposal.width, height: nil)
-        let heights = subviews.map { $0.sizeThatFits(offer).height }
-        return CGSize(
-            width: proposal.width ?? 0,
-            height: heights[1] + (heights[0] - heights[1]) * turned,
-        )
+        let height = subviews.first?.sizeThatFits(offer).height ?? 0
+        return CGSize(width: proposal.width ?? 0, height: height * turned)
     }
 
     func placeSubviews(
@@ -52,28 +43,19 @@ private struct FinishedHeadLayout: Layout {
         subviews: Subviews,
         cache _: inout (),
     ) {
-        for subview in subviews {
-            subview.place(at: bounds.origin, proposal: .init(width: bounds.width, height: nil))
-        }
+        subviews.first?.place(
+            at: bounds.origin,
+            proposal: .init(width: bounds.width, height: nil),
+        )
     }
 }
 
 #if os(iOS)
 #Preview {
     @Previewable @State var isPlan = false
-    FinishedHead(isPlan: isPlan) {
-        DayAndLength(length: "42 min", isGoing: isPlan) {
-            FinishedDay(
-                day: "Thu, Dec 24",
-                spoken: "",
-                turnsTo: isPlan ? .coming("Thursday") : nil,
-                menu: WorkoutMenu(showing: .log(UUID()), next: .coming("Thursday"), openWorkout: {
-                    withAnimation(FinishedMotion.turn) { isPlan.toggle() }
-                }),
-            )
-        }
-    } plan: {
-        Tags(["Dumbbells", "Bench"])
+    VStack(alignment: .leading, spacing: 0) {
+        Button("Turn") { withAnimation(FinishedMotion.turn) { isPlan.toggle() } }
+        FinishedHead(isPlan: isPlan) { Tags(["Dumbbells", "Bench"]) }
     }
     .padding()
     .background(Color.pp(.background))

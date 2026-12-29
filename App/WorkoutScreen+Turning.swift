@@ -84,10 +84,9 @@ extension WorkoutScreen {
             isTitleUnderBar: finishedTitleUnderBar,
             toTop: finishedToTop,
             scrolled: turn == .toWorkout(id, isUnderWay: false) ? page?.scroll.y ?? 0 : 0,
-            plan: AnyView(nextAndEquipment(hidesDay: true)),
+            plan: AnyView(equipmentLine.padding(.top, Spacing.md)),
             planName: shownName,
             isLeaving: isLeavingPage,
-            willEdit: leavePage,
         )
     }
 
@@ -108,7 +107,7 @@ extension WorkoutScreen {
     /// unseen: after a finish its key would come back as Finish, then turn into Start. At its top
     /// too, where the page turns into it: ended partway, its list was still down at the exercise it
     /// was on.
-    private func leavePage() {
+    func leavePage() {
         settleAtOnce()
         scrollPosition.scrollTo(edge: .top)
         if !reduceMotion, let id = pageShown {

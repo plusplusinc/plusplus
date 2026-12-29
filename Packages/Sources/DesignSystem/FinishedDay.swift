@@ -34,15 +34,16 @@ public struct FinishedDay: View {
                 menu
             } label: {
                 DayCapsule(face: face)
-                    .padding(NextMenu.touchOutset)
+                    .padding(.horizontal, Spacing.sm)
+                    .frame(height: Touch.minimum)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            // The touch room, given back to the layout.
-            .padding(NextMenu.touchOutset.negated)
+            // The touch room at its sides, given back to the layout.
+            .padding(.horizontal, -Spacing.sm)
             // A menu reads as a pop-up button, which says it opens one.
             .accessibilityLabel(spoken)
-            .accessibilityIdentifier("finished.day")
+            .accessibilityIdentifier(turnsTo == nil ? "finished.day" : "workout.next")
         } else {
             DayCapsule(face: face, opensMenu: false)
                 .accessibilityElement(children: .ignore)

@@ -25,7 +25,7 @@ extension WorkoutScreen {
             ZStack(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: Spacing.md) {
                     title(suggesting: generatedName)
-                    nextAndEquipment()
+                    underTitle
                     Rail(
                         workout.exercises,
                         links: workout.joinedToNext,
@@ -63,6 +63,7 @@ extension WorkoutScreen {
                         }
                     }
                 }
+                .background(alignment: .top) { setsLineRoom }
                 .padding(.horizontal, Spacing.md)
                 // With the floating +'s room above it, so at the end of a long list the last row
                 // scrolls clear of the +.
