@@ -84,7 +84,7 @@ public struct HeartRateReadings: Equatable, Sendable {
     }
 
     /// How many points the line is drawn from, at most: finer than that, it reads as noise.
-    private static let linePoints = 120
+    static let linePoints = 120
     /// The Watch reads about every five seconds; a gap longer than this breaks the line.
     private static let longestGap: TimeInterval = 60
     /// Fewer readings than this are no line, as from a Watch put on at the end.
@@ -105,15 +105,12 @@ public struct HeartRateReadings: Equatable, Sendable {
         (workoutSession.clock(at: date) / length).clamped(to: 0 ... 1)
     }
 
-    /// Them drawn, or nil with too few: through the lowest, the highest, and each of `named`, so
-    /// the line reaches every heart rate the chart names.
-    public func line(through named: [HeartRate] = []) -> HeartRateLine? {
+    /// Them drawn, or nil with too few: through the lowest and the highest.
+    public func line() -> HeartRateLine? {
         guard readings.count >= Self.fewestReadings else { return nil }
         let beats = readings.map(\.beatsPerMinute)
         guard let low = beats.min(), let highest = beats.max() else { return nil }
-        let runs = thinnedRuns {
-            $0.beatsPerMinute == low || $0.beatsPerMinute == highest || named.contains($0)
-        }
+        let runs = thinnedRuns { $0.beatsPerMinute == low || $0.beatsPerMinute == highest }
         let scale = HeartRateScale(low ... highest)
         return HeartRateLine(
             range: scale.range,
@@ -129,12 +126,22 @@ public struct HeartRateReadings: Equatable, Sendable {
         )
     }
 
+    /// Only those in `part` of the workout, each where it was.
+    func part(_ part: ClosedRange<Double>) -> Self {
+        Self(
+            readings.filter { part.contains(place(of: $0.at)) },
+            of: workoutSession,
+            leastLength: leastLength,
+        )
+    }
+
     /// In runs apart by a gap, each thinned to the mean of a few at a time, but for those it is to
-    /// drawn through, each itself.
+    /// drawn through, each itself, to about `points` in all.
     func thinnedRuns(
+        to points: Int = linePoints,
         through isDrawn: (HeartRate) -> Bool,
     ) -> [[(at: Double, beats: Double)]] {
-        let size = max(1, (readings.count + Self.linePoints - 1) / Self.linePoints)
+        let size = max(1, (readings.count + points - 1) / points)
         return readings.reduce(into: [[HeartRate]]()) { runs, reading in
             if let last = runs.last?.last,
                reading.at.timeIntervalSince(last.at) <= Self.longestGap

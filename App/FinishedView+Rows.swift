@@ -19,7 +19,15 @@ extension FinishedView {
         ) {
             VStack(alignment: .leading, spacing: Spacing.lg) {
                 if let logged = item.logged {
-                    sets(of: logged, in: item, isOpen: state.isOpen, showsPlan: finished != nil)
+                    VStack(alignment: .leading, spacing: Spacing.md) {
+                        sets(
+                            of: logged,
+                            in: item,
+                            isOpen: state.isOpen,
+                            showsPlan: finished != nil,
+                        )
+                        heartRate?.strip(of: item.id)
+                    }
                     if let finished {
                         next(item.id.row, finished, in: state)
                     } else if let since = change?.sinceText(locale: locale) {

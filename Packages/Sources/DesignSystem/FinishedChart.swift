@@ -1,19 +1,13 @@
 import SwiftUI
 
-/// A finished workout's heart rate, under the bar: one line from its start to its end, with the
-/// workout's highest, average, and lowest across it, each named on the axis trailing under a heart.
-/// Behind the part that was the open exercise's, a gray band, more than one where it was gone back
-/// to; its own highest and lowest named on the axis leading, each with a line from there to the
-/// moment it was read; and each of its sets purple, the line's own stretch as long as the set
-/// lasted (`HeartRateStroke`). From one exercise to the next its bands glide, and its two lines to
-/// their new moments, the numbers rolling, and the purple fades; the heart rate itself never moves.
-/// A workout of one exercise has only its sets' purple: the rest would say the workout's again.
+/// A finished workout's heart rate, over its exercises: one line from its start to its end, with
+/// the workout's highest, average, and lowest across it, each named on the axis trailing under a
+/// heart. It is the same whichever exercise is open: each has its own (`HeartRateStrip`).
 ///
 /// With no trace, not read yet, it keeps the room it will take, and what it draws fades in there.
 ///
 /// A finger on it reads it, a dot on the line, and over the chart whose part it is in and the heart
-/// rate there. `follow` hears each place it is at, from 0 to 1, and nil once it was a scroll's
-/// after all; and `pick` where it lifted. VoiceOver reads it all as one element.
+/// rate there; lifting it only ends that. VoiceOver reads it all as one element.
 public struct FinishedChart: View {
     /// Heart rates to line across it, in beats a minute.
     public struct Beats: Equatable, Sendable {
@@ -28,130 +22,47 @@ public struct FinishedChart: View {
         }
     }
 
-    /// A heart rate of the line's, in beats a minute, and when, from 0 to 1.
-    public struct Moment: Equatable, Sendable {
-        let beats: Int
-        let at: Double
-
-        public init(beats: Int, at place: Double) {
-            self.beats = beats
-            at = place
-        }
-    }
-
-    /// The open exercise's part.
-    public struct Part: Equatable, Sendable {
-        let exercise: Int
-        let name: String
-        let bands: [ClosedRange<Double>]
-        let high: Moment?
-        let low: Moment?
-        let spoken: String
-
-        /// `exercise` is which of the chart's `sets` are its own, `name` what it is called, and
-        /// `high` and `low` its own, nil where none was read.
-        public init(
-            exercise: Int,
-            name: String,
-            bands: [ClosedRange<Double>],
-            high: Moment?,
-            low: Moment?,
-            spoken: String = "",
-        ) {
-            self.exercise = exercise
-            self.name = name
-            self.bands = bands
-            self.high = high
-            self.low = low
-            self.spoken = spoken
-        }
-    }
-
     private let trace: HeartRateTrace?
     private let beats: Beats?
-    private let sets: [[ClosedRange<Double>]]
-    private let part: Part?
     private let note: String?
-    private let follow: (Double?) -> Void
-    private let pick: (Double) -> Void
+    private let name: (Double) -> String?
 
     /// Where a finger on it was as it came up, for a picture of that.
     private let finger: Double?
 
-    /// `beats` is the whole workout's, and `sets` from when to when each exercise's were done.
-    /// `note` is said where there turned out to be nothing to draw.
+    /// `name` is whose part a place across it is, from 0 to 1. `note` is said where there turned
+    /// out to be nothing to draw.
     public init(
         _ trace: HeartRateTrace?,
         beats: Beats? = nil,
-        sets: [[ClosedRange<Double>]] = [],
-        part: Part?,
         note: String? = nil,
-        follow: @escaping (Double?) -> Void = { _ in },
-        pick: @escaping (Double) -> Void,
+        name: @escaping (Double) -> String? = { _ in nil },
     ) {
-        self.init(
-            trace,
-            beats: beats,
-            sets: sets,
-            part: part,
-            note: note,
-            finger: nil,
-            follow: follow,
-            pick: pick,
-        )
+        self.init(trace, beats: beats, note: note, finger: nil, name: name)
     }
 
     /// With a finger on it, for a picture of that.
     init(
         _ trace: HeartRateTrace?,
         beats: Beats? = nil,
-        sets: [[ClosedRange<Double>]] = [],
-        part: Part?,
         note: String? = nil,
         finger: Double?,
-        follow: @escaping (Double?) -> Void = { _ in },
-        pick: @escaping (Double) -> Void,
+        name: @escaping (Double) -> String? = { _ in nil },
     ) {
         self.trace = trace
         self.beats = beats
-        self.sets = sets
-        self.part = part
         self.note = note
-        self.follow = follow
-        self.pick = pick
         self.finger = finger
+        self.name = name
     }
 
     public var body: some View {
-        FinishedPlot(
-            trace: trace,
-            beats: beats,
-            sets: sets,
-            part: part,
-            note: note,
-            finger: finger,
-            follow: follow,
-            pick: pick,
-        )
-        // Larger, the axes left the line no room; VoiceOver and the rows say it all.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken)
-        .accessibilityIdentifier("finished.chart")
-    }
-
-    private var spoken: String {
-        guard let trace else { return note ?? "Heart rate" }
-        let part = sets.isOfOne ? nil : part
-        return ([trace.spoken] + [part?.spoken].compactMap(\.self).filter { !$0.isEmpty })
-            .joined(separator: ". ")
-    }
-}
-
-extension [[ClosedRange<Double>]] {
-    /// Whether they are all one exercise's sets.
-    nonisolated var isOfOne: Bool {
-        count { !$0.isEmpty } == 1
+        FinishedPlot(trace: trace, beats: beats, note: note, finger: finger, name: name)
+            // Larger, the axis left the line no room; VoiceOver and the rows say it all.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(trace?.spoken ?? note ?? "Heart rate")
+            .accessibilityIdentifier("finished.chart")
     }
 }
 
@@ -160,7 +71,6 @@ nonisolated enum FinishedChartMetrics {
     static let line: CGFloat = 108
     static let tallLine: CGFloat = 184
     static let dot: CGFloat = 5.5
-    static let bandSide: CGFloat = 3
 }
 
 extension HeartRateTrace {
@@ -202,15 +112,7 @@ extension HeartRateTrace {
             spoken: "",
         ),
         beats: .init(high: 160, average: 128, low: 90),
-        sets: [[0.1 ... 0.2, 0.3 ... 0.42], [0.6 ... 0.7]],
-        part: .init(
-            exercise: 0,
-            name: "Pull-up",
-            bands: [0.1 ... 0.45],
-            high: .init(beats: 151, at: 0.13),
-            low: .init(beats: 94, at: 0.18),
-        ),
-    ) { _ in }
+    ) { _ in "Pull-up" }
         .padding(Spacing.md)
         .background(Color.pp(.background))
 }

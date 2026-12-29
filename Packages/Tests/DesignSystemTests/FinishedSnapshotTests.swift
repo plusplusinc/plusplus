@@ -70,21 +70,29 @@ struct FinishedSnapshotTests {
         FinishedChart(
             .sample,
             beats: .init(high: 155, average: 132, low: 102),
-            sets: [[0.05 ... 0.08, 0.16 ... 0.19, 0.27 ... 0.3], [0.5 ... 0.6]],
-            part: .init("Barbell bench press", in: [0 ... 0.3], of: .sample),
-        ) { _ in }
-            .padding(.horizontal, Spacing.md)
-            .padding(.vertical, Spacing.sm)
+        )
+        .padding(.horizontal, Spacing.md)
+        .padding(.vertical, Spacing.sm)
     }
 
-    private func work(of exercise: Exercise) -> some View {
+    private func work(of exercise: Exercise, hasHeartRate: Bool) -> some View {
         VStack(alignment: .leading, spacing: Spacing.lg) {
-            FinishedSets(
-                exercise.labels.map {
-                    SetMark(full: $0, short: $0, state: .logged, opens: true, standing: .more)
-                },
-                isPerSide: false,
-            )
+            VStack(alignment: .leading, spacing: Spacing.md) {
+                FinishedSets(
+                    exercise.labels.map {
+                        SetMark(full: $0, short: $0, state: .logged, opens: true, standing: .more)
+                    },
+                    isPerSide: false,
+                )
+                if hasHeartRate {
+                    HeartRateStrip(
+                        .sample,
+                        sets: [0 ... 0.22, 0.4 ... 0.6, 0.8 ... 1],
+                        high: 148,
+                        low: 106,
+                    )
+                }
+            }
             VStack(alignment: .leading, spacing: Spacing.sm) {
                 NextTimeHeading(.useDone) { }
                 NextSets("3 sets") { }
@@ -121,13 +129,13 @@ struct FinishedSnapshotTests {
             hasChart: hasChart,
         ) {
             title
-        } chart: { _, _ in
+        } chart: {
             if hasChart {
                 pageChart
             }
         } row: { exercise, state in
             FinishedRow(exercise.id, line: exercise.line, state: state) {
-                work(of: exercise)
+                work(of: exercise, hasHeartRate: hasChart)
             }
         }
         .frame(height: height)

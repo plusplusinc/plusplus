@@ -103,12 +103,20 @@ public struct HeartRateExtremes: Equatable, Sendable {
     }
 }
 
+/// An exercise's own heart rate, over the time it took: from its start, 0, to its end, 1.
+public struct ExerciseHeartRate: Equatable, Sendable {
+    public let line: HeartRateLine
+    /// From when to when each of its sets was done.
+    public let sets: [ClosedRange<Double>]
+    public let extremes: HeartRateExtremes
+}
+
 /// Where a finished workout's rows are on its heart rate line.
 extension [FinishedItem] {
     /// The parts of the workout `item` took, from its first set to its last: one, or more where it
     /// was gone back to after another exercise. The sets of its superset between its own are part
     /// of it, as its rounds are one stretch.
-    public func stretches(
+    func stretches(
         of item: FinishedItem.ID,
         on spans: [HeartRateSpan],
     ) -> [ClosedRange<Double>] {
@@ -139,28 +147,96 @@ extension [FinishedItem] {
     }
 
     /// The sets of `item` itself.
-    public func spans(of item: FinishedItem.ID, in spans: [HeartRateSpan]) -> [HeartRateSpan] {
+    func spans(of item: FinishedItem.ID, in spans: [HeartRateSpan]) -> [HeartRateSpan] {
         first { $0.id == item }.map { spans.filter($0.did) } ?? []
     }
 
     /// Those of `readings` in the time `item` took, from its first set to its last and the rests
     /// between, but for the sets of another exercise there; or for one so short there are none, the
     /// nearest, if that is near.
-    public func readings(
+    func readings(
         of item: FinishedItem.ID,
         in readings: HeartRateReadings,
         on spans: [HeartRateSpan],
     ) -> [HeartRate] {
-        guard let row = first(where: { $0.id == item }) else { return [] }
-        let others = spans.filter { !row.did($0) }
-        let stretches = stretches(of: item, on: spans)
+        let time = ownTime(of: item, on: spans)
         let own = readings.readings.filter { reading in
             let place = readings.place(of: reading.at)
-            return stretches.contains { $0.contains(place) }
-                && !others.contains { $0.start < place && place < $0.end }
+            return time.contains { $0.contains(place) }
         }
-        guard own.isEmpty, let end = stretches.last?.upperBound else { return own }
+        guard own.isEmpty, let end = time.last?.upperBound else { return own }
         return readings.nearest(to: end).map { [$0] } ?? []
+    }
+
+    /// `stretches(of:on:)` without the sets of another exercise in them, as its superset's.
+    private func ownTime(
+        of item: FinishedItem.ID,
+        on spans: [HeartRateSpan],
+    ) -> [ClosedRange<Double>] {
+        guard let row = first(where: { $0.id == item }) else { return [] }
+        let others = spans.filter { !row.did($0) }
+        return stretches(of: item, on: spans).flatMap { stretch in
+            var (time, start) = ([ClosedRange<Double>](), stretch.lowerBound)
+            for other in others where start <= other.start && other.start < stretch.upperBound {
+                time.append(start ... other.start)
+                start = other.end
+            }
+            return time + (start <= stretch.upperBound ? [start ... stretch.upperBound] : [])
+        }
+        .filter { $0.lowerBound < $0.upperBound }
+    }
+
+    /// How many points an exercise's own line is drawn from, about: it is small.
+    private static let rowPoints = 48
+
+    /// The heart rate of `item` alone, from the start of its own time to its end, the parts of it
+    /// side by side, a little apart, where another exercise came between; nil with too little read
+    /// to draw.
+    public func heartRate(
+        of item: FinishedItem.ID,
+        in readings: HeartRateReadings,
+        on spans: [HeartRateSpan],
+    ) -> ExerciseHeartRate? {
+        let time = ownTime(of: item, on: spans)
+        let length = time.reduce(0) { $0 + $1.upperBound - $1.lowerBound }
+        guard length > 0, let extremes = extremes(of: item, in: readings, on: spans)
+        else { return nil }
+        let gap = 0.2 / Double(Swift.max(time.count - 1, 7))
+        let share = (1 - gap * Double(time.count - 1)) / length
+        let scale = HeartRateScale(
+            extremes.low.beatsPerMinute ... extremes.high.beatsPerMinute,
+        )
+        let sets = self.spans(of: item, in: spans)
+        var (runs, placed) = ([[HeartRateLine.Point]](), [ClosedRange<Double>]())
+        var start = 0.0
+        for part in time {
+            let place = { (at: Double) in
+                start + (at.clamped(to: part) - part.lowerBound) * share
+            }
+            let own = readings.part(part)
+            let ends = [own.readings.first, own.readings.last]
+            runs += own
+                .thinnedRuns(
+                    to: Swift.max(
+                        Int(Double(Self.rowPoints) * (part.upperBound - part.lowerBound) / length),
+                        2,
+                    ),
+                ) { $0 == extremes.high || $0 == extremes.low || ends.contains($0) }
+                .map { run in
+                    run.map {
+                        .init(at: place($0.at), level: scale.level($0.beats), beats: $0.beats)
+                    }
+                }
+            placed += sets.filter { $0.start < part.upperBound && $0.end > part.lowerBound }
+                .map { place($0.start) ... place($0.end) }
+            start = place(part.upperBound) + gap
+        }
+        guard runs.contains(where: { $0.count > 1 }) else { return nil }
+        return ExerciseHeartRate(
+            line: HeartRateLine(range: scale.range, runs: runs),
+            sets: placed,
+            extremes: extremes,
+        )
     }
 
     /// The highest and the lowest of `readings(of:in:on:)`, each the first of any as high or low;

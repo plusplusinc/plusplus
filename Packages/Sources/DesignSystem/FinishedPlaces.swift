@@ -7,8 +7,6 @@ nonisolated struct FinishedPlaces: Equatable {
         /// Its height closed, and open.
         var closed: CGFloat = 0
         var open: CGFloat = 0
-        /// Whether it opens: one with nothing done doesn't.
-        var opens = true
     }
 
     var rows: [Row] = []
@@ -20,11 +18,6 @@ nonisolated struct FinishedPlaces: Equatable {
     /// The room under the last row.
     var end: CGFloat = 0
 
-    /// Whether every row fits, open, between the chart and the key.
-    var fits: Bool {
-        rows.allSatisfy { !$0.opens || $0.open <= visible - chart - end }
-    }
-
     /// The whole list with the row at `row` open.
     func height(opening row: Int?) -> CGFloat {
         header + chart + top(of: rows.count) + grown(row) + end
@@ -32,41 +25,15 @@ nonisolated struct FinishedPlaces: Equatable {
 
     /// Where a list scrolled to `scrolled` goes as the row at `row` opens from a tap and the one
     /// at `open` closes. The tapped row stays where it is, unless that leaves some of it under the
-    /// key or the chart, kept under the bar where it `isPinned`; then it goes just far enough to
-    /// show whole, its own room under it clear of the key. It never comes back to a title already
-    /// gone: near the top, where there is no
-    /// more to scroll back, the row moves up as the one over it closes. Nor, where there is the
-    /// room, does it stop with a title in sight mostly gone, or having moved the row, with one
-    /// over it cut through: that goes the rest of the way.
-    func scrolled(
-        opening row: Int,
-        closing open: Int?,
-        from scrolled: CGFloat,
-        isPinned: Bool,
-    ) -> CGFloat {
+    /// key; then it goes just far enough to show whole. The title and the chart never come back
+    /// down for it: with any of them in sight they stay as they are, and the row moves up as the
+    /// one over it closes.
+    func scrolled(opening row: Int, closing open: Int?, from scrolled: CGFloat) -> CGFloat {
         let above = open.map { $0 < row ? grown($0) : 0 } ?? 0
         let top = header + chart + top(of: row)
         let whole = max(scrolled - above, top + rows[row].open - visible)
-        let shown = min(whole, top - (isPinned ? chart : 0))
-        let most = max(height(opening: row) - visible, header)
-        let end = min(max(shown, min(scrolled, header)), most)
-        let takesTitle = scrolled < end && end > header / 2 && end < header
-            && height(opening: row) - visible >= header
-        guard !takesTitle else { return header }
-        guard end > scrolled - above, let past = pastCut(at: end, isPinned: isPinned), past <= most
-        else { return end }
-        return past
-    }
-
-    /// Where the closed row that the bar, or a chart kept under it, cuts through at `scrolled` is
-    /// just gone; nil with none cut.
-    private func pastCut(at scrolled: CGFloat, isPinned: Bool) -> CGFloat? {
-        let start = header + (isPinned ? 0 : chart)
-        return rows.indices.first { index in
-            let over = scrolled - start - top(of: index)
-            return over > Spacing.xs && over < rows[index].closed
-        }
-        .map { start + top(of: $0 + 1) }
+        let shown = max(min(whole, top), min(scrolled, header + chart))
+        return min(shown, max(height(opening: row) - visible, header))
     }
 
     private func top(of row: Int) -> CGFloat {

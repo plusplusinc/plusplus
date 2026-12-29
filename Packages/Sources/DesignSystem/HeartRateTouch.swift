@@ -7,8 +7,6 @@ import UIKit.UIGestureRecognizerSubclass
 /// across it, from 0 to 1, as it comes down and as it moves, and `lift` when it is done.
 /// `forget` hears that a touch already heard was a scroll's after all.
 struct HeartRateTouch: ViewModifier {
-    /// How much at the leading edge is the numbers', not the line's.
-    var leading: CGFloat = 0
     /// How much at the trailing edge is the numbers', not the line's.
     let trailing: CGFloat
     /// How far in from the sides the line's ends are.
@@ -31,7 +29,7 @@ struct HeartRateTouch: ViewModifier {
     /// The line starts at the right in a right-to-left layout, and `x` is always from the left.
     private func share(_ x: CGFloat) -> Double {
         let along = layoutDirection == .rightToLeft ? width - x : x
-        return Double((along - leading - side) / max(width - leading - trailing - 2 * side, 1))
+        return Double((along - side) / max(width - trailing - 2 * side, 1))
     }
 }
 

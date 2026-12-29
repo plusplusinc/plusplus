@@ -15,7 +15,8 @@ struct FinishedListTests {
     /// What the list last drew, kept out of its state.
     private final class Drawn {
         var open: Int?
-        var pick: (Int) -> Void = { _ in }
+        /// What a tap on each row does.
+        var picks: [Int: () -> Void] = [:]
         /// Each row's frame in the window.
         var rows: [Int: CGRect] = [:]
         /// In the row a tap opens, to read where it is on the screen: a frame read in SwiftUI
@@ -67,12 +68,8 @@ struct FinishedListTests {
                 hasChart: true,
             ) {
                 Color.clear.frame(height: 160)
-            } chart: { open, pick in
+            } chart: {
                 Color.clear.frame(height: 160)
-                    .onChange(of: open, initial: true) {
-                        drawn.open = open
-                        drawn.pick = pick
-                    }
             } row: { item, state in
                 FinishedRow(
                     "Exercise \(item.id)",
@@ -84,6 +81,12 @@ struct FinishedListTests {
                 .overlay(alignment: .top) {
                     if item.id == 4 {
                         Mark(view: drawn.mark).frame(height: 1)
+                    }
+                }
+                .onChange(of: state.isOpen, initial: true) {
+                    drawn.picks[item.id] = state.open
+                    if state.isOpen {
+                        drawn.open = item.id
                     }
                 }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
@@ -135,16 +138,30 @@ struct FinishedListTests {
         let drawn = Drawn()
         let (window, scroll) = try host(drawn)
         let tall = scroll.contentSize.height
-        scroll.contentOffset.y = 400 - scroll.adjustedContentInset.top
+        scroll.contentOffset.y = 500 - scroll.adjustedContentInset.top
         window.settle()
         let before = try #require(drawn.rows[4])
-        drawn.pick(4)
+        drawn.picks[4]?()
         window.settle()
         #expect(drawn.open == 4)
         let after = try #require(drawn.rows[4])
         #expect(abs(after.minY - before.minY) < 0.5)
         #expect(after.height > before.height + 100)
         #expect(abs(scroll.contentSize.height - tall) < 0.5)
+    }
+
+    @Test("Opening a row with the chart in sight moves nothing over the list")
+    func headerStays() throws {
+        let drawn = Drawn()
+        let (window, scroll) = try host(drawn)
+        scroll.contentOffset.y = 200 - scroll.adjustedContentInset.top
+        window.settle()
+        let (offset, first) = try (scroll.contentOffset.y, #require(drawn.rows[0]))
+        drawn.picks[2]?()
+        window.settle()
+        #expect(drawn.open == 2)
+        #expect(scroll.contentOffset.y == offset)
+        #expect(try abs(#require(drawn.rows[0]).minY - first.minY) < 0.5)
     }
 
     /// The scroll jumps at once as the row over it closes, and the list is drawn from where it
@@ -154,7 +171,7 @@ struct FinishedListTests {
         let drawn = Drawn()
         let (window, scroll) = try host(drawn, moves: true)
         defer { window.isHidden = true }
-        scroll.contentOffset.y = 400 - scroll.adjustedContentInset.top
+        scroll.contentOffset.y = 500 - scroll.adjustedContentInset.top
         window.settle()
         let frames = Frames(of: drawn.mark)
         let before = frames.top
@@ -162,7 +179,7 @@ struct FinishedListTests {
         let link = CADisplayLink(target: frames, selector: #selector(Frames.frame(_:)))
         link.add(to: .main, forMode: .common)
         defer { link.invalidate() }
-        drawn.pick(4)
+        drawn.picks[4]?()
         let deadline = Date.now.addingTimeInterval(0.5)
         while Date.now < deadline {
             RunLoop.main.run(mode: .default, before: .now.addingTimeInterval(0.005))

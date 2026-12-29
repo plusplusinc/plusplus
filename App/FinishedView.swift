@@ -8,8 +8,9 @@ import WorkoutStore
 /// how it moved since the last time.
 ///
 /// The list, the chart over it, and how they move are `FinishedList`'s. One exercise is open at a
-/// time: its sets as purple bars, each opening a sheet to put it right (`FinishedSetSheet`), and
-/// after Finish, "Next time" over the numbers it will ask for, large, set by the chevrons beside
+/// time: its sets as purple bars, each opening a sheet to put it right (`FinishedSetSheet`), its
+/// own heart rate under them (`HeartRateStrip`), and after Finish, "Next time" over the numbers it
+/// will ask for, large, set by the chevrons beside
 /// them or, exactly and by set, in the sheet a tap on one opens (`NextTimeSheet`).
 ///
 /// The heart rate is the Watch's own right after Finish, else what Apple Health has of it, or in
@@ -54,8 +55,6 @@ struct FinishedView: View {
     /// without knowing.
     @State private var holdsChart: Bool
     @State private var wasAway = false
-    /// The exercise whose time a finger on the chart is at, which its band and its purple go to.
-    @State private var touched: FinishedItem.ID?
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var isNameFocused: Bool
     @Environment(\.locale) var locale
@@ -154,27 +153,15 @@ struct FinishedView: View {
             toTop: toTop,
         ) {
             title(workoutSession, offersHeartRate: readings == nil && fromHealth == .offers)
-        } chart: { opened, open in
+        } chart: {
             if heartRate != nil || holdsChart {
                 FinishedChart(
                     heartRate?.trace,
                     beats: heartRate?.beats,
-                    sets: heartRate?.sets ?? [],
-                    part: (touched ?? opened).flatMap { heartRate?.part(of: $0) },
                     note: heartRate == nil && fromHealth != nil ? "No heart rate recorded" : nil,
-                    follow: { place in
-                        let item = place.flatMap { heartRate?.item(at: $0) }
-                        if item != touched {
-                            touched = item
-                        }
-                    },
-                    pick: { place in
-                        heartRate?.item(at: place).map(open)
-                        touched = nil
-                    },
-                )
-                .padding(.horizontal, Spacing.md)
-                .padding(.vertical, Spacing.sm)
+                ) { heartRate?.name(at: $0) }
+                    .padding(.horizontal, Spacing.md)
+                    .padding(.vertical, Spacing.sm)
             }
         } row: { item, state in
             row(item, state, finished, changes[item.id.exercise], heartRate)

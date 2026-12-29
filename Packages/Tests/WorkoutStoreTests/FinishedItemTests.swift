@@ -176,24 +176,51 @@ struct FinishedItemTests {
         #expect(own([20, 160]) == [])
     }
 
-    @Test(
-        "The line is thinned, but goes through the highs it is given, the highest, and the lowest",
-    )
-    func lineThroughHighs() throws {
+    @Test("The line is thinned, but goes through the highest and the lowest")
+    func lineThroughEnds() throws {
         let finished = try done(workout("Pull-up"))
         let read = (0 ..< 1000).map { second in
             HeartRate(
-                beatsPerMinute: [100: 150, 500: 170, 700: 80][second] ?? 120,
+                beatsPerMinute: [500: 170, 700: 80][second] ?? 120,
                 at: start.addingTimeInterval(Double(second)),
             )
         }
-        let readings = HeartRateReadings(read, of: finished.workoutSession)
-        let beats = { (line: HeartRateLine?) in line?.runs.joined().map(\.beats) ?? [] }
-        #expect(!beats(readings.line()).contains(150))
-        let line = beats(readings.line(through: [read[100]]))
-        #expect(line.contains(150))
-        #expect(line.contains(170))
-        #expect(line.contains(80))
-        #expect(line.count < 200)
+        let line = HeartRateReadings(read, of: finished.workoutSession).line()
+        let beats = line?.runs.joined().map(\.beats) ?? []
+        #expect(beats.contains(170))
+        #expect(beats.contains(80))
+        #expect(beats.count < 200)
+    }
+
+    @Test("A row's own line is its time alone, its superset's sets left out, a little apart")
+    func ownLine() throws {
+        let finished = try done(workout("Pull-up", "Push-up", joins: true))
+        // In a set of the second row, then in the first's second.
+        let readings = readings(finished, [15: 180, 25: 150])
+        let items = finished.items(in: .builtIn)
+        let own = try #require(
+            items.heartRate(of: items[0].id, in: readings, on: spans(finished)),
+        )
+        // Two sets of the same length, with no rest.
+        #expect(own.sets.count == 2)
+        #expect(own.line.runs.count == 2)
+        let places = own.line.runs.joined().map(\.at)
+        #expect(places.first == 0)
+        #expect(abs((places.last ?? 0) - 1) < 0.0001)
+        #expect(own.sets[0].upperBound < 0.5 && own.sets[1].lowerBound > 0.5)
+        let peak = try #require(own.line.runs.joined().max { $0.beats < $1.beats })
+        #expect(peak.beats == 150)
+        #expect(own.sets[1].contains(peak.at))
+    }
+
+    @Test("A row read in once has no line")
+    func noLine() throws {
+        let finished = try done(workout("Pull-up", "Push-up"))
+        let items = finished.items(in: .builtIn)
+        let readings = HeartRateReadings(
+            [HeartRate(beatsPerMinute: 120, at: start.addingTimeInterval(50))],
+            of: finished.workoutSession,
+        )
+        #expect(items.heartRate(of: items[0].id, in: readings, on: spans(finished)) == nil)
     }
 }

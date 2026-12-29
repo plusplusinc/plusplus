@@ -4,13 +4,9 @@ import SwiftUI
 struct FinishedPlot: View {
     let trace: HeartRateTrace?
     let beats: FinishedChart.Beats?
-    let sets: [[ClosedRange<Double>]]
-    let part: FinishedChart.Part?
     let note: String?
-    let follow: (Double?) -> Void
-    let pick: (Double) -> Void
+    let name: (Double) -> String?
 
-    @State private var width: CGFloat = 0
     /// Where a finger on it is.
     @State private var finger: Double?
     @ScaledMetric(relativeTo: .caption) private var digit: CGFloat = 12
@@ -18,26 +14,19 @@ struct FinishedPlot: View {
     @ScaledMetric(relativeTo: .caption) private var label: CGFloat = 52
     @ScaledMetric(relativeTo: .caption) private var stackedLabel: CGFloat = 26
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
 
     init(
         trace: HeartRateTrace?,
         beats: FinishedChart.Beats?,
-        sets: [[ClosedRange<Double>]],
-        part: FinishedChart.Part?,
         note: String?,
         finger: Double?,
-        follow: @escaping (Double?) -> Void,
-        pick: @escaping (Double) -> Void,
+        name: @escaping (Double) -> String?,
     ) {
         self.trace = trace
         self.beats = beats
-        self.sets = sets
-        self.part = part
         self.note = note
-        self.follow = follow
-        self.pick = pick
+        self.name = name
         _finger = State(initialValue: finger)
     }
 
@@ -48,15 +37,13 @@ struct FinishedPlot: View {
             : FinishedChartMetrics.line
     }
 
-    /// The axes' room at the sides, with none leading for a workout of one exercise, and half a
-    /// label's over and under the line.
+    /// The axis's room trailing, and half a label's over and under the line.
     private var insets: EdgeInsets {
-        let axis = (dynamicTypeSize.isAccessibilitySize ? stackedLabel : label) + Spacing.sm
-        return EdgeInsets(
+        EdgeInsets(
             top: digit / 2 + Spacing.xxs,
-            leading: sets.isOfOne ? 0 : axis,
+            leading: 0,
             bottom: digit / 2 + Spacing.xxs,
-            trailing: axis,
+            trailing: (dynamicTypeSize.isAccessibilitySize ? stackedLabel : label) + Spacing.sm,
         )
     }
 
@@ -110,7 +97,7 @@ struct FinishedPlot: View {
     private var read: (name: String, beats: String)? {
         guard let finger, let trace, let place = trace.place(at: finger) else { return nil }
         return (
-            part?.name ?? "",
+            name(finger) ?? "",
             trace.beats(at: place).formatted(.number.locale(locale)) + " bpm",
         )
     }
@@ -120,98 +107,46 @@ struct FinishedPlot: View {
         return ZStack(alignment: .topLeading) {
             if let trace {
                 ZStack(alignment: .topLeading) {
-                    highlight(on: trace)
                     if let beats {
-                        let levels = beats.levels(on: trace)
-                        FinishedChartLines(levels: levels, insets: insets)
-                        FinishedChartAxis(
-                            levels: levels,
-                            edge: .trailing,
-                            color: .textSecondary,
-                            insets: insets,
-                        )
+                        FinishedChartAxis(levels: beats.levels(on: trace), insets: insets)
                     }
-                    HeartRateStroke(trace: trace, sets: sets, open: part?.exercise, side: Self.side)
+                    HeartRateShape(runs: trace.runs, side: Self.side)
+                        .stroke(
+                            .pp(.textPrimary),
+                            style: HeartRatePlot.stroke(HeartRateMetrics.line),
+                        )
                         .padding(insets)
                 }
                 .transition(.opacity)
-                // Outside any animation, so it is always right at the finger.
                 dot(on: trace)
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .frame(height: lineHeight + insets.top + insets.bottom)
-        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
         .contentShape(.rect)
         .modifier(HeartRateTouch(
-            leading: insets.leading,
             trailing: insets.trailing,
             side: Self.side,
             pick: { place in
                 guard trace != nil else { return }
-                let place = min(max(place, 0), 1)
-                finger = place
-                follow(place)
+                finger = min(max(place, 0), 1)
             },
-            lift: {
-                finger.map(pick)
-                finger = nil
-            },
-            forget: {
-                finger = nil
-                follow(nil)
-            },
+            lift: { finger = nil },
+            forget: { finger = nil },
         ))
-    }
-
-    /// Where the line is drawn, from the plot's corner.
-    private var line: CGRect {
-        CGRect(
-            x: 0,
-            y: 0,
-            width: width,
-            height: lineHeight + insets.top + insets.bottom,
-        )
-        .inset(by: insets)
-    }
-
-    private func x(_ place: Double) -> CGFloat {
-        line.point(CGPoint(x: place, y: 0), side: Self.side).x
-    }
-
-    /// The open exercise's bands, its highest and lowest on its axis, and each one's line.
-    private func highlight(on trace: HeartRateTrace) -> some View {
-        let part = sets.isOfOne ? nil : part
-        return ZStack(alignment: .topLeading) {
-            ForEach(Array((part?.bands ?? []).enumerated()), id: \.offset) { _, band in
-                let start = x(band.lowerBound) - FinishedChartMetrics.bandSide
-                let end = x(band.upperBound) + FinishedChartMetrics.bandSide
-                RoundedRectangle(cornerRadius: Radius.sm)
-                    .fill(.pp(.pill))
-                    .frame(width: max(end - start, 0))
-                    .offset(x: start)
-                    .transition(.opacity)
-            }
-            FinishedChartAxis(
-                levels: part?.levels(on: trace) ?? [],
-                edge: .leading,
-                color: .textPrimary,
-                insets: insets,
-                side: Self.side,
-            )
-        }
-        // With Reduce Motion one goes where it is as the other comes.
-        .id(reduceMotion ? part?.exercise : nil)
-        .transition(.opacity)
-        .animation(reduceMotion ? .fade : .tapChange, value: part)
     }
 
     /// Where a finger is.
     @ViewBuilder
     private func dot(on trace: HeartRateTrace) -> some View {
         if let finger, let place = trace.place(at: finger) {
-            HeartRateDot(radius: FinishedChartMetrics.dot, color: .textPrimary)
-                .position(line.point(place, side: Self.side))
+            GeometryReader { proxy in
+                HeartRateDot(radius: FinishedChartMetrics.dot, color: .textPrimary)
+                    .position(
+                        CGRect(origin: .zero, size: proxy.size).inset(by: insets)
+                            .point(place, side: Self.side),
+                    )
+            }
         }
     }
 }

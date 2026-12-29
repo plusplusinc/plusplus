@@ -15,8 +15,7 @@ nonisolated struct FinishedArrival: Equatable {
     var progress: CGFloat = 1
 }
 
-/// Draws a part of a finished workout's list where the scroll view has it, but for the chart, which
-/// stays under the bar, and for its motions.
+/// Draws a part of a finished workout's list where the scroll view has it, but for its motions.
 ///
 /// It animates `shown`, chasing `moved`, all the jumps the scroll position has made to a row being
 /// opened: the jump lands at once, drawn from where it was, on the curve the rows change height on;
@@ -30,8 +29,6 @@ struct FinishedPlacing: ViewModifier, Animatable {
     let chart: CGFloat
     /// The room over the list where there is no chart.
     let gap: CGFloat
-    /// Whether the chart stays under the bar; else all of it scrolls as it lies.
-    let isPinned: Bool
     let moved: CGFloat
     let from: CGFloat?
     var shown: CGFloat
@@ -45,7 +42,6 @@ struct FinishedPlacing: ViewModifier, Animatable {
         chart: CGFloat,
         gap: CGFloat = 0,
         hasChart: Bool,
-        isPinned: Bool,
         moved: CGFloat,
         lift: CGFloat = 0,
         arrival: FinishedArrival,
@@ -54,7 +50,6 @@ struct FinishedPlacing: ViewModifier, Animatable {
         self.header = header
         self.chart = chart
         self.gap = gap
-        self.isPinned = isPinned
         self.moved = moved
         from = arrival.from
         shown = moved - lift
@@ -81,7 +76,7 @@ struct FinishedPlacing: ViewModifier, Animatable {
                 return part
                     .offset(y: place - y)
                     .blur(radius: under * Spacing.sm)
-                    .opacity(opacity * (1 - under))
+                    .opacity(opacity(laidOutAt: y) * (1 - under))
             }
         }
     }
@@ -94,9 +89,8 @@ struct FinishedPlacing: ViewModifier, Animatable {
         case .title:
             return arriving(from: from.map { $0 - header }, to: y)
         case .chart:
-            guard isPinned else { return y }
             // Down from under the bar; under a title that shows, it only fades.
-            return y > 0 ? y : (1 - charted) * -chart
+            return y > 0 ? y : y - (1 - charted) * chart
         case .list:
             // Pushed down by the chart as it comes in.
             return arriving(from: from, to: y - chart + gap) + charted * (chart - gap)
@@ -114,13 +108,28 @@ struct FinishedPlacing: ViewModifier, Animatable {
         return min(max(-y / max(header, 1), 0), 1)
     }
 
-    private nonisolated var opacity: CGFloat {
+    private nonisolated func opacity(laidOutAt y: CGFloat) -> CGFloat {
         switch part {
         // The workout's own shows until the chart is down over it, and this one takes its place
-        // out of sight above, or where all of it scrolls, in sight.
-        case .title: from == nil || arrived >= 1 ? 1 : isPinned ? 0 : arrived
+        // out of sight above, or with VoiceOver, in sight.
+        case .title: from == nil || arrived >= 1 ? 1 : y < 0 ? 0 : arrived
         case .chart: min(max(charted * 2, 0), 1)
         case .list: 1
         }
+    }
+}
+
+/// Shown until the list has arrived after Finish, and gone at once then, when nothing it covers is
+/// left.
+struct UntilArrived: ViewModifier, Animatable {
+    var progress: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.opacity(progress < 1 ? 1 : 0)
     }
 }

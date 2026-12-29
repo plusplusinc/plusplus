@@ -1,17 +1,15 @@
 import SwiftUI
 
 /// A finished workout, as the workout screen shows it: the same list on the same rail, with one
-/// exercise open, its heart rate held under the bar, and its title scrolled away over them.
+/// exercise open, under its title and its heart rate, which scroll away with the rest.
 ///
 /// It scrolls as any list does, and scrolling changes no row: a tap on a closed one opens it as the
-/// open one closes, the tapped row staying under the finger (`FinishedPlaces`).
-///
-/// Where an open exercise doesn't fit under the chart, as at the accessibility sizes or on a short
-/// phone, and with VoiceOver, which goes through every row, the chart scrolls away with the rest.
+/// open one closes, the tapped row staying under the finger, or with the chart in sight, the chart
+/// where it is (`FinishedPlaces`).
 ///
 /// Right after Finish it starts from the workout's own rows, the first at `from` below the bar,
-/// and comes to its place in one motion, with the title out of sight above it. With VoiceOver the
-/// title stays in sight, first to be read.
+/// and comes to its place in one motion, the chart first under the bar and the title out of sight
+/// above it. With VoiceOver the title stays in sight, first to be read.
 public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: View>: View {
     private let items: [Item]
     private let links: Set<Item.ID>
@@ -22,7 +20,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
     private let moves: Bool
     private let toTop: Int
     private let title: Title
-    private let chart: (Item.ID?, @escaping (Item.ID) -> Void) -> Chart
+    private let chart: Chart
     private let row: (Item, FinishedRowState) -> Row
 
     /// The room over the first row with no chart: right after Finish, under the bar as the current
@@ -53,12 +51,10 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
     @State private var showsChart: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// `undone` are the exercises with nothing done, which don't open. `chart` gets the open row
-    /// and what opens another. Where it doesn't `moves`, for Reduce Motion, it is whole and
-    /// in its place from the first, to be faded in over the workout. A new `toTop` scrolls it to
-    /// its title.
+    /// `undone` are the exercises with nothing done, which don't open. Where it doesn't `moves`,
+    /// for Reduce Motion, it is whole and in its place from the first, to be faded in over the
+    /// workout. A new `toTop` scrolls it to its title.
     public init(
         _ items: [Item],
         links: Set<Item.ID>,
@@ -68,7 +64,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         moves: Bool = true,
         toTop: Int = 0,
         @ViewBuilder title: () -> Title,
-        @ViewBuilder chart: @escaping (Item.ID?, @escaping (Item.ID) -> Void) -> Chart,
+        @ViewBuilder chart: () -> Chart,
         @ViewBuilder row: @escaping (Item, FinishedRowState) -> Row,
     ) {
         self.items = items
@@ -81,7 +77,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         gap = from == nil ? 0 : Spacing.lg
         self.toTop = toTop
         self.title = title()
-        self.chart = chart
+        self.chart = chart()
         self.row = row
         let hasArrived = from == nil || !moves
         _hasArrived = State(initialValue: hasArrived)
@@ -95,11 +91,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         FinishedPlaces(
             rows: items.map { item in
                 let height = heights[item.id] ?? .init()
-                return .init(
-                    closed: height.closed,
-                    open: height.open,
-                    opens: !undone.contains(item.id),
-                )
+                return .init(closed: height.closed, open: height.open)
             },
             visible: visible,
             header: titleHeight,
@@ -113,14 +105,9 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         visible > 0 && titleHeight > 0 && items.allSatisfy { heights[$0.id] != nil }
     }
 
-    /// Whether the chart stays under the bar.
-    private func isPinned(_ places: FinishedPlaces) -> Bool {
-        !voiceOver && !dynamicTypeSize.isAccessibilitySize && (!isMeasured || places.fits)
-    }
-
     public var body: some View {
         let places = places
-        let isPinned = isPinned(places)
+        let arrived: CGFloat = hasArrived ? 1 : 0
         let index = items.firstIndex { $0.id == opened }
         let placing = { (part: FinishedPart) in
             FinishedPlacing(
@@ -129,10 +116,9 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
                 chart: chartHeight,
                 gap: gap,
                 hasChart: showsChart,
-                isPinned: isPinned,
                 moved: moved,
                 lift: lift,
-                arrival: .init(from: from, progress: hasArrived ? 1 : 0),
+                arrival: .init(from: from, progress: arrived),
             )
         }
         ScrollView {
@@ -142,17 +128,19 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
                     .modifier(placing(.title))
                     .id(headerCrossfades)
                     .transition(.opacity)
-                    // Over the chart's ground, which reaches up behind it.
+                    // Over the chart's ground as that comes in, which reaches up behind it.
                     .zIndex(2)
                 // The chart's in a stack that is there before it, so one that comes late slides in
                 // too. The rows keep its room by its height as measured, so they move only as
                 // `placing` has them.
                 ZStack(alignment: .top) {
-                    VStack(spacing: 0) { chart(opened) { open($0) } }
+                    VStack(spacing: 0) { chart }
                         .onGeometryChange(for: CGFloat.self, of: \.size.height) {
                             chartHeight = $0
                         }
-                        .background { FinishedChartGround() }
+                        .background {
+                            FinishedChartGround().modifier(UntilArrived(progress: arrived))
+                        }
                         .modifier(placing(.chart))
                         .id(headerCrossfades)
                         .transition(.opacity)
@@ -172,14 +160,13 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
             // is not pulled in as the rows change height.
             .animation(nil) { $0.frame(height: height(places, opened: index), alignment: .top) }
         }
-        // The chart has a ground of its own under the bar (`pinnedUnderBar(_:)`).
-        .scrollEdgeEffectHidden(isPinned && hasChart, for: .top)
         .overlay(alignment: .top) {
             // After a finish the chart comes down from behind the bar, which shows it through.
-            if isPinned, hasChart, from != nil {
+            if hasChart, from != nil {
                 Color.clear
                     .frame(height: 0)
                     .background { Color.pp(.background).ignoresSafeArea(edges: .top) }
+                    .modifier(UntilArrived(progress: arrived))
                     .allowsHitTesting(false)
             }
         }
@@ -233,8 +220,8 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         return max(places.height(opening: opened), isAfterFinish ? visible + titleHeight : 0)
     }
 
-    /// Opens row `id`, from a tap on it or a finger lifted from the chart. The scroll position
-    /// jumps to where the list goes, and the list moves there from where it was drawn.
+    /// Opens row `id`, from a tap on it. The scroll position jumps to where the list goes, and the
+    /// list moves there from where it was drawn.
     private func open(_ id: Item.ID) {
         guard hasArrived, id != opened, !undone.contains(id),
               let index = items.firstIndex(where: { $0.id == id })
@@ -245,7 +232,6 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
             opening: index,
             closing: items.firstIndex { $0.id == opened },
             from: start,
-            isPinned: isPinned(places),
         )
         if target != start {
             position.scrollTo(y: target)
@@ -262,7 +248,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         crossfade(
             to: id,
             lifted: target - start,
-            withHeader: target != start && (start < titleHeight || !isPinned(places)),
+            withHeader: target != start && min(start, target) < titleHeight + places.chart,
         )
     }
 
@@ -321,8 +307,8 @@ private final class Scrolled {
     var y: CGFloat = 0
 }
 
-/// The chart's ground, which the rows go under, up behind the bar and the title too, and out in a
-/// short fade below it.
+/// The chart's ground as it comes down over the workout after Finish, up behind the bar too, and
+/// out in a short fade below it.
 private struct FinishedChartGround: View {
     /// More than any bar's height with the status bar's.
     private static let reach: CGFloat = 400
@@ -361,8 +347,7 @@ private struct PreviewExercise: Identifiable {
     ) {
         FinishedDay(day: "Thu, Dec 24", spoken: "")
             .padding(Spacing.md)
-    } chart: { _, _ in
-    } row: { exercise, state in
+    } chart: { } row: { exercise, state in
         FinishedRow(exercise.id, line: .init(done: exercise.done, spoken: ""), state: state) {
             NextTimeHeading(nil) { }
         }

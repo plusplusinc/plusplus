@@ -61,39 +61,40 @@ extension FinishedSnapshotTests {
         )
     }
 
-    @Test("Its chart: an exercise come back to; a finger on it; levels near each other; and none")
+    @Test("Its chart: as it is; a finger on it; levels near each other; and none")
     func chart() {
         assertThemedSnapshots(
             of: screen {
-                FinishedChart(
-                    .jagged,
-                    beats: .init(high: 158, average: 124, low: 96),
-                    sets: [
-                        [0.02 ... 0.09, 0.14 ... 0.2, 0.26 ... 0.29, 0.71 ... 0.78],
-                        [0.4 ... 0.5],
-                    ],
-                    part: .init("Barbell bench press", in: [0 ... 0.3, 0.7 ... 0.8], of: .jagged),
-                ) { _ in }
+                FinishedChart(.jagged, beats: .init(high: 158, average: 124, low: 96))
                 FinishedChart(
                     .sample,
                     beats: .init(high: 155, average: 132, low: 102),
-                    sets: [[0.8 ... 0.96], [0.4 ... 0.5]],
-                    part: .init(
-                        exercise: 0,
-                        name: "Single-leg Romanian deadlift with a kettlebell",
-                        bands: [0.78 ... 1],
-                        high: nil,
-                        low: nil,
-                    ),
                     finger: 0.98,
-                ) { _ in }
-                FinishedChart(
+                ) { _ in "Single-leg Romanian deadlift with a kettlebell" }
+                FinishedChart(.flatSample, beats: .init(high: 122, average: 119, low: 116))
+                FinishedChart(nil, note: "No heart rate recorded")
+            },
+            width: Self.screenWidth,
+            includingLight: true,
+        )
+    }
+
+    @Test("An exercise's own heart rate: in one stretch, and in parts with a set cut by a gap")
+    func strip() {
+        assertThemedSnapshots(
+            of: screen {
+                HeartRateStrip(
                     .flatSample,
-                    beats: .init(high: 122, average: 119, low: 116),
-                    sets: [[0.55 ... 0.65], [0.8 ... 0.9]],
-                    part: .init("Plank", in: [0.55 ... 0.65], of: .flatSample),
-                ) { _ in }
-                FinishedChart(nil, part: nil, note: "No heart rate recorded") { _ in }
+                    sets: [0 ... 0.3, 0.42 ... 0.6, 0.8 ... 1],
+                    high: 122,
+                    low: 116,
+                )
+                HeartRateStrip(
+                    .jagged,
+                    sets: [0 ... 0.2, 0.25 ... 0.4, 0.7 ... 1],
+                    high: 158,
+                    low: 96,
+                )
             },
             width: Self.screenWidth,
             includingLight: true,

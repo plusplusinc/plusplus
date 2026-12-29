@@ -24,9 +24,9 @@ struct HeartRateStrokeTests {
     }
 
     /// The line drawn at three times its size.
-    private func picture(_ sets: [[ClosedRange<Double>]], open: Int?) throws -> Picture {
+    private func picture(_ sets: [ClosedRange<Double>]) throws -> Picture {
         let renderer = ImageRenderer(
-            content: HeartRateStroke(trace: .jagged, sets: sets, open: open, side: 1)
+            content: HeartRateStroke(trace: .jagged, sets: sets, side: 1)
                 .frame(width: 370, height: 92)
                 .padding(4),
         )
@@ -51,16 +51,14 @@ struct HeartRateStrokeTests {
 
     @Test("The line is the same to the pixel, whatever of it is purple")
     func shape() throws {
-        let plain = try picture([sets, []], open: 1).coverage
+        let plain = try picture([]).coverage
         #expect(plain.contains(255))
-        #expect(try picture([sets, []], open: 0).coverage == plain)
+        #expect(try picture(sets).coverage == plain)
     }
 
-    @Test("Only the open exercise's sets are purple, and with none open, none")
-    func openOnly() throws {
-        let exercises = [[0.12 ... 0.18], [0.82 ... 0.88]]
-        #expect(try picture(exercises, open: 0).purpleTenths == [1])
-        #expect(try picture(exercises, open: 1).purpleTenths == [8])
-        #expect(try picture(exercises, open: nil).purpleTenths == [])
+    @Test("Only its sets are purple, and with none, none")
+    func setsOnly() throws {
+        #expect(try picture([0.12 ... 0.18, 0.82 ... 0.88]).purpleTenths == [1, 8])
+        #expect(try picture([]).purpleTenths == [])
     }
 }

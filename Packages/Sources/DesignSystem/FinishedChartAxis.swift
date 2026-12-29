@@ -13,8 +13,6 @@ nonisolated struct HeartRateLevel: Equatable {
     let beats: Int
     /// How far up the chart, from 0 to 1.
     let level: Double
-    /// Where across the chart its own line stops, from 0 to 1; nil for one of the whole chart's.
-    var end: Double?
 }
 
 extension FinishedChart.Beats {
@@ -26,110 +24,39 @@ extension FinishedChart.Beats {
     }
 }
 
-extension FinishedChart.Part {
-    /// Its highest and its lowest where they are on `trace`'s line, or only the one where they are
-    /// the same.
-    nonisolated func levels(on trace: HeartRateTrace) -> [HeartRateLevel] {
-        [(HeartRateLevel.Kind.high, high), (.low, low?.at == high?.at ? nil : low)]
-            .compactMap { kind, moment in
-                guard let moment, let place = trace.place(at: moment.at) else { return nil }
-                return .init(kind: kind, beats: moment.beats, level: place.y, end: place.x)
-            }
-    }
-}
-
-/// The labels at one side of a `FinishedChart`, "161 high", each level with its line, or as near as
-/// leaves it clear of the next one's. The number is on the chart's side, and at the accessibility
-/// sizes over its word. A level with an `end` has its own line to there. As the levels change they
-/// glide to where they go, the numbers rolling.
+/// A `FinishedChart`'s lines across, one at each level, and trailing, their labels, "161 high",
+/// each level with its line, or as near as leaves it clear of the next one's.
 struct FinishedChartAxis: View {
     let levels: [HeartRateLevel]
-    /// Which side of the chart it is on.
-    let edge: HorizontalEdge
-    let color: ColorToken
     let insets: EdgeInsets
-    /// How far in from its room's sides the line's ends are.
-    var side: CGFloat = 0
 
     @ScaledMetric(relativeTo: .caption) private var height: CGFloat = 15
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         GeometryReader { proxy in
             let room = CGRect(origin: .zero, size: proxy.size).inset(by: insets)
-            let isStacked = dynamicTypeSize.isAccessibilitySize
-            let height = isStacked ? 2 * height : height
+            let height = dynamicTypeSize.isAccessibilitySize ? 2 * height : height
             let places = Self.spread(
                 levels.map { room.maxY - $0.level * room.height },
                 apart: height,
                 in: height / 2 ... max(proxy.size.height - height / 2, height / 2),
             )
-            let width = edge == .leading ? insets.leading : insets.trailing
             ForEach(Array(zip(levels, places)), id: \.0.kind) { level, y in
-                if let end = level.end {
-                    Lead(
-                        from: CGPoint(x: room.minX - Spacing.xs, y: y),
-                        to: room.point(CGPoint(x: end, y: level.level), side: side),
-                        bend: room.minX,
+                Rectangle()
+                    .fill(
+                        contrast == .increased ? AnyShapeStyle(.pp(.rail))
+                            : AnyShapeStyle(.separator),
                     )
-                    .stroke(.pp(.textSecondary), style: .init(lineWidth: 1, lineJoin: .round))
-                }
-                label(level, isStacked: isStacked)
-                    .frame(
-                        width: width,
-                        alignment: edge == .leading ? .leading : .trailing,
-                    )
-                    .position(
-                        x: edge == .leading ? width / 2 : proxy.size.width - width / 2,
-                        y: y,
-                    )
+                    .frame(width: room.width, height: 1)
+                    .position(x: room.midX, y: room.maxY - level.level * room.height)
+                HeartRateLevelLabel(kind: level.kind, beats: level.beats)
+                    .frame(width: insets.trailing, alignment: .trailing)
+                    .position(x: proxy.size.width - insets.trailing / 2, y: y)
             }
         }
         .allowsHitTesting(false)
-    }
-
-    /// From a label to a moment on the line, straight across at its level, or with the label moved
-    /// off that, by a short bend beside it.
-    private nonisolated struct Lead: Shape {
-        var from: CGPoint
-        var to: CGPoint
-        let bend: CGFloat
-
-        var animatableData: AnimatablePair<CGPoint.AnimatableData, CGPoint.AnimatableData> {
-            get { .init(from.animatableData, to.animatableData) }
-            set {
-                from.animatableData = newValue.first
-                to.animatableData = newValue.second
-            }
-        }
-
-        func path(in _: CGRect) -> Path {
-            Path { path in
-                path.move(to: from)
-                path.addLine(to: CGPoint(x: bend, y: to.y))
-                path.addLine(to: to)
-            }
-        }
-    }
-
-    private func label(_ level: HeartRateLevel, isStacked: Bool) -> some View {
-        let layout = isStacked
-            ? AnyLayout(VStackLayout(
-                alignment: edge == .leading ? .leading : .trailing,
-                spacing: -Spacing.xxs,
-            ))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.xs))
-        return layout {
-            Text(level.beats, format: .number)
-                .font(.ppCaptionNumber)
-                .contentTransition(reduceMotion ? .opacity : .numericText())
-            Text(level.kind.rawValue)
-                .font(.ppCaption)
-        }
-        .foregroundStyle(.pp(color))
-        .lineLimit(1)
-        .fixedSize()
     }
 
     /// `places`, in order from the top, moved as little as leaves each `gap` from the next, and all
@@ -163,25 +90,25 @@ struct FinishedChartAxis: View {
     }
 }
 
-/// A line across at each of `levels`, in the room the chart's line has.
-struct FinishedChartLines: View {
-    let levels: [HeartRateLevel]
-    let insets: EdgeInsets
+/// "161 high", quiet; at the accessibility sizes the number over its word.
+struct HeartRateLevelLabel: View {
+    let kind: HeartRateLevel.Kind
+    let beats: Int
 
-    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        GeometryReader { proxy in
-            let room = CGRect(origin: .zero, size: proxy.size).inset(by: insets)
-            ForEach(levels, id: \.kind) { level in
-                Rectangle()
-                    .fill(
-                        contrast == .increased ? AnyShapeStyle(.pp(.rail))
-                            : AnyShapeStyle(.separator),
-                    )
-                    .frame(width: room.width, height: 1)
-                    .position(x: room.midX, y: room.maxY - level.level * room.height)
-            }
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: -Spacing.xxs))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.xs))
+        layout {
+            Text(beats, format: .number)
+                .font(.ppCaptionNumber)
+            Text(kind.rawValue)
+                .font(.ppCaption)
         }
+        .foregroundStyle(.pp(.textSecondary))
+        .lineLimit(1)
+        .fixedSize()
     }
 }
