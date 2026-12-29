@@ -83,7 +83,8 @@ extension WorkoutScreen {
                         .foregroundStyle(.pp(.textPrimary))
                         .buttonStyle(.barGlass(width: nil, growsWithText: false))
                         .hiddenBehindDrawer()
-                        .transition(.opacity)
+                        // Once the time has gone, not over it.
+                        .transition(.opacity.animation(.fade.delay(Motion.fade)))
                 }
             }
             .animation(.fade, value: barIsLive)

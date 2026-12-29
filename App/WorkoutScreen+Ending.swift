@@ -46,13 +46,13 @@ extension WorkoutScreen {
         finishBeats.strike()
         let start = ContinuousClock.now
         guard !reduceMotion, currentID != nil || phase.drawnRest != nil else {
-            doneReads = start + .seconds(hold + Motion.quickChange)
+            doneReads = start + .seconds(hold + Motion.fade)
             session.showFinished(after: .seconds(hold))
             return
         }
         let closes = PrimaryKeyButtonStyle.finishFade
         let shows = closes + Self.endBeat
-        doneReads = start + .seconds(shows + Motion.quickChange)
+        doneReads = start + .seconds(shows + Motion.fade)
         session.showFinished(after: .seconds(shows))
         sequence.run {
             try await beat(until: start + .seconds(closes))

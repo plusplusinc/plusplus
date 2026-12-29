@@ -229,7 +229,7 @@ struct WorkoutScreen: View {
                 FinishedView(
                     session: session,
                     id: finished.workoutSession.id,
-                    place: .afterFinish(from: firstRow.top),
+                    place: .afterFinish(from: firstRow.top, showsName: !isTitleUnderBar),
                     finished: finished,
                     isTitleUnderBar: finishedTitleUnderBar,
                     toTop: finishedToTop,

@@ -13,9 +13,14 @@ import WorkoutStore
 struct FinishedView: View {
     /// Where it shows.
     enum Place: Equatable {
-        /// `from` is where the workout's first row was, from the bar down.
-        case afterFinish(from: CGFloat?)
+        /// `from` is where the workout's first row was, from the bar down, and `showsName` whether
+        /// its name was in sight, as this one's is then from the first.
+        case afterFinish(from: CGFloat?, showsName: Bool)
         case log
+
+        fileprivate var showsName: Bool {
+            if case .afterFinish(_, true) = self { true } else { false }
+        }
     }
 
     struct Opened: Identifiable {
@@ -75,8 +80,8 @@ struct FinishedView: View {
             undone: Set(items.filter { $0.logged == nil }.map(\.id)),
             from: reduceMotion ? nil : from,
             toTop: toTop,
-        ) {
-            title(workoutSession)
+        ) { hasArrived in
+            title(workoutSession, hasArrived: hasArrived)
         } row: { item, isDone in
             row(item, isDone: isDone, finished, changes[item.id.exercise])
         }
@@ -93,7 +98,7 @@ struct FinishedView: View {
     }
 
     private var from: CGFloat? {
-        if case let .afterFinish(from) = place { from } else { nil }
+        if case let .afterFinish(from, _) = place { from } else { nil }
     }
 
     private func changes(in workoutSession: WorkoutSession) -> [Exercise.ID: Change] {
@@ -103,7 +108,7 @@ struct FinishedView: View {
 
     /// The workout's name as its own screen has it, and under it, where that has when it is next
     /// and how long it takes, when it was and how long it took.
-    private func title(_ workoutSession: WorkoutSession) -> some View {
+    private func title(_ workoutSession: WorkoutSession, hasArrived: Bool) -> some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             Text(LogScreen.name(of: workoutSession))
                 .ppScreenTitleFont()
@@ -114,12 +119,14 @@ struct FinishedView: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($isNameFocused)
                 .accessibilityIdentifier("finished.title")
+                .opacity(hasArrived || place.showsName ? 1 : 0)
             DayAndLength(length: workoutSession.minutesText(locale: locale)) {
                 FinishedDay(
                     day: place == .log ? workoutSession.dayText(locale: locale) : "Today",
                     spoken: workoutSession.spokenDay(locale: locale),
                 )
             }
+            .opacity(hasArrived ? 1 : 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Spacing.md)

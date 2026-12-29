@@ -4,29 +4,29 @@ import SwiftUI
 /// rail, under its title.
 ///
 /// Right after Finish it starts from the workout's own rows, the first at `from` below the bar, and
-/// settles into its place in one motion, its title fading in over them.
+/// settles into its place in one motion, as its title comes in over them.
 public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
     private let items: [Item]
     private let links: Set<Item.ID>
     private let undone: Set<Item.ID>
     private let from: CGFloat?
     private let toTop: Int
-    private let title: Title
+    private let title: (Bool) -> Title
     private let row: (Item, Bool) -> Row
 
     @State private var hasArrived: Bool
     @State private var position = ScrollPosition()
 
     /// `undone` are the exercises with nothing done. With no `from`, as from Log and with Reduce
-    /// Motion, it is in its place from the first. A new `toTop` scrolls it to its title. `row` is
-    /// told whether it shows what was done, not yet the plan the workout had.
+    /// Motion, it is in its place from the first. A new `toTop` scrolls it to its title. `title`
+    /// and `row` are told whether they show the finished workout, not yet the one it was.
     public init(
         _ items: [Item],
         links: Set<Item.ID>,
         undone: Set<Item.ID>,
         from: CGFloat? = nil,
         toTop: Int = 0,
-        @ViewBuilder title: () -> Title,
+        @ViewBuilder title: @escaping (Bool) -> Title,
         @ViewBuilder row: @escaping (Item, Bool) -> Row,
     ) {
         self.items = items
@@ -34,7 +34,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
         self.undone = undone
         self.from = from
         self.toTop = toTop
-        self.title = title()
+        self.title = title
         self.row = row
         _hasArrived = State(initialValue: from == nil)
     }
@@ -42,7 +42,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                title.opacity(hasArrived ? 1 : 0)
+                title(hasArrived)
                 rail
                     .padding(.horizontal, Spacing.md)
                     .modifier(FinishedArrival(from: from, progress: hasArrived ? 1 : 0))
@@ -132,7 +132,7 @@ private struct PreviewExercise: Identifiable {
         ],
         links: ["Barbell bench press"],
         undone: [],
-    ) {
+    ) { _ in
         FinishedDay(day: "Thu, Dec 24", spoken: "")
             .padding(Spacing.md)
     } row: { exercise, isDone in
