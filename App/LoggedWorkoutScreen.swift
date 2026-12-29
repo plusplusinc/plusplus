@@ -19,6 +19,7 @@ struct LoggedWorkoutScreen: View {
     /// The back button is the system's, as wide as it is tall.
     @State private var barWidths = BarWidths(leading: Touch.minimum)
     @State private var scroll = PageScroll()
+    @State private var toTop = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.weightUnit) private var weightUnit
 
@@ -26,13 +27,18 @@ struct LoggedWorkoutScreen: View {
         let isWorkout = session.workoutScreen == .loggedWorkout(id)
         ZStack {
             if isWorkout {
-                workout.over(LoggedPage(id: id, scroll: scroll, turns: !reduceMotion))
-                    .transition(
-                        reduceMotion
-                            ? .fadeThrough
-                            : .asymmetric(insertion: .identity, removal: .opacity),
-                    )
-                    .zIndex(1)
+                workout.over(LoggedPage(
+                    id: id,
+                    scroll: scroll,
+                    dayWidth: barWidths.day,
+                    turns: !reduceMotion,
+                ))
+                .transition(
+                    reduceMotion
+                        ? .fadeThrough
+                        : .asymmetric(insertion: .identity, removal: .opacity),
+                )
+                .zIndex(1)
             } else {
                 page.transition(reduceMotion ? .fadeThrough : .identity)
             }
@@ -50,6 +56,7 @@ struct LoggedWorkoutScreen: View {
                 session: session,
                 id: id,
                 isTitleUnderBar: $isTitleUnderBar,
+                toTop: toTop,
                 scroll: scroll,
             )
             .id(reduceMotion ? id : nil)
@@ -58,26 +65,19 @@ struct LoggedWorkoutScreen: View {
         // Another of the workout's logs, chosen from its day: the stack hands it on without the
         // animation it was chosen with.
         .animation(reduceMotion ? .fade : FinishedMotion.turn, value: id)
+        .overlay(alignment: .top) {
+            PinnedTitle(name, isShown: isTitleUnderBar) { toTop += 1 }
+        }
         .navigationTitle(name)
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                BarTitle(name)
-                    .animation(isTitleUnderBar ? .fadeAfterOut : .fadeOut) {
-                        $0.opacity(isTitleUnderBar ? 1 : 0)
-                    }
-                    .accessibilityShown(isTitleUnderBar)
-                    .inBarTitle(
-                        screenWidth: barWidths.screen,
-                        leading: barWidths.leading,
-                        trailing: 0,
-                    )
-            }
+            // The name is the page's own, and pinned under the bar.
+            ToolbarItem(placement: .principal) { Color.clear.accessibilityHidden(true) }
             ToolbarItem(placement: .topBarTrailing) {
                 BarEnd(beside: 0, room: barWidths.trailingRoom) {
                     WorkoutDay(
                         session: session,
                         log: id,
-                        isShown: !isTitleUnderBar,
+                        isShown: true,
                         openWorkout: { finished in
                             Task {
                                 await session.editWorkout(of: finished, weightUnit: weightUnit)
@@ -89,12 +89,17 @@ struct LoggedWorkoutScreen: View {
                             }
                         },
                     )
-                    .onGeometryChange(for: CGFloat.self, of: \.size.width) { barWidths.day = $0 }
+                    .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
+                        withTransaction(\.disablesAnimations, barWidths.day == nil) {
+                            barWidths.day = width
+                        }
+                    }
                 }
-                // Never 0: the bar moves an item with no width.
-                .inBarEndItem(width: isTitleUnderBar ? Touch.minimum : barWidths.day)
+                .inBarEndItem(
+                    width: barWidths.day ?? 0,
+                    animation: reduceMotion ? nil : FinishedMotion.turn,
+                )
             }
-            .sharedBackgroundVisibility(.hidden)
         }
     }
 }

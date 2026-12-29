@@ -33,7 +33,7 @@ public struct BarEnd: Layout {
     }
 
     private static func taken(_ button: CGFloat) -> CGFloat {
-        button > 0 ? button + gap : 0
+        max(0, button)
     }
 
     public var animatableData: CGFloat {
@@ -70,13 +70,44 @@ public struct BarEnd: Layout {
     }
 }
 
+/// `inBarEndItem(width:animation:)`: a frame is laid out at its new width at once, however it is
+/// animated, and the bar's glass jumped to it.
+private struct BarEndItem: Layout {
+    var width: CGFloat
+
+    var animatableData: CGFloat {
+        get { width }
+        set { width = newValue }
+    }
+
+    func sizeThatFits(
+        proposal _: ProposedViewSize,
+        subviews _: Subviews,
+        cache _: inout (),
+    ) -> CGSize {
+        CGSize(width: max(0, width), height: Touch.minimum)
+    }
+
+    func placeSubviews(
+        in bounds: CGRect,
+        proposal _: ProposedViewSize,
+        subviews: Subviews,
+        cache _: inout (),
+    ) {
+        subviews.first?.place(
+            at: CGPoint(x: bounds.maxX, y: bounds.midY),
+            anchor: .trailing,
+            proposal: .unspecified,
+        )
+    }
+}
+
 extension View {
-    /// The bar's trailing item, `width` wide, around its `BarEnd`: resized on the frame, as the
-    /// bar resizes an item, with what animates inside doing so from the row's own edge.
-    public func inBarEndItem(width: CGFloat) -> some View {
-        geometryGroup()
-            .frame(width: width, alignment: .trailing)
-            .animation(nil, value: width)
+    /// The bar's trailing item, `width` wide, around its `BarEnd`: a new width is laid out on each
+    /// frame of `animation`, so the bar's glass around it resizes with what is in it.
+    public func inBarEndItem(width: CGFloat, animation: Animation?) -> some View {
+        BarEndItem(width: width) { geometryGroup() }
+            .animation(animation, value: width)
     }
 
     /// The workout's name in the bar's title: centered on the screen, or, too long for that, as

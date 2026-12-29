@@ -1,8 +1,8 @@
 #if os(iOS)
 import SwiftUI
 
-/// A workout's day in the bar, a button opening the system's menu (`WorkoutMenu`) in the glass its
-/// neighbors have, as tall and as padded (`inBarGlass`): when the workout comes up next or the
+/// A workout's day in the bar, a button opening the system's menu (`WorkoutMenu`), in one pill of
+/// the bar's glass with ••• after it: when the workout comes up next or the
 /// day a finished one was and, on a second line, smaller and quieter, what goes with it: the
 /// day's clock time and how long it takes, or how long it took. Where the two lines don't fit the
 /// room the bar's buttons leave, the clock time goes, then the words are smaller. New words roll
@@ -63,14 +63,13 @@ public struct BarDay: View {
             } label: {
                 fitted
             }
-            // As a button, in its neighbors' style: left to the bar, a menu is a control of the
-            // bar's own, 36 pt tall, which cut the glass off above and below as the menu closed.
             .menuStyle(.button)
-            .buttonStyle(BarMenuStyle())
+            .buttonStyle(BarItemStyle())
             // A menu reads as a pop-up button, which says it opens one.
             .accessibilityLabel(label)
         } else {
             fitted
+                .padding(.horizontal, Spacing.md)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(label)
         }

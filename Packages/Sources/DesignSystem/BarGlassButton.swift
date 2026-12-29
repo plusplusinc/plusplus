@@ -27,19 +27,12 @@ public struct BarGlassButtonStyle: PrimitiveButtonStyle {
         let height: CGFloat
 
         func makeBody(configuration: Configuration) -> some View {
-            configuration.label.inBarGlass(width: width, height: height)
+            configuration.label
+                .padding(.horizontal, width == nil ? Spacing.md : 0)
+                .frame(width: width, height: height)
+                .contentShape(.capsule)
+                .glassEffect(.regular.interactive(), in: .capsule)
         }
-    }
-}
-
-extension View {
-    /// The bar's glass around a label, `height` tall and `width` wide, or with none as wide as the
-    /// label and its padding: a button's in `barGlass`, and a menu's, which takes no such style.
-    func inBarGlass(width: CGFloat? = nil, height: CGFloat = Touch.minimum) -> some View {
-        padding(.horizontal, width == nil ? Spacing.md : 0)
-            .frame(width: width, height: height)
-            .contentShape(.capsule)
-            .glassEffect(.regular.interactive(), in: .capsule)
     }
 }
 
@@ -51,39 +44,22 @@ extension PrimitiveButtonStyle where Self == BarGlassButtonStyle {
     }
 }
 
-/// `BarGlassButtonStyle` for a menu in the bar.
-struct BarMenuStyle: ButtonStyle {
-    var width: CGFloat?
+/// A button or a menu in an item whose glass is the bar's own, which it shares with the others in
+/// that item: as tall as the glass, all of it taking the tap, and `width` wide, or with none as
+/// wide as its words and the bar's padding. Left to the bar, a menu is a control of the bar's own,
+/// 36 pt tall, which cut it off above and below as it closed.
+public struct BarItemStyle: ButtonStyle {
+    private let width: CGFloat?
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.inBarGlass(width: width)
-    }
-}
-
-/// A menu behind a symbol, in the bar's round glass, for an item that holds it beside other
-/// buttons, as the bar draws one that is alone in its item. `label` is what VoiceOver reads.
-public struct BarGlyphMenu<Content: View>: View {
-    private let label: String
-    private let systemImage: String
-    private let content: Content
-
-    public init(_ label: String, systemImage: String, @ViewBuilder content: () -> Content) {
-        self.label = label
-        self.systemImage = systemImage
-        self.content = content()
+    public init(width: CGFloat? = nil) {
+        self.width = width
     }
 
-    public var body: some View {
-        Menu {
-            content
-        } label: {
-            Image(systemName: systemImage)
-                .font(.ppBarGlyph)
-                .foregroundStyle(.pp(.textPrimary))
-        }
-        .menuStyle(.button)
-        .buttonStyle(BarMenuStyle(width: Touch.minimum))
-        .accessibilityLabel(label)
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, width == nil ? Spacing.md : 0)
+            .frame(width: width, height: Touch.minimum)
+            .contentShape(.rect)
     }
 }
 

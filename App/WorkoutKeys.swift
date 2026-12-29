@@ -210,7 +210,7 @@ struct LiveWorkoutTimeKey: View {
             else { return }
             flash = nil
         }
-        .buttonStyle(.barGlass(width: nil, growsWithText: false))
+        .buttonStyle(BarItemStyle())
         .hiddenBehindDrawer()
         .accessibilityIdentifier("liveWorkout.time")
         .task(id: Ticking(clockStart: workoutSession.clockStart, runs: workoutSession.runs)) {

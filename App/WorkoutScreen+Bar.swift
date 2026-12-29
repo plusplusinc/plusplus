@@ -7,17 +7,18 @@ import WorkoutStore
 extension WorkoutScreen {
     @ToolbarContentBuilder
     var barItems: some ToolbarContent {
-        // As a large title does, the title shows small in the bar once it is under it.
+        // During a workout, the title shows small in the bar once it is under it. Outside one, the
+        // day has the room, and the title is pinned under the bar (`pinnedTitle`).
         ToolbarItem(placement: .title) {
             // Always there, faded out rather than taken out: the bar drew its edge effect only
             // while the item had something showing, so the band under the bar came and went
             // with the title, on the frame, and a title taken out went on the frame too.
             smallTitle(logName ?? shownName)
-                .animation(showsSmallTitle ? .fadeAfterOut : .fadeOut) {
-                    $0.opacity(showsSmallTitle ? 1 : 0)
+                .animation(showsBarTitle ? .fadeAfterOut : .fadeOut) {
+                    $0.opacity(showsBarTitle ? 1 : 0)
                 }
-                .allowsHitTesting(showsSmallTitle)
-                .accessibilityShown(showsSmallTitle)
+                .allowsHitTesting(showsBarTitle)
+                .accessibilityShown(showsBarTitle)
                 .inBarTitle(
                     screenWidth: barWidths.screen,
                     leading: barWidths.leading,
@@ -61,22 +62,27 @@ extension WorkoutScreen {
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { barWidths.leading = $0 }
         }
         .sharedBackgroundVisibility(.hidden)
-        // One item, as leading's, each in glass of its own, which fades with it: the day, and after
-        // it ••• outside a workout, its time during one, or Done after it. Taken out, the bar took
-        // the item's content out on the frame.
+        // One item in one pill of the bar's glass, two buttons side by side: the day, and after it
+        // ••• outside a workout or Done after it; during one, its time alone. Taken out, the bar
+        // took the item's content out on the frame.
         ToolbarItem(placement: .topBarTrailing) {
             // A log has nothing after its day, which slides over for ••• as it turns into the
             // workout.
             let isLog = isPage && !isFinished && !leavesFinish
             let beside = isLog ? 0 : isPage ? barWidths.done : Touch.minimum
             let width = BarEnd.width(
-                day: showsDay ? barWidths.day : nil,
+                day: showsDay ? barWidths.day ?? page?.dayWidth : nil,
                 last: barWidths.trailing,
                 beside: beside,
             )
             BarEnd(beside: beside, room: barWidths.trailingRoom) {
                 ZStack { barDay }
-                    .onGeometryChange(for: CGFloat.self, of: \.size.width) { barWidths.day = $0 }
+                    .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
+                        // The first is where it starts, not a change.
+                        withTransaction(\.disablesAnimations, barWidths.day == nil) {
+                            barWidths.day = width
+                        }
+                    }
                 ZStack(alignment: .trailing) {
                     moreMenu
                         // Coming, once the day has mostly slid over for it.
@@ -101,7 +107,7 @@ extension WorkoutScreen {
                         Button("Done", action: leaveFinished)
                             .font(.ppRowTitle)
                             .foregroundStyle(.pp(.textPrimary))
-                            .buttonStyle(.barGlass(width: nil, growsWithText: false))
+                            .buttonStyle(BarItemStyle())
                             .fixedSize()
                             .onGeometryChange(for: CGFloat.self, of: \.size.width) {
                                 barWidths.done = $0
@@ -121,9 +127,14 @@ extension WorkoutScreen {
                 }
             }
             .animation(reduceMotion ? nil : FinishedMotion.turn, value: isPage)
-            .inBarEndItem(width: width)
+            .inBarEndItem(
+                width: width,
+                // Closing up once the day has faded, whose words would stick out of the glass.
+                animation: reduceMotion ? nil
+                    : turn != nil ? FinishedMotion.turn
+                    : showsDay ? .fade : .fadeAfterOut,
+            )
         }
-        .sharedBackgroundVisibility(.hidden)
     }
 
     /// The dialog went with the workout not ended: it stays as it was, paused where End was
@@ -151,6 +162,32 @@ extension WorkoutScreen {
         guard turn == nil else { return false }
         return isPage && finishedTitle != .arriving
             ? finishedTitle == .underBar : isTitleUnderBar
+    }
+
+    /// Whether the small title is in the bar, between a workout's heart rate and its time.
+    private var showsBarTitle: Bool {
+        showsSmallTitle && barShowsWorkout
+    }
+
+    /// The small title under the bar, whose buttons stay as the list scrolls.
+    var pinnedTitle: some View {
+        let name = logName ?? shownName
+        return PinnedTitle(
+            name ?? WorkoutNamer.unnamed,
+            color: name == nil ? .textSecondary : .textPrimary,
+            isShown: showsSmallTitle && !barShowsWorkout,
+            action: scrollToTitle,
+        )
+    }
+
+    private func scrollToTitle() {
+        closeHeartRate()
+        if isPage {
+            finishedToTop += 1
+        }
+        withAnimation(.snappy) {
+            scrollPosition.scrollTo(edge: .top)
+        }
     }
 
     /// What the workout was called at the time of the log in its place.
@@ -181,12 +218,18 @@ extension WorkoutScreen {
     /// It asks first in a centered alert, "Delete <name>?", the name as the title shows it;
     /// confirmed, the session shows Workouts on a new workout (`AppSession.delete(_:)`).
     private var moreMenu: some View {
-        BarGlyphMenu("More", systemImage: "ellipsis") {
+        Menu {
             Button("Delete", systemImage: "trash", role: .destructive) {
                 isAskingToDeleteWorkout = true
             }
             .disabled(!session.canDeleteOpen)
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.ppBarGlyph)
+                .foregroundStyle(.pp(.textPrimary))
         }
+        .menuStyle(.button)
+        .buttonStyle(BarItemStyle(width: Touch.minimum))
         // Named once: hidden from VoiceOver through a representation, the menu read out its
         // Delete too, "More, Delete".
         .accessibilityLabel("More")
@@ -211,15 +254,7 @@ extension WorkoutScreen {
     /// At the accessibility text sizes the bar keeps touches on its title for the large content
     /// viewer, so there the button is reached through VoiceOver only.
     private func smallTitle(_ shownName: String?) -> some View {
-        Button {
-            closeHeartRate()
-            if isPage {
-                finishedToTop += 1
-            }
-            withAnimation(.snappy) {
-                scrollPosition.scrollTo(edge: .top)
-            }
-        } label: {
+        Button(action: scrollToTitle) {
             BarTitle(shownName ?? WorkoutNamer.unnamed)
                 // Gray only for New workout, as in the title.
                 .foregroundStyle(.pp(shownName == nil ? .textSecondary : .textPrimary))
@@ -266,9 +301,9 @@ struct BarWidths {
     var screen: CGFloat = 0
     var leading: CGFloat = 0
     /// The last button's, without the day.
-    var trailing: CGFloat = 0
+    var trailing: CGFloat = Touch.minimum
     var done: CGFloat = Touch.minimum
-    var day: CGFloat = 0
+    var day: CGFloat?
 
     /// What the leading button leaves the day and what is after it.
     var trailingRoom: CGFloat {

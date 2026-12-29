@@ -268,6 +268,7 @@ struct WorkoutScreen: View {
         // Only for the crossfade: an animation of nil would hold for the list's arrival too.
         .animation(.fade, value: !turnsInPlace && isFinished)
         .animation(.fade, value: reduceMotion && session.logInPlace != nil)
+        .overlay(alignment: .top) { pinnedTitle }
         .primaryKeyBar(
             isPresented: showsKey,
             face: liveKey.role,

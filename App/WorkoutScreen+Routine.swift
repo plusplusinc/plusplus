@@ -80,7 +80,7 @@ extension WorkoutScreen {
 
     /// Whether the bar has the day, not the name or a running workout's time in its place.
     var showsDay: Bool {
-        !barShowsWorkout && !showsSmallTitle && (isPage || !workout.exercises.isEmpty)
+        !barShowsWorkout && (isPage || !workout.exercises.isEmpty)
     }
 
     /// The day in the bar: the workout's, or the finished one's on its page. None on a workout

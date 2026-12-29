@@ -9,6 +9,8 @@ struct LoggedPage {
     let id: WorkoutSession.ID
     /// How far it was scrolled as the workout opened.
     let scroll: PageScroll
+    /// How wide its day is in the bar, for the bar's glass to open at.
+    let dayWidth: CGFloat?
     /// Whether the screen opens on that page, to turn into the workout.
     let turns: Bool
 }
