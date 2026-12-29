@@ -73,7 +73,7 @@ struct LoggedWorkoutScreen: View {
                     )
             }
             ToolbarItem(placement: .topBarTrailing) {
-                BarEnd(beside: 0, dayRoom: barWidths.dayRoom, showsDay: !isTitleUnderBar) {
+                BarEnd(beside: 0, room: barWidths.trailingRoom) {
                     WorkoutDay(
                         session: session,
                         log: id,
@@ -89,7 +89,10 @@ struct LoggedWorkoutScreen: View {
                             }
                         },
                     )
+                    .onGeometryChange(for: CGFloat.self, of: \.size.width) { barWidths.day = $0 }
                 }
+                // Never 0: the bar moves an item with no width.
+                .inBarEndItem(width: isTitleUnderBar ? Touch.minimum : barWidths.day)
             }
             .sharedBackgroundVisibility(.hidden)
         }

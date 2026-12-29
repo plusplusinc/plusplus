@@ -65,15 +65,18 @@ extension WorkoutScreen {
         // it ••• outside a workout, its time during one, or Done after it. Taken out, the bar took
         // the item's content out on the frame.
         ToolbarItem(placement: .topBarTrailing) {
+            // A log has nothing after its day, which slides over for ••• as it turns into the
+            // workout.
             let isLog = isPage && !isFinished && !leavesFinish
-            BarEnd(
-                // A log has nothing after its day, which slides over for ••• as it turns into the
-                // workout.
-                beside: isLog ? 0 : isPage ? barWidths.done : Touch.minimum,
-                dayRoom: barWidths.dayRoom,
-                showsDay: showsDay,
-            ) {
+            let beside = isLog ? 0 : isPage ? barWidths.done : Touch.minimum
+            let width = BarEnd.width(
+                day: showsDay ? barWidths.day : nil,
+                last: barWidths.trailing,
+                beside: beside,
+            )
+            BarEnd(beside: beside, room: barWidths.trailingRoom) {
                 ZStack { barDay }
+                    .onGeometryChange(for: CGFloat.self, of: \.size.width) { barWidths.day = $0 }
                 ZStack(alignment: .trailing) {
                     moreMenu
                         // Coming, once the day has mostly slid over for it.
@@ -118,6 +121,7 @@ extension WorkoutScreen {
                 }
             }
             .animation(reduceMotion ? nil : FinishedMotion.turn, value: isPage)
+            .inBarEndItem(width: width)
         }
         .sharedBackgroundVisibility(.hidden)
     }
@@ -264,9 +268,10 @@ struct BarWidths {
     /// The last button's, without the day.
     var trailing: CGFloat = 0
     var done: CGFloat = Touch.minimum
+    var day: CGFloat = 0
 
     /// What the leading button leaves the day and what is after it.
-    var dayRoom: CGFloat {
+    var trailingRoom: CGFloat {
         screen - 2 * Spacing.md - leading - BarEnd.gap
     }
 }

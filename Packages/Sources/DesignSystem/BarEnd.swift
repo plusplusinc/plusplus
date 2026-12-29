@@ -4,27 +4,36 @@ import SwiftUI
 /// The bar's trailing end: a workout's day (`BarDay`) and, `gap` after it, what ends the row, •••
 /// or Done or the workout's time, all from the trailing edge. In one item with them, not in the
 /// bar's title, which the bar draws and takes taps in 36 pt tall, so it cut the day's glass off
-/// above and below, and which it centers between its buttons, away from •••.
+/// above and below, and which it centers between its buttons, away from •••. A day past the end
+/// of its item, where a hidden ••• was, took no taps there either.
 ///
 /// `beside` is how wide the last button is when the day shows, 0 with none: the day keeps its
 /// place by that as another, wider one fades in there, and slides over as it changes.
+///
+/// It is always `room` wide, all the row has for it, for the item to frame at its trailing edge
+/// (`inBarEndItem(width:)`): the bar resizes an item on the frame, and what animated inside
+/// one, placed from its leading edge, jumped as it did.
 public struct BarEnd: Layout {
     private var beside: CGFloat
-    private let target: CGFloat
-    private let dayRoom: CGFloat
-    private let showsDay: Bool
+    private let room: CGFloat
 
     /// The gap between two buttons in the bar, as the system sets them.
     public static let gap: CGFloat = 12
 
-    /// `dayRoom` is what the row has for the day and `beside`; the day takes none of it from the
-    /// bar unless `showsDay`, which leaves it to the name.
-    public init(beside: CGFloat, dayRoom: CGFloat, showsDay: Bool) {
-        let taken = beside > 0 ? beside + Self.gap : 0
-        self.beside = taken
-        target = taken
-        self.dayRoom = max(0, dayRoom - taken)
-        self.showsDay = showsDay
+    public init(beside: CGFloat, room: CGFloat) {
+        self.beside = Self.taken(beside)
+        self.room = max(0, room)
+    }
+
+    /// How wide the item is: the last button, or the day and what is beside it. `day` is nil
+    /// while it doesn't show, which leaves its room to the name.
+    public static func width(day: CGFloat?, last: CGFloat, beside: CGFloat) -> CGFloat {
+        guard let day, day > 0 else { return last }
+        return max(last, day + taken(beside))
+    }
+
+    private static func taken(_ button: CGFloat) -> CGFloat {
+        button > 0 ? button + gap : 0
     }
 
     public var animatableData: CGFloat {
@@ -32,21 +41,12 @@ public struct BarEnd: Layout {
         set { beside = newValue }
     }
 
-    private var dayOffer: ProposedViewSize {
-        ProposedViewSize(width: dayRoom, height: Touch.minimum)
-    }
-
     public func sizeThatFits(
         proposal _: ProposedViewSize,
-        subviews: Subviews,
+        subviews _: Subviews,
         cache _: inout (),
     ) -> CGSize {
-        let ends = subviews.dropFirst().map { $0.sizeThatFits(.unspecified).width }
-        let day = showsDay ? subviews.first?.sizeThatFits(dayOffer).width ?? 0 : 0
-        return CGSize(
-            width: max(ends.max() ?? 0, day > 0 ? day + target : 0),
-            height: Touch.minimum,
-        )
+        CGSize(width: room, height: Touch.minimum)
     }
 
     public func placeSubviews(
@@ -58,7 +58,7 @@ public struct BarEnd: Layout {
         subviews.first?.place(
             at: CGPoint(x: bounds.maxX - beside, y: bounds.midY),
             anchor: .trailing,
-            proposal: dayOffer,
+            proposal: ProposedViewSize(width: max(0, room - beside), height: Touch.minimum),
         )
         for end in subviews.dropFirst() {
             end.place(
@@ -71,6 +71,14 @@ public struct BarEnd: Layout {
 }
 
 extension View {
+    /// The bar's trailing item, `width` wide, around its `BarEnd`: resized on the frame, as the
+    /// bar resizes an item, with what animates inside doing so from the row's own edge.
+    public func inBarEndItem(width: CGFloat) -> some View {
+        geometryGroup()
+            .frame(width: width, alignment: .trailing)
+            .animation(nil, value: width)
+    }
+
     /// The workout's name in the bar's title: centered on the screen, or, too long for that, as
     /// near as the buttons at the ends, `leading` and `trailing` wide, let it. The room is worked
     /// out, not taken from the item, which gets less of it while the day shows and as it goes.
