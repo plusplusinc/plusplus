@@ -53,14 +53,12 @@ extension PhoneLink {
     /// the Watch is in reach, and its answer waits for the phone's app, so it is asked once.
     func askAgain() {
         guard !isConnected, let id = running?.id, bringUp.connected != id,
-              bringUp.asked?.session != id, !isOpeningWatch
+              bringUp.asked?.session != id
         else { return }
+        if let openedAt = bringUp.openedAt, now().timeIntervalSince(openedAt) < Self.openWait {
+            return
+        }
         askQueued(about: id)
-    }
-
-    /// Whether the Watch app was opened within `openWait` and may still come up.
-    var isOpeningWatch: Bool {
-        bringUp.openedAt.map { now().timeIntervalSince($0) < Self.openWait } ?? false
     }
 
     /// A mirrored session came up, for the running workout, or went. The first for a workout gives
@@ -73,7 +71,6 @@ extension PhoneLink {
         }
         bringUp.asked = nil
         bringUp.connected = running?.id
-        joinedByWatch = running?.id
     }
 
     /// Tells the Watch of Health's access, and `session` whether there is a Watch to read a heart
@@ -117,16 +114,12 @@ extension PhoneLink {
 
     /// Opens the Watch app, which begins a workout session there. One that fails asks the Watch,
     /// with `asksIfFailed`; one for an answer doesn't, or a failure would answer itself for ever.
-    /// One that fails, or brings no Watch within `openWait`, leaves the phone to keep itself
-    /// awake.
     func openWatchApp(asksIfFailed: Bool = false) {
         let (mirror, date) = (mirror, now())
         bringUp.openedAt = date
-        settleAwake()
-        Task { [weak self, awake] in
+        Task { [weak self] in
             do {
                 try await mirror.openWatchApp()
-                try? await awake.wait(Self.openWait)
             } catch {
                 Logger.link.info("The Watch app did not open: \(error)")
                 guard let self, bringUp.openedAt == date else { return } // A later one's.
@@ -135,7 +128,6 @@ extension PhoneLink {
                     askAgain()
                 }
             }
-            self?.settleAwake()
         }
     }
 

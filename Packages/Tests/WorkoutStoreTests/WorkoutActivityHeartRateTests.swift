@@ -118,4 +118,29 @@ extension WorkoutActivityTests {
             #expect(live.activityUpdate(at: late, heartRate: new)?.wake == change)
         }
     }
+
+    @Test("A card started by a build with no heart rate still reads, and one that had it keeps it")
+    func earlierBuildsCard() throws {
+        let (live, now) = WatchFixture.set.live
+        var state = try #require(live.activityState(
+            at: now, heartRate: Self.reading(at: now), locale: Self.locale,
+        ))
+        state.hadHeartRate = true
+        let data = try JSONEncoder().encode(state)
+        #expect(try JSONDecoder().decode(WorkoutActivityState.self, from: data) == state)
+
+        var fields = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let earlier: Set = [
+            "line", "figures", "bars", "place", "side", "next", "nextOnceUp", "timeStart",
+            "heldTime", "count", "startInEnd", "heldStartIn", "nextCount", "whenCountEnds",
+            "isPaused", "isResting", "isRestBeforeExercise", "isFinishing",
+        ]
+        fields = fields.filter { earlier.contains($0.key) }
+        let read = try JSONDecoder().decode(
+            WorkoutActivityState.self, from: JSONSerialization.data(withJSONObject: fields),
+        )
+        #expect(read.line == state.line)
+        #expect(read.heartRate == nil)
+        #expect(!read.hadHeartRate)
+    }
 }

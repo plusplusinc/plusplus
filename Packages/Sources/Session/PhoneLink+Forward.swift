@@ -4,7 +4,6 @@ extension PhoneLink {
     /// too; this brings it at once. With no link, asks the queued way (`askAgain()`).
     public func comeForward() {
         askAgain()
-        settleAwake()
         guard isConnected, running != nil else { return }
         isAnswered = false
         sayHello()

@@ -58,10 +58,6 @@ public final class PhoneLink {
     let queue: WatchQueue
     var queuedEnds: [UUID: QueuedEnd] = [:]
     var bringUp = WatchBringUp()
-    /// The phone's own workout session, for a workout the Watch isn't in (`PhoneLink+Awake.swift`).
-    let awake: AwakeSession
-    var awakeSteps: Task<Void, Never>?
-    var awakeUntil: Task<Void, Never>?
 
     /// The least time between two states, so a burst of taps sends the newest only.
     static let stateSpacing = 0.15
@@ -70,7 +66,6 @@ public final class PhoneLink {
         session: AppSession,
         mirror: WorkoutMirror,
         queue: WatchQueue = .unavailable,
-        awake: AwakeSession = .unavailable,
         defaults: UserDefaults = .standard,
         now: @escaping () -> Date = { .now },
         timer: any Clock<Duration> = ContinuousClock(),
@@ -79,7 +74,6 @@ public final class PhoneLink {
         self.mirror = mirror
         self.timer = timer
         self.queue = queue
-        self.awake = awake
         self.defaults = defaults
         self.now = now
         rev = Int(now().timeIntervalSince1970 * 1000)
@@ -107,7 +101,6 @@ public final class PhoneLink {
         }
         askQueued(about: running?.id)
         follow(session)
-        recoverAwake()
     }
 
     // MARK: The phone's changes
@@ -125,7 +118,6 @@ public final class PhoneLink {
             sendEnd(for: running.id, tries: isConnected ? 3 : 0, confirmsHeard: true)
         }
         running = current
-        defer { settleAwake() } // Once the Watch app is asked to open, which it waits on.
         guard let current else { return }
         if opened != current.id, current.sets.isEmpty {
             opened = current.id
@@ -142,7 +134,6 @@ public final class PhoneLink {
         case .connected:
             isConnected = true
             noteLink(isUp: true, in: session)
-            settleAwake()
             isAnswered = false
             sendsPlan = true
             sayHello()

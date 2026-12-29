@@ -164,7 +164,18 @@ public struct WorkoutActivityState: Codable, Hashable, Sendable {
     /// Whether the Watch has sent this workout a reading, fresh or not. From then on the card
     /// keeps the line that holds only the heart rate, so its height stays as the number comes
     /// and goes; a workout with no Watch never has that line.
-    public var hadHeartRate = false
+    public var hadHeartRate: Bool {
+        get { heartRateLine != nil }
+        set { heartRateLine = newValue ? .kept : nil }
+    }
+
+    /// Optional, so a card a build without it started still reads after an update mid-workout.
+    private var heartRateLine: HeartRateLine?
+
+    private enum HeartRateLine: String, Codable {
+        case kept
+    }
+
     public var isPaused = false
     public var isResting = false
     /// Resting before another exercise, a superset's next round included: the card is titled
