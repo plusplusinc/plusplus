@@ -71,8 +71,6 @@ public struct NextMenu: View {
                 )
                 Divider()
             }
-            // Not in a `Section`: its rows lose their accessibility labels, and VoiceOver read
-            // Routine's arrow.
             PlacesMenu(openRoutine: openRoutine, logs: logs, openLog: openLog)
         } label: {
             Self.capsule(next)

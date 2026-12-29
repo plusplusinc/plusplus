@@ -21,14 +21,9 @@ public enum PlaceSymbol: String {
     case log = "book.closed"
 }
 
-/// A menu's row that goes to `place`: its symbol, its name alone, no verb, and after it an arrow
-/// that says it goes there (Dave, 2026-12-29). Not the chevron, which the system gives a row
-/// opening a submenu.
+/// A menu's row that goes to `place`: its symbol and its name alone, no verb and no arrow after
+/// it (Dave, 2026-12-29), since the system marks only a row that opens a submenu.
 struct PlaceButton: View {
-    /// Typed, not an SF Symbol: a system menu puts a row's image before its words, whatever the
-    /// label or its style says, and drops one set in them.
-    private static let arrow = "\u{2192}"
-
     private let place: LocalizedStringResource
     private let symbol: PlaceSymbol
     private let line: String?
@@ -48,14 +43,10 @@ struct PlaceButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(verbatim: "\(String(localized: place)) \(Self.arrow)")
+            Text(place)
             line.map { Text($0) }
             Image(systemName: symbol.rawValue)
         }
-        .accessibilityLabel(
-            [String(localized: place), line].compactMap(\.self)
-                .joined(separator: ", "),
-        )
     }
 }
 #endif
