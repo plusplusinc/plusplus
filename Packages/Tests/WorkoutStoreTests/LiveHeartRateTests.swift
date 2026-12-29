@@ -98,7 +98,7 @@ struct LiveHeartRateTests {
         var ended = Self.live.workoutSession
         ended.endedAt = Self.start + 63
         let finished = HeartRateReadings(readings, of: ended)
-        let after = try #require(finished.line)
+        let after = try #require(finished.line())
         #expect(finished.summary == summary)
         // A steady number from the first minute on: the after-workout line keeps its own width.
         #expect(after.runs.last?.last?.at == 60.0 / 63)

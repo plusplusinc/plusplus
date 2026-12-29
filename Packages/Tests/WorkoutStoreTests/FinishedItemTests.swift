@@ -160,4 +160,25 @@ struct FinishedItemTests {
         #expect(own([80, 95, 104, 140]) == [104])
         #expect(own([20, 160]) == [])
     }
+
+    @Test(
+        "The line is thinned, but goes through the highs it is given, the highest, and the lowest",
+    )
+    func lineThroughHighs() throws {
+        let finished = try done(workout("Pull-up"))
+        let read = (0 ..< 1000).map { second in
+            HeartRate(
+                beatsPerMinute: [100: 150, 500: 170, 700: 80][second] ?? 120,
+                at: start.addingTimeInterval(Double(second)),
+            )
+        }
+        let readings = HeartRateReadings(read, of: finished.workoutSession)
+        let beats = { (line: HeartRateLine?) in line?.runs.joined().map(\.beats) ?? [] }
+        #expect(!beats(readings.line()).contains(150))
+        let line = beats(readings.line(through: [read[100]]))
+        #expect(line.contains(150))
+        #expect(line.contains(170))
+        #expect(line.contains(80))
+        #expect(line.count < 200)
+    }
 }

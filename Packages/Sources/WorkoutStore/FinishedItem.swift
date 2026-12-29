@@ -151,11 +151,6 @@ extension [FinishedItem] {
         return readings.nearest(to: end).map { [$0] } ?? []
     }
 
-    /// The rows of the superset `item` is in, itself included.
-    func superset(of item: FinishedItem.ID) -> ArraySlice<FinishedItem> {
-        firstIndex { $0.id == item }.map(superset(at:)) ?? []
-    }
-
     /// The rows of the superset the row at `index` is in, itself included.
     private func superset(at index: Int) -> ArraySlice<FinishedItem> {
         var (first, last) = (index, index)

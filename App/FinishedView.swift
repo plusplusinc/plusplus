@@ -160,8 +160,7 @@ struct FinishedView: View {
                     heartRate?.trace,
                     beats: heartRate?.beats,
                     sets: heartRate?.sets ?? [],
-                    part: (touched ?? opened.id).flatMap { heartRate?.part(of: $0) },
-                    zoom: heartRate?.zoom(to: opened.id, opens: opened.count) ?? .none,
+                    part: (touched ?? opened).flatMap { heartRate?.part(of: $0) },
                     note: heartRate == nil && fromHealth != nil ? "No heart rate recorded" : nil,
                     follow: { place in
                         let item = place.flatMap { heartRate?.item(at: $0) }

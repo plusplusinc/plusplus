@@ -61,39 +61,21 @@ extension FinishedSnapshotTests {
         )
     }
 
-    /// A chart zoomed to `window` of an hour once `opens` have been opened.
-    private func zoom(_ window: ClosedRange<Double> = 0 ... 1, opens: Int = 0) -> FinishedChart
-        .Zoom
-    {
-        .init(exercise: 0, window: window, opens: opens, least: 1.0 / 60) {
-            "\(Int($0 * 60)):00"
-        }
-    }
-
-    private var comeBackTo: FinishedChart.Part {
-        .init(
-            exercise: 0,
-            name: "Barbell bench press",
-            bands: [0 ... 0.3, 0.7 ... 0.8],
-            beats: .init(high: 148, average: 131),
-        )
-    }
-
-    private func jagged(_ zoom: FinishedChart.Zoom) -> FinishedChart {
-        FinishedChart(
-            .jagged,
-            beats: .init(high: 158, average: 124, low: 96),
-            sets: [[0.02 ... 0.09, 0.14 ... 0.2, 0.26 ... 0.29, 0.71 ... 0.78]],
-            part: comeBackTo,
-            zoom: zoom,
-        ) { _ in }
-    }
-
     @Test("Its chart: an exercise come back to; a finger on it; levels near each other; and none")
     func chart() {
         assertThemedSnapshots(
             of: screen {
-                jagged(zoom())
+                FinishedChart(
+                    .jagged,
+                    beats: .init(high: 158, average: 124, low: 96),
+                    sets: [[0.02 ... 0.09, 0.14 ... 0.2, 0.26 ... 0.29, 0.71 ... 0.78]],
+                    part: .init(
+                        exercise: 0,
+                        name: "Barbell bench press",
+                        bands: [0 ... 0.3, 0.7 ... 0.8],
+                        beats: .init(high: 148, average: 131),
+                    ),
+                ) { _ in }
                 FinishedChart(
                     .sample,
                     beats: .init(high: 155, average: 132, low: 102),
@@ -104,7 +86,6 @@ extension FinishedSnapshotTests {
                         bands: [0.78 ... 1],
                         beats: nil,
                     ),
-                    zoom: zoom(),
                     finger: 0.98,
                 ) { _ in }
                 FinishedChart(
@@ -116,21 +97,8 @@ extension FinishedSnapshotTests {
                         bands: [0.6 ... 0.62],
                         beats: .init(high: 121, average: 121),
                     ),
-                    zoom: zoom(),
                 ) { _ in }
                 FinishedChart(nil, part: nil, note: "No heart rate recorded") { _ in }
-            },
-            width: Self.screenWidth,
-            includingLight: true,
-        )
-    }
-
-    @Test("Its chart zoomed: to an exercise with some each side, and into the middle of a set")
-    func zoomed() {
-        assertThemedSnapshots(
-            of: screen {
-                jagged(zoom(0 ... 0.35, opens: 1))
-                jagged(zoom(0.13 ... 0.16, opens: 1))
             },
             width: Self.screenWidth,
             includingLight: true,

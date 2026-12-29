@@ -99,7 +99,8 @@ extension LiveWorkout {
         let point = { (at: Double, beats: Double) in
             HeartRateLine.Point(at: at, level: scale.level(beats), beats: beats)
         }
-        var runs = soFar.thinnedRuns(peak: beats.max() ?? 0)
+        let peak = beats.max()
+        var runs = soFar.thinnedRuns { $0.beatsPerMinute == peak }
             .map { $0.map { point($0.at, $0.beats) } }
         // Up to the newest itself, not to the mean it is thinned into.
         if let newest = taken.last.map({ point(soFar.place(of: $0.at), $0.beatsPerMinute) }),

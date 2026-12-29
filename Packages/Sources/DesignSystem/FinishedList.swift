@@ -22,7 +22,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
     private let moves: Bool
     private let toTop: Int
     private let title: Title
-    private let chart: (FinishedOpen<Item.ID>, @escaping (Item.ID) -> Void) -> Chart
+    private let chart: (Item.ID?, @escaping (Item.ID) -> Void) -> Chart
     private let row: (Item, FinishedRowState) -> Row
 
     /// The room over the first row with no chart: right after Finish, under the bar as the current
@@ -30,8 +30,6 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
     private let gap: CGFloat
 
     @State private var opened: Item.ID?
-    /// How many times one has been opened, past the first, which is open from the start.
-    @State private var opens = 0
     @State private var heights: [Item.ID: FinishedRowHeights] = [:]
     @State private var titleHeight: CGFloat = 0
     @State private var chartHeight: CGFloat = 0
@@ -70,10 +68,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         moves: Bool = true,
         toTop: Int = 0,
         @ViewBuilder title: () -> Title,
-        @ViewBuilder chart: @escaping (
-            FinishedOpen<Item.ID>,
-            @escaping (Item.ID) -> Void,
-        ) -> Chart,
+        @ViewBuilder chart: @escaping (Item.ID?, @escaping (Item.ID) -> Void) -> Chart,
         @ViewBuilder row: @escaping (Item, FinishedRowState) -> Row,
     ) {
         self.items = items
@@ -153,7 +148,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
                 // too. The rows keep its room by its height as measured, so they move only as
                 // `placing` has them.
                 ZStack(alignment: .top) {
-                    VStack(spacing: 0) { chart(.init(id: opened, count: opens)) { open($0) } }
+                    VStack(spacing: 0) { chart(opened) { open($0) } }
                         .onGeometryChange(for: CGFloat.self, of: \.size.height) {
                             chartHeight = $0
                         }
@@ -258,16 +253,12 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         guard reduceMotion else {
             return withAnimation(.tapChange) {
                 opened = id
-                opens += 1
                 moved += target - start
             }
         }
         moved += target - start
         // VoiceOver stays on the row it opened, which a crossfade would replace.
-        guard !voiceOver else {
-            opens += 1
-            return opened = id
-        }
+        guard !voiceOver else { return opened = id }
         crossfade(
             to: id,
             lifted: target - start,
@@ -287,7 +278,6 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         Task {
             withAnimation(.fade) {
                 opened = id
-                opens += 1
                 crossfades += 1
                 headerCrossfades += withHeader ? 1 : 0
                 self.lift = 0
@@ -310,12 +300,6 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
             opened = items.first { !undone.contains($0.id) }?.id
         }
     }
-}
-
-/// The row a `FinishedList` has open, and how many times one has been opened in it.
-public struct FinishedOpen<ID> {
-    public let id: ID?
-    public let count: Int
 }
 
 /// How a workout becomes a finished one.

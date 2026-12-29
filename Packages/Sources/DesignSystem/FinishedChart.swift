@@ -4,19 +4,14 @@ import SwiftUI
 /// workout's highest, average, and lowest across it, each named on the axis trailing under a heart.
 /// Behind the part that was the open exercise's, a gray band, more than one where it was gone back
 /// to; its own highest and average across that, named on the axis leading; and each of its sets
-/// purple, the line's own stretch as long as the set lasted (`HeartRateStroke`).
-///
-/// It starts as all of the workout. Opening an exercise zooms it to that one's part, the line
-/// stretching as the bands and levels glide, the numbers roll, and the purple fades from the last
-/// one's sets to its own; only time zooms, so a level is as high up whatever is drawn. A pinch
-/// zooms
-/// it anywhere, out to all of the workout again. Under it is when what is drawn starts and ends.
+/// purple, the line's own stretch as long as the set lasted (`HeartRateStroke`). From one exercise
+/// to the next its bands and levels glide, the numbers rolling, and the purple fades; the line
+/// itself never moves.
 ///
 /// With no trace, not read yet, it keeps the room it will take, and what it draws fades in there.
 ///
 /// A finger on it reads it, a dot on the line, and over the chart whose part it is in and the heart
-/// rate there; at an end of what is drawn, it brings more. `follow` hears each place it is at, from
-/// 0 to 1, and nil once it was a scroll's
+/// rate there. `follow` hears each place it is at, from 0 to 1, and nil once it was a scroll's
 /// after all; and `pick` where it lifted. VoiceOver reads it all as one element.
 public struct FinishedChart: View {
     /// Heart rates to line across it, in beats a minute.
@@ -57,42 +52,10 @@ public struct FinishedChart: View {
         }
     }
 
-    /// How far it zooms.
-    public struct Zoom {
-        let exercise: Int?
-        let window: ClosedRange<Double>
-        let opens: Int
-        let least: Double
-        let time: (Double) -> String
-
-        /// `window` is the part to draw for the open `exercise`, once any has been opened, `opens`
-        /// times in all; `least` the narrowest a pinch gets it; and `time` says when a place in the
-        /// workout was, "12:30".
-        public init(
-            exercise: Int?,
-            window: ClosedRange<Double>,
-            opens: Int,
-            least: Double,
-            time: @escaping (Double) -> String,
-        ) {
-            self.exercise = exercise
-            self.window = window
-            self.opens = opens
-            self.least = least
-            self.time = time
-        }
-
-        /// None, for a chart with nothing to draw.
-        public static var none: Self {
-            .init(exercise: nil, window: 0 ... 1, opens: 0, least: 1) { _ in "" }
-        }
-    }
-
     private let trace: HeartRateTrace?
     private let beats: Beats?
     private let sets: [[ClosedRange<Double>]]
     private let part: Part?
-    private let zoom: Zoom
     private let note: String?
     private let follow: (Double?) -> Void
     private let pick: (Double) -> Void
@@ -107,7 +70,6 @@ public struct FinishedChart: View {
         beats: Beats? = nil,
         sets: [[ClosedRange<Double>]] = [],
         part: Part?,
-        zoom: Zoom = .none,
         note: String? = nil,
         follow: @escaping (Double?) -> Void = { _ in },
         pick: @escaping (Double) -> Void,
@@ -117,7 +79,6 @@ public struct FinishedChart: View {
             beats: beats,
             sets: sets,
             part: part,
-            zoom: zoom,
             note: note,
             finger: nil,
             follow: follow,
@@ -131,7 +92,6 @@ public struct FinishedChart: View {
         beats: Beats? = nil,
         sets: [[ClosedRange<Double>]] = [],
         part: Part?,
-        zoom: Zoom = .none,
         note: String? = nil,
         finger: Double?,
         follow: @escaping (Double?) -> Void = { _ in },
@@ -141,7 +101,6 @@ public struct FinishedChart: View {
         self.beats = beats
         self.sets = sets
         self.part = part
-        self.zoom = zoom
         self.note = note
         self.follow = follow
         self.pick = pick
@@ -154,7 +113,6 @@ public struct FinishedChart: View {
             beats: beats,
             sets: sets,
             part: part,
-            zoom: zoom,
             note: note,
             finger: finger,
             follow: follow,
@@ -180,10 +138,6 @@ nonisolated enum FinishedChartMetrics {
     static let tallLine: CGFloat = 184
     static let dot: CGFloat = 5.5
     static let bandSide: CGFloat = 3
-    /// How near an end of the line, across from 0 to 1, a finger brings more of it, and how much of
-    /// what is drawn a second at the very end.
-    static let edge = 0.1
-    static let edgeSpeed = 0.8
 }
 
 extension HeartRateTrace {
