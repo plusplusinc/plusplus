@@ -10,7 +10,7 @@ import WorkoutStore
 /// of the workouts in view as they scroll, and scrolls by hand. "Log" is the bar's own inline
 /// title, centered, with ++ leading and the days the calendar shows trailing: "Oct 25 –
 /// Nov 21", plain secondary text, not a control.
-/// After a finish it opens from Done on the workout finished, through the drawer: the
+/// A finish goes to it, through the drawer: the
 /// workout just finished comes into the list once the drawer has closed
 /// (`bringIn()`). Once a workout has been
 /// finished, whenever Apple Health reads as never asked and Log holds a finished workout,
@@ -220,7 +220,7 @@ struct LogScreen: View {
     /// The pushed workout session, which the back button and the back swipe pop.
     private var pushedWorkoutSession: Binding<WorkoutSession.ID?> {
         Binding {
-            switch session.workoutScreen {
+            switch session.screen {
             case let .workoutSession(id), let .loggedWorkout(id): id
             default: nil
             }

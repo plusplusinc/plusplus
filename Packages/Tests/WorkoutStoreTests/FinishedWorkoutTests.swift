@@ -61,22 +61,6 @@ struct FinishedWorkoutTests {
         }
     }
 
-    @Test("Done exercise by exercise, a set left out or not, it lists the workout's own rows")
-    func keepsRows() throws {
-        let workout = try Workout(name: "Upper", exercises: [bench(), pullUp(), plank()])
-        #expect(finished(workout).keepsRows(in: .builtIn))
-        #expect(finished(workout, isLogged: { $0 != 0 || $1 < 3 }).keepsRows(in: .builtIn))
-    }
-
-    @Test("It doesn't with an exercise left out, or one done in two rows, as Log lists it once")
-    func losesRows() throws {
-        let workout = try Workout(name: "Upper", exercises: [bench(), pullUp(), plank()])
-        #expect(!finished(workout, isLogged: { row, _ in row != 1 }).keepsRows(in: .builtIn))
-        #expect(!finished(workout, isLogged: { row, _ in row != 2 }).keepsRows(in: .builtIn))
-        let twice = try Workout(name: "", exercises: [pullUp(), plank(), pullUp()])
-        #expect(!finished(twice).keepsRows(in: .builtIn))
-    }
-
     @Test("An exercise's sets each read what was done, and open")
     func sets() throws {
         let finished = try finished(Workout(name: "", exercises: [bench()])) { _, round, planned in

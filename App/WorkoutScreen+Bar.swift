@@ -3,7 +3,7 @@ import SwiftUI
 import WorkoutStore
 
 /// The screen's bar: ++ or a workout's heart rate, the title once it is under the bar, and ••• or
-/// a workout's time, or Done once it is finished.
+/// a workout's time.
 extension WorkoutScreen {
     @ToolbarContentBuilder
     var barItems: some ToolbarContent {
@@ -57,7 +57,7 @@ extension WorkoutScreen {
         }
         .sharedBackgroundVisibility(.hidden)
         // One item in one pill of the bar's glass, two buttons side by side: the day, and after it
-        // ••• outside a workout or Done after it; during one, its time alone. Taken out, the bar
+        // ••• outside a workout; during one, its time alone. Taken out, the bar
         // took the item's content out on the frame.
         ToolbarItem(placement: .topBarTrailing) {
             BarEnd(beside: besideDay, room: barWidths.trailingRoom) {
@@ -86,22 +86,6 @@ extension WorkoutScreen {
                         // Under a finish's "++" there is nothing to pause, nor to flash.
                         .allowsHitTesting(session.workoutSession != nil)
                         .transition(.opacity)
-                    }
-                    // Kept until the turn is over: without it what faded slid.
-                    if isFinished || leavesFinish {
-                        Button("Done", action: leaveFinished)
-                            .font(.ppRowTitle)
-                            .foregroundStyle(.pp(.textPrimary))
-                            .buttonStyle(BarItemStyle())
-                            .fixedSize()
-                            .onGeometryChange(for: CGFloat.self, of: \.size.width) {
-                                barWidths.done = $0
-                            }
-                            .hiddenBehindDrawer()
-                            .opacity(isPage ? 1 : 0)
-                            .allowsHitTesting(turn == nil)
-                            // Once the time has gone, not over it.
-                            .transition(.opacity.animation(.fade.delay(Motion.fade)))
                     }
                 }
                 .animation(.fade, value: barIsLive)
@@ -137,11 +121,11 @@ extension WorkoutScreen {
     /// time, and no ++. Held under a finish's
     /// "++", where the store has already ended it, so the bar changes only as the ending plays.
     var barShowsWorkout: Bool {
-        !isFinished && (session.workoutSession != nil || phase.isEndBegun)
+        session.workoutSession != nil || phase.isEndBegun
     }
 
-    /// Whether the title is under the bar. Once finished it is the finished list's to say, from
-    /// when that is in its place: the workout's, on its way out, can still report.
+    /// Whether the title is under the bar. On a log it is the log's list's to say, from
+    /// when that is in its place.
     var showsSmallTitle: Bool {
         // Turning, the page's title comes to rest in sight.
         guard turn == nil else { return false }
@@ -152,8 +136,7 @@ extension WorkoutScreen {
     /// How wide what follows the day in the bar is. A log has nothing after its day, which slides
     /// over for ••• as it turns into the workout.
     private var besideDay: CGFloat {
-        let isLog = isPage && !isFinished && !leavesFinish
-        return isLog ? 0 : isPage ? barWidths.done : Touch.minimum
+        isPage ? 0 : Touch.minimum
     }
 
     /// How wide the bar's trailing item is.
@@ -287,7 +270,6 @@ struct BarWidths {
     var leading: CGFloat = 0
     /// The last button's, without the day.
     var trailing: CGFloat = Touch.minimum
-    var done: CGFloat = Touch.minimum
     var day: CGFloat?
 
     /// What the leading button leaves the day and what is after it.

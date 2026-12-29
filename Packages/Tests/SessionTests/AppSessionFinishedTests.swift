@@ -3,11 +3,10 @@ import Testing
 @testable import Session
 @testable import WorkoutStore
 
-/// The screen after a workout: how a finish reaches it and Done leaves it, what a corrected
-/// set stores, and the Watch's heart rate reaching it.
-@Suite("Workout session: the screen after a workout")
-struct AppSessionFinishedScreenTests {
-    private let clock = StepClock()
+/// A finished workout: what a corrected set stores, the way to its workout, and the Watch's heart
+/// rate reaching it.
+@Suite("Workout session: a finished workout")
+struct AppSessionFinishedTests {
     let fixture: HealthFixture
     let workout: Workout
 
@@ -29,7 +28,6 @@ struct AppSessionFinishedScreenTests {
         let store = fixture.store()
         try await store.save(workout)
         let session = AppSession(workout: workout, store: store, namer: .muscleGroupsOnly)
-        session.beatClock = clock
         let start = Date.now.addingTimeInterval(-600)
         session.start(on: workout.id, at: start)
         session.landOnFirstSet(at: start)
@@ -45,60 +43,9 @@ struct AppSessionFinishedScreenTests {
         return SetNumbers(target: set.numbers.target, weight: Weight(pounds, .pounds))
     }
 
-    @Test("The screen holds still for the \"++\", then shows it, with no drawer")
-    func afterLead() async throws {
-        let session = try await finished()
-        session.showFinished(after: .seconds(1))
-        #expect(session.isHeldStill)
-        #expect(session.screen == .workout)
-        let beats = try #require(session.trip?.beats)
-        await clock.sleeper()
-        clock.advance(by: .seconds(1))
-        await beats.value
-        #expect(session.screen == .finished)
-        #expect(session.trip == nil)
-        #expect(!session.isHeldStill)
-        #expect(!session.isDrawerOpen)
-        #expect(session.justFinished != nil, "Log brings it in after Done")
-    }
-
-    @Test("The app left during the \"++\" comes back to it; with VoiceOver it shows at once")
-    func atOnce() async throws {
-        let left = try await finished()
-        left.showFinished(after: .seconds(1))
-        left.finishThroughDrawer()
-        #expect(left.screen == .finished)
-        let direct = try await finished()
-        direct.showFinished()
-        #expect(direct.screen == .finished)
-    }
-
-    @Test("The drawer keeps shut on it, and Done's trip goes to Log with the workout")
-    func done() async throws {
-        let session = try await finished()
-        session.showFinished()
-        session.openDrawer()
-        #expect(!session.isDrawerOpen)
-        #expect(session.isDrawerLocked)
-
-        let opening = AppSession.DrawerOpening(
-            arrival: .seconds(1),
-            holdBefore: .zero,
-            holdAfter: .zero,
-        )
-        session.show(.log, throughDrawer: opening, markWait: .seconds(1))
-        #expect(session.isDrawerOpen)
-        #expect(session.screen == .finished, "it stays behind the drawer")
-        session.closeDrawer()
-        #expect(session.screen == .log)
-        #expect(session.justFinished == session.finished?.workoutSession.id)
-        #expect(!session.isDrawerLocked)
-    }
-
     @Test("A set put right is stored, and the workout stays as it was")
     func correct() async throws {
         let session = try await finished()
-        session.showFinished()
         try correct(session, to: 500)
         #expect(session.current == workout)
         await session.writesLanded()
@@ -128,7 +75,6 @@ struct AppSessionFinishedScreenTests {
         let session = try await finished()
         await session.writesLanded()
         await session.refreshLog()
-        session.showFinished()
         let ended = try #require(session.finished?.workoutSession)
         // As Log reads it once Apple Health has it.
         session.finished?.workoutSession.healthWorkoutID = UUID()
@@ -147,7 +93,6 @@ struct AppSessionFinishedScreenTests {
         let session = try await finished()
         await session.writesLanded()
         await session.refreshLog()
-        session.showFinished()
         try correct(session, to: 500)
         let row = session.newRow(of: workout.exercises[0].exercise, weightUnit: .pounds)
         #expect(row.plan.weight?.amount == 500)

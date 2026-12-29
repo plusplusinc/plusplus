@@ -3,7 +3,7 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// A finished workout opened from Log: the page Finish leaves (`FinishedView`) under a bar with a
+/// A finished workout opened from Log: its page (`FinishedView`) under a bar with a
 /// back button, its name small there once its own is under it.
 ///
 /// Its next day turns it into the workout where it is, on the workout's own screen, which takes
@@ -24,7 +24,7 @@ struct LoggedWorkoutScreen: View {
     @Environment(\.weightUnit) private var weightUnit
 
     var body: some View {
-        let isWorkout = session.workoutScreen == .loggedWorkout(id)
+        let isWorkout = session.screen == .loggedWorkout(id)
         ZStack {
             if isWorkout {
                 workout.over(LoggedPage(

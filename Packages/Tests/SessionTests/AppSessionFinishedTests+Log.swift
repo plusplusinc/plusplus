@@ -3,11 +3,10 @@ import Testing
 @testable import Session
 @testable import WorkoutStore
 
-extension AppSessionFinishedScreenTests {
+extension AppSessionFinishedTests {
     @Test("A set fixed from Log, of any workout, is stored and in Log, and no plan follows it")
     func correctInLog() async throws {
         let session = try await finished()
-        session.showFinished()
         let id = try #require(session.finished?.workoutSession.id)
         let set = try #require(session.finished?.workoutSession.sets.first?.planned)
 
@@ -32,18 +31,6 @@ extension AppSessionFinishedScreenTests {
         #expect(stored.first { $0.id == id }.map(weight) == 45)
     }
 
-    @Test("Just finished, its workout opens where it was done, at rest")
-    func editAfterFinish() async throws {
-        let session = try await finished()
-        session.showFinished()
-        let done = try #require(session.finished?.workoutSession)
-        await session.editWorkout(of: done, weightUnit: .pounds)
-        #expect(session.screen == .workout)
-        #expect(session.current == workout)
-        #expect(session.workoutSession == nil)
-        #expect(!session.isDrawerLocked)
-    }
-
     @Test("From Log it opens over what was done, and back returns there, then to Log")
     func editFromLog() async throws {
         let (session, done) = try await inLog()
@@ -66,7 +53,7 @@ extension AppSessionFinishedScreenTests {
         #expect(session.workout(of: done) == nil)
     }
 
-    @Test("Finished again on the workout opened from Log, it shows finished, then goes to Log")
+    @Test("Finished again on the workout opened from Log, it goes to Log, not to the time before")
     func finishedOverLog() async throws {
         let (session, done) = try await inLog()
         await session.editWorkout(of: done, weightUnit: .pounds)
@@ -76,11 +63,9 @@ extension AppSessionFinishedScreenTests {
         let set = try #require(LiveWorkout(workout: workout, workoutSession: running).currentSet)
         session.log(set, at: .now)
         session.finish(at: .now)
-        session.showFinished()
-        #expect(session.screen == .finished)
-        #expect(session.finished?.workoutSession.id == running.id)
         session.showLog()
         #expect(session.screen == .log)
+        #expect(session.justFinished == running.id)
     }
 
     /// `workout` finished and done with, its entry opened from Log.

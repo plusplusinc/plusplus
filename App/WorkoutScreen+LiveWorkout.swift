@@ -52,7 +52,7 @@ extension WorkoutScreen {
         guard !reduceMotion else {
             try check(pressed)
             beginCrossfade(
-                scrollingTo: currentPlace.map { $0.landingY + firstRow.setsRoom }
+                scrollingTo: currentPlace.map { $0.landingY + headRoom.forSets }
                     ?? scrollBeat.scrolledY,
             )
             // The change on a later turn of the run loop, once the list going out has been drawn
@@ -127,7 +127,7 @@ extension WorkoutScreen {
         let drop = listHeight
         if let place = currentPlace {
             // The sets' line opens above the row in the same motion.
-            let target = place.landingY + firstRow.setsRoom
+            let target = place.landingY + headRoom.forSets
             let lift = target - scrollBeat.scrolledY
             withTransaction(\.disablesAnimations, true) {
                 growthLift = lift
@@ -166,7 +166,7 @@ extension WorkoutScreen {
         let isLanding = currentID != nil || isMovingOn || isStarting || isResting
         let place = currentPlace.flatMap { $0.isLaidOut ? $0 : nil }
         // At Start, for the row where the sets' line will have moved it.
-        let opening = isStarting ? firstRow.setsRoom : 0
+        let opening = isStarting ? headRoom.forSets : 0
         return closingRoomTop ?? (isLanding ? place.map { $0.landingY + opening } : nil)
     }
 
@@ -216,7 +216,7 @@ extension WorkoutScreen {
     /// `holdingStill`, as after a finish: `change` is made at once, and the screen holds still
     /// until it goes, the key up, the bar as it was (`LiveWorkoutPhase.isEndBegun`), the list as
     /// drawn, so through the "++" and the rest after it nothing in it moves. None of the motion
-    /// plays: the screen after a workout takes its place, and its going settles the phase with no
+    /// plays: Log takes its place, and its going settles the phase with no
     /// animation (`stopSequence()`), so the workout next opens at rest. Returns false
     /// when a second End is refused.
     @discardableResult

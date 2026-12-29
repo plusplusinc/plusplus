@@ -44,13 +44,13 @@ extension WorkoutScreen {
                 ).setsText(locale: locale),
             )
             .onGeometryChange(for: CGFloat.self, of: \.size.height) {
-                firstRow.headWithSets = $0
+                headRoom.withSets = $0
             }
             let isBare = equipmentNames.isEmpty
             headLines(nil)
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) {
                     // With nothing there, the gap under the title opens with the line too.
-                    firstRow.headAtRest = isBare ? -Spacing.md : $0
+                    headRoom.atRest = isBare ? -Spacing.md : $0
                 }
         }
         .hidden()
@@ -178,4 +178,16 @@ extension AppSession {
 /// it redraws nothing: while a workout runs, its room holds with these words.
 final class KeptNextLine {
     var line: WorkoutNext.Line?
+}
+
+/// How tall the lines under the title are at rest, and with the sets done among them. Read in
+/// actions, never in `body`.
+final class HeadRoom {
+    var atRest: CGFloat = 0
+    var withSets: CGFloat = 0
+
+    /// How far the sets' line moves the rows down as it opens.
+    var forSets: CGFloat {
+        withSets - atRest
+    }
 }

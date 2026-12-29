@@ -98,7 +98,6 @@ package nonisolated struct Palette: Sendable {
             .accentThin: accent.resolved(),
             .done: (isIncreased ? nudged(done, 3, on: [toDo]) : done).resolved(),
             .heartRate: nudged(RGB(isIncreased ? 0xFF6165 : 0xFF4245), 3, on: marks).resolved(),
-            .less: nudged(RGB(0xE9C46A), 4.5, on: marks).resolved(),
             .railJoin: nudged(RGB(0x5CA8F5), 3, on: marks).resolved(),
             .dim: Self.dim,
             .shadow: black.resolved(opacity: 0.4),

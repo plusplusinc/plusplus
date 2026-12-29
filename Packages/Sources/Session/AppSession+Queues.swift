@@ -7,26 +7,14 @@ import WorkoutStore
 /// `AppSession+Health.swift`.
 extension AppSession {
     /// A workout to save, the numbers edits have set for each exercise since launch
-    /// (`numbersSet`), whether to keep it once it is empty, as while it is in progress, whether
-    /// the person edited it, rather than chose on the screen after a workout, and when, which
-    /// one made again later keeps: a relaunch opens the workout last edited or opened.
+    /// (`numbersSet`), whether to keep it once it is empty, as while it is in progress, and when
+    /// it was edited, which one made again later keeps: a relaunch opens the workout last edited or
+    /// opened.
     struct WorkoutSave {
         let workout: Workout
         var lastNumbers: [Exercise.ID: LastNumbers]
         let keepsEmpty: Bool
-        var isEdit = true
         var at = Date.now
-
-        /// This, replacing `waiting`, not stored yet: the person's edit stays an edit, made when
-        /// it was.
-        func over(_ waiting: Self?) -> Self {
-            guard let waiting, waiting.isEdit, !isEdit, waiting.workout.id == workout.id
-            else { return self }
-            var save = self
-            save.isEdit = true
-            save.at = waiting.at
-            return save
-        }
     }
 
     /// The save of the open workout as it is now.
@@ -151,18 +139,9 @@ extension AppSession {
     /// Sends the workout's save, or holds it while the edit is still moving.
     func queueSave(_ save: WorkoutSave) {
         if holdsSaves {
-            heldSave = save.over(heldSave)
+            heldSave = save
         } else {
-            yieldSave(save)
-        }
-    }
-
-    /// Queues `save` over one still waiting there, which it replaces.
-    private func yieldSave(_ save: WorkoutSave) {
-        guard case let .dropped(waiting) = saves.yield(save) else { return }
-        let merged = save.over(waiting)
-        if merged.isEdit != save.isEdit {
-            saves.yield(merged)
+            saves.yield(save)
         }
     }
 
@@ -172,7 +151,7 @@ extension AppSession {
         guard let heldSave else { return }
         self.heldSave = nil
         guard heldSave.workout.id == current.id else { return }
-        yieldSave(heldSave)
+        saves.yield(heldSave)
     }
 
     /// Lets the last edit land, one held for a moving edit included.

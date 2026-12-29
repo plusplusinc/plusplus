@@ -3,7 +3,7 @@ import Testing
 @testable import Session
 @testable import WorkoutStore
 
-extension AppSessionFinishedScreenTests {
+extension AppSessionFinishedTests {
     @Test("A side put right is stored alone, and the workout stays as it was")
     func correctSide() async throws {
         let exercise = try #require(Exercise.builtIn(id: "bulgarian-split-squat"))
@@ -21,7 +21,6 @@ extension AppSessionFinishedScreenTests {
             session.log(side, at: start.addingTimeInterval(Double(index + 1) * 60))
         }
         session.finish(at: start.addingTimeInterval(500))
-        session.showFinished()
 
         let planned = row.plannedNumbers(round: 1)
         let fewer = SetNumbers(target: .reps(8), weight: planned.weight)

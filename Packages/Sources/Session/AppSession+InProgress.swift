@@ -29,8 +29,8 @@ extension AppSession {
         log = log.map { WorkoutLog(workoutSessions: $0.workoutSessions + [finished]) }
         finishesBeforeLog?.append(contentsOf: WorkoutLog(workoutSessions: [finished]).finishes)
         finishes += 1
-        // It waits for Log, which Done on the screen after a workout goes on to, or a trip there
-        // under way. A trip anywhere else leaves none for Log, which then lists it as it reads,
+        // It waits for Log, which a finish goes on to. A trip anywhere else leaves none for Log,
+        // which then lists it as it reads,
         // with no arrival.
         if trip == nil || trip?.place == .log {
             justFinished = finished.id

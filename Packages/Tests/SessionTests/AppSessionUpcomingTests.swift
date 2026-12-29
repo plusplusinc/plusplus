@@ -235,15 +235,14 @@ struct AppSessionUpcomingTests {
         #expect(await eventually { session.current.id == push.id })
     }
 
-    @Test("A tap on a finished workout's page, just finished or in Log, opens the one up next")
+    @Test("A tap just after a finish, or on its page in Log, opens the one up next")
     func tapFromFinished() async throws {
         let session = await session()
         await read(session)
         session.start(on: push.id)
         let done = try #require(session.workoutSession?.id)
         session.finish()
-        session.showFinished()
-        #expect(session.screen == .finished)
+        session.showLog()
         await session.openWorkoutUp()
         #expect(session.current.id == pull.id)
         #expect(session.screen == .workout)

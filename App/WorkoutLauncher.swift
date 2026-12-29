@@ -41,7 +41,7 @@ struct WorkoutLauncher: View {
     var body: some View {
         if let session {
             // A workout pushed onto the Workouts screen takes the edge swipe back, and one in
-            // progress, a finish's hold and the workout finished, or a row's sheet asked for, keeps
+            // progress, a finish's hold, or a row's sheet asked for, keeps
             // the drawer shut: the swipe never begins,
             // and the session refuses any other open. A swipe under way keeps a row's sheet out.
             SideDrawer(
@@ -178,9 +178,8 @@ struct WorkoutLauncher: View {
 
     @ViewBuilder
     private func screen(_ session: AppSession) -> some View {
-        // A finished workout is on the screen it was done on.
-        switch session.workoutScreen {
-        case .workout, .finished:
+        switch session.screen {
+        case .workout:
             OpenWorkoutScreen(session: session, namer: namer, finishBeats: $finishBeats)
         case .workouts, .pushedWorkout:
             WorkoutsScreen(session: session, namer: namer, finishBeats: $finishBeats)

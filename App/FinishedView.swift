@@ -3,8 +3,8 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// A finished workout, one page wherever it shows: on the workout screen from Finish until Done
-/// and from its Logs until back, and opened from Log (`LoggedWorkoutScreen`). Each exercise says
+/// A finished workout, one page wherever it shows: on the workout screen
+/// from its Logs until back, and opened from Log (`LoggedWorkoutScreen`). Each exercise says
 /// what was done and how it moved
 /// since the last time, and the day's menu turns the page into the workout itself, where its plan
 /// is changed; a workout since deleted leaves none to go to.
@@ -12,15 +12,6 @@ import WorkoutStore
 /// The list is `FinishedList`'s, every exercise a row of it. A tap on one opens its sets
 /// (`DoneSets`), each opening a sheet to put it right (`FinishedSetSheet`).
 struct FinishedView: View {
-    /// How it comes in on the workout's own screen.
-    enum Arrival: Equatable {
-        /// Right after Finish: its first row from where the workout's was, `from` the bar down,
-        /// and its name from the first where the workout's was in sight (`showsName`).
-        case finish(from: CGFloat?, showsName: Bool)
-        /// Back from the workout at rest, which was `scrolled`.
-        case workout(scrolled: CGFloat)
-    }
-
     /// An exercise done, or one only the workout has, as the page turns into it.
     struct Row: Identifiable {
         let id: FinishedItem.Key
@@ -34,8 +25,9 @@ struct FinishedView: View {
 
     let session: AppSession
     let id: WorkoutSession.ID
-    /// Nil where it is there from the first, as from Log.
-    var arrival: Arrival?
+    /// How far the workout it comes back from was scrolled; nil where it is there from the first,
+    /// as from Log.
+    var comesBackFrom: CGFloat?
     @Binding var isTitleUnderBar: Bool
     /// Raised to scroll it to its title.
     var toTop = 0
@@ -50,79 +42,35 @@ struct FinishedView: View {
     var isLeaving = false
 
     @State var opened: Opened?
-    @Environment(\.scenePhase) private var scenePhase
-    @AccessibilityFocusState private var isNameFocused: Bool
     @Environment(\.locale) var locale
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// How long the workout is seen finished before Apple's sheet may cover it.
-    private static let seenFor: Duration = .seconds(1)
-
-    var isJustFinished: Bool {
-        if case .finish = arrival { true } else { false }
-    }
-
-    /// Whether Apple's sheet may come up over it: not over one of its own.
-    private var mayAsk: Bool {
-        isJustFinished && !isLeaving && scenePhase == .active && session.showsFinishWithWatch
-            && opened == nil && session.logInPlace == nil
-    }
 
     var body: some View {
         // Kept by the session through the trip to Log, so what shows never blanks as it goes.
         if let workoutSession = session.finishedWorkoutSession(id) {
             list(workoutSession)
-                .task(id: mayAsk) {
-                    guard mayAsk, await (try? Task.sleep(for: Self.seenFor)) != nil
-                    else { return }
-                    await session.askToAttachHeartRate()
-                }
         }
     }
 
     private func list(_ workoutSession: WorkoutSession) -> some View {
         let workout = session.workout(of: workoutSession)
         let items = workoutSession.items(in: session.exercises, of: workout)
-        let isFromFinish = isJustFinished && !isLeaving
-        let rows = rows(
-            items,
-            over: isFromFinish ? session.finished?.workout : workout,
-            isFromFinish: isFromFinish,
-        )
+        let rows = rows(items, over: workout)
         return FinishedList(
             rows.done,
             plan: rows.plan,
-            from: from,
-            comesBack: comesBack != nil,
+            comesBack: comesBackFrom != nil,
             isLeaving: isLeaving,
-            scrolled: comesBack ?? scrolled,
+            scrolled: comesBackFrom ?? scrolled,
             scroll: scroll,
             toTop: toTop,
         ) { isDone in
             title(workoutSession, workout: workout?.id, isDone: isDone)
         } row: { item, isDone in
-            row(item, isDone: isDone, isFromFinish: isFromFinish)
+            row(item, isDone: isDone)
         }
         .sheet(item: $opened) { sheet($0, of: items) }
-        .onAppear {
-            guard isJustFinished else { return }
-            isNameFocused = true
-            #if DEBUG
-            if LaunchOptions.seedsHeartRate {
-                session.take(LaunchOptions.heartRates(of: workoutSession), of: id)
-            }
-            #endif
-        }
-    }
-
-    private var from: CGFloat? {
-        if case let .finish(from, _) = arrival { from } else { nil }
-    }
-
-    /// How far the workout it comes back from was scrolled.
-    private var comesBack: CGFloat? {
-        if case let .workout(scrolled) = arrival { scrolled } else { nil }
     }
 
     /// The workout's name as its own screen has it, and under it, where that has when it is next
@@ -133,9 +81,7 @@ struct FinishedView: View {
         isDone: Bool,
     ) -> some View {
         let name = LogScreen.name(of: workoutSession)
-        // Coming from a finish, the page's own head fades in, over rows already there.
-        let isPlan = !isDone && (isLeaving || comesBack != nil)
-        let showsName = if case .finish(_, showsName: true) = arrival { true } else { false }
+        let isPlan = !isDone
         return VStack(alignment: .leading, spacing: 0) {
             Text(isPlan ? planName ?? name : name)
                 .ppScreenTitleFont()
@@ -144,9 +90,7 @@ struct FinishedView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .marksTitle(underBar: $isTitleUnderBar)
                 .accessibilityAddTraits(.isHeader)
-                .accessibilityFocused($isNameFocused)
                 .accessibilityIdentifier("finished.title")
-                .opacity(isDone || isPlan || showsName ? 1 : 0)
             FinishedHead(isPlan: isPlan) { plan }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -53,15 +53,6 @@ extension WorkoutScreen {
                                 $0.frame(in: .global).minY
                             } action: { listEnd.top = $0 }
                     }
-                    .onGeometryChange(for: CGFloat.self) {
-                        $0.frame(in: .scrollView(axis: .vertical)).minY
-                    } action: { top in
-                        // Once finished, this list is only going, and the room it was scrolled
-                        // in with it.
-                        if !isFinished {
-                            firstRow.top = top
-                        }
-                    }
                 }
                 .background(alignment: .top) { setsLineRoom }
                 .padding(.horizontal, Spacing.md)

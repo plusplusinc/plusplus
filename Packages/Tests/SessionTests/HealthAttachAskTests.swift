@@ -5,7 +5,7 @@ import Testing
 @testable import WorkoutStore
 
 /// Apple's sheet for attaching heart rate, brought up by itself for someone already syncing:
-/// once ever, and only over the screen after a workout done with the Watch.
+/// once ever, and only over Log, right after a workout done with the Watch.
 @Suite("Asking to attach heart rate")
 struct HealthAttachAskTests {
     private let fixture: HealthFixture
@@ -30,7 +30,7 @@ struct HealthAttachAskTests {
         }
     }
 
-    /// A launch whose workout was just finished, the screen after it up, its first save made;
+    /// A launch whose workout was just finished, Log up, its first save made;
     /// `withWatch`, the Watch's heart rate came for it.
     private func finished(withWatch: Bool = true) async throws -> AppSession {
         let workout = WatchFixture.benchWorkout
@@ -38,8 +38,7 @@ struct HealthAttachAskTests {
         session.start(on: workout.id, at: start)
         let id = try #require(session.workoutSession?.id)
         session.finish(at: start.addingTimeInterval(600))
-        session.showFinished()
-        try #require(session.screen == .finished)
+        session.showLog()
         if withWatch {
             session.take(readings, of: id)
         }
@@ -113,15 +112,17 @@ struct HealthAttachAskTests {
         #expect(fixture.defaults.object(forKey: HealthSaving.askedToAttachKey) == nil)
     }
 
-    @Test("Done pressed as it was about to ask, it waits for the next finish")
+    @Test("Log left as it was about to ask, it waits for the next finish, not the next visit")
     func leftBeforeTheAsk() async throws {
         let session = try await finished()
         health.holdsNextRead.withLock { $0 = true }
         let ask = Task { await session.askToAttachHeartRate() }
         await health.readHeld()
-        session.showLog()
+        session.showWorkouts()
         health.releaseRead()
         await ask.value
+        session.showLog()
+        await session.askToAttachHeartRate()
         #expect(asks == 0)
     }
 }

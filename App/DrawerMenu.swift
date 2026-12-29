@@ -99,10 +99,10 @@ struct DrawerMenu: View {
         .task { isTitleFocused = true }
     }
 
-    /// An open workout and the screen after one mark Workouts, so there is always a mark.
+    /// An open workout marks Workouts, so there is always a mark.
     private func marksWorkouts(_ showing: AppSession.Showing) -> Bool {
         switch showing {
-        case .workouts, .workout, .finished: true
+        case .workouts, .workout: true
         case .routine, .log: false
         }
     }
@@ -117,7 +117,7 @@ struct DrawerMenu: View {
             case .workouts: session.showWorkouts()
             case .routine: session.showRoutine()
             case .log: session.showLog()
-            case .workout, .finished: session.closeDrawer()
+            case .workout: session.closeDrawer()
             }
         } else {
             session.showThroughDrawer(place, reduceMotion: reduceMotion)

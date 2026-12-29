@@ -10,9 +10,9 @@ Leaf views take plain values and closures so they preview and snapshot without a
   `Font.pp*` or a `.pp*Font()` modifier, `Spacing`, and `Radius` from `DesignSystem`. If a
   token is missing, add a `ColorToken` case, its colorset, and its `Palette` value.
   Green (`accent`) is what's
-  active, and a value that went up: data, and the controls that make something
+  active: data, and the controls that make something
   (`makesSomething()`). Purple (`done`) is done: a finished exercise's node, the bars of
-  the sets logged, and a timed set's key filling (`KeyFill`). Yellow (`less`) is less than planned. Sets to do are `toDo` gray, the current row's `rail`. A resting row shows its
+  the sets logged, and a timed set's key filling (`KeyFill`). Sets to do are `toDo` gray, the current row's `rail`. A resting row shows its
   bars only once started and until finished, at its detail line's trailing end.
   Blue (`railJoin`) marks something arriving: a row joining a rail, a superset a node's drag
   just made, and a generated name typing into the title, for the moment it arrives; nothing
@@ -63,7 +63,7 @@ of the types that draw it, with its timings in named constants. Change them with
   `RowLabel.swift` (`RowFocus`, `SetLine`, `CaptionLine`), `GrowingName`, `RailStack`, `RailEntry` (joining a rail).
   Their beats are `LiveWorkoutPhase`'s `starting` and `ending`, on a log's `SequenceTask`; Start's scroll to the top waits on `ScrollBeat.settled(after:orWhen:)`.
 - The key at the bottom: `LiveWorkoutKey`, `WorkoutScreen+Key.swift`,
-  `PrimaryKeyButtonStyle.swift`, `PrimaryKeyBar.swift`, `KeyTab`. A finish: `WorkoutScreen+Ending.swift`, `+LeftOpen.swift`, `FinishBurst`; after it, and from Log: `FinishedView`, `FinishedList`, `FinishedRow`; turning into the workout, `PageTurn`, `FinishedHead`, `WorkoutMenu`. The key's swap as its kind changes:
+  `PrimaryKeyButtonStyle.swift`, `PrimaryKeyBar.swift`, `KeyTab`. A finish: `WorkoutScreen+Ending.swift`, `+LeftOpen.swift`, `FinishBurst`. A log: `FinishedView`, `FinishedList`, `FinishedRow`; turning into the workout, `PageTurn`, `FinishedHead`, `WorkoutMenu`. The key's swap as its kind changes:
   `KeyTray`, drawn by `KeyTravel`.
 - Logging a set and moving on to the next exercise: `WorkoutScreen+Logging.swift` (`play(_:leadingTo:)`,
   the one entry that shows a stored log), `SetMotion`, `RailPulse`, `SetBeat` in `RailRow.swift`.

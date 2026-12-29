@@ -9,22 +9,18 @@ public struct FinishedRow: View {
     private let name: String
     private let line: FinishedLine
     private let isDone: Bool
-    private let isFromFinish: Bool
     private let open: (() -> Void)?
 
-    /// With no `open` it takes no tap. Until `isDone` it is the workout's row at rest, or, with
-    /// `isFromFinish`, the quiet one of an exercise whose sets are all logged (`RowLabel`).
+    /// With no `open` it takes no tap. Until `isDone` it is the workout's row at rest.
     public init(
         _ name: String,
         line: FinishedLine,
         isDone: Bool,
-        isFromFinish: Bool = false,
         open: (() -> Void)?,
     ) {
         self.name = name
         self.line = line
         self.isDone = isDone
-        self.isFromFinish = isFromFinish
         self.open = open
     }
 
@@ -48,15 +44,8 @@ public struct FinishedRow: View {
 
     private var label: some View {
         FinishedRowLayout(floor: floor) {
-            GrowingName(
-                title: name,
-                growth: 0,
-                color: !isDone && isFromFinish ? .textSecondary : .textPrimary,
-            )
-            line.view(
-                hasArrived: isDone,
-                plannedInk: isFromFinish ? RowLabel.doneDetailInk : .textSecondary,
-            )
+            GrowingName(title: name, growth: 0, color: .textPrimary)
+            line.view(hasArrived: isDone)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
@@ -83,11 +72,11 @@ public struct FinishedLine {
     }
 
     @MainActor
-    fileprivate func view(hasArrived: Bool, plannedInk: ColorToken) -> some View {
+    fileprivate func view(hasArrived: Bool) -> some View {
         ZStack(alignment: .topLeading) {
             if let planned {
                 Text(AttributedString.monoNumbers(planned, font: .ppRowDetailNumber))
-                    .foregroundStyle(.pp(plannedInk))
+                    .foregroundStyle(.pp(.textSecondary))
                     .modifier(Ramp(hasArrived ? 1 : 0, from: 0.45, to: 0))
             }
             if let done {

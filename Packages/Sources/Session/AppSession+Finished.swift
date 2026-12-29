@@ -1,31 +1,11 @@
 import Foundation
 import WorkoutStore
 
-/// A finished workout, just after it (`Screen.finished`) and from Log: a set put right, the way to
+/// A finished workout, from Log or its workout's Logs: a set put right, the way to
 /// the workout it was a time through, and the Watch's heart rate.
 extension AppSession {
-    /// Shows the workout just finished, once `lead` has passed: a finish's "++" and the rest
-    /// after it, through which the screen holds still (`isHeldStill`), as a trip through the
-    /// drawer's does. Whatever ends a trip lands this too, so an app left meanwhile comes back to
-    /// it. With no workout just finished it does nothing.
-    public func showFinished(after lead: Duration = .zero) {
-        guard trip == nil, finished != nil, justFinished != nil else { return }
-        guard lead > .zero else {
-            land(on: .finished)
-            return
-        }
-        trip = DrawerTrip(place: .finished, step: .lead)
-        let clock = beatClock
-        trip?.beats = Task { [weak self] in
-            guard await (try? clock.sleep(for: lead, tolerance: .zero)) != nil,
-                  !Task.isCancelled
-            else { return }
-            self?.closeDrawer()
-        }
-    }
-
     /// The finished workout session `id`: as Log holds it, or, for the one just finished with the
-    /// log not read yet, as the screen after it does.
+    /// log not read yet, as the finish left it.
     public func finishedWorkoutSession(_ id: WorkoutSession.ID) -> WorkoutSession? {
         log?.workoutSession(id: id)
             ?? finished.map(\.workoutSession).flatMap { $0.id == id ? $0 : nil }
@@ -69,18 +49,18 @@ extension AppSession {
         logInPlace = nil
     }
 
-    /// From a finished workout's day: opens the workout it was a time through. Just finished, the
-    /// screen it was done on turns back into it, as one it was opened over does; from Log, it is
+    /// From a finished workout's day: opens the workout it was a time through. One it was opened
+    /// over turns back into it; from Log, it is
     /// pushed onto the workout session, where back returns.
     public func editWorkout(of workoutSession: WorkoutSession, weightUnit: WeightUnit) async {
-        guard logInPlace == nil || screen == .finished else {
+        guard logInPlace == nil else {
             closeLog()
             return
         }
         await open(
             workoutSession.workoutID,
             weightUnit: weightUnit,
-            on: screen == .finished ? finishedOn : .loggedWorkout(workoutSession.id),
+            on: .loggedWorkout(workoutSession.id),
         )
     }
 

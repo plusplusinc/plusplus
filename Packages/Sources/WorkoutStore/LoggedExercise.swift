@@ -104,22 +104,6 @@ extension SetNumbers {
     }
 }
 
-extension LoggedSet {
-    /// The reps, seconds, or meters planned, a timed set's +15 s taps included.
-    var plannedLength: Int {
-        let planned = plannedNumbers.target
-        return planned.amount + (planned.isTime ? timeAdded : 0)
-    }
-
-    /// Whether it was done at numbers other than its plan's: more or fewer reps, more or less
-    /// time than planned with its +15 s taps, or another weight. The same mass in the other
-    /// unit is no difference.
-    public var differsFromPlan: Bool {
-        numbers.target.amount != plannedLength
-            || !numbers.hasSameWeight(as: plannedNumbers)
-    }
-}
-
 extension SetTarget {
     /// The reps, the seconds, or the distance to the whole meter, so two in different units
     /// compare; what a distance reads as is `shownAmount`.

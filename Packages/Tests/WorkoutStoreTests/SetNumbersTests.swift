@@ -45,7 +45,6 @@ struct SetNumbersTests {
         let first = try #require(logged.workoutSession.sets.first)
         #expect(first.numbers == Self.eightAt30)
         #expect(first.plannedNumbers == plan)
-        #expect(first.differsFromPlan)
         #expect(logged.workout == live.workout)
 
         let next = try #require(logged.handling(

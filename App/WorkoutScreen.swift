@@ -8,8 +8,8 @@ import WorkoutStore
 /// Every change saves on its own, with no drafts. A new workout is saved once something is put
 /// in it, and deleted once it is cleared back to nothing.
 ///
-/// Finishing goes nowhere else: the screen turns into the finished workout where it is
-/// (`FinishedView`), until Done.
+/// Finishing goes to Log, through the drawer (`finish()`). One of its logs, from its day's menu,
+/// takes its place here (`FinishedView`).
 struct WorkoutScreen: View {
     // What the `WorkoutScreen+` extensions read is internal, not private, so they can be apart.
 
@@ -74,8 +74,6 @@ struct WorkoutScreen: View {
     /// The workout's finishes, each popping a "++" off the key on two beats, an impact on each,
     /// held above the screen, which plays the impacts (`finishHaptics(_:)`).
     @Binding var finishBeats: FinishBeats
-    /// When the key that read Finish workout reads Done instead (`leaveFinished()`).
-    @State var doneReads: ContinuousClock.Instant?
     /// What this screen's own dialog about ending the workout asks (`endChoices`), and whether
     /// the alert asking to delete it shows.
     @State var ownEnd: EndChoices?
@@ -154,16 +152,14 @@ struct WorkoutScreen: View {
     @State var rideHold = RideHold()
     /// Counts VoiceOver's escapes from that card.
     @State var heartRateEscapes = 0
-    /// Where the list's first row is, which a finished workout's takes up from.
-    @State var firstRow = FirstRow()
-    /// Counts taps on the small title of the workout finished, each back to its top.
+    /// How much room Start opens under the title.
+    @State var headRoom = HeadRoom()
+    /// Counts taps on a log's small title, each back to its top.
     @State var finishedToTop = 0
     /// The page in Log this workout was opened from, which back returns to.
     let page: LoggedPage?
     /// A finished workout turning into this one, or this one into it.
     @State var turn: PageTurn?
-    /// Through a turn from the workout just finished, whose bar had Done and no way back.
-    @State var leavesFinish = false
     @State var listScroll = PageScroll()
     @Environment(\.locale) var locale
     @Environment(\.weightUnit) var weightUnit
@@ -240,33 +236,17 @@ struct WorkoutScreen: View {
                     // One log goes before another comes, as it does for the workout.
                     .id(reduceMotion ? id : nil)
                     .allowsHitTesting(turn == nil)
-                    .transition(
-                        turnsInPlace
-                            ? .asymmetric(insertion: .identity, removal: .opacity.animation(.fade))
-                            : reduceMotion ? .fadeThrough : .opacity,
-                    )
+                    .transition(reduceMotion ? .fadeThrough : .opacity)
                     .zIndex(1)
             }
-            if !isFinished {
-                list
-                    .animation(reduceMotion ? isListCovered ? .fadeOut : .fadeAfterOut : nil) {
-                        $0.opacity(isListCovered ? 0 : 1)
-                    }
-                    .allowsHitTesting(!isListCovered)
-                    .accessibilityShown(!isListCovered)
-                    .transition(
-                        turnsInPlace
-                            ? .asymmetric(
-                                insertion: .opacity.animation(.fade),
-                                removal: AnyTransition(HeadLeaves(firstRow: firstRow))
-                                    .animation(.quickChange),
-                            )
-                            : reduceMotion ? .fadeThrough : .opacity,
-                    )
-            }
+            list
+                .animation(reduceMotion ? isListCovered ? .fadeOut : .fadeAfterOut : nil) {
+                    $0.opacity(isListCovered ? 0 : 1)
+                }
+                .allowsHitTesting(!isListCovered)
+                .accessibilityShown(!isListCovered)
         }
         // Only for the crossfade: an animation of nil would hold for the list's arrival too.
-        .animation(.fade, value: !turnsInPlace && isFinished)
         .animation(.fade, value: reduceMotion && session.logInPlace != nil)
         .primaryKeyBar(
             isPresented: showsKey,
@@ -290,13 +270,6 @@ struct WorkoutScreen: View {
         .onBackSwipe(isEnabled: turnsBack, perform: turnBack)
         .onAppear { attach() }
         .onChange(of: reduceMotion) { attach() }
-        // A workout started since, as on the Watch, on this same screen.
-        .onChange(of: isFinished) {
-            if !isFinished {
-                finishedTitle = .arriving
-                settleAtOnce()
-            }
-        }
         .onDisappear {
             session.detachScreen(screenID)
             stopSequence()
@@ -315,11 +288,10 @@ struct WorkoutScreen: View {
         .background { Color.pp(.background).ignoresSafeArea() }
         .navigationBarTitleDisplayMode(.inline)
         // A workout in progress pushed on the Workouts screen has no back button, and no back
-        // swipe: nothing leaves it until it ends, by End once paused or by Finish workout, and
-        // then Done does. One opened from a finished workout in Log has a back of its own, and so
+        // swipe: nothing leaves it until it ends, by End once paused or by Finish workout. One opened from a finished workout in Log has a back of its own, and so
         // does a log opened from it.
         .navigationBarBackButtonHidden(
-            isPushed && (barShowsWorkout || isFinished || showsOwnBack),
+            isPushed && (barShowsWorkout || showsOwnBack),
         )
         .sheet(item: addExerciseOpening, content: picker)
         // By item, so the sheet keeps its content as it slides away; by opening, so each opening

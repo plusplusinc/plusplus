@@ -24,7 +24,6 @@ nonisolated struct IncreaseContrastTests {
         (.textTertiary, [.background, .surface, .well]),
         (.accentThin, [.background, .surface, .well, .pill]),
         (.done, [.background, .well, .pill]),
-        (.less, [.background, .well]),
         (.onPrimaryKey, [.primaryKey, .done]),
         (.onAccent, [.accent]),
         (.background, [.textPrimary, .done]),

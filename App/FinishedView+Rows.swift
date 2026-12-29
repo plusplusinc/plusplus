@@ -5,12 +5,10 @@ import WorkoutStore
 /// The rows of a finished workout's list, and the sheets they open.
 extension FinishedView {
     /// Each exercise done, and `workout`'s own rows, for the page to turn into or come from; an
-    /// exercise in both is one row. Right after Finish, those are the exercises just done, their
-    /// nodes purple already.
+    /// exercise in both is one row.
     func rows(
         _ items: [FinishedItem],
         over workout: Workout?,
-        isFromFinish: Bool,
     ) -> (done: FinishedRows<Row>, plan: FinishedRows<Row>?) {
         let keys = workout.map { items.keys(of: $0) } ?? [:]
         let plans = Dictionary(uniqueKeysWithValues: (workout?.exercises ?? []).compactMap { row in
@@ -29,13 +27,13 @@ extension FinishedView {
                 },
                 links: Set(workout.joinedToNext.compactMap { keys[$0] }),
                 doneOnce: Set(workout.doneOnce.compactMap { keys[$0] }),
-                done: isFromFinish ? nil : [],
+                done: [],
             )
         }
         return (done, plan)
     }
 
-    func row(_ row: Row, isDone: Bool, isFromFinish: Bool) -> some View {
+    func row(_ row: Row, isDone: Bool) -> some View {
         let opens = row.done?.logged.sets(locale: locale)
             .contains { !$0.editable.isEmpty } == true
         let name = isDone ? row.done?.name : row.plan?.exercise.name
@@ -47,7 +45,6 @@ extension FinishedView {
                 spoken: row.done?.logged.spoken(locale: locale) ?? "",
             ),
             isDone: isDone,
-            isFromFinish: isFromFinish,
             open: opens ? { opened = Opened(id: row.id) } : nil,
         )
     }

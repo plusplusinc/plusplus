@@ -25,14 +25,12 @@ public struct FinishedRows<Item: Identifiable> {
 /// rail, under its title.
 ///
 /// It and the workout turn into each other in one motion, a row in both staying itself: the rows
-/// only one has fade, and the rest close up or make room. Right after Finish it starts from the
-/// workout's own rows, the first at `from` below the bar, and settles into its place as its title
-/// comes in over them. It turns into the workout as `isLeaving` turns on, and comes back from it
+/// only one has fade, and the rest close up or make room. It turns into the workout as `isLeaving`
+/// turns on, and comes back from it
 /// where it `comesBack`; the screen showing it swaps it for the workout once it has turned.
 public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
     private let done: FinishedRows<Item>
     private let plan: FinishedRows<Item>?
-    private let from: CGFloat?
     private let isLeaving: Bool
     private let toTop: Int
     private let scroll: PageScroll?
@@ -46,7 +44,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
     @State private var position = ScrollPosition()
     @State private var scrolledBy = PageScroll()
 
-    /// With no `from` and not coming back, as from Log and with Reduce Motion, it is in its place
+    /// Not coming back, as from Log and with Reduce Motion, it is in its place
     /// from the first. `plan` is the workout's rows, with none the same as `done`. `scrolled` is
     /// how far what it takes over from was scrolled; how far it is, it keeps in `scroll`. A new
     /// `toTop` scrolls it to its title. `title` and `row` are told whether they show the finished
@@ -54,7 +52,6 @@ public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
     public init(
         _ done: FinishedRows<Item>,
         plan: FinishedRows<Item>? = nil,
-        from: CGFloat? = nil,
         comesBack: Bool = false,
         isLeaving: Bool = false,
         scrolled: CGFloat = 0,
@@ -65,13 +62,12 @@ public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
     ) {
         self.done = done
         self.plan = plan
-        self.from = from
         self.isLeaving = isLeaving
         self.scroll = scroll
         self.toTop = toTop
         self.title = title
         self.row = row
-        _hasArrived = State(initialValue: from == nil && !comesBack)
+        _hasArrived = State(initialValue: !comesBack)
         _lift = State(initialValue: scrolled)
     }
 
@@ -79,15 +75,11 @@ public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 title(hasArrived)
-                    // Over the rows, which cross it as they settle after Finish: under them, a
+                    // Over the rows, which cross it as the page turns: under them, a
                     // quick tap on the next day opened the exercise passing it.
                     .zIndex(1)
                 rail(hasArrived ? done : plan ?? done)
                     .padding(.horizontal, Spacing.md)
-                    .modifier(FinishedArrival(
-                        from: isLeaving ? nil : from,
-                        progress: hasArrived ? 1 : 0,
-                    ))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .modifier(PageLift(lift: lift))
@@ -191,38 +183,6 @@ private struct PageLift: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         content.offset(y: -lift)
-    }
-}
-
-/// Draws a finished workout's list on its way from where the workout's was, `from` below the bar,
-/// to where the scroll view has it. Worked out as it scrolls (`visualEffect`), so a finger on it
-/// meanwhile moves it.
-struct FinishedArrival: ViewModifier, Animatable {
-    let from: CGFloat?
-    var progress: CGFloat
-
-    var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
-    }
-
-    func body(content: Content) -> some View {
-        // Its progress is already on its way, so the effect is not animated again.
-        content.animation(nil) { content in
-            content.visualEffect { [from, progress] list, proxy in
-                let y = proxy.frame(in: .scrollView(axis: .vertical)).minY
-                return list.offset(y: Self.lift(from: from, laidOutAt: y, progress: progress))
-            }
-        }
-    }
-
-    /// How far from where it is laid out, `y`, it is drawn.
-    nonisolated static func lift(
-        from: CGFloat?,
-        laidOutAt y: CGFloat,
-        progress: CGFloat,
-    ) -> CGFloat {
-        from.map { ($0 - y) * (1 - progress) } ?? 0
     }
 }
 

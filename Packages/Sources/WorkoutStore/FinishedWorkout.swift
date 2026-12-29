@@ -1,6 +1,7 @@
 import Foundation
 
-/// A workout just finished, for the screen after it: what was done, and the workout as it stood at
+/// A workout just finished, for what still comes for it: what was done, and the workout as it stood
+/// at
 /// the finish.
 public struct FinishedWorkout: Equatable, Sendable {
     public var workoutSession: WorkoutSession
@@ -21,13 +22,5 @@ public struct FinishedWorkout: Equatable, Sendable {
     /// Takes those of `readings` that are the workout's (`HeartRateReadings`).
     public mutating func take(_ readings: [HeartRate]) {
         heartRates = HeartRateReadings(readings, of: workoutSession).readings
-    }
-
-    /// Whether what was done lists the workout's own rows, in its order, so each can turn into
-    /// what was done of it where it is. Not with an exercise left out, which the list doesn't
-    /// have, nor with them done in another order.
-    public func keepsRows(in list: ExerciseList) -> Bool {
-        workoutSession.items(in: list, of: workout).map(\.id)
-            == workout.exercises.map { .init(row: $0.id, exercise: $0.exercise.id) }
     }
 }

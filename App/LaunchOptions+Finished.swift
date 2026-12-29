@@ -2,7 +2,7 @@
 import Foundation
 import WorkoutStore
 
-/// What the screen after a workout needs to show itself whole on the simulator, which has no
+/// What a workout and its log need to show themselves whole on the simulator, which has no
 /// Watch and no time to wait: used with `-seedLiveWorkout`.
 extension LaunchOptions {
     /// `-seedMinutes <n>`: the seeded workout started this long ago, its sets logged evenly

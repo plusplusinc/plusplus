@@ -16,13 +16,12 @@ extension WorkoutFinishUITests {
     /// the drawer and Log, which only the running app composes.
     func keyFinishGoesToLog(named name: String, in app: XCUIApplication) {
         XCTContext
-            .runActivity(named: "Finish workout, then Done, goes to Log, no dialog") { _ in
-                // Twice, as a finger can: the second must not go on past the finished workout.
+            .runActivity(named: "Finish workout goes to Log, no dialog") { _ in
+                // Twice, as a finger can: the second must not reach the drawer or Log.
                 XCTAssertEqual(app.workoutKey.label, "Finish workout")
                 XCTAssertTrue(app.workoutKey.settles(), "The key kept moving")
                 app.workoutKey.doubleTap()
                 XCTAssertFalse(app.buttons["Discard workout"].exists, "Finish workout asked first")
-                leaveFinishedScreen(named: name, in: app)
                 XCTAssertTrue(app.drawerTitle.appears(within: 4), "The drawer never opened")
                 XCTAssertTrue(app.drawerTitle.disappears(within: 4), "The drawer never closed")
                 XCTAssertTrue(app.buttons["Menu"].exists, "Log shows no ++, as if pushed")
@@ -54,18 +53,6 @@ extension WorkoutFinishUITests {
                 XCTAssertTrue(ok.disappears(), "OK left the note on Log")
                 XCTAssertTrue(dismiss.disappears(), "The × left the prompt on Log")
             }
-    }
-
-    /// The "++" and the rest after it, then the workout finished where it is, with no tap; Done
-    /// leaves it by the drawer. What the screen shows and stores are `FinishedWorkoutTests`' and
-    /// `AppSessionFinishedScreenTests`'.
-    private func leaveFinishedScreen(named name: String, in app: XCUIApplication) {
-        let done = app.buttons["Done"]
-        XCTAssertTrue(done.appears(within: 4), "The time never turned into Done")
-        XCTAssertTrue(app.staticTexts[name].exists, "It doesn't name the workout")
-        XCTAssertFalse(app.buttons["Menu"].exists, "It shows ++, which Done alone should replace")
-        XCTAssertTrue(done.settles(), "Done kept moving")
-        done.tap()
     }
 
     func relaunchKeepsIt(named name: String, title: XCUIElement, in app: XCUIApplication) {
@@ -100,7 +87,7 @@ extension WorkoutFinishUITests {
 
     /// The day's menu turns the page into the workout where it is, and back turns it into the
     /// page again, by the bar's button, which the app draws there itself. Where each leads is
-    /// `AppSessionFinishedScreenTests`', and what the list ends as `FinishedListTests`'.
+    /// `AppSessionFinishedTests`', and what the list ends as `FinishedListTests`'.
     private func turnsIntoTheWorkout(in app: XCUIApplication) {
         let day = app.buttons["finished.day"]
         XCTAssertTrue(day.settles(), "The day kept moving")
@@ -155,7 +142,7 @@ extension WorkoutFinishUITests {
 
     /// In the opened workout, a tap on its exercise, of one set, opens a sheet that changes it:
     /// dropped by the ×, and kept by the checkmark. What a fix stores is
-    /// `AppSessionFinishedScreenTests`'.
+    /// `AppSessionFinishedTests`'.
     private func fixesItsSet(of exercise: XCUIElement, in app: XCUIApplication) {
         let before = exercise.label
         XCTAssertTrue(exercise.settles(), "The exercise kept moving")
@@ -212,7 +199,7 @@ extension WorkoutFinishUITests {
     /// the wire from the system dialog's Finish workout, which only the running app composes, to
     /// the same finish as the key's.
     func dialogFinishGoesToLog(named name: String, in app: XCUIApplication) {
-        XCTContext.runActivity(named: "End's Finish, then Done, goes to Log") { _ in
+        XCTContext.runActivity(named: "End's Finish goes to Log") { _ in
             app.launchSeeding(
                 ["plank"],
                 named: name,
@@ -234,7 +221,6 @@ extension WorkoutFinishUITests {
                 .firstMatch
             XCTAssertTrue(finish.settles(), "The dialog kept moving")
             finish.tap()
-            leaveFinishedScreen(named: name, in: app)
             XCTAssertTrue(app.drawerTitle.appears(within: 4), "The drawer never opened")
             XCTAssertTrue(app.drawerTitle.disappears(within: 4), "The drawer never closed")
             let logged = app.buttons.matching(identifier: "log.workout").firstMatch
