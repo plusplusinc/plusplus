@@ -96,7 +96,7 @@ final class FirstRow {
 }
 
 /// The workout's list as it goes: at once its rows, which the finished workout's stand in for, and
-/// in a quick fade what is above them, its title and equipment, before the chart is down to it.
+/// in a quick fade what is above them, its title and equipment.
 struct HeadLeaves: Transition {
     let firstRow: FirstRow
 

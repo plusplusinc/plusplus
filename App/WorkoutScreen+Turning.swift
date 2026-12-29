@@ -89,9 +89,11 @@ extension WorkoutScreen {
     }
 
     /// The next day tapped on the workout just finished. The workout is at rest again, unseen:
-    /// its key would come back as Finish, then turn into Start.
+    /// its key would come back as Finish, then turn into Start. At its top too, where the page
+    /// turns into it: ended partway, its list was still down at the exercise it was on.
     private func leavePage() {
         settleAtOnce()
+        scrollPosition.scrollTo(edge: .top)
         if !reduceMotion, let id = pageShown {
             turn = .toWorkout(id, isUnderWay: true)
         }

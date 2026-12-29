@@ -95,8 +95,9 @@ struct DoneSets: View {
     @State private var opened: Opened?
     @Environment(\.locale) private var locale
 
+    /// By the set, not its place: one the Watch sends late can land ahead of it.
     private struct Opened: Identifiable {
-        let id: Int
+        let id: PlannedSet
     }
 
     var body: some View {
@@ -112,10 +113,10 @@ struct DoneSets: View {
                 spoken: "Sets",
             ),
             marks: sets.map { mark($0) },
-        ) { opened = Opened(id: $0) }
+        ) { opened = Opened(id: sets[$0].id) }
             .sheet(item: $opened) { opened in
-                if sets.indices.contains(opened.id) {
-                    FinishedSetSheet(name: item.name, set: sets[opened.id], correct: correct)
+                if let set = sets.first(where: { $0.id == opened.id }) {
+                    FinishedSetSheet(name: item.name, set: set, correct: correct)
                 }
             }
     }

@@ -269,12 +269,14 @@ struct WorkoutScreen: View {
             finishes: finishBeats.first,
             drop: startDrop,
         ) { role, isOut in
+            // Not until the workout it starts is all there to see.
             key(role, isOut: isOut)
+                .allowsHitTesting(turn == nil)
         } floating: {
             addButton
                 .opacity(isPage ? 0 : 1)
                 .scaleEffect(isPage && !reduceMotion ? 0.7 : 1)
-                .allowsHitTesting(!isPage)
+                .allowsHitTesting(!isPage && turn == nil)
                 .accessibilityShown(!isPage)
                 .animation(.fade, value: isPage)
         }

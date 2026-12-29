@@ -96,17 +96,17 @@ public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
             scroll?.y = y
         }
         // In a turn of its own, after the workout's list has gone: in that update it would run
-        // under that change's animation, or none.
-        .task {
-            guard !hasArrived else { return }
-            withAnimation(FinishedMotion.turn) {
-                hasArrived = true
-                lift = 0
-            }
-        }
+        // under that change's animation, or none. Back in place too, should the workout not open
+        // after all.
         .task(id: isLeaving) {
-            guard isLeaving else { return }
-            await leave()
+            if isLeaving {
+                await leave()
+            } else if !hasArrived {
+                withAnimation(FinishedMotion.turn) {
+                    hasArrived = true
+                    lift = 0
+                }
+            }
         }
         .onChange(of: toTop) {
             withAnimation(.snappy) { position.scrollTo(edge: .top) }

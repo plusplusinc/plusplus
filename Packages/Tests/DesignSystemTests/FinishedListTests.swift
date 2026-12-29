@@ -119,6 +119,19 @@ struct FinishedListTests {
         #expect(abs(scroll.contentOffset.y - top) < 0.5)
     }
 
+    @Test("Should the workout not open after all, it ends as what was done")
+    func putsBack() async throws {
+        let drawn = Drawn()
+        let turn = Turn()
+        let (window, _) = try host(Host(drawn: drawn, turn: turn))
+        defer { window.isHidden = true }
+        turn.isLeaving = true
+        await turns(drawn, to: Set([0] + (2 ..< 21)))
+        turn.isLeaving = false
+        await turns(drawn, to: Set(0 ..< 20))
+        #expect(drawn.isDone == true)
+    }
+
     @Test("Back from the workout, it ends as what was done")
     func turnsBack() async throws {
         let drawn = Drawn()
