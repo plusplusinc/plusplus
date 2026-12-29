@@ -125,9 +125,8 @@ struct FinishedPlot: View {
         return ZStack(alignment: .topLeading) {
             if let trace, let detail {
                 ZStack(alignment: .topLeading) {
-                    if let beats {
-                        let levels = beats.levels(on: trace)
-                        FinishedChartLines(levels: levels, insets: insets)
+                    let levels = beats?.levels(on: trace) ?? []
+                    if !levels.isEmpty {
                         FinishedChartAxis(
                             levels: levels,
                             edge: .trailing,
@@ -140,6 +139,7 @@ struct FinishedPlot: View {
                         detail: detail,
                         sets: sets,
                         part: part,
+                        levels: levels,
                         window: window,
                         insets: insets,
                     )

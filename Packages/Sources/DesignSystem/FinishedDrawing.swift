@@ -10,6 +10,8 @@ struct FinishedDrawing: View, Animatable {
     let detail: HeartRateDetail
     let sets: [[ClosedRange<Double>]]
     let part: FinishedChart.Part?
+    /// The whole workout's levels.
+    let levels: [HeartRateLevel]
     let insets: EdgeInsets
     private var moving: Moving
 
@@ -23,6 +25,7 @@ struct FinishedDrawing: View, Animatable {
         detail: HeartRateDetail,
         sets: [[ClosedRange<Double>]],
         part: FinishedChart.Part?,
+        levels: [HeartRateLevel],
         window: ChartWindow,
         insets: EdgeInsets,
     ) {
@@ -30,6 +33,7 @@ struct FinishedDrawing: View, Animatable {
         self.detail = detail
         self.sets = sets
         self.part = part
+        self.levels = levels
         self.insets = insets
         moving = Moving(
             window: window,
@@ -45,7 +49,7 @@ struct FinishedDrawing: View, Animatable {
         let window = moving.window
         ZStack(alignment: .topLeading) {
             GeometryReader { proxy in
-                part(in: CGRect(origin: .zero, size: proxy.size).inset(by: insets))
+                behind(CGRect(origin: .zero, size: proxy.size).inset(by: insets))
             }
             HeartRateStroke(
                 trace: HeartRateTrace(
@@ -69,24 +73,26 @@ struct FinishedDrawing: View, Animatable {
         }
     }
 
-    /// The open exercise's bands, its levels across them, and those on its axis.
+    /// The open exercise's bands, the workout's levels, which show through them so each number at
+    /// the side has its line however far it is zoomed, and the exercise's own.
     @ViewBuilder
-    private func part(in line: CGRect) -> some View {
+    private func behind(_ line: CGRect) -> some View {
         let bands = moving.bands(in: line)
-        let levels = levels
+        let own = ownLevels
         if part != nil {
             Bands(bands: bands, corner: Radius.sm).fill(.pp(.pill))
                 .transition(.opacity)
         }
-        if !levels.isEmpty {
+        FinishedChartLines(levels: levels, insets: insets)
+        if !own.isEmpty {
             // Fainter from the axis to the bands, so each label leads to its line.
-            Across(levels: levels.map(\.level), line: line, spans: bands.last.map {
+            Across(levels: own.map(\.level), line: line, spans: bands.last.map {
                 [line.minX ... max($0.upperBound, line.minX)]
             } ?? []).fill(.pp(.rail))
-            Across(levels: levels.map(\.level), line: line, spans: bands)
+            Across(levels: own.map(\.level), line: line, spans: bands)
                 .fill(.pp(.textSecondary))
             FinishedChartAxis(
-                levels: levels,
+                levels: own,
                 edge: .leading,
                 color: .textPrimary,
                 insets: insets,
@@ -95,7 +101,7 @@ struct FinishedDrawing: View, Animatable {
         }
     }
 
-    private var levels: [HeartRateLevel] {
+    private var ownLevels: [HeartRateLevel] {
         zip(part?.beats?.levels(on: trace) ?? [], moving.levels).map {
             .init(kind: $0.kind, beats: $0.beats, level: $1)
         }

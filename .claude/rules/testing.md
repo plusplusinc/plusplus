@@ -156,7 +156,8 @@ UI test budget, each a series of named `XCTContext.runActivity` checks:
 `RowSwipeUITests/testRowSwipedOpenClosesAsItBecomesCurrent`,
 `LiveWorkoutUITests/testLiveWorkoutSurvivesRelaunch`,
 `WorkoutFinishUITests/testFinishKeyKeepsTheWorkout` (one exercise of one set seeded),
-`RestAfterAddUITests/testRowsStayThroughARestAfterAnAdd`, and
+`RestAfterAddUITests/testRowsStayThroughARestAfterAnAdd`,
+`FinishedChartUITests/testPinchZoomsTheHeartRate`, and
 `ReduceMotionUITests/testStartAndAMoveLandUnderTheBar`. A new check joins the test for its launch only
 when it names what only the running app shows (G) and the lower test that holds the rest, sets
 its state up by launch argument, and keeps its test within the UI budget; otherwise it goes in
