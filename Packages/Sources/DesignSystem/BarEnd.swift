@@ -1,21 +1,24 @@
 #if os(iOS)
 import SwiftUI
 
-/// The bar's trailing end: a workout's day (`BarDay`) and, `gap` after it, what ends the row, •••
-/// or Done or the workout's time, all from the trailing edge. In one item with them, not in the
-/// bar's title, which the bar draws and takes taps in 36 pt tall, so it cut the day's glass off
-/// above and below, and which it centers between its buttons, away from •••. A day past the end
-/// of its item, where a hidden ••• was, took no taps there either.
+/// The bar's trailing end: a workout's day (`BarDay`) and right after it what ends the row, •••
+/// or Done or the workout's time, all from the trailing edge. They are one item, so the bar draws
+/// one pill of its glass around them, and one view: a day past the end of its item, where a
+/// hidden ••• was, took no taps there.
 ///
 /// `beside` is how wide the last button is when the day shows, 0 with none: the day keeps its
 /// place by that as another, wider one fades in there, and slides over as it changes.
 ///
 /// It is always `room` wide, all the row has for it, for the item to frame at its trailing edge
-/// (`inBarEndItem(width:)`): the bar resizes an item on the frame, and what animated inside
+/// (`inBarEndItem(width:animation:)`): the bar resizes an item on the frame, and what animated
+/// inside
 /// one, placed from its leading edge, jumped as it did.
 public struct BarEnd: Layout {
     private var beside: CGFloat
     private let room: CGFloat
+
+    /// How much wider the bar draws its glass than the item in it, half at each side.
+    public static let glass: CGFloat = 8
 
     /// The gap between two buttons in the bar, as the system sets them.
     public static let gap: CGFloat = 12
@@ -26,7 +29,7 @@ public struct BarEnd: Layout {
     }
 
     /// How wide the item is: the last button, or the day and what is beside it. `day` is nil
-    /// while it doesn't show, which leaves its room to the name.
+    /// while it doesn't show.
     public static func width(day: CGFloat?, last: CGFloat, beside: CGFloat) -> CGFloat {
         guard let day, day > 0 else { return last }
         return max(last, day + taken(beside))
@@ -34,6 +37,12 @@ public struct BarEnd: Layout {
 
     private static func taken(_ button: CGFloat) -> CGFloat {
         max(0, button)
+    }
+
+    /// What an end of the bar takes of the row, with a button `button` wide there or, at 0, none:
+    /// the screen's margin, the button, and the gap after it.
+    fileprivate static func taken(atEnd button: CGFloat) -> CGFloat {
+        Spacing.md + (button > 0 ? button + gap : 0)
     }
 
     public var animatableData: CGFloat {
@@ -110,51 +119,28 @@ extension View {
             .animation(animation, value: width)
     }
 
-    /// The workout's name in the bar's title: centered on the screen, or, too long for that, as
-    /// near as the buttons at the ends, `leading` and `trailing` wide, let it. The room is worked
-    /// out, not taken from the item, which gets less of it while the day shows and as it goes.
+    /// The workout's name in the bar's title, from the leading button, `leading` wide or 0, to the
+    /// trailing ones, `trailing` wide. The room is worked out, not taken from the item, which the
+    /// bar resizes on the frame as its buttons change.
     public func inBarTitle(
         screenWidth: CGFloat,
         leading: CGFloat,
         trailing: CGFloat,
     ) -> some View {
-        let room = BarTitleRoom(screenWidth: screenWidth, leading: leading, trailing: trailing)
+        let start = BarEnd.taken(atEnd: leading)
+        let width = max(0, screenWidth - start - BarEnd.taken(atEnd: trailing))
         return Color.clear
-            .frame(maxWidth: .infinity)
+            .frame(width: width)
             .frame(height: Touch.minimum)
             .overlay {
-                visualEffect { name, proxy in
-                    let middle = room.middle(for: proxy.size.width)
-                    return name.offset(x: middle - proxy.frame(in: .global).midX)
-                }
-                .frame(width: room.width)
+                frame(width: width)
+                    .visualEffect { name, proxy in
+                        name.offset(x: start - proxy.frame(in: .global).minX)
+                    }
+                    // At once: a line that wrapped in the old room and not in the new one had its
+                    // words slide apart.
+                    .animation(nil, value: [start, width])
             }
-    }
-}
-
-/// Where the bar's title can be, between the buttons at its ends.
-nonisolated struct BarTitleRoom {
-    let screenWidth: CGFloat
-    let start: CGFloat
-    let end: CGFloat
-
-    init(screenWidth: CGFloat, leading: CGFloat, trailing: CGFloat) {
-        func taken(_ button: CGFloat) -> CGFloat {
-            Spacing.md + (button > 0 ? button + BarEnd.gap : 0)
-        }
-        self.screenWidth = screenWidth
-        start = taken(leading)
-        end = max(start, screenWidth - taken(trailing))
-    }
-
-    var width: CGFloat {
-        end - start
-    }
-
-    /// The middle of a title `width` wide: the screen's, or as near as keeps it in the room.
-    func middle(for width: CGFloat) -> CGFloat {
-        let half = min(width, self.width) / 2
-        return min(max(screenWidth / 2, start + half), end - half)
     }
 }
 #endif

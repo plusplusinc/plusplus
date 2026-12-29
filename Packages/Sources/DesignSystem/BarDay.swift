@@ -87,26 +87,55 @@ public struct BarDay: View {
 
     private func lines(_ details: [String?]) -> some View {
         // Closer than their lines stand, as the workout's time and its "Paused" are.
-        VStack(spacing: -Spacing.xxs) {
-            ZStack {
-                Text(face.words)
-                    .font(.ppRowDetail)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.pp(face.ink))
-                    .rollsWords(on: face, reduceMotion: reduceMotion)
+        WholeWidth {
+            VStack(spacing: -Spacing.xxs) {
+                ZStack {
+                    Text(face.words)
+                        .font(.ppRowDetail)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.pp(face.ink))
+                        .rollsWords(on: face, reduceMotion: reduceMotion)
+                }
+                if let detail = SpacedParts.text(details.compactMap(\.self), stacked: false) {
+                    Text(detail)
+                        .font(.ppCaption)
+                        .foregroundStyle(.pp(.textSecondary))
+                        .rollsCharacters(on: detail, reduceMotion: reduceMotion)
+                }
             }
-            if let detail = SpacedParts.text(details.compactMap(\.self), stacked: false) {
-                Text(detail)
-                    .font(.ppCaption)
-                    .foregroundStyle(.pp(.textSecondary))
-                    .rollsCharacters(on: detail, reduceMotion: reduceMotion)
-            }
+            .lineLimit(1)
+            .fixedSize()
+            // The going words leave inside the button, never over what is around it.
+            .clipped()
+            .animation(reduceMotion ? .fade : .roll, value: face)
         }
-        .lineLimit(1)
-        .fixedSize()
-        // The going words leave inside the button, never over what is around it.
-        .clipped()
-        .animation(reduceMotion ? .fade : .roll, value: face)
+    }
+}
+
+/// Asks for whole points of width. The menu's button is given its label's width to the pixel, and
+/// one a hair narrower than the words measured left `ViewThatFits` with the lines that drop the
+/// clock time, in a button with room for it.
+private struct WholeWidth: Layout {
+    func sizeThatFits(
+        proposal: ProposedViewSize,
+        subviews: Subviews,
+        cache _: inout (),
+    ) -> CGSize {
+        let size = subviews.first?.sizeThatFits(proposal) ?? .zero
+        return CGSize(width: size.width.rounded(.up), height: size.height)
+    }
+
+    func placeSubviews(
+        in bounds: CGRect,
+        proposal: ProposedViewSize,
+        subviews: Subviews,
+        cache _: inout (),
+    ) {
+        subviews.first?.place(
+            at: CGPoint(x: bounds.midX, y: bounds.midY),
+            anchor: .center,
+            proposal: proposal,
+        )
     }
 }
 

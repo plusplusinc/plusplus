@@ -15,7 +15,7 @@ import WorkoutStore
 /// log is read. The workout screen's line is the one exception (`screenLine(of:)`): it says
 /// "Not scheduled" before a routine is set too, and has the day's time after a day.
 struct WorkoutNext {
-    /// A workout's line with the time of its day, once Routine's times are set.
+    /// A workout's line with the time of its day.
     struct Line {
         let next: WorkoutRow.Next
         var time: String?
@@ -75,8 +75,8 @@ struct WorkoutNext {
     /// chosen or no workout is in the order, since nothing schedules it then. Nil only while a
     /// routine waits for the log, so the line never says "Not scheduled" and then "Today".
     ///
-    /// Once Routine's times are set, a day has its own; "Today" only on a training day, since one
-    /// missed is up on days off too.
+    /// A day has the time Routine gives it; "Today" only on a training day, since one missed is up
+    /// on days off too.
     func screenLine(of id: Workout.ID, locale: Locale) -> Line? {
         if let line = line(of: id) {
             let day = switch line.next {
@@ -135,11 +135,10 @@ struct WorkoutNext {
         return Line(next: line.next, time: time, spoken: "\(line.spoken), \(time)")
     }
 
-    /// When the workout on `day` starts, as Routine writes it; nil on a day off, and while the
-    /// times are the 6:00 AM they start as, which nobody chose.
+    /// When the workout on `day` starts, as Routine writes it; nil on a day off.
     private func time(on day: Date, locale: Locale) -> String? {
         let weekday = calendar.component(.weekday, from: day)
-        guard plan.times != WorkoutTimes(), plan.trainingDays.contains(weekday) else { return nil }
+        guard plan.trainingDays.contains(weekday) else { return nil }
         return ClockTime(minutes: plan.times.time(on: weekday), locale: locale).whole
     }
 }

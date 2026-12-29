@@ -5,7 +5,7 @@ import WorkoutStore
 
 /// In the top row, left of its last button: when the workout comes up next and how long it takes
 /// or, on a finished one's page, the day it was and how long it took, one button opening the
-/// workout's menu (`BarDay`). The workout's name takes the row over once it is under the bar.
+/// workout's menu (`BarDay`).
 /// As the page and the workout turn into each other, one day rolls to the other where it is.
 struct WorkoutDay: View {
     let session: AppSession

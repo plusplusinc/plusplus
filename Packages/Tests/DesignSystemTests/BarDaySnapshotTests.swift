@@ -6,8 +6,7 @@ import Testing
 import UIKit
 @testable import DesignSystem
 
-/// The bar's row: a workout's day and length (`BarDay`) beside the last button (`BarEnd`), and
-/// the room its name has (`BarTitleRoom`).
+/// The bar's row: a workout's day and length (`BarDay`) beside the last button (`BarEnd`).
 @Suite("The day and length in the bar, drawn")
 @MainActor
 struct BarDaySnapshotTests {
@@ -82,25 +81,26 @@ struct BarDaySnapshotTests {
         #expect(drawn.height == Touch.minimum)
     }
 
+    @Test("Its words ask for whole points, so the menu's button never drops the time for a hair")
+    func asksForWholePoints() {
+        for time in ["6:00 AM", "7:15 AM", "12:55 PM"] {
+            let size = hosted(day(
+                .init(.up("Today")),
+                time: time,
+                length: "20 min",
+                hasMenu: false,
+            ))
+            .sizeThatFits(in: CGSize(width: 400, height: 100))
+            #expect(size.width == size.width.rounded(), "\(time)")
+        }
+    }
+
     @Test("The item is as wide as what shows in it")
     func itemWidth() {
-        #expect(BarEnd.width(day: 148, last: 44, beside: 44) == 148 + BarEnd.gap + 44)
+        #expect(BarEnd.width(day: 148, last: 44, beside: 44) == 192)
         #expect(BarEnd.width(day: 118, last: 44, beside: 0) == 118)
         #expect(BarEnd.width(day: nil, last: 91, beside: 44) == 91)
         #expect(BarEnd.width(day: 0, last: 44, beside: 44) == 44)
-    }
-
-    @Test("The name goes to the screen's middle, only as far as its room lets it", arguments: [
-        (width: 100.0, middle: 201.0),
-        (230, 201),
-        // From the wider button, 16 + 52 + 12, to the narrower, 402 - 16 - 44 - 12.
-        (250, 205),
-        (400, 205),
-    ])
-    func centers(width: CGFloat, middle: CGFloat) {
-        let room = BarTitleRoom(screenWidth: 402, leading: 52, trailing: 44)
-        #expect(room.width == 250)
-        #expect(room.middle(for: width) == middle)
     }
 }
 

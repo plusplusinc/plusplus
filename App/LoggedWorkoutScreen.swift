@@ -65,13 +65,16 @@ struct LoggedWorkoutScreen: View {
         // Another of the workout's logs, chosen from its day: the stack hands it on without the
         // animation it was chosen with.
         .animation(reduceMotion ? .fade : FinishedMotion.turn, value: id)
-        .overlay(alignment: .top) {
-            PinnedTitle(name, isShown: isTitleUnderBar) { toTop += 1 }
-        }
         .navigationTitle(name)
         .toolbar {
-            // The name is the page's own, and pinned under the bar.
-            ToolbarItem(placement: .principal) { Color.clear.accessibilityHidden(true) }
+            ToolbarItem(placement: .principal) {
+                BarTitle(name, isShown: isTitleUnderBar) { toTop += 1 }
+                    .inBarTitle(
+                        screenWidth: barWidths.screen,
+                        leading: barWidths.leading,
+                        trailing: (barWidths.day ?? 0) + BarEnd.glass,
+                    )
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 BarEnd(beside: 0, room: barWidths.trailingRoom) {
                     WorkoutDay(

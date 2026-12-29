@@ -7,22 +7,16 @@ import WorkoutStore
 extension WorkoutScreen {
     @ToolbarContentBuilder
     var barItems: some ToolbarContent {
-        // During a workout, the title shows small in the bar once it is under it. Outside one, the
-        // day has the room, and the title is pinned under the bar (`pinnedTitle`).
+        // As a large title does, the title shows small in the bar once it is under it.
         ToolbarItem(placement: .title) {
-            // Always there, faded out rather than taken out: the bar drew its edge effect only
+            // Always there, out of sight rather than taken out: the bar drew its edge effect only
             // while the item had something showing, so the band under the bar came and went
             // with the title, on the frame, and a title taken out went on the frame too.
-            smallTitle(logName ?? shownName)
-                .animation(showsBarTitle ? .fadeAfterOut : .fadeOut) {
-                    $0.opacity(showsBarTitle ? 1 : 0)
-                }
-                .allowsHitTesting(showsBarTitle)
-                .accessibilityShown(showsBarTitle)
+            smallTitle
                 .inBarTitle(
                     screenWidth: barWidths.screen,
                     leading: barWidths.leading,
-                    trailing: barWidths.trailing,
+                    trailing: endWidth + BarEnd.glass,
                 )
         }
         // Always there, ++ fading out for a workout and the heart rate in from Start,
@@ -66,16 +60,7 @@ extension WorkoutScreen {
         // ••• outside a workout or Done after it; during one, its time alone. Taken out, the bar
         // took the item's content out on the frame.
         ToolbarItem(placement: .topBarTrailing) {
-            // A log has nothing after its day, which slides over for ••• as it turns into the
-            // workout.
-            let isLog = isPage && !isFinished && !leavesFinish
-            let beside = isLog ? 0 : isPage ? barWidths.done : Touch.minimum
-            let width = BarEnd.width(
-                day: showsDay ? barWidths.day ?? page?.dayWidth : nil,
-                last: barWidths.trailing,
-                beside: beside,
-            )
-            BarEnd(beside: beside, room: barWidths.trailingRoom) {
+            BarEnd(beside: besideDay, room: barWidths.trailingRoom) {
                 ZStack { barDay }
                     .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
                         // The first is where it starts, not a change.
@@ -128,7 +113,7 @@ extension WorkoutScreen {
             }
             .animation(reduceMotion ? nil : FinishedMotion.turn, value: isPage)
             .inBarEndItem(
-                width: width,
+                width: endWidth,
                 // Closing up once the day has faded, whose words would stick out of the glass.
                 animation: reduceMotion ? nil
                     : turn != nil ? FinishedMotion.turn
@@ -164,19 +149,19 @@ extension WorkoutScreen {
             ? finishedTitle == .underBar : isTitleUnderBar
     }
 
-    /// Whether the small title is in the bar, between a workout's heart rate and its time.
-    private var showsBarTitle: Bool {
-        showsSmallTitle && barShowsWorkout
+    /// How wide what follows the day in the bar is. A log has nothing after its day, which slides
+    /// over for ••• as it turns into the workout.
+    private var besideDay: CGFloat {
+        let isLog = isPage && !isFinished && !leavesFinish
+        return isLog ? 0 : isPage ? barWidths.done : Touch.minimum
     }
 
-    /// The small title under the bar, whose buttons stay as the list scrolls.
-    var pinnedTitle: some View {
-        let name = logName ?? shownName
-        return PinnedTitle(
-            name ?? WorkoutNamer.unnamed,
-            color: name == nil ? .textSecondary : .textPrimary,
-            isShown: showsSmallTitle && !barShowsWorkout,
-            action: scrollToTitle,
+    /// How wide the bar's trailing item is.
+    private var endWidth: CGFloat {
+        BarEnd.width(
+            day: showsDay ? barWidths.day ?? page?.dayWidth : nil,
+            last: barWidths.trailing,
+            beside: besideDay,
         )
     }
 
@@ -249,20 +234,20 @@ extension WorkoutScreen {
 }
 
 extension WorkoutScreen {
-    /// The title, small in the bar, on up to two lines. As a tap on the status bar does, a tap
-    /// brings the title back.
+    /// The title, small in the bar. As a tap on the status bar does, a tap brings the title back.
     /// At the accessibility text sizes the bar keeps touches on its title for the large content
     /// viewer, so there the button is reached through VoiceOver only.
-    private func smallTitle(_ shownName: String?) -> some View {
-        Button(action: scrollToTitle) {
-            BarTitle(shownName ?? WorkoutNamer.unnamed)
-                // Gray only for New workout, as in the title.
-                .foregroundStyle(.pp(shownName == nil ? .textSecondary : .textPrimary))
-        }
-        .buttonStyle(.plain)
-        // A heading, as the system's own bar title is.
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityHint("Scrolls to the top.")
+    private var smallTitle: some View {
+        let name = logName ?? shownName
+        return BarTitle(
+            name ?? WorkoutNamer.unnamed,
+            // Gray only for New workout, as in the title.
+            color: name == nil ? .textSecondary : .textPrimary,
+            isShown: showsSmallTitle,
+            // At Start, once ++ has faded.
+            delay: isStarting ? Motion.fade : 0,
+            action: scrollToTitle,
+        )
         .hiddenBehindDrawer()
     }
 }
@@ -307,7 +292,7 @@ struct BarWidths {
 
     /// What the leading button leaves the day and what is after it.
     var trailingRoom: CGFloat {
-        screen - 2 * Spacing.md - leading - BarEnd.gap
+        screen - 2 * Spacing.md - leading - BarEnd.gap - BarEnd.glass
     }
 }
 
