@@ -100,12 +100,14 @@ extension WorkoutScreen {
                     .transition(.identity)
                 }
                 // Kept until the turn is over: without it the item narrowed on the frame, and
-                // what faded slid.
+                // what faded slid. At its own width even so: on a small iPhone the item narrows to
+                // ••• as the turn starts, and squeezed it to a "D".
                 if isFinished || (turn != nil && page == nil) {
                     Button("Done", action: leaveFinished)
                         .font(.ppRowTitle)
                         .foregroundStyle(.pp(.textPrimary))
                         .buttonStyle(.barGlass(width: nil, growsWithText: false))
+                        .fixedSize()
                         .hiddenBehindDrawer()
                         .opacity(isPage ? 1 : 0)
                         .allowsHitTesting(turn == nil)

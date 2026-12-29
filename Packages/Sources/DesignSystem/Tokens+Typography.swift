@@ -82,8 +82,13 @@ extension Font {
 
 extension View {
     /// The screen title: SF Mono, 24pt bold, so a title that can be edited reads as typed text.
+    ///
+    /// It wraps as the title's text view does, so a name keeps its lines where one takes the
+    /// other's place. A `Text` otherwise sends a word down to keep its last line from being
+    /// short, and typesetting as Japanese is the one public way to stop it; line heights stay.
     public func ppScreenTitleFont() -> some View {
         modifier(ScreenTitleFont(design: .monospaced))
+            .typesettingLanguage(.init(languageCode: .japanese))
     }
 
     /// A title that can't be edited, such as the drawer's or the Workouts screen's: the screen
