@@ -19,12 +19,10 @@ struct FinishBeats {
 extension WorkoutScreen {
     /// Finishes the workout, from the key with no dialog, or from End's Finish: two "+"s pop
     /// off the key a beat apart, each with an impact, and meet as "++" over a still screen
-    /// (`end(holdingStill:_:)`); once they have gone the screen turns into the finished workout
-    /// (`FinishedView`), whose Done goes on to Log (`leaveFinished()`). An exercise still current
-    /// closes first, as the "++" fades, and the screen turns as it has closed. Until then no touch
-    /// reaches the app (`windowTouchesOff(_:)`,
-    /// `AppSession.isHeldStill`). With VoiceOver, straight to it, with no burst, the two impacts
-    /// still playing a beat apart.
+    /// (`end(holdingStill:_:)`); once they have gone the drawer opens and closes over Log
+    /// (`showThroughDrawer`), where the workout comes in at the top (`LogScreen.bringIn()`).
+    /// Until then no touch reaches the app (`windowTouchesOff(_:)`, `AppSession.isHeldStill`).
+    /// With VoiceOver, straight to Log, with no burst, the two impacts still playing a beat apart.
     /// From the dialog, the workout ends as of End's tap (`EndAsk`).
     func finish() {
         finish(at: session.finishDate())
@@ -33,34 +31,16 @@ extension WorkoutScreen {
     /// The same, the workout finished at `date`: the Watch's Finish, at the wrist's tap, which
     /// can reach the phone late when it was out of reach.
     func finish(at date: Date) {
-        guard !voiceOver else {
-            guard end(holdingStill: true, { session.finish(at: date) }) else { return }
-            finishBeats.strike()
-            session.showFinished()
-            return
-        }
-        let hold = PrimaryKeyButtonStyle.finishBurst + PrimaryKeyButtonStyle.finishRest
         guard end(holdingStill: true, { session.finish(at: date) }) else { return }
         // The burst draws its second "+" on the same constant as the second impact, from the
         // first's trigger.
         finishBeats.strike()
-        let start = ContinuousClock.now
-        guard !reduceMotion, currentID != nil || phase.drawnRest != nil else {
-            doneReads = start + .seconds(hold + Motion.fade)
-            session.showFinished(after: .seconds(hold))
+        guard !voiceOver else {
+            session.showLog()
             return
         }
-        let closes = PrimaryKeyButtonStyle.finishFade
-        let shows = closes + Self.endBeat
-        doneReads = start + .seconds(shows + Motion.fade)
-        session.showFinished(after: .seconds(shows))
-        sequence.run {
-            try await beat(until: start + .seconds(closes))
-            withAnimation(Self.endCurve) {
-                _ = phase.listSettles()
-                resizes += 1
-            }
-        }
+        let hold = PrimaryKeyButtonStyle.finishBurst + PrimaryKeyButtonStyle.finishRest
+        session.showThroughDrawer(.log, after: .seconds(hold), reduceMotion: reduceMotion)
     }
 
     /// Whether the screen shows the workout just finished, until Done.

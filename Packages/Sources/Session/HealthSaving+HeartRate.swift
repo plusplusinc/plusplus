@@ -77,14 +77,14 @@ extension HealthSaving {
 }
 
 extension AppSession {
-    /// Whether the screen after a workout done with the Watch is up and still: the Watch's
-    /// heart rate came for it, no trip is under way, and no workout has started since.
+    /// Whether Log is up and still after a workout done with the Watch: the Watch's heart rate
+    /// came for it, no trip is under way, and no workout has started since.
     public var showsFinishWithWatch: Bool {
-        screen == .finished && trip == nil && !isInProgress
+        screen == .log && trip == nil && !isInProgress
             && finished?.heartRates.isEmpty == false
     }
 
-    /// Asks, once ever, to attach heart rate to the workouts in Apple Health, on the screen after
+    /// Asks, once ever, to attach heart rate to the workouts in Apple Health, on Log after
     /// one done with the Watch, then catches up: allowed, the workout just finished gets its own
     /// (`HeartRateWait`). Refused, workouts go on saving without, and the app can no longer read
     /// heart rate from Health either (`HealthSaving.askToAttach(while:)`).

@@ -51,15 +51,21 @@ struct LogScreen: View {
     @State var firstWeek: Date?
     /// The workouts in view as last told, for the calendar to follow again when its weeks change.
     @State var inView: [WorkoutSession.ID] = []
+    /// Where the workouts are scrolled to: a finish on a workout pushed here takes them to the top,
+    /// where it comes in.
+    @State var scrolled = ScrollPosition(edge: .top)
     /// What the pushed workout's End asks, from outside the stack.
     @State private var pushedEnd: EndChoices?
     @Environment(\.locale) var locale
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.scenePhase) private var scenePhase
 
     /// How long after the drawer has closed over Log a workout just finished comes in.
     static let arrivalDelay = Duration.milliseconds(330)
+    /// How long the workout just finished is seen in the list before Apple's sheet may cover it.
+    private static let seenFor = Duration.seconds(1)
     /// How long what a delete takes out of the list, on `.snappy`, takes to look gone and what
     /// rises into its room to look still.
     static let leaveTime = Duration.milliseconds(350)
@@ -119,12 +125,25 @@ struct LogScreen: View {
         }
         .endWorkoutDialog(choosing: $pushedEnd, session: session)
         .task { await bringIn() }
+        .task(id: mayAskToAttach) {
+            guard mayAskToAttach, await (try? Task.sleep(for: Self.seenFor)) != nil
+            else { return }
+            await session.askToAttachHeartRate()
+        }
         // One finished on a workout pushed here: Log was under it all along.
         .onChange(of: session.screen) {
             guard session.screen == .log, let coming = session.justFinished else { return }
             arriving = coming
+            scrolled.scrollTo(edge: .top)
             Task { await bringIn() }
         }
+    }
+
+    /// Whether Apple's sheet about heart rate may come up over Log: once a workout done with the
+    /// Watch has come in, with nothing asked here.
+    private var mayAskToAttach: Bool {
+        session.showsFinishWithWatch && arriving == nil && !isAskingToDelete
+            && scenePhase == .active
     }
 
     /// Reads the log, and brings a workout just finished into the list once the drawer has

@@ -52,6 +52,7 @@ extension LogScreen {
             // the calendar; where they need more, at the largest sizes, it scrolls.
             .frame(minHeight: log.workoutSessions.isEmpty ? visibleHeight : nil, alignment: .top)
         }
+        .scrollPosition($scrolled)
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             geometry.containerSize.height - geometry.contentInsets.top
                 - geometry.contentInsets.bottom
