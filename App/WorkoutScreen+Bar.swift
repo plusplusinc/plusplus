@@ -15,7 +15,8 @@ extension WorkoutScreen {
             smallTitle
                 .inBarTitle(
                     screenWidth: barWidths.screen,
-                    leading: barWidths.leading,
+                    // The system's back button isn't in the item measured.
+                    leading: showsSystemBack ? Touch.minimum : barWidths.leading,
                     trailing: endWidth + BarEnd.glass,
                 )
         }

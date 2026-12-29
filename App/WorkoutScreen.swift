@@ -290,9 +290,7 @@ struct WorkoutScreen: View {
         // A workout in progress pushed on the Workouts screen has no back button, and no back
         // swipe: nothing leaves it until it ends, by End once paused or by Finish workout. One opened from a finished workout in Log has a back of its own, and so
         // does a log opened from it.
-        .navigationBarBackButtonHidden(
-            isPushed && (barShowsWorkout || showsOwnBack),
-        )
+        .navigationBarBackButtonHidden(isPushed && !showsSystemBack)
         .sheet(item: addExerciseOpening, content: picker)
         // By item, so the sheet keeps its content as it slides away; by opening, so each opening
         // starts from fresh state (`RowSheet.opening`).

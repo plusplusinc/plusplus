@@ -263,9 +263,8 @@ extension XCUIApplication {
         exerciseRowLabels.map { String($0.prefix { $0 != "," }) }
     }
 
-    /// Taps the small copy of the title `name`, in the bar or under it, and waits for the title to
-    /// come back
-    /// below the bar.
+    /// Taps the small copy of the title `name`, in the bar's row, and waits for the title to
+    /// come back below the bar.
     func scrollToTop(titled name: String) {
         let bar = navigationBars.firstMatch
         let smallTitle = buttons[name]

@@ -61,6 +61,11 @@ extension WorkoutScreen {
         page != nil || (isPushed ? isListCovered : isPage)
     }
 
+    /// Whether back is the system's: pushed, with no workout in progress and no back of its own.
+    var showsSystemBack: Bool {
+        isPushed && !barShowsWorkout && !showsOwnBack
+    }
+
     /// Whether the screen is a finished workout's, or on its way to one, for all but its list.
     var isPage: Bool {
         switch turn {

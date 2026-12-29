@@ -129,9 +129,11 @@ extension View {
     ) -> some View {
         let start = BarEnd.taken(atEnd: leading)
         let width = max(0, screenWidth - start - BarEnd.taken(atEnd: trailing))
+        // The bar leaves out a title item wider than the room it finds, which beside its own back
+        // button was less than there is to draw in, so the item asks for a point and the name
+        // draws, and takes taps, past it.
         return Color.clear
-            .frame(width: width)
-            .frame(height: Touch.minimum)
+            .frame(width: 1, height: Touch.minimum)
             .overlay {
                 frame(width: width)
                     .visualEffect { name, proxy in
