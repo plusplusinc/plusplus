@@ -72,13 +72,7 @@ extension FinishedSnapshotTests {
                         [0.02 ... 0.09, 0.14 ... 0.2, 0.26 ... 0.29, 0.71 ... 0.78],
                         [0.4 ... 0.5],
                     ],
-                    part: .init(
-                        exercise: 0,
-                        name: "Barbell bench press",
-                        bands: [0 ... 0.3, 0.7 ... 0.8],
-                        high: .init(beats: 152, at: 0.03),
-                        low: .init(beats: 97, at: 0.75),
-                    ),
+                    part: .init("Barbell bench press", in: [0 ... 0.3, 0.7 ... 0.8], of: .jagged),
                 ) { _ in }
                 FinishedChart(
                     .sample,
@@ -96,14 +90,8 @@ extension FinishedSnapshotTests {
                 FinishedChart(
                     .flatSample,
                     beats: .init(high: 122, average: 119, low: 116),
-                    sets: [[0.6 ... 0.62], [0.8 ... 0.9]],
-                    part: .init(
-                        exercise: 0,
-                        name: "Plank",
-                        bands: [0.6 ... 0.62],
-                        high: .init(beats: 120, at: 0.62),
-                        low: .init(beats: 118, at: 0.6),
-                    ),
+                    sets: [[0.55 ... 0.65], [0.8 ... 0.9]],
+                    part: .init("Plank", in: [0.55 ... 0.65], of: .flatSample),
                 ) { _ in }
                 FinishedChart(nil, part: nil, note: "No heart rate recorded") { _ in }
             },

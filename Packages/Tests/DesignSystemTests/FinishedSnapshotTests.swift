@@ -71,13 +71,7 @@ struct FinishedSnapshotTests {
             .sample,
             beats: .init(high: 155, average: 132, low: 102),
             sets: [[0.05 ... 0.08, 0.16 ... 0.19, 0.27 ... 0.3], [0.5 ... 0.6]],
-            part: .init(
-                exercise: 0,
-                name: "Barbell bench press",
-                bands: [0 ... 0.3],
-                high: .init(beats: 148, at: 0.28),
-                low: .init(beats: 106, at: 0),
-            ),
+            part: .init("Barbell bench press", in: [0 ... 0.3], of: .sample),
         ) { _ in }
             .padding(.horizontal, Spacing.md)
             .padding(.vertical, Spacing.sm)

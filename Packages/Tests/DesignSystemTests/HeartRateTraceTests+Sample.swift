@@ -57,3 +57,20 @@ extension HeartRateTrace {
         spoken: "Heart rate",
     )
 }
+
+extension FinishedChart.Part {
+    /// An exercise done in `bands` of `trace`, its high and low where the line has them.
+    init(_ name: String, in bands: [ClosedRange<Double>], of trace: HeartRateTrace) {
+        let own = trace.runs.joined().filter { point in bands.contains { $0.contains(point.x) } }
+        let moment = { (point: CGPoint) in
+            FinishedChart.Moment(beats: trace.beats(at: point), at: point.x)
+        }
+        self.init(
+            exercise: 0,
+            name: name,
+            bands: bands,
+            high: own.max { $0.y < $1.y }.map(moment),
+            low: own.min { $0.y < $1.y }.map(moment),
+        )
+    }
+}

@@ -14,7 +14,7 @@ struct BarTitle: View {
     }
 
     var body: some View {
-        BalancedText(name, lineLimit: 2, minimumScaleFactor: 0.8, maxWidth: maxWidth)
+        BalancedText(name, lineLimit: 2, minimumScaleFactor: 0.65, maxWidth: maxWidth)
             .font(.ppInlineTitle)
     }
 }
