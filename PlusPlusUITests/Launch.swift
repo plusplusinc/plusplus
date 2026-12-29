@@ -8,6 +8,15 @@ extension XCUIApplication {
         textViews["Workout name"]
     }
 
+    /// Goes to the workout from a finished one's `day`, by the one item in its menu.
+    func viewWorkout(from day: XCUIElement) {
+        day.tap()
+        let item = buttons["finished.toWorkout"].firstMatch
+        XCTAssertTrue(item.appears(), "The day opened no menu to the workout")
+        XCTAssertTrue(item.settles(), "The menu kept moving")
+        item.tap()
+    }
+
     /// The ++ drawer's title, a button that closes it, there only while the drawer shows.
     var drawerTitle: XCUIElement {
         buttons["PlusPlus"]

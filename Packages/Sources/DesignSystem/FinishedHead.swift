@@ -1,43 +1,34 @@
 import SwiftUI
 
-/// What is under a finished workout's name: its day and length, and on a line of its own when the
-/// workout is up next (`NextUpButton`). As the page turns into the workout (`isPlan`), that goes
-/// up to where the workout's own button is, the day fades from its way, and what the workout has
-/// beside and under its button, `plan`, fades in around it; and back again.
-public struct FinishedHead<Day: View, Next: View, Plan: View>: View {
+/// What is under a finished workout's name: its day and length. As the page turns into the
+/// workout (`isPlan`), the day becomes the workout's own button where it is (`FinishedDay`), the
+/// length fades from beside it, and what the workout has beside and under its button, `plan`,
+/// fades in around it; and back again.
+public struct FinishedHead<Day: View, Plan: View>: View {
     private let isPlan: Bool
     private let day: Day
-    private let next: Next
     private let plan: Plan
 
     /// `plan` is the workout's own line with its button left out, its room kept.
-    public init(
-        isPlan: Bool,
-        @ViewBuilder day: () -> Day,
-        @ViewBuilder next: () -> Next,
-        @ViewBuilder plan: () -> Plan,
-    ) {
+    public init(isPlan: Bool, @ViewBuilder day: () -> Day, @ViewBuilder plan: () -> Plan) {
         self.isPlan = isPlan
         self.day = day()
-        self.next = next()
         self.plan = plan()
     }
 
     public var body: some View {
         FinishedHeadLayout(turned: isPlan ? 1 : 0) {
-            VStack(alignment: .leading, spacing: 0) { day }
-                .modifier(Ramp(isPlan ? 1 : 0, from: 0.3, to: 0))
-                .accessibilityShown(!isPlan)
             VStack(alignment: .leading, spacing: 0) { plan }
                 .modifier(Ramp(isPlan ? 1 : 0, from: 0.55, to: 1))
                 .allowsHitTesting(false)
                 .accessibilityShown(isPlan)
-            VStack(alignment: .leading, spacing: 0) { next }
+            VStack(alignment: .leading, spacing: 0) { day }
         }
     }
 }
 
-/// The day, the workout's line over it, and the button, under the day or, `turned`, in the line.
+/// The workout's line and the day over it, both from the top, as tall as the day or, `turned`, as
+/// the line.
 private struct FinishedHeadLayout: Layout {
     var turned: CGFloat
 
@@ -46,14 +37,12 @@ private struct FinishedHeadLayout: Layout {
         set { turned = newValue }
     }
 
-    private static let gap = Spacing.sm
-
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
-        let heights = heights(proposal.width, subviews)
-        let under = heights.next > 0 ? Self.gap + heights.next : 0
+        let offer = ProposedViewSize(width: proposal.width, height: nil)
+        let heights = subviews.map { $0.sizeThatFits(offer).height }
         return CGSize(
             width: proposal.width ?? 0,
-            height: mix(heights.day + under, heights.plan),
+            height: heights[1] + (heights[0] - heights[1]) * turned,
         )
     }
 
@@ -63,26 +52,9 @@ private struct FinishedHeadLayout: Layout {
         subviews: Subviews,
         cache _: inout (),
     ) {
-        let offer = ProposedViewSize(width: bounds.width, height: nil)
-        let nextY = mix(heights(bounds.width, subviews).day + Self.gap, 0)
-        for (subview, y) in zip(subviews, [0, 0, nextY]) {
-            subview.place(at: CGPoint(x: bounds.minX, y: bounds.minY + y), proposal: offer)
+        for subview in subviews {
+            subview.place(at: bounds.origin, proposal: .init(width: bounds.width, height: nil))
         }
-    }
-
-    private func mix(_ done: CGFloat, _ plan: CGFloat) -> CGFloat {
-        done + (plan - done) * turned
-    }
-
-    private struct Heights {
-        let day: CGFloat
-        let plan: CGFloat
-        let next: CGFloat
-    }
-
-    private func heights(_ width: CGFloat?, _ subviews: Subviews) -> Heights {
-        let heights = subviews.map { $0.sizeThatFits(.init(width: width, height: nil)).height }
-        return Heights(day: heights[0], plan: heights[1], next: heights[2])
     }
 }
 
@@ -90,10 +62,15 @@ private struct FinishedHeadLayout: Layout {
 #Preview {
     @Previewable @State var isPlan = false
     FinishedHead(isPlan: isPlan) {
-        DayAndLength(length: "42 min") { FinishedDay(day: "Thu, Dec 24", spoken: "") }
-    } next: {
-        NextUpButton(.coming("Thursday"), spoken: "", opensMenu: isPlan) {
-            withAnimation(FinishedMotion.turn) { isPlan.toggle() }
+        DayAndLength(length: "42 min", isGoing: isPlan) {
+            FinishedDay(
+                day: "Thu, Dec 24",
+                spoken: "",
+                next: .coming("Thursday"),
+                turnsTo: isPlan ? .coming("Thursday") : nil,
+            ) {
+                withAnimation(FinishedMotion.turn) { isPlan.toggle() }
+            }
         }
     } plan: {
         Tags(["Dumbbells", "Bench"])

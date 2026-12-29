@@ -30,11 +30,11 @@ final nonisolated class WorkoutLeftOpenUITests: XCTestCase {
         XCTContext.runActivity(named: "Ended partway, its page turns into it at its top") { _ in
             app.openEndDialog(withSetsLogged: true)
             app.alerts.buttons["Finish workout"].tap()
-            let next = app.buttons["finished.nextUp"]
-            XCTAssertTrue(next.appears(within: 8), "The workout never showed finished")
-            XCTAssertTrue(next.settles(), "The next day kept moving")
-            next.tap()
-            XCTAssertTrue(next.disappears(), "The page never became the workout")
+            let day = app.buttons["finished.day"]
+            XCTAssertTrue(day.appears(within: 8), "The workout never showed finished")
+            XCTAssertTrue(day.settles(), "The day kept moving")
+            app.viewWorkout(from: day)
+            XCTAssertTrue(day.disappears(), "The page never became the workout")
             XCTAssertGreaterThan(
                 app.workoutTitle.frame.minY,
                 app.navigationBars.firstMatch.frame.maxY - 1,

@@ -35,16 +35,16 @@ struct FinishedSnapshotTests {
         Exercise(id: "Plank", line: .init(done: "3 × 45s", spoken: "")),
     ]
 
-    /// The page's title, with when the workout is up next.
+    /// The page's title, its day a menu where the workout is still there to go to (`next`).
     private func title(_ next: WorkoutRow.Next?) -> some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             Text("Upper body push and pull with shoulder prehab")
                 .ppScreenTitleFont()
                 .foregroundStyle(.pp(.textPrimary))
             FinishedHead(isPlan: false) {
-                DayAndLength(length: "42 min") { FinishedDay(day: "Thu, Dec 24", spoken: "") }
-            } next: {
-                next.map { NextUpButton($0, spoken: "") { } }
+                DayAndLength(length: "42 min") {
+                    FinishedDay(day: "Thu, Dec 24", spoken: "", next: next)
+                }
             } plan: { }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -66,7 +66,7 @@ struct FinishedSnapshotTests {
         .background(Color.pp(.background))
     }
 
-    @Test("A superset, a long name, a long next day, and an exercise with nothing to compare")
+    @Test("A superset, a long name, and an exercise with nothing to compare")
     func finished() {
         assertThemedSnapshots(of: page(), width: Self.screenWidth, includingLight: true)
     }
@@ -85,7 +85,7 @@ struct FinishedSnapshotTests {
         assertThemedSnapshots(of: page(height: 603), width: 375, atLargestSize: false)
     }
 
-    @Test("One exercise, its workout not scheduled")
+    @Test("One exercise")
     func one() {
         assertThemedSnapshots(
             of: page([Self.exercises[1]], links: [], next: .notScheduled, height: 400),
@@ -95,7 +95,7 @@ struct FinishedSnapshotTests {
         )
     }
 
-    @Test("Its workout deleted since: no way to it")
+    @Test("Its workout deleted since: the day opens no menu")
     func deleted() {
         assertThemedSnapshots(
             of: page([Self.exercises[1]], links: [], next: nil, height: 400),

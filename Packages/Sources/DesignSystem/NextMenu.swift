@@ -69,10 +69,9 @@ public struct NextMenu: View {
         }
     }
 
-    /// The capsule drawn, without its touch room. Its chevron points down, or, where it
-    /// `leadsOn` to another screen, right.
-    static func capsule(_ next: WorkoutRow.Next, leadsOn: Bool = false) -> some View {
-        NextCapsule(next: next, leadsOn: leadsOn)
+    /// The capsule drawn, without its touch room.
+    static func capsule(_ next: WorkoutRow.Next) -> some View {
+        DayCapsule(face: .init(next))
     }
 
     public var body: some View {
@@ -92,13 +91,38 @@ public struct NextMenu: View {
     }
 }
 
-/// The menu's capsule: its words and a chevron. New words roll in whole as a row's day line
+/// The menu's capsule, and a finished workout's day (`FinishedDay`): its words and, where it
+/// `opensMenu`, a chevron. New words roll in whole as a row's day line
 /// does (`rollsWords(on:)`), inside the capsule, which resizes to them on the same beat: what
 /// shows that Add to routine took. With Reduce Motion they crossfade. At the accessibility sizes,
 /// where the words can be wider than the screen, they take a second line, then shrink.
-private struct NextCapsule: View {
-    let next: WorkoutRow.Next
-    let leadsOn: Bool
+struct DayCapsule: View {
+    /// What it says, and in what: a change of any of it is one change.
+    struct Face: Hashable {
+        let words: String
+        let weight: Font.Weight
+        let ink: ColorToken
+        let fill: ColorToken
+
+        /// When a workout comes up next.
+        init(_ next: WorkoutRow.Next) {
+            words = next.words
+            weight = next.weight
+            ink = NextMenu.color(of: next)
+            fill = .pill
+        }
+
+        /// The day a finished one was, in purple.
+        init(done day: String) {
+            words = day
+            weight = .semibold
+            ink = .background
+            fill = .done
+        }
+    }
+
+    let face: Face
+    var opensMenu = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -110,30 +134,30 @@ private struct NextCapsule: View {
     var body: some View {
         HStack(spacing: Spacing.xs) {
             ZStack {
-                Text(next.words)
-                    .fontWeight(next.weight)
+                Text(face.words)
+                    .fontWeight(face.weight)
                     .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                     .minimumScaleFactor(Self.smallestScale)
                     .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
-                    .rollsWords(on: next, reduceMotion: reduceMotion)
+                    .rollsWords(on: face, reduceMotion: reduceMotion)
             }
-            Image(systemName: "chevron.down")
-                .imageScale(.small)
-                .fontWeight(.semibold)
-                // Turned, not another symbol, so it turns where it is.
-                .rotationEffect(leadsOn ? .degrees(-90) : .zero)
-                .accessibilityHidden(true)
+            if opensMenu {
+                Image(systemName: "chevron.down")
+                    .imageScale(.small)
+                    .fontWeight(.semibold)
+                    .accessibilityHidden(true)
+            }
         }
         .font(.ppRowDetail)
-        .foregroundStyle(.pp(NextMenu.color(of: next)))
+        .foregroundStyle(.pp(face.ink))
         .padding(.horizontal, Spacing.md - Spacing.xs)
         // A step slimmer than a filter's capsule, which read heavy beside the equipment's small
         // labels.
         .padding(.vertical, Spacing.xs + Spacing.xxs)
-        .background(Color.pp(.pill))
+        .background(Color.pp(face.fill))
         // The going words leave inside the capsule, never over what is around it.
         .clipShape(.rect(cornerRadius: corner))
-        .animation(reduceMotion ? .fade : .roll, value: next)
+        .animation(reduceMotion ? .fade : .roll, value: face)
     }
 }
 

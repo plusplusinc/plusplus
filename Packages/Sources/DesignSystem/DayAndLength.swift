@@ -3,14 +3,17 @@ import SwiftUI
 /// A workout's day and, right after it, how long the workout takes or took, "35 min", quiet, on
 /// the day's baseline: under its name on the workout screen, whose day is a button (`NextMenu`),
 /// and on a finished one, whose day is `FinishedDay`. At the accessibility sizes the length goes
-/// under the day, so neither is cut.
+/// under the day, so neither is cut. `isGoing` fades the length out in the first part of a turn,
+/// where the day stays and becomes another's (`FinishedHead`).
 public struct DayAndLength<Day: View>: View {
     private let length: String?
+    private let isGoing: Bool
     private let day: Day
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    public init(length: String?, @ViewBuilder day: () -> Day) {
+    public init(length: String?, isGoing: Bool = false, @ViewBuilder day: () -> Day) {
         self.length = length
+        self.isGoing = isGoing
         self.day = day()
     }
 
@@ -22,6 +25,8 @@ public struct DayAndLength<Day: View>: View {
                     .font(.ppRowDetail)
                     .foregroundStyle(.pp(.textSecondary))
                     .fixedSize()
+                    .modifier(Ramp(isGoing ? 1 : 0, from: 0.3, to: 0))
+                    .accessibilityShown(!isGoing)
                     .transition(.opacity.animation(.fade))
             }
         }
@@ -99,6 +104,7 @@ public struct BesideOrUnder: Layout {
     }
 }
 
+#if os(iOS)
 #Preview {
     VStack(alignment: .leading, spacing: Spacing.lg) {
         ForEach(["Thu, Dec 24", "Today"], id: \.self) { day in
@@ -116,3 +122,4 @@ public struct BesideOrUnder: Layout {
     .padding(Spacing.md)
     .background(Color.pp(.background))
 }
+#endif

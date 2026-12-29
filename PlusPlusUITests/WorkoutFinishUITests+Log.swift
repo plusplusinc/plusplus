@@ -98,19 +98,19 @@ extension WorkoutFinishUITests {
         dialogFinishGoesToLog(named: name, in: app)
     }
 
-    /// When the workout is up next turns the page into it where it is, and back turns it into the
+    /// The day's menu turns the page into the workout where it is, and back turns it into the
     /// page again, by the bar's button, which the app draws there itself. Where each leads is
     /// `AppSessionFinishedScreenTests`', and what the list ends as `FinishedListTests`'.
     private func turnsIntoTheWorkout(in app: XCUIApplication) {
-        let next = app.buttons["finished.nextUp"]
-        XCTAssertTrue(next.settles(), "The next day kept moving")
-        next.tap()
+        let day = app.buttons["finished.day"]
+        XCTAssertTrue(day.settles(), "The day kept moving")
+        app.viewWorkout(from: day)
         let start = app.buttons["Start"]
-        XCTAssertTrue(start.appears(), "The next day brought no Start")
+        XCTAssertTrue(start.appears(), "The day's menu brought no Start")
         XCTAssertTrue(app.buttons["workout.next"].appears(), "The page never became the workout")
-        XCTAssertFalse(next.exists, "The page stayed over the workout")
+        XCTAssertFalse(day.exists, "The page stayed over the workout")
         app.tapBack()
-        XCTAssertTrue(next.appears(), "Back did not return to what was done")
+        XCTAssertTrue(day.appears(), "Back did not return to what was done")
         XCTAssertTrue(start.disappears(), "Start stayed on what was done")
         XCTAssertTrue(app.buttons["workout.next"].disappears(), "The workout stayed under it")
         // The page in Log has the system's back button again once the turn is over.

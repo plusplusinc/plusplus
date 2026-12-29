@@ -5,8 +5,8 @@ import WorkoutStore
 
 /// A finished workout, one page wherever it shows: on the workout screen from Finish until Done,
 /// and opened from Log (`LoggedWorkoutScreen`). Each exercise says what was done and how it moved
-/// since the last time, and when the workout is up next, under the day, turns the page into the
-/// workout itself, where its plan is changed; a workout since deleted leaves none to go to.
+/// since the last time, and the day's menu turns the page into the workout itself, where its plan
+/// is changed; a workout since deleted leaves none to go to.
 ///
 /// The list is `FinishedList`'s, every exercise a row of it. A tap on one opens its sets
 /// (`DoneSets`), each opening a sheet to put it right (`FinishedSetSheet`).
@@ -134,7 +134,6 @@ struct FinishedView: View {
 
     /// The workout's name as its own screen has it, and under it, where that has when it is next
     /// and how long it takes, when it was and how long it took.
-    /// Under them, the way to the workout.
     private func title(
         _ workoutSession: WorkoutSession,
         workout: Workout.ID?,
@@ -156,18 +155,11 @@ struct FinishedView: View {
                 .accessibilityIdentifier("finished.title")
                 .opacity(isDone || isPlan || showsName ? 1 : 0)
             FinishedHead(isPlan: isPlan) {
-                DayAndLength(length: workoutSession.minutesText(locale: locale)) {
-                    FinishedDay(
-                        day: workoutSession.dayText(locale: locale),
-                        spoken: workoutSession.spokenDay(locale: locale),
-                    )
-                }
-            } next: {
-                nextUp(workout, isPlan: isPlan) {
-                    willEdit()
-                    Task {
-                        await session.editWorkout(of: workoutSession, weightUnit: weightUnit)
-                    }
+                DayAndLength(
+                    length: workoutSession.minutesText(locale: locale),
+                    isGoing: isPlan,
+                ) {
+                    day(of: workoutSession, workout: workout, isPlan: isPlan)
                 }
             } plan: {
                 plan.map { plan in
@@ -182,24 +174,24 @@ struct FinishedView: View {
         .padding(.bottom, Spacing.md)
     }
 
-    /// When the workout is up next; as the page turns into it, in the workout's own words, which
-    /// are "Done today" where these give the day after.
-    private func nextUp(
-        _ workout: Workout.ID?,
+    /// The day it was, whose menu goes to the workout and says when that is up next; as the page
+    /// turns into it, the workout's own button, in its words, which are "Done today" where the
+    /// menu gives the day after.
+    private func day(
+        of workoutSession: WorkoutSession,
+        workout: Workout.ID?,
         isPlan: Bool,
-        open: @escaping () -> Void,
     ) -> some View {
         let days = WorkoutNext(session, calendar: .current)
-        return workout.flatMap {
-            isPlan ? days.screenLine(of: $0, locale: locale)
-                : days.afterFinish(of: $0, locale: locale)
-        }.map {
-            NextUpButton(
-                $0.next,
-                spoken: "Next up: \($0.spoken)",
-                opensMenu: isPlan,
-                action: open,
-            )
+        return FinishedDay(
+            day: workoutSession.dayText(locale: locale),
+            spoken: workoutSession.spokenDay(locale: locale),
+            next: workout.map { days.afterFinish(of: $0, locale: locale)?.next ?? .notScheduled },
+            turnsTo: isPlan ? workout
+                .flatMap { days.screenLine(of: $0, locale: locale)?.next } : nil,
+        ) {
+            willEdit()
+            Task { await session.editWorkout(of: workoutSession, weightUnit: weightUnit) }
         }
     }
 }
