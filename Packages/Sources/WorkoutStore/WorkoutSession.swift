@@ -353,7 +353,7 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
         isInProgress ? correcting(set, to: numbers) : self
     }
 
-    /// The same, finished or not: a set put right on the screen after the workout.
+    /// The same, finished or not: a set put right on its page.
     public func correcting(_ set: PlannedSet, to numbers: SetNumbers) -> Self {
         guard let index = sets.firstIndex(where: { $0.planned == set }),
               numbers.fits(sets[index].plannedNumbers)

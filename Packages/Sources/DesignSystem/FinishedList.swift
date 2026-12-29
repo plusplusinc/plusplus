@@ -76,7 +76,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 title(hasArrived)
                     // Over the rows, which cross it as the page turns: under them, a
-                    // quick tap on the next day opened the exercise passing it.
+                    // quick tap on the day opened the exercise passing it.
                     .zIndex(1)
                 rail(hasArrived ? done : plan ?? done)
                     .padding(.horizontal, Spacing.md)

@@ -154,7 +154,7 @@ extension WorkoutScreen {
 }
 
 extension AppSession {
-    /// A trip to Routine from a workout's menu, or a finished one's, as Done after a workout takes
+    /// A trip to Routine from a workout's menu, or a finished one's, as a finish goes
     /// to Log (`showThroughDrawer`): once the menu has folded away (`WorkoutScreen.menuGone`), the
     /// drawer opens, its mark slides to Routine, and it closes over Routine. With VoiceOver it goes
     /// straight there, as the drawer's other trips do. On a workout pushed onto Routine, Routine is

@@ -6,13 +6,13 @@ import WorkoutStore
 /// A finished workout opened from Log: its page (`FinishedView`) under a bar with a
 /// back button, its name small there once its own is under it.
 ///
-/// Its next day turns it into the workout where it is, on the workout's own screen, which takes
+/// Its day's menu turns it into the workout where it is, on the workout's own screen, which takes
 /// this one's place showing the same page (`PageTurn`) and gives it back the same way. With Reduce
 /// Motion one fades out, then the other in; once the workout is deleted there, it fades to this.
 struct LoggedWorkoutScreen: View {
     let session: AppSession
     let id: WorkoutSession.ID
-    /// The workout its next day opens.
+    /// The workout its day's menu opens.
     let workout: OpenWorkoutScreen
 
     @State private var isTitleUnderBar = false

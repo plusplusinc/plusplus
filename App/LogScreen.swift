@@ -18,7 +18,7 @@ import WorkoutStore
 /// dismisses it for good.
 /// Purple marks what is done: the count and the calendar's days. A
 /// workout session's row pushes it (`LoggedWorkoutScreen`) with the system push, as a saved workout
-/// is pushed on Workouts, its next day turns it into the saved one there, and swiped left it
+/// is pushed on Workouts, its day's menu turns it into the saved one there, and swiped left it
 /// offers Delete, as a saved workout's row does there.
 struct LogScreen: View {
     @Bindable var session: AppSession
@@ -231,10 +231,6 @@ struct LogScreen: View {
                 session.popWorkoutSession()
             }
         }
-    }
-
-    func openWorkoutSession(_ id: WorkoutSession.ID) {
-        session.openWorkoutSession(id)
     }
 
     /// Workouts at the root, never pushed onto Log, by way of the drawer: a quick version of

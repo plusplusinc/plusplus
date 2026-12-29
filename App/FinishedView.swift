@@ -43,10 +43,8 @@ struct FinishedView: View {
     @State var opened: Opened?
     @Environment(\.locale) var locale
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        // Kept by the session through the trip to Log, so what shows never blanks as it goes.
         if let workoutSession = session.finishedWorkoutSession(id) {
             list(workoutSession)
         }

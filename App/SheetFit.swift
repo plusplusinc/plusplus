@@ -36,7 +36,7 @@ private nonisolated struct SheetRoom: Equatable {
 
 /// A sheet as tall as what it holds, with an inline title, a long one on two lines, the system's
 /// Close, and the drag indicator. It grows and shrinks with its content, in the motion of the row
-/// that opens or closes in it (`motion`), and scrolls only where the screen is too short for it:
+/// that opens or closes in it, and scrolls only where the screen is too short for it:
 /// to its end as `needsEnd` turns true, when something to act on has come in there.
 ///
 /// One whose changes wait to be confirmed (`confirming`) has the app's checkmark at the top right,
@@ -48,8 +48,6 @@ struct FittingSheet<Content: View>: View {
     /// Smaller, under the title.
     var subtitle: String?
     var needsEnd = false
-    /// The motion its content is changing in.
-    var motion = Animation.tapChange
     var confirming: Confirming?
     @ViewBuilder let content: Content
 
@@ -141,7 +139,7 @@ struct FittingSheet<Content: View>: View {
     /// with it.
     private func fit(_ height: CGFloat?) {
         guard let height else { return }
-        withAnimation(fitted.height == nil || reduceMotion ? nil : motion) {
+        withAnimation(fitted.height == nil || reduceMotion ? nil : .tapChange) {
             fitted.move(to: height)
         } completion: {
             guard owesEnd else { return }

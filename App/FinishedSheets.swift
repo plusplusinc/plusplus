@@ -107,7 +107,7 @@ struct DoneSets: View {
             progress: SetProgress(
                 done: sets.count,
                 total: sets.count,
-                sidesDone: item.logged.isPerSide == true ? 0 : nil,
+                sidesDone: item.logged.isPerSide ? 0 : nil,
                 doneSets: Set(sets.indices).subtracting(halves),
                 halfSets: halves,
                 spoken: "Sets",

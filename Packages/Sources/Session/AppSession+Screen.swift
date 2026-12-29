@@ -17,7 +17,7 @@ extension AppSession {
         case log
         /// A finished workout session, pushed onto Log from its list.
         case workoutSession(WorkoutSession.ID)
-        /// The open workout, pushed onto a finished workout session in Log from its next day.
+        /// The open workout, pushed onto a finished workout session in Log from its day's menu.
         case loggedWorkout(WorkoutSession.ID)
 
         /// Whether something is pushed, so the edge swipe goes back rather than opening the

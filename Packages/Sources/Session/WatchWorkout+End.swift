@@ -73,7 +73,7 @@ extension WatchWorkout {
 
     /// Sends the phone what the wrist read of workout session `id`, once, both ways: over the
     /// workout session, there within the second, and queued, for a phone out of its reach. The
-    /// phone shows it on the screen after the workout, and taking it twice changes nothing.
+    /// phone asks by it to attach heart rate in Apple Health, and taking it twice changes nothing.
     /// Returns once the first way is through, or after `heartRatesLimit`: with the phone out of
     /// reach that send may never return, and the sensor stays on until the session ends.
     private func sendHeartRates(of id: UUID) async {

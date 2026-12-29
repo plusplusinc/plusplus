@@ -147,7 +147,7 @@ extension LogScreen {
             let name = workoutSession.listedName
             let spoken = workoutSession.spokenLogLine(locale: locale, calendar: calendar)
             Button {
-                openWorkoutSession(workoutSession.id)
+                session.openWorkoutSession(workoutSession.id)
             } label: {
                 LogRow(
                     name,

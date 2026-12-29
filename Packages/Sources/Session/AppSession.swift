@@ -86,8 +86,7 @@ public final class AppSession {
     /// End's dialog, waiting for its answer (`askToEnd(at:)`).
     @ObservationIgnored var endAsk: EndAsk?
     @ObservationIgnored let leftOpenMemory: LeftOpenMemory
-    /// The workout last finished, for its screen to show it so (`Screen.finished`), from its Finish
-    /// until the next one.
+    /// The workout last finished, for what still comes for it, from its Finish until the next one.
     public internal(set) var finished: FinishedWorkout?
     /// Whether a workout is in progress: unlike `workoutSession`, no set logged changes it.
     public private(set) var isInProgress = false
