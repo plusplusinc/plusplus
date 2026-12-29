@@ -217,6 +217,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                         ) {
                             announcedFilter.wrappedValue.equipment.insert(.piece(section.piece))
                         }
+                        .modifier(PinnedHeading())
                     }
                 }
             } else {
@@ -229,6 +230,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                             .font(.ppRowDetail)
                             .fontWeight(.semibold)
                             .foregroundStyle(.pp(.textSecondary))
+                            .modifier(PinnedHeading())
                     }
                     .indexLabel(section.letter, isShown: showsIndex)
                 }
@@ -342,6 +344,21 @@ extension View {
         } else {
             self
         }
+    }
+}
+
+/// A heading's ground as it pins under the filters, the list's width, so the rows go under it as
+/// they do under the filters and never show through its words.
+private struct PinnedHeading: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                Color.pp(.background)
+                    .padding(.horizontal, -Spacing.xl)
+                    .padding(.top, -Spacing.md)
+                    .padding(.bottom, -Spacing.sm)
+            }
     }
 }
 
