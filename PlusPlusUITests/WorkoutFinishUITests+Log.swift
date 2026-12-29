@@ -74,7 +74,8 @@ extension WorkoutFinishUITests {
         XCTAssertTrue(more.appears(), "The number opened no stepper")
         XCTAssertTrue(more.settles(), "The stepper kept moving")
         more.tap()
-        closeSheet(in: app)
+        XCTAssertEqual(time.value as? String, before, "It changed before the checkmark")
+        confirmSheet(in: app)
         XCTAssertNotEqual(time.value as? String, before, "Next time reads as it did")
     }
 
@@ -119,8 +120,9 @@ extension WorkoutFinishUITests {
         dialogFinishGoesToLog(named: name, in: app)
     }
 
-    /// In the opened workout, a tap on its exercise's set opens a sheet that changes it, kept as
-    /// it is made. What a fix stores is `AppSessionFinishedScreenTests`'.
+    /// In the opened workout, a tap on its exercise's set opens a sheet that changes it: thrown
+    /// away by the ×, once "Discard Changes" confirms it, and kept by the checkmark. What a fix
+    /// stores is `AppSessionFinishedScreenTests`'.
     private func fixesItsSet(of exercise: XCUIElement, in app: XCUIApplication) {
         let before = exercise.label
         XCTAssertFalse(app.buttons["next.figure.0"].exists, "Log offers a next time")
@@ -129,20 +131,31 @@ extension WorkoutFinishUITests {
             .firstMatch
         XCTAssertTrue(set.appears(), "The open exercise shows no set")
         XCTAssertTrue(set.settles(), "The set kept moving")
-        set.tap()
         let more = app.buttons["Increase"].firstMatch
-        XCTAssertTrue(more.appears(), "The set opened no numbers")
-        XCTAssertTrue(more.settles(), "The numbers kept moving")
-        more.tap()
-        closeSheet(in: app)
+        func raise() {
+            set.tap()
+            XCTAssertTrue(more.appears(), "The set opened no numbers")
+            XCTAssertTrue(more.settles(), "The numbers kept moving")
+            more.tap()
+        }
+        raise()
+        app.buttons["fittingSheet.close"].tap()
+        let discard = app.buttons["Discard Changes"]
+        XCTAssertTrue(discard.appears(), "The × threw a change away unasked")
+        discard.tap()
+        XCTAssertTrue(more.disappears(), "Discard Changes left the sheet up")
+        XCTAssertEqual(exercise.label, before, "A change thrown away was kept")
+        XCTAssertTrue(set.settles(), "The set kept moving")
+        raise()
+        confirmSheet(in: app)
         XCTAssertNotEqual(exercise.label, before, "The exercise reads as it did")
     }
 
-    private func closeSheet(in app: XCUIApplication) {
-        let close = app.buttons["Close"]
-        XCTAssertTrue(close.settles(), "The sheet kept moving")
-        close.tap()
-        XCTAssertTrue(close.disappears(), "The sheet stayed up")
+    private func confirmSheet(in app: XCUIApplication) {
+        let save = app.buttons["fittingSheet.save"]
+        XCTAssertTrue(save.settles(), "The sheet kept moving")
+        save.tap()
+        XCTAssertTrue(save.disappears(), "The sheet stayed up")
     }
 
     /// The system's swipe actions and alert, composed on Log's scroll view, show only in the

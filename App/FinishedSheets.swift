@@ -13,7 +13,7 @@ struct FinishedSetSheet: View {
 
     /// The set, or each side of it, as changed here.
     @State private var changed: [PlannedSet: WorkoutExercise] = [:]
-    @State private var open: PlanPart? = .target
+    @State private var open: PlanPart?
     @State private var picked: PlannedSet?
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -59,6 +59,7 @@ struct FinishedSetSheet: View {
                 }
             }
         }
+        .onAppear { open = .target } // As in `NextTimeSheet`.
     }
 
     private func rows(_ side: EditableSet) -> some View {
@@ -112,7 +113,6 @@ struct NextTimeSheet: View {
         self.opensOn = opensOn
         _original = State(initialValue: row)
         _changed = State(initialValue: row)
-        _open = State(initialValue: opensOn)
     }
 
     var body: some View {
@@ -128,6 +128,9 @@ struct NextTimeSheet: View {
         ) {
             rows
         }
+        // Not from the first layout, before the sheet has its width: a ruler then landed off its
+        // value.
+        .onAppear { open = opensOn }
     }
 
     private var isChanged: Bool {
