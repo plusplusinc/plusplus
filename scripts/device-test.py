@@ -314,7 +314,17 @@ case "$*" in
 esac
 """
 BUILD = """#!/bin/bash
-mkdir -p "$BUILT/Watch" && echo '{"CFBundleIdentifier": "com.example.app"}' > "$BUILT/Info.plist"
+mkdir -p "$BUILT/Watch" && touch "$BUILT/Info.plist"
+"""
+# The PR check runs these on Linux, which has no plutil and may have no sqlite3.
+PLUTIL = """#!/bin/bash
+echo com.example.app
+"""
+SQLITE = """#!/usr/bin/env python3
+import sqlite3, sys
+store = sqlite3.connect(sys.argv[1])
+store.executescript(sys.argv[2])
+store.close()
 """
 
 
@@ -326,6 +336,9 @@ class PhonesData(ScratchRepository):
         tools = Path(self.dir.name) / "bin"
         (tools / "xcrun").write_text(PHONE)
         (tools / "xcodebuild").write_text(BUILD)
+        for name, script in (("plutil", PLUTIL), ("sqlite3", SQLITE)):
+            (tools / name).write_text(script)
+            (tools / name).chmod(0o755)
         self.phone = Path(self.dir.name) / "phone.store"
         self.backups = Path(self.dir.name) / "phone-backups"
         self.env.update(DEVICES=PHONE_AND_WATCH, HOME=self.dir.name, STORE=str(self.phone),
