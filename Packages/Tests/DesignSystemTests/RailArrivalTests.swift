@@ -10,6 +10,19 @@ struct RailArrivalTests {
         var done: [String] = []
     }
 
+    /// A clock whose sleeps end at once, so each beat comes in order with none of its time.
+    private struct ImmediateClock: Clock {
+        var now: ContinuousClock.Instant {
+            .now
+        }
+
+        let minimumResolution = Duration.zero
+
+        func sleep(until _: ContinuousClock.Instant, tolerance _: Duration?) async throws {
+            try Task.checkCancellation()
+        }
+    }
+
     /// Never returns until cancelled, as the wait for a scroll that never reports stopping.
     private static func never() async {
         try? await Task.sleep(for: .seconds(3600))
@@ -22,7 +35,7 @@ struct RailArrivalTests {
     )
     func endNeverReached() async {
         let steps = Steps()
-        await RailArrival.play(givingUpAfter: .milliseconds(50)) {
+        await RailArrival.play(on: ImmediateClock()) {
             true
         } reachEnd: {
             await Self.never()
@@ -37,7 +50,7 @@ struct RailArrivalTests {
     @Test("A row a later add took the place of does not enter")
     func laterAddTakesOver() async {
         let steps = Steps()
-        await RailArrival.play {
+        await RailArrival.play(on: ImmediateClock()) {
             false
         } reachEnd: {
             steps.done.append("reachEnd")

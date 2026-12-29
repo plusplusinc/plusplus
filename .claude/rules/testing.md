@@ -125,11 +125,10 @@ CoreImage, and the first such comparison in a run sets it up: 0.4 s locally, up 
 Xcode Cloud, which renders on the same runtime byte for byte as a Mac does. The test that pays
 it logs `fopen failed for data file` twice; re-record its reference.
 
-Other `DesignSystemTests` tests read up to about 8 s on Xcode Cloud and under 1 s locally, a
-different few each run, with no cause found. So such a test, with no `fopen` line, is slow only
-if it is also over 1.6 s in `scripts/test.sh sim DesignSystemTests` (the whole target: a filter
-to the one test would read its warm-up), and `scripts/ci-times.py` marks it so rather than over
-budget.
+In 2026-11, other `DesignSystemTests` tests read up to about 8 s on Xcode Cloud, a different few
+each run, with no cause found. So such a test, with no `fopen` line, is slow only if it is also
+over 1.6 s in `scripts/test.sh sim DesignSystemTests` (the whole target: a filter to the one test
+would read its warm-up), and `scripts/ci-times.py` marks it so rather than over budget.
 
 ## Snapshots and hosted views
 
@@ -140,6 +139,9 @@ placed, nor a height kept from the text size before, which is why those are host
 moment of motion is drawn through an internal initializer, as a held row is through `Rail`'s
 and the drawer through `SideDrawer`'s `progress:`; a suggestion's arrival comes from
 `typingFrame(of:at:)`'s values.
+
+Read an image's pixels through `Coverage`, Accelerate, or `memcmp`: in a Debug build, a closure
+for each byte takes longer than drawing the image.
 
 A failed snapshot's images are attachments in the result bundle: `xcrun xcresulttool export
 attachments --path .build/results/test.xcresult --output-path <folder>`.
