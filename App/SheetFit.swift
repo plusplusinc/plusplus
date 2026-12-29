@@ -40,8 +40,8 @@ private nonisolated struct SheetRoom: Equatable {
 /// to its end as `needsEnd` turns true, when something to act on has come in there.
 ///
 /// One whose changes wait to be confirmed (`confirming`) has the app's checkmark at the top right,
-/// which keeps them and closes, and behaves as the note's does (`NoteSheet`): once something has
-/// changed, Close asks before it throws that away, and a drag down doesn't close the sheet.
+/// which keeps them and closes, and is disabled while nothing differs from what the sheet opened
+/// with. Once something does, Close and a drag down each ask before they throw it away.
 struct FittingSheet<Content: View>: View {
     let title: String
     /// Smaller, under the title.
@@ -113,6 +113,7 @@ struct FittingSheet<Content: View>: View {
                             confirming.keep()
                             dismiss()
                         }
+                        .disabled(!confirming.isChanged)
                         .accessibilityIdentifier("fittingSheet.save")
                     }
                 }
@@ -123,7 +124,7 @@ struct FittingSheet<Content: View>: View {
             Button("Discard Changes", role: .destructive) { dismiss() }
             Button("Keep Editing", role: .cancel) { }
         }
-        .interactiveDismissDisabled(confirming?.isChanged == true)
+        .interactiveDismissDisabled(confirming?.isChanged == true) { asksToDiscard = true }
         .onGeometryChange(for: SheetRoom.self, of: SheetRoom.init) { room = $0 }
         .modifier(FittedSheet(shown: fitted.height ?? 0, fit: fitted))
         .presentationDragIndicator(.visible)
