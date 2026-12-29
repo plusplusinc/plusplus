@@ -226,14 +226,15 @@ private struct PrimaryKeyBar<
                     isPresented ? $0 : nil
                 }
                 .modifier(KeyTravel(away: drawn.away, reach: reach, isPresented: isPresented))
+                .keySwap(drawn.swap, reach: reach)
                 // By an update with no animation, as a finish's and the way back from one, it still
-                // goes down or comes up.
+                // goes down or comes up. Over the swap too: taken away in one, the key trades the
+                // swap's depth for its own, and at two paces it jumped up between them.
                 .transaction(value: isPresented) {
                     if !$0.disablesAnimations, $0.animation == nil {
-                        $0.animation = .fade
+                        $0.animation = KeyClock.pace(.fade)
                     }
                 }
-                .keySwap(drawn.swap, reach: reach)
                 // At its own pace, outside the screen's animation.
                 .keyRide(drawn.ride, reach: reach)
                 .hiddenBehindDrawer()

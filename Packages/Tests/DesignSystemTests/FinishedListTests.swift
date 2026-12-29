@@ -23,7 +23,7 @@ struct FinishedListTests {
     }
 
     @MainActor @Observable
-    private final class Turn {
+    final class Turn {
         var isLeaving = false
     }
 
@@ -70,13 +70,19 @@ struct FinishedListTests {
     }
 
     /// Runs the frame clock until the rows drawn are `rows`, a turn's end: those going leave with
-    /// its last frame.
-    private func turns(_ drawn: Drawn, to rows: Set<Int>) {
+    /// its last frame. Yields between, for the list's own tasks, which wait while a test holds
+    /// the main actor.
+    private func turns(_ drawn: Drawn, to rows: Set<Int>) async {
         let deadline = Date.now.addingTimeInterval(3 * FinishedMotion.duration)
         while Set(drawn.rows.keys) != rows, Date.now < deadline {
-            RunLoop.main.run(mode: .default, before: .now.addingTimeInterval(0.01))
+            runLoopTurns()
+            await Task.yield()
         }
         #expect(Set(drawn.rows.keys) == rows)
+    }
+
+    private func runLoopTurns() {
+        RunLoop.main.run(mode: .default, before: .now.addingTimeInterval(0.01))
     }
 
     @Test("Scrolling changes no row, and moves each as far as the finger")
@@ -99,7 +105,7 @@ struct FinishedListTests {
     }
 
     @Test("It turns into the workout from where it was scrolled, ending at the top with its rows")
-    func turnsIntoWorkout() throws {
+    func turnsIntoWorkout() async throws {
         let drawn = Drawn()
         let turn = Turn()
         let (window, scroll) = try host(Host(drawn: drawn, turn: turn))
@@ -108,17 +114,17 @@ struct FinishedListTests {
         scroll.contentOffset.y = top + 200
         window.settle()
         turn.isLeaving = true
-        turns(drawn, to: Set([0] + (2 ..< 21)))
+        await turns(drawn, to: Set([0] + (2 ..< 21)))
         #expect(drawn.isDone == false)
         #expect(abs(scroll.contentOffset.y - top) < 0.5)
     }
 
     @Test("Back from the workout, it ends as what was done")
-    func turnsBack() throws {
+    func turnsBack() async throws {
         let drawn = Drawn()
         let (window, _) = try host(Host(drawn: drawn, turn: Turn(), comesBack: true))
         defer { window.isHidden = true }
-        turns(drawn, to: Set(0 ..< 20))
+        await turns(drawn, to: Set(0 ..< 20))
         #expect(drawn.isDone == true)
     }
 }

@@ -90,6 +90,7 @@ struct FinishedSnapshotTests {
         assertThemedSnapshots(
             of: page([Self.exercises[1]], links: [], next: .notScheduled, height: 400),
             width: Self.screenWidth,
+            atLargestSize: false,
             includingLight: true,
         )
     }
