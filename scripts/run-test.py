@@ -105,7 +105,7 @@ class Arguments(unittest.TestCase):
         self.assertEqual(options["-seedSuperset"], "0,1")
         self.assertEqual(options["-seedTime"], "1100")
         self.assertNotIn("-seedLiveWorkout", options)
-        self.assertEqual(sizes, ["extra-extra-large"])
+        self.assertEqual(sizes, ["extra-large"])
         self.assertTrue(shot.endswith("/.build/screenshots/stress.png"), shot)
 
     def test_started_it_opens_with_no_set_logged(self):
@@ -113,7 +113,7 @@ class Arguments(unittest.TestCase):
         self.calls.write_text("")
         started, sizes, shot = self.launch("--stress-started")
         self.assertEqual(started, plain + ["-seedLiveWorkout", "0"])
-        self.assertEqual(sizes, ["extra-extra-large"])
+        self.assertEqual(sizes, ["extra-large"])
         self.assertTrue(shot.endswith("/.build/screenshots/stress-started.png"), shot)
         self.calls.write_text("")
         _, _, shot = self.launch("--stress-started", "first")
@@ -126,7 +126,7 @@ class Arguments(unittest.TestCase):
         soon, sizes, shot = self.launch("--soon", "--stress", "first")
         self.assertEqual(Path(f"{self.calls}.wait").read_text(), "30\n")
         self.assertEqual(soon, plain)
-        self.assertEqual(sizes, ["extra-extra-large"])
+        self.assertEqual(sizes, ["extra-large"])
         self.assertTrue(shot.endswith("/.build/screenshots/first.png"), shot)
 
     def test_with_no_build_slot_free_it_says_so_past_the_build_log_and_builds_nothing(self):

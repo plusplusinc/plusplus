@@ -35,9 +35,10 @@ STRESS=(
     -seedSuperset 0,1
     -seedTime 1100
 )
-# Above the default, where names wrap. The simulator's own setting, not a launch argument, so
-# `scripts/sim.sh shots`, `content-size`, and `relaunch` still change or keep it.
-STRESS_TEXT_SIZE=extra-extra-large
+# One step above the default, where looks are also checked. The simulator's own setting, not a
+# launch argument, so `scripts/sim.sh shots`, `content-size`, and `relaunch` still change or keep
+# it.
+STRESS_TEXT_SIZE=extra-large
 
 usage() {
     sed -n '2,/^[^#]/{/^#/p;}' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
