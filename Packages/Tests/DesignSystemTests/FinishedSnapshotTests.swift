@@ -54,13 +54,10 @@ struct FinishedSnapshotTests {
     /// The page as it comes up from Log, its title over it.
     private var title: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
-            NameAndLength(length: "42 min") {
-                Text("Upper body push and pull with shoulder prehab")
-                    .ppScreenTitleFont()
-                    .foregroundStyle(.pp(.textPrimary))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            FinishedDay(day: "Thu, Dec 24", spoken: "")
+            Text("Upper body push and pull with shoulder prehab")
+                .ppScreenTitleFont()
+                .foregroundStyle(.pp(.textPrimary))
+            DayAndLength(length: "42 min") { FinishedDay(day: "Thu, Dec 24", spoken: "") }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Spacing.md)

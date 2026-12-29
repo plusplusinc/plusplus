@@ -8,8 +8,9 @@ import UIKit
 
 /// The workout screen's line under the name: the day's capsule (`NextMenu`) in each of its
 /// states, "Today" green, a weekday white, "Done today" purple, "Not scheduled" white, with
-/// the equipment's labels (`Tags`) at the trailing edge, level with it, on one line and
-/// wrapped; and the capsule's touch room, which the layout never sees.
+/// the workout's length after it (`DayAndLength`) and the equipment's labels (`Tags`) at the
+/// trailing edge, or under the two where they don't fit whole (`BesideOrUnder`); and the capsule's
+/// touch room, which the layout never sees.
 @Suite("The workout screen's next line, drawn")
 @MainActor
 struct NextMenuSnapshotTests {
@@ -22,12 +23,9 @@ struct NextMenuSnapshotTests {
             Text(verbatim: "Don\u{2019}t feel like an old man yet")
                 .font(.ppWorkoutName)
                 .foregroundStyle(.pp(.textPrimary))
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
-                NextMenu(next, spoken: "", item: item) { }
-                    .fixedSize()
-                    .layoutPriority(1)
-                Spacer(minLength: 0)
-                Tags(needs, endsTrailing: true)
+            BesideOrUnder {
+                DayAndLength(length: "42 min") { NextMenu(next, spoken: "", item: item) { } }
+                Tags(needs)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -39,7 +37,7 @@ struct NextMenuSnapshotTests {
     func states() {
         let lines = VStack(alignment: .leading, spacing: Spacing.lg) {
             line(.up("Today"), .viewRoutine, needs: ["Dumbbells", "Barbell"])
-            line(.coming("Thursday"), .viewRoutine, needs: [])
+            line(.coming("Thursday, 6:00 PM"), .viewRoutine, needs: ["Bench"])
             line(.doneToday, .viewRoutine, needs: ["Bench"])
             line(
                 .notScheduled,
@@ -56,7 +54,7 @@ struct NextMenuSnapshotTests {
     /// ran past both edges.
     @Test(
         "At the largest text the capsule keeps to the narrowest iPhone's width",
-        arguments: [WorkoutRow.Next.notScheduled, .coming("Wednesday, Dec 16")],
+        arguments: [WorkoutRow.Next.notScheduled, .coming("Wednesday, Dec 16, 12:30 PM")],
     )
     func fitsNarrowPhone(next: WorkoutRow.Next) {
         let room: CGFloat = 375 - 2 * Spacing.md
@@ -67,12 +65,15 @@ struct NextMenuSnapshotTests {
         #expect(menu.sizeThatFits(in: CGSize(width: room, height: 1000)).width <= room)
     }
 
-    @Test("The longest day, on the narrowest iPhone: whole, shrunk only at the largest text")
+    @Test("The longest day, on the narrowest iPhone: whole, on two lines at the largest text")
     func longestDay() {
-        let menu = NextMenu(.coming("Wednesday, Dec 16"), spoken: "", item: .viewRoutine) { }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(Spacing.md)
-            .background(Color.pp(.background))
+        let day = WorkoutRow.Next.coming("Wednesday, Dec 16, 12:30 PM")
+        let menu = DayAndLength(length: "105 min") {
+            NextMenu(day, spoken: "", item: .viewRoutine) { }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Spacing.md)
+        .background(Color.pp(.background))
         assertThemedSnapshots(of: menu, width: 375)
     }
 

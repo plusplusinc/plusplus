@@ -102,15 +102,20 @@ final nonisolated class RoutineUITests: XCTestCase {
         XCTAssertEqual(shuffle.value as? String, "1", "Shuffle wasn't kept")
     }
 
-    /// Thursday, with Pull done on Wednesday's rest day: launch opens Legs, up today; once
-    /// started, its line gives way to the sets done.
+    /// Thursday, with Pull done on Wednesday's rest day: launch opens Legs, up today at the
+    /// time Routine has for the day; once started, its line gives way to the sets done.
     @MainActor
     func testLaunchOnTime() {
-        let app = launch(on: "2026-11-26", done: "Push@2026-11-23,Pull@2026-11-25")
+        let app = launch(
+            on: "2026-11-26",
+            done: "Push@2026-11-23,Pull@2026-11-25",
+            more: ["-seedRoutineTimes", "1080"],
+        )
         XCTAssertEqual(app.workoutTitle.value(becoming: "Legs"), "Legs")
         let line = app.buttons["workout.next"]
         XCTAssertTrue(line.appears(), "No line under the workout up")
-        XCTAssertEqual(line.label, "Up today")
+        // The system's space before PM is a narrow one.
+        XCTAssertEqual(line.label.replacing("\u{202F}", with: " "), "Up today, 6:00 PM")
         app.buttons["Start"].tap()
         XCTAssertTrue(line.disappears(within: 3), "The line stayed through Start")
         let sets = app.staticTexts["liveWorkout.setsDone"]

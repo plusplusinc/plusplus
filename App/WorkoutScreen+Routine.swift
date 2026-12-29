@@ -35,17 +35,17 @@ extension WorkoutScreen {
     /// Under the workout's name, the equipment beside it (`nextAndEquipment`): when the workout
     /// comes up next in the routine, as Routine's and Workouts' rows say it
     /// (`WorkoutNext.screenLine(of:)`): "Today" in green, "Thursday", "Next Wednesday", or
-    /// "Wednesday, Dec 16" in white, with the day's time once Routine has one set, "Thursday, 6:00
-    /// PM", "Done
-    /// today" in purple, "Not scheduled" in white, before any day is chosen too. None on a workout
-    /// with no exercise yet, which comes in with its first, as the equipment does, nor while a
-    /// routine waits for the log. A tap opens a menu (`NextMenu`): "View routine" for a workout in
+    /// "Wednesday, Dec 16" in white, with the day's time once Routine has one set,
+    /// "Thursday, 6:00 PM", "Done today" in purple, "Not scheduled" in white, before any day is
+    /// chosen too. None on a workout with no exercise yet, which comes in with its first, as the
+    /// equipment does, nor while a routine waits for the log. A tap opens a menu (`NextMenu`):
+    /// "View routine" for a workout in
     /// the routine's order (`goToRoutine()`), "Add to routine" for one not in it
     /// (`addToRoutine()`). It stays through Start's beats, and once the workout runs, with the
     /// list scrolled past it, the sets done take its place (`setsDone(_:)`) until End's beats
     /// bring it back, a fade if either is in sight; a finish keeps them until the next screen
-    /// shows. While it is away it isn't worked out: its
-    /// room holds with the words it last had (`keptNextLine`). Right after the day, and after the
+    /// shows. While it is away it isn't worked out: its room
+    /// holds with the words it last had (`keptNextLine`). Right after the day, and after the
     /// sets done, is how long the workout takes, the number its row on the Workouts list reads,
     /// which stays the plan's while the workout runs.
     @ViewBuilder var nextLine: some View {
@@ -84,8 +84,7 @@ extension WorkoutScreen {
     }
 
     /// The sets done and the workout's length: both plain words, so on one line they are one
-    /// phrase,
-    /// as a row's detail is.
+    /// phrase, as a row's detail is.
     @ViewBuilder private func setsAndLength(_ sets: String) -> some View {
         if dynamicTypeSize.isAccessibilitySize {
             DayAndLength(length: workout.length) { setsDone(sets) }
@@ -95,9 +94,9 @@ extension WorkoutScreen {
     }
 
     /// While a workout runs, in the day's place: how far along it is, "2 of 9 sets"
-    /// (`LiveWorkout.setsText(locale:)`), and how long it takes, in plain words, since the menu has
-    /// nowhere to go
-    /// mid-workout and its place left empty read as something missing (Dave, 2026-12-03).
+    /// (`LiveWorkout.setsText(locale:)`), and how long it takes, in plain words, since the menu
+    /// has nowhere to go mid-workout and its place left empty read as something missing (Dave,
+    /// 2026-12-03).
     private func setsDone(_ words: String) -> some View {
         Text(AttributedString.monoNumbers(words, font: .ppRowDetailNumber))
             .font(.ppRowDetail)
