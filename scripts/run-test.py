@@ -34,8 +34,10 @@ case "${2:-}" in
     io) cp "$PICTURE" "${!#}" ;;
 esac
 """
-# The process `launch` above started, as `ps -ww -o args= -p <pid>` prints it, or a failure.
+# The process `launch` above started, as `ps -ww -o args= -p <pid>` prints it, or a failure. Outside
+# a UTF-8 locale the real one escapes what isn't ASCII.
 PS = """#!/bin/bash
+[[ "${LC_ALL:-}" == *.UTF-8 ]] || { LC_ALL=C tr '\\200-\\377' '?' < "$CALLS.${!#}"; exit; }
 cat "$CALLS.${!#}" 2> /dev/null
 """
 # `sips -s format bmp <png> --out <bitmap>`: the pictures here are bitmaps already.
@@ -203,6 +205,10 @@ class Arguments(unittest.TestCase):
 
     def test_an_app_running_without_its_arguments_fails(self):
         self.fails("isn't running with the arguments", "--stress", LOSES_ARGUMENTS="1")
+
+    def test_an_argument_with_an_accent_passes_from_a_shell_with_no_locale(self):
+        result = self.run_script("seeded", "-seedName", "Séance – push")
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_an_app_that_quit_fails(self):
         for args in ([], ["--stress"]):

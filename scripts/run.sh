@@ -139,8 +139,9 @@ SHOT=$("$ROOT/scripts/sim.sh" screenshot "$NAME")
 # After the capture, so an app that quit before it is caught too. When SpringBoard crashes, the
 # screen is blank until the app's process goes, a second or more later, and then shows the home
 # screen: shows_app catches the first, and this the second. A simulator's processes are the Mac's
-# own, so `ps` sees them.
-RUNNING=$(ps -ww -o args= -p "$PID" || echo gone)
+# own, so `ps` sees them; it prints an accented letter as it is only in a UTF-8 locale, and an
+# agent's shell has none.
+RUNNING=$(LC_ALL=en_US.UTF-8 ps -ww -o args= -p "$PID" || echo gone)
 if [[ "$RUNNING" != *"/$SCHEME${ARGS[*]+ ${ARGS[*]}}" ]]; then
     echo "the app isn't running with the arguments it was launched with, so $SHOT isn't what was" \
         "asked for; process $PID is: $RUNNING" >&2
