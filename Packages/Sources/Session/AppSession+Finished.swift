@@ -1,8 +1,8 @@
 import Foundation
 import WorkoutStore
 
-/// A workout just finished (`Screen.finished`): what was done against the plan, which exercises'
-/// plans take it, a set put right, there or later from Log, and the Watch's heart rate.
+/// A finished workout, just after it (`Screen.finished`) and from Log: a set put right, the way to
+/// the workout it was a time through, and the Watch's heart rate.
 extension AppSession {
     /// Shows the workout just finished, once `lead` has passed: a finish's "++" and the rest
     /// after it, through which the screen holds still (`isHeldStill`), as a trip through the
@@ -24,17 +24,6 @@ extension AppSession {
         }
     }
 
-    /// Has the plan of `row` take what was done, or keep what it was: saved at once, and a choice
-    /// taken back puts the plan back.
-    public func adopt(_ row: WorkoutExercise.ID, _ takesDone: Bool) {
-        changeFinished { $0.adopt(row, takesDone) }
-    }
-
-    /// Has `row` ask for the numbers of `plan` next time, set by hand: saved at once.
-    public func setNext(_ row: WorkoutExercise.ID, _ plan: ExercisePlan) {
-        changeFinished { $0.setNext(row, plan) }
-    }
-
     /// The finished workout session `id`: as Log holds it, or, for the one just finished with the
     /// log not read yet, as the screen after it does.
     public func finishedWorkoutSession(_ id: WorkoutSession.ID) -> WorkoutSession? {
@@ -42,44 +31,36 @@ extension AppSession {
             ?? finished.map(\.workoutSession).flatMap { $0.id == id ? $0 : nil }
     }
 
-    /// Puts right a set of the workout just finished, on the screen after it: stored, and in Log.
-    /// A plan that took what was done follows it.
-    public func correct(_ set: PlannedSet, to numbers: SetNumbers) {
-        guard let id = finished?.workoutSession.id else { return }
-        correct(set, to: numbers, in: id) { corrected in
-            changeFinished { $0.workoutSession = corrected }
-            return .write(.save(corrected))
-        }
+    /// The saved workout that `workoutSession` was a time through, as it is now; nil once deleted.
+    public func workout(of workoutSession: WorkoutSession) -> Workout? {
+        listed.first { $0.id == workoutSession.workoutID }
     }
 
-    /// Puts right a set of the finished workout `id` from Log: stored, and in everything Log
-    /// works out, and no workout's plan changes, whichever it was.
-    public func correct(_ set: PlannedSet, to numbers: SetNumbers, inLog id: WorkoutSession.ID) {
-        correct(set, to: numbers, in: id) { corrected in
-            if finished?.workoutSession.id == id {
-                finished?.workoutSession = corrected
-            }
-            return .fix(corrected)
-        }
+    /// Edit workout, on a finished workout: opens the workout it was a time through. Just finished,
+    /// the screen it was done on turns back into it; from Log, it is pushed onto the workout
+    /// session, where back returns.
+    public func editWorkout(of workoutSession: WorkoutSession, weightUnit: WeightUnit) async {
+        await open(
+            workoutSession.workoutID,
+            weightUnit: weightUnit,
+            on: screen == .finished ? finishedOn : .loggedWorkout(workoutSession.id),
+        )
     }
 
-    /// `keep` takes the corrected workout session where it shows, and gives the write that stores
-    /// it. Apple Health holds no sets, so nothing of it changes.
-    private func correct(
-        _ set: PlannedSet,
-        to numbers: SetNumbers,
-        in id: WorkoutSession.ID,
-        keep: (WorkoutSession) -> WorkoutSessionQueueEntry,
-    ) {
+    /// Puts right a set of the finished workout `id`: stored, and in everything Log works out. No
+    /// workout's plan changes, and Apple Health holds no sets, so nothing of it does.
+    public func correct(_ set: PlannedSet, to numbers: SetNumbers, in id: WorkoutSession.ID) {
         // As Log holds it, where it does: a read since the finish may have brought more of it.
         guard let before = finishedWorkoutSession(id) else { return }
         let corrected = before.correcting(set, to: numbers)
         guard corrected != before else { return }
-        let write = keep(corrected)
+        if finished?.workoutSession.id == id {
+            finished?.workoutSession = corrected
+        }
         showInLog(corrected, over: before)
         // A read of the log under way, begun before this write, reads again after it.
         finishes += 1
-        workoutSessionWrites.yield(write)
+        workoutSessionWrites.yield(.fix(corrected))
         if finished?.workoutSession.id == id {
             // The link joins the Watch's late sets to this one, not to the one before it.
             onWorkoutChange.forEach { $0(.save(corrected)) }
@@ -91,46 +72,5 @@ extension AppSession {
     public func take(_ readings: [HeartRate], of id: WorkoutSession.ID) {
         guard finished?.workoutSession.id == id else { return }
         finished?.take(readings)
-    }
-
-    /// Changes the workout just finished, and saves what that changes of the plans chosen onto
-    /// the open workout, if it is still the one finished. Only that, so a plan edited since the
-    /// finish keeps the edit, and with `keepsEdits`, as for a set joined late rather than a tap
-    /// here, a row whose numbers were edited since keeps them all.
-    ///
-    /// No edit by hand: the workout is as recent as its finish left it, so the next launch goes
-    /// where it would have, and an added exercise starts at what was logged for it, as with no
-    /// choice made.
-    func changeFinished(
-        keepingEdits keepsEdits: Bool = false,
-        _ change: (inout FinishedWorkout) -> Void,
-    ) {
-        guard var changed = finished else { return }
-        let before = changed.next
-        change(&changed)
-        finished = changed
-        guard workoutSession == nil, current.id == changed.workout.id else { return }
-        var workout = current
-        for (old, new) in zip(before.exercises, changed.next.exercises) where old.plan != new.plan {
-            guard var row = workout.exercises.first(where: { $0.id == old.id }) else { continue }
-            if keepsEdits {
-                // As the open workout has it: a superset's first row may have just changed this
-                // one's rounds in `workout`.
-                var plan = current.exercises.first { $0.id == old.id }?.plan
-                plan?.rest = old.plan.rest
-                guard plan == old.plan else { continue }
-            }
-            row.plan = row.plan.merging(new.plan, since: old.plan)
-            workout.update(row)
-        }
-        guard workout != current else { return }
-        current = workout
-        queueSave(WorkoutSave(
-            workout: workout,
-            lastNumbers: numbersSet,
-            keepsEmpty: false,
-            isEdit: false,
-        ))
-        onWorkoutChange.forEach { $0(nil) }
     }
 }

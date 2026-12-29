@@ -3,24 +3,20 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// A finished workout, in the two places it shows: on the workout screen itself from Finish until
-/// Done, where each exercise says what was done and what next time asks for, and opened from Log,
-/// where each says what was done and how it moved since the last time.
+/// A finished workout, one page wherever it shows: on the workout screen from Finish until Done,
+/// and opened from Log (`LoggedWorkoutScreen`). Each exercise says what was done and how it moved
+/// since the last time, and Edit workout, across from the day, goes to the workout itself, where
+/// its plan is changed; a workout since deleted leaves none to go to.
 ///
-/// The list is `FinishedList`'s, every exercise a row of it. A tap on one after Finish opens next
-/// time's numbers (`NextTimeSheet`), with its sets under them, each opening a sheet to put it right
-/// (`FinishedSetSheet`); in Log, its sets alone (`DoneSets`).
+/// The list is `FinishedList`'s, every exercise a row of it. A tap on one opens its sets
+/// (`DoneSets`), each opening a sheet to put it right (`FinishedSetSheet`).
 struct FinishedView: View {
-    /// Where it shows.
-    enum Place: Equatable {
-        /// `from` is where the workout's first row was, from the bar down, and `showsName` whether
-        /// its name was in sight, as this one's is then from the first.
-        case afterFinish(from: CGFloat?, showsName: Bool)
-        case log
-
-        fileprivate var showsName: Bool {
-            if case .afterFinish(_, true) = self { true } else { false }
-        }
+    /// How it comes in on the workout's own screen: its first row from where the workout's was,
+    /// `from` the bar down, and its name from the first where the workout's was in sight
+    /// (`showsName`).
+    struct Arrival: Equatable {
+        let from: CGFloat?
+        let showsName: Bool
     }
 
     struct Opened: Identifiable {
@@ -29,28 +25,27 @@ struct FinishedView: View {
 
     let session: AppSession
     let id: WorkoutSession.ID
-    let place: Place
-    /// The workout last finished (`AppSession.finished`), handed over rather than read here: this
-    /// view sometimes missed a change that came within its first frames, though the
-    /// screen around it was told.
-    let finished: FinishedWorkout?
+    /// Nil from Log, where it is pushed.
+    var arrival: Arrival?
     @Binding var isTitleUnderBar: Bool
     /// Raised to scroll it to its title.
     var toTop = 0
+    /// Called as Edit workout is tapped, before the workout shows.
+    var willEdit: () -> Void = { }
 
     @State var opened: Opened?
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var isNameFocused: Bool
     @Environment(\.locale) var locale
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.weightUnit) private var weightUnit
 
     /// How long the workout is seen finished before Apple's sheet may cover it.
     private static let seenFor: Duration = .seconds(1)
 
     /// Whether Apple's sheet may come up over it: not over one of its own.
     private var mayAsk: Bool {
-        place != .log && scenePhase == .active && session.showsFinishWithWatch && opened == nil
+        arrival != nil && scenePhase == .active && session.showsFinishWithWatch && opened == nil
     }
 
     var body: some View {
@@ -66,28 +61,28 @@ struct FinishedView: View {
     }
 
     private func list(_ workoutSession: WorkoutSession) -> some View {
-        // Right after Finish the workout's own rows, in its order; in Log, what was done, from the
-        // workout as it is now, if it still is.
-        let finished = place == .log ? nil : finished
-        let workout = finished?.workout
-            ?? session.listed.first { $0.id == workoutSession.workoutID }
-        let items = finished?.items(in: session.exercises)
-            ?? workoutSession.items(in: session.exercises, of: workout)
-        let changes = place == .log ? changes(in: workoutSession) : [:]
+        let workout = session.workout(of: workoutSession)
+        let items = workoutSession.items(in: session.exercises, of: workout)
+        let changes = changes(in: workoutSession)
+        let plans = arrival == nil ? [] : session.finished?.workout.exercises ?? []
         return FinishedList(
             items,
             links: Set(items.filter(\.joinsNext).map(\.id)),
-            undone: Set(items.filter { $0.logged == nil }.map(\.id)),
-            from: reduceMotion ? nil : from,
+            from: arrival?.from,
             toTop: toTop,
         ) { hasArrived in
-            title(workoutSession, hasArrived: hasArrived)
+            title(workoutSession, canEdit: workout != nil, hasArrived: hasArrived)
         } row: { item, isDone in
-            row(item, isDone: isDone, finished, changes[item.id.exercise])
+            row(
+                item,
+                isDone: isDone,
+                plan: plans.first { $0.id == item.id.row },
+                changes[item.id.exercise],
+            )
         }
         .sheet(item: $opened) { sheet($0, of: items) }
         .onAppear {
-            guard place != .log else { return }
+            guard arrival != nil else { return }
             isNameFocused = true
             #if DEBUG
             if LaunchOptions.seedsHeartRate {
@@ -97,10 +92,6 @@ struct FinishedView: View {
         }
     }
 
-    private var from: CGFloat? {
-        if case let .afterFinish(from, _) = place { from } else { nil }
-    }
-
     private func changes(in workoutSession: WorkoutSession) -> [Exercise.ID: Change] {
         let exercises = session.log?.exercises(of: workoutSession, in: session.exercises) ?? []
         return Dictionary(exercises.map { ($0.exercise.id, $0.change) }) { first, _ in first }
@@ -108,7 +99,12 @@ struct FinishedView: View {
 
     /// The workout's name as its own screen has it, and under it, where that has when it is next
     /// and how long it takes, when it was and how long it took.
-    private func title(_ workoutSession: WorkoutSession, hasArrived: Bool) -> some View {
+    /// Across from them, the way to the workout.
+    private func title(
+        _ workoutSession: WorkoutSession,
+        canEdit: Bool,
+        hasArrived: Bool,
+    ) -> some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             Text(LogScreen.name(of: workoutSession))
                 .ppScreenTitleFont()
@@ -119,12 +115,22 @@ struct FinishedView: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($isNameFocused)
                 .accessibilityIdentifier("finished.title")
-                .opacity(hasArrived || place.showsName ? 1 : 0)
-            DayAndLength(length: workoutSession.minutesText(locale: locale)) {
-                FinishedDay(
-                    day: place == .log ? workoutSession.dayText(locale: locale) : "Today",
-                    spoken: workoutSession.spokenDay(locale: locale),
-                )
+                .opacity(hasArrived || arrival?.showsName == true ? 1 : 0)
+            BesideOrUnder {
+                DayAndLength(length: workoutSession.minutesText(locale: locale)) {
+                    FinishedDay(
+                        day: workoutSession.dayText(locale: locale),
+                        spoken: workoutSession.spokenDay(locale: locale),
+                    )
+                }
+                if canEdit {
+                    EditWorkoutButton {
+                        willEdit()
+                        Task {
+                            await session.editWorkout(of: workoutSession, weightUnit: weightUnit)
+                        }
+                    }
+                }
             }
             .opacity(hasArrived ? 1 : 0)
         }

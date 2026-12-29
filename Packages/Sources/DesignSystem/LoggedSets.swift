@@ -21,10 +21,8 @@ struct LoggedSets: View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             // By the set's index, which `.set(index)` opens, so a line keeps its identity.
             ForEach(logged, id: \.offset) { index, mark in
-                // Farther from an arrow, which is the set's, than from its numbers.
-                let gap = mark.standing == .same ? Spacing.sm : Spacing.lg
-                HStack(alignment: .center, spacing: gap) {
-                    Text(mark.text(mark.full))
+                HStack(alignment: .center, spacing: Spacing.sm) {
+                    Text(SetMark.text(mark.full))
                         .font(.ppCurrentProgress)
                         .foregroundStyle(.pp(SetLine.color(of: .logged)))
                         .lineLimit(1)

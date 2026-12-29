@@ -8,7 +8,6 @@ import SwiftUI
 public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
     private let items: [Item]
     private let links: Set<Item.ID>
-    private let undone: Set<Item.ID>
     private let from: CGFloat?
     private let toTop: Int
     private let title: (Bool) -> Title
@@ -17,13 +16,12 @@ public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
     @State private var hasArrived: Bool
     @State private var position = ScrollPosition()
 
-    /// `undone` are the exercises with nothing done. With no `from`, as from Log and with Reduce
+    /// With no `from`, as from Log and with Reduce
     /// Motion, it is in its place from the first. A new `toTop` scrolls it to its title. `title`
     /// and `row` are told whether they show the finished workout, not yet the one it was.
     public init(
         _ items: [Item],
         links: Set<Item.ID>,
-        undone: Set<Item.ID>,
         from: CGFloat? = nil,
         toTop: Int = 0,
         @ViewBuilder title: @escaping (Bool) -> Title,
@@ -31,7 +29,6 @@ public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
     ) {
         self.items = items
         self.links = links
-        self.undone = undone
         self.from = from
         self.toTop = toTop
         self.title = title
@@ -65,7 +62,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
         Rail(
             items,
             links: links,
-            done: Set(items.map(\.id)).subtracting(undone),
+            done: Set(items.map(\.id)),
             // Drawn once for all the rows, as they are on each frame they change height.
             isMoving: true,
         ) { item in
@@ -117,7 +114,7 @@ struct FinishedArrival: ViewModifier, Animatable {
 private struct PreviewExercise: Identifiable {
     let id: String
     let done: String
-    let next: String
+    let since: String
 }
 
 #Preview {
@@ -126,12 +123,11 @@ private struct PreviewExercise: Identifiable {
             PreviewExercise(
                 id: "Barbell bench press",
                 done: "3 × 5 reps · 55 lb",
-                next: "3 × 5 reps · 60 lb",
+                since: "up 10 lb from last time",
             ),
-            PreviewExercise(id: "Pull-up", done: "6, 5, 4 reps", next: "3 × 6 reps"),
+            PreviewExercise(id: "Pull-up", done: "6, 5, 4 reps", since: "Same as last time"),
         ],
         links: ["Barbell bench press"],
-        undone: [],
     ) { _ in
         FinishedDay(day: "Thu, Dec 24", spoken: "")
             .padding(Spacing.md)
@@ -139,8 +135,8 @@ private struct PreviewExercise: Identifiable {
         FinishedRow(
             exercise.id,
             line: .init(
-                done: "Did \(exercise.done)",
-                note: .next(exercise.next, isChanged: false),
+                done: exercise.done,
+                note: AttributedString(exercise.since),
                 spoken: "",
             ),
             isDone: isDone,

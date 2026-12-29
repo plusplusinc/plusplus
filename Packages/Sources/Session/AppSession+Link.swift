@@ -46,7 +46,8 @@ extension AppSession {
 
     /// The Watch's `late` actions, heard after `finished` ended here, joined to it
     /// (`LiveWorkout.joining(_:)`) on its workout as the phone holds it, or as it stood at the
-    /// finish while the screen after it may have changed its plans, its Health type from all its
+    /// finish for the one just finished, whose plans may have been edited since, its Health type
+    /// from all its
     /// sets as at Finish: Log shows it so at once, and the store and Apple Health
     /// follow, Health only where its type or times changed. Written even unchanged: the Watch
     /// sends again only what is not yet stored, as after a Finish whose write failed. A write
@@ -67,7 +68,7 @@ extension AppSession {
             != (try? HealthWorkout(finished, in: exercises))
         showInLog(joined, over: finished)
         if isJustFinished {
-            changeFinished(keepingEdits: true) { $0.workoutSession = joined }
+            self.finished?.workoutSession = joined
         }
         // A read of the log under way, begun before this write, reads again after it.
         finishes += 1
@@ -77,7 +78,7 @@ extension AppSession {
         guard landed else {
             showInLog(finished, over: joined)
             if self.finished?.workoutSession == joined {
-                changeFinished(keepingEdits: true) { $0.workoutSession = finished }
+                self.finished?.workoutSession = finished
             }
             return nil
         }

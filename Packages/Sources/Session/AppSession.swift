@@ -327,6 +327,11 @@ public final class AppSession {
         case .workout: .workout
         case .workouts, .log, .finished: .pushedWorkout
         }
+        await open(id, weightUnit: weightUnit, on: pushed)
+    }
+
+    /// `open(_:weightUnit:from:)`, on `pushed`.
+    func open(_ id: Workout.ID, weightUnit: WeightUnit, on pushed: Screen) async {
         guard !isSwitching else { return }
         guard id != current.id else {
             show(current, on: pushed)

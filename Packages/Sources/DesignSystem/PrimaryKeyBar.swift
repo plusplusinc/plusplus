@@ -226,9 +226,10 @@ private struct PrimaryKeyBar<
                     isPresented ? $0 : nil
                 }
                 .modifier(KeyTravel(away: drawn.away, reach: reach, isPresented: isPresented))
-                // Taken away by an update with no animation, as a finish's, it still goes down.
+                // By an update with no animation, as a finish's and the way back from one, it still
+                // goes down or comes up.
                 .transaction(value: isPresented) {
-                    if !isPresented, !$0.disablesAnimations, $0.animation == nil {
+                    if !$0.disablesAnimations, $0.animation == nil {
                         $0.animation = .fade
                     }
                 }

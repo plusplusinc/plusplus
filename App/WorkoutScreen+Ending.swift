@@ -68,8 +68,15 @@ extension WorkoutScreen {
         session.screen == .finished
     }
 
-    /// Done goes to Log through the drawer, where the workout comes in, and is the one way off a
-    /// finished workout: the drawer keeps shut (`AppSession.isDrawerLocked`), so ++ isn't there.
+    /// Whether the workout's rows turn into the finished one's where they are; otherwise, with
+    /// Reduce Motion too, one screen fades to the other.
+    var turnsInPlace: Bool {
+        !reduceMotion && session.finished?.keepsRows(in: session.exercises) == true
+    }
+
+    /// Done goes to Log through the drawer, where the workout comes in; it and Edit
+    /// workout are the ways off a finished workout: the drawer keeps shut
+    /// (`AppSession.isDrawerLocked`), so ++ isn't there.
     /// With VoiceOver it goes straight there. A tap before it has faded in, where the time was,
     /// is the time's, late, and does nothing.
     func leaveFinished() {

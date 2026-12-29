@@ -17,6 +17,8 @@ extension AppSession {
         case log
         /// A finished workout session, pushed onto Log from its list.
         case workoutSession(WorkoutSession.ID)
+        /// The open workout, pushed onto a finished workout session in Log from its Edit workout.
+        case loggedWorkout(WorkoutSession.ID)
         /// The workout just finished, on the workout's own screen where that was
         /// (`workoutScreen`), until Done goes on to Log.
         case finished
@@ -25,7 +27,7 @@ extension AppSession {
         /// drawer.
         public var isPushed: Bool {
             switch self {
-            case .pushedWorkout, .routineWorkout, .workoutSession: true
+            case .pushedWorkout, .routineWorkout, .workoutSession, .loggedWorkout: true
             case .workout, .workouts, .routine, .log, .finished: false
             }
         }
@@ -39,8 +41,8 @@ extension AppSession {
 
     /// While a workout is in progress, and through a trip's lead, as a finish's before its workout
     /// shows finished (`isHeldStill`), the drawer stays shut: neither ++ nor a swipe opens it, only
-    /// the trip. So it does over a workout just finished, which Done alone leaves, by a trip to
-    /// Log.
+    /// the trip. So it does over a workout just finished, which Done leaves, by a trip to Log, and
+    /// Edit workout.
     public var isDrawerLocked: Bool {
         isInProgress || isHeldStill || screen == .finished && trip == nil
     }
@@ -200,7 +202,7 @@ extension AppSession {
         case .finished:
             if screen != .finished {
                 finishedOn = switch screen {
-                case .pushedWorkout, .routineWorkout: screen
+                case .pushedWorkout, .routineWorkout, .loggedWorkout: screen
                 default: .workout
                 }
             }
@@ -209,9 +211,10 @@ extension AppSession {
         }
     }
 
-    /// Pops the workout pushed onto the Workouts screen or Routine, showing that screen again,
-    /// as its back button and back swipe do. A push goes through `open`, `startNew`, or
-    /// `startNewInRoutine`. Add exercise goes with the workout, and so does New's ask to open it: a
+    /// Pops the workout pushed onto the Workouts screen, Routine, or a workout session in Log,
+    /// showing that screen again, as its back button and back swipe do. A push goes through `open`,
+    /// `editWorkout`, `startNew`, or `startNewInRoutine`. Add exercise goes with the workout, and
+    /// so does New's ask to open it: a
     /// sheet set as a back swipe ends, with nothing left to show it, would otherwise come up over
     /// the next workout shown. Refused while a workout is in progress, which nothing leaves until
     /// it ends. Through a trip, the pop goes ahead, and the trip still lands on its place; through
@@ -224,6 +227,7 @@ extension AppSession {
         case .routineWorkout:
             screen = .routine
             leaveRoutineIfEmpty()
+        case let .loggedWorkout(id): screen = .workoutSession(id)
         default: return
         }
         opensAddExerciseOnShow = nil
@@ -283,7 +287,7 @@ extension AppSession {
         case .workouts: .workouts
         case .routine: .routine
         case .log, .workoutSession: .log
-        case .workout, .pushedWorkout, .routineWorkout: .workout
+        case .workout, .pushedWorkout, .routineWorkout, .loggedWorkout: .workout
         case .finished: .finished
         }
     }

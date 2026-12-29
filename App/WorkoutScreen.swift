@@ -225,26 +225,40 @@ struct WorkoutScreen: View {
     private var screen: some View {
         // One over the other, for Reduce Motion's crossfade.
         ZStack {
-            if isFinished, let finished = session.finished {
+            if isFinished, let id = session.finished?.workoutSession.id {
                 FinishedView(
                     session: session,
-                    id: finished.workoutSession.id,
-                    place: .afterFinish(from: firstRow.top, showsName: !isTitleUnderBar),
-                    finished: finished,
+                    id: id,
+                    arrival: .init(
+                        from: turnsInPlace ? firstRow.top : nil,
+                        showsName: turnsInPlace && !isTitleUnderBar,
+                    ),
                     isTitleUnderBar: finishedTitleUnderBar,
                     toTop: finishedToTop,
+                    // The workout at rest again, unseen: its key would come back as Finish, then
+                    // turn into Start.
+                    willEdit: settleAtOnce,
                 )
-                .transition(reduceMotion ? .opacity : .identity)
+                .transition(
+                    turnsInPlace
+                        ? .asymmetric(insertion: .identity, removal: .opacity.animation(.fade))
+                        : .opacity,
+                )
                 .zIndex(1)
             } else {
                 list.transition(
-                    reduceMotion ? .opacity
-                        : AnyTransition(HeadLeaves(firstRow: firstRow)).animation(.quickChange),
+                    turnsInPlace
+                        ? .asymmetric(
+                            insertion: .opacity.animation(.fade),
+                            removal: AnyTransition(HeadLeaves(firstRow: firstRow))
+                                .animation(.quickChange),
+                        )
+                        : .opacity,
                 )
             }
         }
         // Only for the crossfade: an animation of nil would hold for the list's arrival too.
-        .animation(.fade, value: reduceMotion && isFinished)
+        .animation(.fade, value: !turnsInPlace && isFinished)
         .primaryKeyBar(
             isPresented: showsKey,
             face: liveKey.role,

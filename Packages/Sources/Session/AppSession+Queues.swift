@@ -52,7 +52,7 @@ extension AppSession {
 
     enum WorkoutSessionQueueEntry {
         case write(WorkoutSessionWrite)
-        /// A finished workout session with a set put right from Log (`correct(_:to:inLog:)`),
+        /// A finished workout session with a set put right (`correct(_:to:in:)`),
         /// which may be while another is under way: `landed` still tells of that one's writes.
         case fix(WorkoutSession)
         /// A finished workout session deleted from Log, after any write of it still on its way.

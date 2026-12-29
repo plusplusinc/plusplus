@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// A row of a finished workout's list (`FinishedList`): the workout screen's own, its name over
-/// what was done, in purple, and under that what next time asks for, or in Log how it moved since
-/// the last time. A tap anywhere on it opens it.
+/// what was done, in purple, and under that how it moved since the last time. A tap anywhere on it
+/// opens it.
 ///
 /// It comes from the workout's row: the plan's line has gone before what was done comes in, and
 /// the row grows for the line under it.
@@ -48,11 +48,14 @@ public struct FinishedRow: View {
             GrowingName(
                 title: name,
                 growth: 0,
-                color: line.isDone && isDone ? .textPrimary : .textSecondary,
+                color: isDone ? .textPrimary : .textSecondary,
             )
-            line.view(isDone: isDone)
+            line.view(hasArrived: isDone)
             if let note = line.note {
-                NoteLine(note: note)
+                Text(note)
+                    .font(.ppRowDetail)
+                    .foregroundStyle(.pp(.textSecondary))
+                    .fixedSize(horizontal: false, vertical: true)
                     .modifier(Ramp(isDone ? 1 : 0, from: 0.55, to: 1))
             }
         }
@@ -65,96 +68,39 @@ public struct FinishedRow: View {
 public struct FinishedLine {
     /// What the workout had there, shown until it becomes a finished one.
     var planned: String?
-    /// "Did 3 × 5 reps · 55 lb", or "Not done".
+    /// "3 × 5 reps · 55 lb".
     var done: String
-    var standing: PlanStanding
-    var isDone: Bool
-    var note: Note?
+    /// How it moved since the last time.
+    var note: AttributedString?
     var spoken: String
 
-    /// The line under what was done.
-    public enum Note: Equatable {
-        /// What next time asks for, "3 × 5 reps · 60 lb", and whether that was changed.
-        case next(String, isChanged: Bool)
-        /// How it moved since the last time.
-        case since(AttributedString)
-    }
-
-    /// `spoken` is the whole row in words. `isDone` is false for one with nothing done, in gray.
+    /// `spoken` is the whole row in words.
     public init(
         planned: String? = nil,
         done: String,
-        standing: PlanStanding = .same,
-        isDone: Bool = true,
-        note: Note? = nil,
+        note: AttributedString? = nil,
         spoken: String,
     ) {
         self.planned = planned
         self.done = done
-        self.standing = standing
-        self.isDone = isDone
         self.note = note
         self.spoken = spoken
     }
 
     @MainActor
-    fileprivate func view(isDone hasArrived: Bool) -> some View {
+    fileprivate func view(hasArrived: Bool) -> some View {
         ZStack(alignment: .topLeading) {
             if let planned {
                 Text(AttributedString.monoNumbers(planned, font: .ppRowDetailNumber))
                     .foregroundStyle(.pp(RowLabel.doneDetailInk))
                     .modifier(Ramp(hasArrived ? 1 : 0, from: 0.45, to: 0))
             }
-            Text(doneText)
-                .foregroundStyle(.pp(isDone ? .done : RowLabel.doneDetailInk))
+            Text(AttributedString.monoNumbers(done, font: .ppRowDetailNumber))
+                .foregroundStyle(.pp(.done))
                 .modifier(Ramp(hasArrived ? 1 : 0, from: 0.55, to: 1))
         }
         .font(.ppRowDetail)
         .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var doneText: AttributedString {
-        var text = AttributedString.monoNumbers(done, font: .ppRowDetailNumber)
-        if isDone, standing != .same {
-            var arrow = AttributedString("\u{00A0}" + standing.arrow)
-            arrow.foregroundColor = .pp(standing.color)
-            arrow.font = .ppRowDetail.weight(.semibold)
-            text += arrow
-        }
-        return text
-    }
-}
-
-/// A finished exercise's last line. Next time's ends in the chevrons the current exercise has by
-/// what opens, and once changed is in the text's own color, its new numbers rolling in.
-private struct NoteLine: View {
-    let note: FinishedLine.Note
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Group {
-            switch note {
-            case let .next(text, isChanged):
-                // In the words, so they follow the last of them onto another line.
-                Text("""
-                \(AttributedString.monoNumbers("Next time \(text)", font: .ppRowDetailNumber))\
-                \u{00A0}\(chevrons)
-                """)
-                .foregroundStyle(.pp(isChanged ? .textPrimary : .textSecondary))
-                .contentTransition(reduceMotion ? .opacity : .numericText())
-            case let .since(text):
-                Text(text).foregroundStyle(.pp(.textSecondary))
-            }
-        }
-        .font(.ppRowDetail)
-        .fixedSize(horizontal: false, vertical: true)
-        .animation(reduceMotion ? .fade : .nudge, value: note)
-    }
-
-    private var chevrons: Text {
-        Text(Image(systemName: "chevron.up.chevron.down"))
-            .font(.ppCaption.weight(.semibold))
-            .foregroundStyle(.pp(.rail))
     }
 }
 

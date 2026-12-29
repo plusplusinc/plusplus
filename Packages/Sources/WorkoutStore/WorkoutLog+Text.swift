@@ -80,10 +80,10 @@ extension SetTarget {
 
 extension Change {
     /// "up 15 lb", "down 2 reps"; nil with neither.
-    public func note(locale: Locale = .current) -> StandingNote? {
+    public func note(locale: Locale = .current) -> String? {
         switch self {
-        case let .up(gain): .init(text: "up " + gain.text(locale: locale), against: .more)
-        case let .down(gain): .init(text: "down " + gain.text(locale: locale), against: .less)
+        case let .up(gain): "up " + gain.text(locale: locale)
+        case let .down(gain): "down " + gain.text(locale: locale)
         case .first, .same, .changed: nil
         }
     }

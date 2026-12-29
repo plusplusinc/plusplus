@@ -1,26 +1,11 @@
 import Foundation
 
-/// What an exercise's plan becomes after a workout, where it doesn't stay.
-public enum NextPlan: Equatable, Sendable {
-    /// What was done.
-    case done
-    /// Numbers set by hand.
-    case own(ExercisePlan)
-}
-
-/// A workout just finished, as the screen after it reads and changes it: what was done, beside
-/// the workout as it stood at the finish, and which exercises' plans take what was done, or
-/// numbers of their own (`NextPlan`). Keeping the plan is the default for each. What the plans
-/// become (`next`) is worked out from the workout at the finish every time, so a choice taken
-/// back, or a set corrected after one, leaves nothing behind.
+/// A workout just finished, for the screen after it: what was done, and the workout as it stood at
+/// the finish.
 public struct FinishedWorkout: Equatable, Sendable {
     public var workoutSession: WorkoutSession
     /// The workout as it stood at the finish.
     public let workout: Workout
-    /// What each row's plan becomes; a row not in it keeps its own.
-    public private(set) var choices: [WorkoutExercise.ID: NextPlan] = [:]
-    /// The numbers set by hand that what was done took the place of, to go back to.
-    private var setAside: [WorkoutExercise.ID: ExercisePlan] = [:]
     /// The Watch's heart rate through it, once it has come over; empty until then, and with none.
     /// That it came is all it is for (`AppSession.showsFinishWithWatch`).
     public private(set) var heartRates: [HeartRate] = []
@@ -33,82 +18,16 @@ public struct FinishedWorkout: Equatable, Sendable {
         self.workout = workout
     }
 
-    /// The exercises done at other numbers than planned, in the workout's order.
-    public func differences(locale: Locale = .current) -> [PlanDifference] {
-        workoutSession.differences(in: workout, locale: locale)
-    }
-
-    /// Has `row`'s plan take what was done, or go back to the numbers set by hand before it did,
-    /// or with none, keep what it was.
-    public mutating func adopt(_ row: WorkoutExercise.ID, _ takesDone: Bool) {
-        if takesDone {
-            if case let .own(plan) = choices[row] {
-                setAside[row] = plan
-            }
-            choices[row] = .done
-        } else {
-            choices[row] = choices[row] == .done ? setAside[row].map(NextPlan.own) : nil
-            setAside[row] = nil
-        }
-    }
-
-    /// Whether `row`'s plan takes what was done, by `adopt(_:_:)`.
-    public func takesDone(_ row: WorkoutExercise.ID) -> Bool {
-        choices[row] == .done
-    }
-
-    /// Has `row`'s plan take the numbers of `plan`, set by hand. The rounds of a superset are the
-    /// same for all its rows, so only the one that speaks for them changes them.
-    public mutating func setNext(_ row: WorkoutExercise.ID, _ plan: ExercisePlan) {
-        guard let before = workout.exercises.first(where: { $0.id == row }) else { return }
-        var plan = plan
-        if !workout.speaksForRounds(before) {
-            plan.sets = before.plan.sets
-        }
-        choices[row] = .own(plan)
-        setAside[row] = nil
-    }
-
-    /// The numbers of `row` to set for next time, in order: its sets, its reps or time, and its
-    /// weight. A superset's rounds are its first row's to set.
-    public func partsToSet(of row: WorkoutExercise.ID) -> [PlanPart] {
-        guard let before = workout.exercises.first(where: { $0.id == row }) else { return [] }
-        return before.exercise.planParts.filter { $0 != .sets || workout.speaksForRounds(before) }
-    }
-
     /// Takes those of `readings` that are the workout's (`HeartRateReadings`).
     public mutating func take(_ readings: [HeartRate]) {
         heartRates = HeartRateReadings(readings, of: workoutSession).readings
     }
 
-    /// The workout as it will be next time: as at the finish, each row chosen for at what was done
-    /// or at the numbers set. What was done is a choice only where it differs from the plan: a
-    /// row put right to match it, which the screen no longer asks about, keeps its plan.
-    public var next: Workout {
-        var next = workout
-        guard !choices.isEmpty else { return next }
-        let differences = differences()
-        for before in workout.exercises {
-            guard let choice = choices[before.id],
-                  var row = next.exercises.first(where: { $0.id == before.id })
-            else { continue }
-            let plan: ExercisePlan? = switch choice {
-            case .done: differences.first { $0.id == before.id }?.plan
-            case let .own(plan): plan
-            }
-            guard let plan else { continue }
-            // Merged, as a superset's rounds, which its first row speaks for, may have changed.
-            row.plan = row.plan.merging(plan, since: before.plan)
-            next.update(row)
-        }
-        return next
-    }
-}
-
-extension LoggedSet {
-    /// How its reps, time, or distance, and its weight, each stand against the plan's.
-    var againstPlan: [AgainstPlan] {
-        let standing = numbers.against(plannedNumbers)
-        return [standing.target, standing.weight]
+    /// Whether what was done lists the workout's own rows, in its order, so each can turn into
+    /// what was done of it where it is. Not with an exercise left out, which the list doesn't
+    /// have, nor with them done in another order.
+    public func keepsRows(in list: ExerciseList) -> Bool {
+        workoutSession.items(in: list, of: workout).map(\.id)
+            == workout.exercises.map { .init(row: $0.id, exercise: $0.exercise.id) }
     }
 }

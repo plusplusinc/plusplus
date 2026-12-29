@@ -186,8 +186,8 @@ struct WorkoutLauncher: View {
             WorkoutsScreen(session: session, namer: namer, finishBeats: $finishBeats)
         case .routine, .routineWorkout:
             RoutineScreen(session: session, namer: namer, finishBeats: $finishBeats)
-        case .log, .workoutSession:
-            LogScreen(session: session)
+        case .log, .workoutSession, .loggedWorkout:
+            LogScreen(session: session, namer: namer, finishBeats: $finishBeats)
         }
     }
 

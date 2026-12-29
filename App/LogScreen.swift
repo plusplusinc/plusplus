@@ -19,9 +19,13 @@ import WorkoutStore
 /// Purple marks what is done: the count and the calendar's days. A
 /// workout session's row pushes it (`LoggedWorkoutScreen`) with the system push, as a saved workout
 /// is
-/// pushed on Workouts, and swiped left offers Delete, as a saved workout's row does there.
+/// pushed on Workouts, its Edit workout pushes the saved one onto that, and swiped left it offers
+/// Delete, as a saved workout's row does there.
 struct LogScreen: View {
     @Bindable var session: AppSession
+    let namer: WorkoutNamer
+    /// The finishes of a workout pushed onto one here, whose impacts play above this screen.
+    @Binding var finishBeats: FinishBeats
 
     /// The workout session Delete last asked about, kept as the alert goes, so its line keeps the
     /// name and day.
@@ -48,6 +52,8 @@ struct LogScreen: View {
     @State var firstWeek: Date?
     /// The workouts in view as last told, for the calendar to follow again when its weeks change.
     @State var inView: [WorkoutSession.ID] = []
+    /// What the pushed workout's End asks, from outside the stack.
+    @State private var pushedEnd: EndChoices?
     @Environment(\.locale) var locale
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) var reduceMotion
@@ -60,8 +66,10 @@ struct LogScreen: View {
     static let leaveTime = Duration.milliseconds(350)
 
     /// Seeded from the session, so the first frame already leaves a workout just finished out.
-    init(session: AppSession) {
+    init(session: AppSession, namer: WorkoutNamer, finishBeats: Binding<FinishBeats>) {
         self.session = session
+        self.namer = namer
+        _finishBeats = finishBeats
         _arriving = State(initialValue: session.justFinished)
     }
 
@@ -77,7 +85,16 @@ struct LogScreen: View {
                 }
             }
             .navigationDestination(item: pushedWorkoutSession) { id in
-                LoggedWorkoutScreen(session: session, id: id)
+                LoggedWorkoutScreen(
+                    session: session,
+                    id: id,
+                    workout: OpenWorkoutScreen(
+                        session: session,
+                        namer: namer,
+                        finishBeats: $finishBeats,
+                        pushedEnd: $pushedEnd,
+                    ),
+                )
             }
             .navigationTitle("Log")
             .navigationBarTitleDisplayMode(.inline)
@@ -101,7 +118,14 @@ struct LogScreen: View {
             let day = workoutSession.dayText(locale: locale, calendar: calendar)
             Text("\(Self.name(of: workoutSession)), \(day)")
         }
+        .endWorkoutDialog(choosing: $pushedEnd, session: session)
         .task { await bringIn() }
+        // One finished on a workout pushed here: Log was under it all along.
+        .onChange(of: session.screen) {
+            guard session.screen == .log, let coming = session.justFinished else { return }
+            arriving = coming
+            Task { await bringIn() }
+        }
     }
 
     /// Reads the log, and brings a workout just finished into the list once the drawer has
@@ -178,10 +202,9 @@ struct LogScreen: View {
     /// The pushed workout session, which the back button and the back swipe pop.
     private var pushedWorkoutSession: Binding<WorkoutSession.ID?> {
         Binding {
-            if case let .workoutSession(id) = session.screen {
-                id
-            } else {
-                nil
+            switch session.workoutScreen {
+            case let .workoutSession(id), let .loggedWorkout(id): id
+            default: nil
             }
         } set: { id in
             if let id {
@@ -227,5 +250,7 @@ struct LogScreen: View {
             store: nil,
             namer: .muscleGroupsOnly,
         ),
+        namer: .muscleGroupsOnly,
+        finishBeats: .constant(FinishBeats()),
     )
 }
