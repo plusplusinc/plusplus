@@ -168,7 +168,7 @@ final nonisolated class RoutineUITests: XCTestCase {
             XCTAssertEqual(app.workoutTitle.value(becoming: "Legs"), "Legs")
             XCTAssertEqual(line.label(becoming: "Up today"), "Up today")
             line.tap()
-            // By its words: a row in a menu's section loses its identifier.
+            // By its spoken words, which leave out the arrow after it.
             let routine = app.buttons["Routine"]
             XCTAssertTrue(routine.appears(), "The line's menu has no Routine")
             routine.tap()

@@ -64,17 +64,16 @@ public struct NextMenu: View {
     public var body: some View {
         Menu {
             if let addToRoutine {
-                Section {
-                    Button(
-                        "Add to routine",
-                        systemImage: "calendar.badge.plus",
-                        action: addToRoutine,
-                    )
-                }
+                Button(
+                    "Add to routine",
+                    systemImage: "calendar.badge.plus",
+                    action: addToRoutine,
+                )
+                Divider()
             }
-            Section {
-                PlacesMenu(openRoutine: openRoutine, logs: logs, openLog: openLog)
-            }
+            // Not in a `Section`: its rows lose their accessibility labels, and VoiceOver read
+            // Routine's arrow.
+            PlacesMenu(openRoutine: openRoutine, logs: logs, openLog: openLog)
         } label: {
             Self.capsule(next)
                 .padding(Self.touchOutset)
