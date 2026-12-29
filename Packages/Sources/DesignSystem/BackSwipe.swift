@@ -30,6 +30,8 @@ public struct GlassBackButton: View {
                 .foregroundStyle(.pp(.textPrimary))
         }
         .buttonStyle(.barGlass(width: 0, growsWithText: false))
+        // The system's name for its own.
+        .accessibilityIdentifier("BackButton")
     }
 }
 

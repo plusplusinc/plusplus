@@ -105,13 +105,16 @@ extension WorkoutFinishUITests {
         let next = app.buttons["finished.nextUp"]
         XCTAssertTrue(next.settles(), "The next day kept moving")
         next.tap()
-        XCTAssertTrue(app.workoutKey.appears(), "The next day brought no Start")
+        let start = app.buttons["Start"]
+        XCTAssertTrue(start.appears(), "The next day brought no Start")
         XCTAssertTrue(app.buttons["workout.next"].appears(), "The page never became the workout")
         XCTAssertFalse(next.exists, "The page stayed over the workout")
         app.tapBack()
         XCTAssertTrue(next.appears(), "Back did not return to what was done")
-        XCTAssertTrue(app.workoutKey.disappears(), "Start stayed on what was done")
+        XCTAssertTrue(start.disappears(), "Start stayed on what was done")
         XCTAssertTrue(app.buttons["workout.next"].disappears(), "The workout stayed under it")
+        // The page in Log has the system's back button again once the turn is over.
+        XCTAssertEqual(app.buttons["BackButton"].label(becoming: "Log"), "Log")
     }
 
     /// In the opened workout, a tap on its exercise, of one set, opens a sheet that changes it:

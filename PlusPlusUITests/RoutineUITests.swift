@@ -114,8 +114,8 @@ final nonisolated class RoutineUITests: XCTestCase {
         XCTAssertEqual(app.workoutTitle.value(becoming: "Legs"), "Legs")
         let line = app.buttons["workout.next"]
         XCTAssertTrue(line.appears(), "No line under the workout up")
-        // The system's space before PM is a narrow one.
-        XCTAssertEqual(line.label.replacing("\u{202F}", with: " "), "Up today, 6:00 PM")
+        // The space before PM is one that never wraps.
+        XCTAssertEqual(line.label, "Up today, 6:00\u{A0}PM")
         app.buttons["Start"].tap()
         XCTAssertTrue(line.disappears(within: 3), "The line stayed through Start")
         let sets = app.staticTexts["liveWorkout.setsDone"]
