@@ -3,7 +3,7 @@ import Testing
 @testable import WorkoutStore
 
 /// How an exercise reads in a finished workout's list: what was done, folded up where its sets
-/// are alike, and where it went off its plan.
+/// are alike.
 @Suite("An exercise done, in its workout's list")
 struct LoggedExerciseTextTests {
     private typealias Fixture = LogFixture
@@ -56,12 +56,6 @@ struct LoggedExerciseTextTests {
         #expect(text(sets("goblet-squat", [(8, 55), (8, 60), (8, 65)]))
             == "3 × 8 reps · 55, 60, 65 lb")
         #expect(text(sets("barbell-bench-press", [(5, 55)])) == "5 reps · 55 lb")
-        func short(_ exercise: LoggedExercise) -> String? {
-            plain(exercise.doneParts(plannedSets: 3, locale: locale).joined(separator: " · "))
-        }
-        #expect(short(sets("goblet-squat", [(8, 65)])) == "1 of 3 sets · 8 reps · 65 lb")
-        #expect(short(sets("goblet-squat", [(8, 65), (8, 65)])) == "2 of 3 sets · 8 reps · 65 lb")
-        #expect(short(sets("pull-up", [(6, nil), (5, nil)])) == "2 of 3 sets · 6, 5 reps")
         // More than a line holds: their range, after the count.
         #expect(text(sets("pull-up", (0 ..< 7).map { (12 - $0, nil) })) == "7 × 6–12 reps")
         #expect(text(sets("dumbbell-bench-press", [(10, 25), (10, 25)]))
@@ -88,48 +82,13 @@ struct LoggedExerciseTextTests {
             == "8 × 65 lb · 8 reps")
     }
 
-    @Test("Against its plan in a word or two: a weight before reps, the farthest, else the total")
-    func planNote() {
-        func note(_ exercise: LoggedExercise) -> StandingNote? {
-            exercise.planNote(locale: locale)
-        }
-        #expect(note(sets("pull-up", [(6, nil), (6, nil)])) == nil)
-        let bench = { done in sets("barbell-bench-press", done, planned: (5, 45)) }
-        #expect(note(bench([(5, 55), (4, 50)])) == .init(text: "10\u{A0}lb over", against: .more))
-        #expect(note(bench([(5, 55), (5, 30)]))
-            == .init(text: "15\u{A0}lb under", against: .less))
-        #expect(
-            note(bench([(5, 55), (5, 35)]))
-                == .init(text: "10\u{A0}lb under", against: .less),
-            "Of two as far, the one short",
-        )
-        let pullUp = { done in sets("pull-up", done, planned: (6, nil)) }
-        #expect(note(pullUp([(6, nil), (5, nil), (4, nil)]))
-            == .init(text: "3\u{A0}reps short", against: .less))
-        #expect(note(pullUp([(6, nil), (7, nil)])) == .init(
-            text: "1\u{A0}rep over",
-            against: .more,
-        ))
-        #expect(note(pullUp([(5, nil), (7, nil)])) == nil, "They even out")
-        let plank = exercise("plank", [
-            Fixture.set("plank", .time(seconds: 45), planned: .time(seconds: 60)),
-        ])
-        #expect(note(plank) == .init(text: "15s short", against: .less))
-    }
-
-    @Test("Its row in words: what was done, and the plan only where it is told")
+    @Test("Its row in words: how it moved since the last time, then what was done")
     func spoken() {
         let exercise = sets("barbell-bench-press", [(5, 55), (5, 55)], planned: (5, 45))
-        #expect(exercise.spoken(change: .first, showsPlan: false, locale: locale)
+        #expect(exercise.spoken(change: .first, locale: locale)
             == "Name. First time. 2 sets of 5 reps, 55 pounds")
-        #expect(exercise.spoken(change: nil, showsPlan: true, locale: locale)
-            == "Name. 2 sets of 5 reps, 55 pounds. Planned 45 pounds, over plan")
-        #expect(sets("pull-up", [(6, nil)]).spoken(
-            change: nil,
-            showsPlan: true,
-            plannedSets: 2,
-            locale: locale,
-        ) == "Name. 6 reps. Planned 2 sets")
+        #expect(exercise.spoken(change: nil, locale: locale)
+            == "Name. 2 sets of 5 reps, 55 pounds")
     }
 
     @Test("A set is put right at its own numbers, or its sides at theirs; a deleted one's, never")

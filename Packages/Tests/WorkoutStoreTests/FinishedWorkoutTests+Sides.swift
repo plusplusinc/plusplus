@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import WorkoutStore
 
-/// A side of a set put right on its own: the other side, the count of sets, and the plan stay,
-/// and what reads the pair follows its lesser side.
+/// A side of a set put right on its own: the other side and the count of sets stay, and what reads
+/// the pair follows its lesser side.
 extension FinishedWorkoutTests {
     /// Three sets of 10 a side at 20 lb, as planned.
     private func splitSquat() throws -> WorkoutExercise {
@@ -81,7 +81,7 @@ extension FinishedWorkoutTests {
         #expect(!whole.isOneSide)
     }
 
-    @Test("What was done, its plan, and its top set follow the lesser side")
+    @Test("What was done and its top set follow the lesser side")
     func figuresFollow() throws {
         let before = try finished(Workout(name: "", exercises: [splitSquat()]))
         var after = before.workoutSession
@@ -91,9 +91,7 @@ extension FinishedWorkoutTests {
         let exercise = try #require(after.loggedExercises(in: .builtIn).first)
         let first = try #require(exercise.sets(locale: locale).first)
         #expect(first.label.full == "8/10×20")
-        #expect(first.isLess && !first.isMore)
         #expect(exercise.topSet == TopSet(numbers(8)))
-        #expect(exercise.planNote(locale: locale)?.against == .less)
     }
 
     @Test("Sides at two weights count as the lighter, whatever its reps")
@@ -119,22 +117,5 @@ extension FinishedWorkoutTests {
         }
         #expect(change(.left, to: 8) == .down(.reps(2)))
         #expect(change(.right, to: 12) == .same)
-    }
-
-    @Test("A plan that took what was done follows a side put right, as its lesser side")
-    func planFollows() throws {
-        var finished = try finished(Workout(name: "", exercises: [splitSquat()]))
-        let row = finished.workout.exercises[0].id
-        func next() -> [SetNumbers] {
-            (1 ... 3).map { finished.next.exercises[0].plannedNumbers(round: $0) }
-        }
-        finished.adopt(row, true)
-        finished.workoutSession = finished.workoutSession
-            .correcting(side(.right, of: finished), to: numbers(8))
-        #expect(next() == [numbers(8), numbers(10), numbers(10)])
-        // More on one side is no more for the pair.
-        finished.workoutSession = finished.workoutSession
-            .correcting(side(.right, of: finished), to: numbers(12))
-        #expect(next() == Array(repeating: numbers(10), count: 3))
     }
 }

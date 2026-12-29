@@ -4,7 +4,7 @@ import Testing
 @testable import WorkoutStore
 
 extension AppSessionFinishedScreenTests {
-    @Test("A side put right is stored alone, and only right after Finish does the plan follow")
+    @Test("A side put right is stored alone, and the workout stays as it was")
     func correctSide() async throws {
         let exercise = try #require(Exercise.builtIn(id: "bulgarian-split-squat"))
         var row = WorkoutExercise(exercise: exercise, weightUnit: .pounds)
@@ -22,24 +22,17 @@ extension AppSessionFinishedScreenTests {
         }
         session.finish(at: start.addingTimeInterval(500))
         session.showFinished()
-        session.adopt(row.id, true)
 
         let planned = row.plannedNumbers(round: 1)
         let fewer = SetNumbers(target: .reps(8), weight: planned.weight)
-        session.correct(sides[0], to: fewer)
-        #expect(session.current.exercises[0].plannedNumbers(round: 1) == fewer)
-        await session.writesLanded()
         let id = try #require(session.finished?.workoutSession.id)
+        session.correct(sides[0], to: fewer, in: id)
+        #expect(session.current == workout)
+        await session.writesLanded()
         func stored() async throws -> [SetNumbers]? {
             try await fixture.store().finishedWorkoutSessions().first { $0.id == id }?
                 .sets.map(\.numbers)
         }
         #expect(try await stored() == [fewer, planned])
-
-        let least = SetNumbers(target: .reps(6), weight: planned.weight)
-        session.correct(sides[1], to: least, inLog: id)
-        await session.workoutSessionWritesLanded()
-        #expect(try await stored() == [fewer, least])
-        #expect(session.current.exercises[0].plannedNumbers(round: 1) == fewer)
     }
 }

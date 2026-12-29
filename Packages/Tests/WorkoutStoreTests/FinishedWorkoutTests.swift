@@ -2,8 +2,7 @@ import Foundation
 import Testing
 @testable import WorkoutStore
 
-/// What the screen after a workout reads and changes: where a finished workout differs from its
-/// plan, what taking what was done makes of the plan, and how it all reads.
+/// What the page after a workout reads: which rows it lists, and each exercise's sets.
 @Suite("A workout just finished")
 struct FinishedWorkoutTests {
     let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
@@ -62,124 +61,59 @@ struct FinishedWorkoutTests {
         }
     }
 
-    @Test("Done as planned: nothing differs, nothing is asked")
-    func asPlanned() throws {
-        let finished = try finished(Workout(name: "Upper", exercises: [bench(), pullUp()]))
-        #expect(finished.differences(locale: locale).isEmpty)
-        #expect(finished.items(in: .builtIn).allSatisfy { $0.logged != nil && $0.standing == nil })
-        #expect(finished.next == finished.workout)
+    @Test("Done exercise by exercise, a set left out or not, it lists the workout's own rows")
+    func keepsRows() throws {
+        let workout = try Workout(name: "Upper", exercises: [bench(), pullUp(), plank()])
+        #expect(finished(workout).keepsRows(in: .builtIn))
+        #expect(finished(workout, isLogged: { $0 != 0 || $1 < 3 }).keepsRows(in: .builtIn))
     }
 
-    @Test("Done over a plan then edited to match: nothing to choose, and over the plan it had")
-    func planEditedToMatch() throws {
-        let before = try finished(Workout(name: "", exercises: [bench()])) { _, _, planned in
-            SetNumbers(target: planned.target, weight: Weight(145, .pounds))
-        }
-        var edited = before.workout
-        edited.exercises[0].plan.weight = Weight(145, .pounds)
-        let finished = FinishedWorkout(workoutSession: before.workoutSession, workout: edited)
-        #expect(finished.differences(locale: locale).isEmpty)
-        #expect(finished.items(in: .builtIn).map(\.standing) == [.more])
+    @Test("It doesn't with an exercise left out, or one done in two rows, as Log lists it once")
+    func losesRows() throws {
+        let workout = try Workout(name: "Upper", exercises: [bench(), pullUp(), plank()])
+        #expect(!finished(workout, isLogged: { row, _ in row != 1 }).keepsRows(in: .builtIn))
+        #expect(!finished(workout, isLogged: { row, _ in row != 2 }).keepsRows(in: .builtIn))
+        let twice = try Workout(name: "", exercises: [pullUp(), plank(), pullUp()])
+        #expect(!finished(twice).keepsRows(in: .builtIn))
     }
 
-    @Test("More weight on every set lists every set's, and the plan takes it")
-    func moreWeight() throws {
-        var finished = try finished(Workout(name: "", exercises: [bench()])) { _, _, planned in
-            SetNumbers(target: planned.target, weight: Weight(145, .pounds))
+    @Test("An exercise's sets each read what was done, and open")
+    func sets() throws {
+        let finished = try finished(Workout(name: "", exercises: [bench()])) { _, round, planned in
+            round == 2 ? SetNumbers(target: .reps(6), weight: planned.weight) : nil
         }
-        let difference = try #require(finished.differences(locale: locale).first)
-        let part = try #require(difference.parts.first)
-        #expect(difference.parts.count == 1)
-        #expect(part.planned == "135, 135, 135\u{00A0}lb")
-        #expect(part.done == "145, 145, 145\u{00A0}lb")
-
-        #expect(finished.next == finished.workout, "the plan stays until asked")
-        finished.adopt(difference.id, true)
-        let next = finished.next.exercises[0]
-        #expect(next.plan.weight == Weight(145, .pounds))
-        #expect(next.plan.sets == 3)
-        finished.adopt(difference.id, false)
-        #expect(finished.next == finished.workout, "a choice taken back leaves nothing")
-    }
-
-    @Test("Sets that differ read one by one, and the plan takes each set's own")
-    func fewerRepsSetBySet() throws {
-        var finished = try finished(Workout(name: "", exercises: [pullUp()])) { _, round, _ in
-            SetNumbers(target: .reps(9 - round), weight: nil)
-        }
-        let difference = try #require(finished.differences(locale: locale).first)
-        let part = try #require(difference.parts.first)
-        #expect(part.planned == "8, 8, 8\u{00A0}reps")
-        #expect(part.done == "8, 7, 6\u{00A0}reps")
-
-        finished.adopt(difference.id, true)
-        let next = finished.next.exercises[0]
-        #expect((1 ... 3).map { next.plannedNumbers(round: $0).target } == [
-            .reps(8), .reps(7), .reps(6),
-        ])
-    }
-
-    @Test("Up on one value and down on the other reads both")
-    func upAndDown() throws {
-        let finished = try finished(Workout(name: "", exercises: [bench()])) { _, _, _ in
-            SetNumbers(target: .reps(6), weight: Weight(155, .pounds))
-        }
-        let difference = try #require(finished.differences(locale: locale).first)
-        #expect(difference.done == "6, 6, 6\u{00A0}reps · 155, 155, 155\u{00A0}lb")
-        #expect(difference.planned == "8, 8, 8\u{00A0}reps · 135, 135, 135\u{00A0}lb")
         let exercise = try #require(finished.workoutSession.loggedExercises(in: .builtIn).first)
-        #expect(exercise.sets(locale: locale).allSatisfy { $0.isMore && $0.isLess })
+        let sets = exercise.sets(locale: locale)
+        #expect(sets.map(\.title) == ["Set 1", "Set 2", "Set 3"])
+        #expect(sets[1].spoken == "Set 2, 6 reps at 135 pounds")
+        #expect(sets[1].label.full == "6×135")
+        #expect(sets.allSatisfy { $0.editable.map(\.parts) == [[.target, .weight]] })
     }
 
-    @Test("Fewer sets than planned is a difference, and the plan can take the fewer")
-    func fewerSets() throws {
-        var finished = try finished(
-            Workout(name: "", exercises: [bench()]),
-            isLogged: { _, round in round < 3 },
-        )
-        let difference = try #require(finished.differences(locale: locale).first)
-        #expect(difference.parts.map(\.planned) == ["3\u{00A0}sets"])
-        #expect(difference.parts.map(\.done) == ["2\u{00A0}sets"])
-        let item = try #require(finished.items(in: .builtIn).first)
-        #expect(item.setsPlanned == 3)
-        #expect(item.standing == .less)
-        #expect(finished.nextSets(of: difference.id, locale: locale) == "3 sets")
-        finished.adopt(difference.id, true)
-        #expect(finished.next.exercises[0].plan.sets == 2)
-        #expect(finished.nextSets(of: difference.id, locale: locale) == "2 sets, was 3")
-        #expect(finished.next.exercises[0].plan.weight == Weight(135, .pounds))
-    }
-
-    @Test("A count cut short reads as its time")
-    func shortTime() throws {
-        let finished = try finished(Workout(name: "", exercises: [plank()])) { _, _, _ in
-            SetNumbers(target: .time(seconds: 45), weight: nil)
+    @Test("In the app's other unit, every set reads in it, those logged in either")
+    func otherUnit() throws {
+        let finished = try finished(Workout(name: "", exercises: [bench()])) { _, round, planned in
+            round == 1 ? nil : SetNumbers(target: planned.target, weight: Weight(65, .kilograms))
         }
-        let part = try #require(finished.differences(locale: locale).first?.parts.first)
-        #expect(part.planned == "1m")
-        #expect(part.done == "45s")
-    }
-
-    @Test("An exercise with no set done is still in the list, not asked about")
-    func notDone() throws {
-        let finished = try finished(
-            Workout(name: "", exercises: [bench(), pullUp(), plank()]),
-            isLogged: { row, _ in row == 0 },
+        let sets = try #require(
+            finished.workoutSession.loggedExercises(in: DistanceTests.list(.kilograms)).first,
         )
-        #expect(finished.differences(locale: locale).isEmpty)
-        let items = finished.items(in: .builtIn)
-        #expect(items.map(\.name) == ["Barbell bench press", "Pull-up", "Plank"])
-        #expect(items.map { $0.logged == nil } == [false, true, true])
+        .sets(locale: locale)
+        #expect(sets.allSatisfy { !$0.spoken.contains("pound") })
     }
 
-    @Test("A superset cut short asks once, and its rounds change for every row in it")
-    func supersetRounds() throws {
-        var workout = try Workout(name: "", exercises: [bench(), pullUp()])
-        workout.join(workout.exercises[0].id, .below)
-        var finished = finished(workout, isLogged: { _, round in round < 3 })
-        let differences = finished.differences(locale: locale)
-        #expect(differences.map(\.id) == [workout.exercises[0].id])
-        finished.adopt(workout.exercises[0].id, true)
-        #expect(finished.next.exercises.map(\.plan.sets) == [2, 2])
+    @Test("Heart rate over the link: thinned to fit, and back as it was to the second and beat")
+    func heartRatesOverLink() throws {
+        let readings = (0 ..< 3200).map { index in
+            HeartRate(beatsPerMinute: 120, at: start.addingTimeInterval(Double(index) * 5))
+        }
+        let sent = try #require(LinkHeartRates(readings))
+        #expect(sent.readings.count <= LinkHeartRates.limit)
+        #expect(sent.readings.first == readings.first)
+        #expect(LinkHeartRates([]) == nil)
+        let message = LinkMessage(session: UUID(), body: .heartRates(sent))
+        let data = try message.encoded()
+        #expect(data.count < 60000)
+        #expect(LinkMessage.decoded(from: data) == message)
     }
 }

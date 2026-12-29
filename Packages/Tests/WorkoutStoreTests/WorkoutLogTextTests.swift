@@ -45,10 +45,8 @@ struct WorkoutLogTextTests {
             (.changed, nil),
         ]
         for (change, text) in changes {
-            #expect(plain(change.note(locale: locale)?.text) == text, "\(change)")
+            #expect(plain(change.note(locale: locale)) == text, "\(change)")
         }
-        #expect(Change.up(.seconds(15)).note(locale: locale)?.against == .more)
-        #expect(Change.down(.seconds(15)).note(locale: locale)?.against == .less)
     }
 
     @Test("A set done a side at a time reads both, and both spoken")
