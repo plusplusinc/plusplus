@@ -80,6 +80,7 @@ struct FittingSheet<Content: View>: View {
             .onScrollGeometryChange(for: CGFloat?.self, of: fittingHeight) { _, height in
                 fit(height)
             }
+            .headerGround()
             .background(Color.pp(.background))
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)

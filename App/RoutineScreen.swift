@@ -236,6 +236,7 @@ struct RoutineScreen: View {
                     pageExtent = $1
                     keepArrivalInView(on: $1, in: \.onPage, with: $pagePosition)
                 }
+                .headerGround()
             }
             // One row open at a time, closed by a scroll or a tap anywhere else.
             .swipeActionsContainer()

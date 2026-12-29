@@ -219,6 +219,7 @@ struct ExerciseForm: View {
             }
         }
         .scrollContentBackground(.hidden)
+        .headerGround()
         .background(Color.pp(.background))
         .navigationTitle("Customize")
         .navigationBarTitleDisplayMode(.inline)
@@ -354,6 +355,7 @@ struct UsedInList: View {
             .listRowBackground(Color.pp(.surface))
         }
         .scrollContentBackground(.hidden)
+        .headerGround()
         .background(Color.pp(.background))
         .navigationTitle("Used in")
         .navigationBarTitleDisplayMode(.inline)

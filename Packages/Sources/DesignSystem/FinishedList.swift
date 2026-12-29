@@ -47,6 +47,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollPosition($position)
+        .headerGround()
         // In a turn of its own, after the workout's list has gone: in that update it would run
         // under that change's animation, or none.
         .task {

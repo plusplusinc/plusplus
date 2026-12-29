@@ -54,6 +54,7 @@ struct SettingsSheet: View {
                 .padding(.top, Spacing.md)
                 .padding(.bottom, Spacing.xl)
             }
+            .headerGround()
             .background { Color.pp(.background).ignoresSafeArea() }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

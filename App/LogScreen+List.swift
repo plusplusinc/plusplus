@@ -67,7 +67,7 @@ extension LogScreen {
         .onChange(of: weeks.starts) { follow(inView, in: log, weeks: weeks) }
         .onChange(of: weekCount) { follow(inView, in: log, weeks: weeks) }
         // The rows go under the calendar.
-        .scrollEdgeShades(.top)
+        .fadesUnderHeader()
         // One row open at a time, closed by a scroll or a tap anywhere else.
         .swipeActionsContainer()
     }

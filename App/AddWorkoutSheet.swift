@@ -61,7 +61,7 @@ struct AddWorkoutSheet: View {
     var body: some View {
         NavigationStack {
             list
-                .scrollEdgeEffectStyle(.soft, for: .top)
+                .headerGround()
                 .safeAreaBar(edge: .top) {
                     WorkoutsFilterBar(filter: announcedFilter, equipment: equipment) { open($0) }
                 }

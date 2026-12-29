@@ -21,6 +21,7 @@ struct AboutScreen: View {
             card
                 .padding(Spacing.md)
         }
+        .headerGround()
         .background { Color.pp(.background).ignoresSafeArea() }
         .navigationTitle("About")
         .navigationBarTitleDisplayMode(.inline)

@@ -103,6 +103,7 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
                 .onScrollGeometryChange(for: CGFloat.self, of: \.endY) { _, overflow in
                     fit(overflow)
                 }
+                .headerGround()
             }
             .background(Color.pp(.background))
             .navigationTitle(item.exercise.name)

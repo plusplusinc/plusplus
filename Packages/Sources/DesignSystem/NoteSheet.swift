@@ -54,6 +54,7 @@ public struct NoteSheet: View {
                 }
                 .padding(.horizontal, Spacing.md - Self.textInset.leading)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .headerGround()
                 .background(Color.pp(.background))
                 .navigationTitle(Self.title)
                 .navigationBarTitleDisplayMode(.inline)
