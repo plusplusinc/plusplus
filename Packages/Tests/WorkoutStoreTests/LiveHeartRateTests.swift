@@ -161,7 +161,7 @@ struct LiveHeartRateTests {
         )
         #expect(drawn.sets.map(\.beats) == [120, nil])
         #expect(drawn.sets.map { $0.lineBeats.rounded() } == [120, 130])
-        #expect(drawn.sets[0].detail().hasSuffix(" · 120 bpm"))
+        #expect(drawn.sets[0].detail().hasSuffix(", 120 bpm"))
         #expect(drawn.sets[0].spoken().hasPrefix("Bench, set 1 of 2, 8 reps, 120 beats per minute"))
         #expect(drawn.sets[1].detail().hasPrefix("Set 2 of "))
         #expect(!drawn.sets[1].detail().contains("bpm"))

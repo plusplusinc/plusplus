@@ -129,9 +129,9 @@ extension WorkoutFinishUITests {
         XCTAssertTrue(logs.appears(), "The workout's menu has no Logs")
         XCTAssertTrue(logs.settles(), "The menu kept moving")
         logs.tap()
-        // By its words, "Mon, Dec 28 · 42 min": the system drops a submenu row's identifier.
+        // By its words, "Mon, Dec 28, 42 min": the system drops a submenu row's identifier.
         let log = app.buttons
-            .matching(NSPredicate(format: "label MATCHES %@", "[A-Z][a-z]{2}, .+ · .+"))
+            .matching(NSPredicate(format: "label MATCHES %@", "[A-Z][a-z]{2}, .+, .+"))
             .firstMatch
         XCTAssertTrue(log.appears(), "Logs lists no workout")
         XCTAssertTrue(log.settles(), "The submenu kept moving")

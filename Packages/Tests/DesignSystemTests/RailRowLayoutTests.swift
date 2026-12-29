@@ -29,7 +29,7 @@ struct RailRowLayoutTests {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(0 ..< 4, id: \.self) { index in
-                        RowLabel(title: name, detail: "3 × 10 reps · 20 kg")
+                        RowLabel(title: name, detail: ["3 × 10 reps", "20 kg"])
                             .railRow()
                             .onGeometryChange(for: CGSize.self, of: \.size) {
                                 log.rows[index, default: []].append($0)

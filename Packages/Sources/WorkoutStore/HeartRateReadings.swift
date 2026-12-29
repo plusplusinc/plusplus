@@ -28,7 +28,7 @@ public struct HeartRateSet: Equatable, Sendable {
 
     /// "Set 2 of 3, 148 bpm".
     public func detail(locale: Locale = .current) -> String {
-        place + (beats.map { ",\($0.localized(locale)) bpm" } ?? "")
+        place + (beats.map { ", \($0.localized(locale)) bpm" } ?? "")
     }
 
     /// "Pull-up, set 2 of 3, 5 reps, 148 beats per minute", for VoiceOver.

@@ -20,7 +20,7 @@ struct LiveHeartRateSnapshotTests {
             id: index,
             exercise: "Pull-up",
             name: "Pull-up",
-            detail: "Set \(index + 1) of 3 · 118 bpm",
+            detail: "Set \(index + 1) of 3, 118 bpm",
             spoken: "",
             at: line[place],
         )

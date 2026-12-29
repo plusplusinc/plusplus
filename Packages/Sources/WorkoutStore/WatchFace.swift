@@ -263,10 +263,9 @@ extension LiveWorkout {
 
     /// The page through a rest before `next`, on another exercise, in or out of a superset:
     /// "next" over that exercise's name, its dot gray until its set is up and the dot turns
-    /// green, its bars with none up yet, and its caption all gray, the
-    /// coming set's place and, as the phone's next row reads, its plan: "2 of 2, 2 × 12",
-    /// a comma since space alone ran the two numbers together, or the place alone where the two
-    /// don't fit on one line, so the caption never takes a second
+    /// green, its bars with none up yet, and its caption all gray, the coming set's place and
+    /// its plan: "2 of 2, 2 × 12", a comma since space alone ran the two numbers together, or
+    /// the place alone where the two don't fit on one line, so the caption never takes a second
     /// line from the count. Nothing on it reads as a set done or up, so it is not taken for the
     /// rest after one.
     private func nextFace(

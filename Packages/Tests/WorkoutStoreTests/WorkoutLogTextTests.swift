@@ -93,7 +93,7 @@ struct WorkoutLogTextTests {
         let workoutSession = Fixture.workoutSession(daysAgo: 2, [])
         let calendar = Fixture.calendar
         #expect(workoutSession.dayText(locale: locale, calendar: calendar) == "Thu, Nov 19")
-        #expect(workoutSession.logLine(locale: locale, calendar: calendar)
-            == "Thu, Nov 19 · 51 min")
+        #expect(workoutSession.logParts(locale: locale, calendar: calendar)
+            == ["Thu, Nov 19", "51 min"])
     }
 }

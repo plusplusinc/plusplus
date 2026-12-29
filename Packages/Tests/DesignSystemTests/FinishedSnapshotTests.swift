@@ -18,7 +18,7 @@ struct FinishedSnapshotTests {
 
     private static let exercises = [
         Exercise(id: "Barbell bench press", line: .init(
-            done: "3 × 5 reps · 55 lb",
+            done: SpacedParts.text(["3 × 5 reps", "55 lb"], stacked: false),
             note: "up 10 lb from last time",
             spoken: "",
         )),
@@ -28,7 +28,7 @@ struct FinishedSnapshotTests {
             spoken: "",
         )),
         Exercise(id: "Single-leg Romanian deadlift with a dumbbell", line: .init(
-            done: "8, 8, 6 reps per side · 65 lb",
+            done: SpacedParts.text(["8, 8, 6 reps per side", "65 lb"], stacked: false),
             note: "First time",
             spoken: "",
         )),

@@ -70,7 +70,7 @@ extension FinishedWorkoutTests {
         }
         let left = try reviewed([.left])
         #expect(left.editable.map(\.id.side) == [.left])
-        #expect(left.title == "Set 1 · Left")
+        #expect(left.title == "Set 1, Left")
         #expect(left.isOneSide)
         #expect(try !reviewed([.left, .right]).isOneSide)
         #expect(try reviewed([nil]).editable.map(\.id.side) == [nil])

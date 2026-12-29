@@ -47,7 +47,7 @@ struct SetTargetAccessibilityTests {
     ) -> some View {
         RowLabel(
             title: "Goblet squat",
-            detail: ["3 × 10 reps · 35 lb"],
+            detail: ["3 × 10 reps", "35 lb"],
             focus: focus,
             bars: SetProgress(done: 1, total: 3, spoken: "1 of 3 sets done"),
         )

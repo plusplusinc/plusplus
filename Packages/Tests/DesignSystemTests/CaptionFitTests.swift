@@ -30,7 +30,7 @@ struct CaptionFitTests {
         #expect(Self.fit(width: 103.5, roomy: 31.5).place == .lineEnd(close: false))
     }
 
-    @Test("Where only closer letters leave the room, they are set closer: \"2 of 3 · Left\"")
+    @Test("Where only closer letters leave the room, they are set closer: \"2 of 3 Left\"")
     func closer() {
         #expect(Self.fit(width: 104.5).place == .lineEnd(close: true))
         #expect(Self.fit(width: 118.5).place == .lineEnd(close: true))
@@ -39,7 +39,7 @@ struct CaptionFitTests {
 
     @Test("A caption that fits its line goes by its width, whatever height was measured")
     func closerOverWrapped() {
-        // "1 of 3 · Left" with a two-line height, as one measured as drawn after a wrapped
+        // "1 of 3 Left" with a two-line height, as one measured as drawn after a wrapped
         // caption kept: still set closer, on one line.
         #expect(Self.fit(width: 118.5, alone: 32, roomy: 48).place == .lineEnd(close: true))
     }

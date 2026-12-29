@@ -98,12 +98,12 @@ struct LogSnapshotTests {
             logTop(count: 5, done: [5, 12, 19, 24, 26])
             ForEach(
                 [
-                    ("Upper body", "Sat, Nov 21 · 51 min"),
+                    ("Upper body", ["Sat, Nov 21", "51 min"]),
                     (
                         "Legs, core, and a long finisher of carries and sled pushes",
-                        "Thu, Nov 19 · 44 min",
+                        ["Thu, Nov 19", "44 min"],
                     ),
-                    ("New workout", "Tue, Nov 17 · 22 min"),
+                    ("New workout", ["Tue, Nov 17", "22 min"]),
                 ],
                 id: \.0,
             ) { name, detail in
