@@ -5,14 +5,16 @@ import SwiftUI
 /// workout's page (`FinishedDay`): a submenu of the times the workout was done, the newest first,
 /// each opening its page. A workout with none leaves it out.
 public struct LogsMenu: View {
-    /// A time through the workout: "Mon, Dec 28 · 42 min".
+    /// A time through the workout: its day, "Mon, Dec 28", and under it its length, "42 min".
     public struct Log: Identifiable {
         public let id: UUID
-        let title: String
+        let day: String
+        let length: String
 
         public init(id: UUID, day: String, length: String) {
             self.id = id
-            title = "\(day) · \(length)"
+            self.day = day
+            self.length = length
         }
     }
 
@@ -26,9 +28,13 @@ public struct LogsMenu: View {
 
     public var body: some View {
         if !logs.isEmpty {
-            Menu("Logs", systemImage: "book.closed") {
+            // No picture: the rows beside it have none (`PlaceButton`), and one set its words in.
+            Menu("Logs") {
                 ForEach(logs) { log in
-                    Button(log.title) { open(log.id) }
+                    Button { open(log.id) } label: {
+                        Text(log.day)
+                        Text(log.length)
+                    }
                 }
             }
             .accessibilityIdentifier("logs")

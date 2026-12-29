@@ -14,15 +14,18 @@ struct PlacesMenu: View {
     }
 }
 
-/// A menu's row that goes to `place`: its name alone, no verb, and an arrow that says it goes
-/// there. Not the chevron, which the system gives a row opening a submenu, nor the arrow up and
-/// out, which leaves the app.
+/// A menu's row that goes to `place`: its name alone, no verb, and after it an arrow that says it
+/// goes there (Dave, 2026-12-29). Not the chevron, which the system gives a row opening a submenu.
 struct PlaceButton: View {
-    private let place: LocalizedStringKey
+    /// Typed, not an SF Symbol: a system menu puts a row's image before its words, whatever the
+    /// label or its style says, and drops one set in them.
+    private static let arrow = "\u{2192}"
+
+    private let place: LocalizedStringResource
     private let line: String?
     private let action: () -> Void
 
-    init(_ place: LocalizedStringKey, line: String? = nil, action: @escaping () -> Void) {
+    init(_ place: LocalizedStringResource, line: String? = nil, action: @escaping () -> Void) {
         self.place = place
         self.line = line
         self.action = action
@@ -30,10 +33,13 @@ struct PlaceButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(place)
+            Text(verbatim: "\(String(localized: place)) \(Self.arrow)")
             line.map { Text($0) }
-            Image(systemName: "arrow.forward")
         }
+        .accessibilityLabel(
+            [String(localized: place), line].compactMap(\.self)
+                .joined(separator: ", "),
+        )
     }
 }
 #endif
