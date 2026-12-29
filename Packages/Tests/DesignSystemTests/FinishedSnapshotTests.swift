@@ -35,34 +35,21 @@ struct FinishedSnapshotTests {
         Exercise(id: "Plank", line: .init(done: "3 × 45s", spoken: "")),
     ]
 
-    /// The page's title, its day a menu where the workout is still there to go to (`next`).
-    private func title(_ next: WorkoutRow.Next?) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.md) {
-            Text("Upper body push and pull with shoulder prehab")
-                .ppScreenTitleFont()
-                .foregroundStyle(.pp(.textPrimary))
-            FinishedHead(isPlan: false) {
-                DayAndLength(length: "42 min") {
-                    FinishedDay(
-                        day: "Thu, Dec 24",
-                        spoken: "",
-                        menu: next.map { WorkoutMenu(next: $0) },
-                    )
-                }
-            } plan: { }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Spacing.md)
+    private var title: some View {
+        Text("Upper body push and pull with shoulder prehab")
+            .ppScreenTitleFont()
+            .foregroundStyle(.pp(.textPrimary))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Spacing.md)
     }
 
     private func page(
         _ exercises: [Exercise] = Self.exercises,
         links: Set<String> = ["Barbell bench press"],
-        next: WorkoutRow.Next? = .coming("Wednesday, Dec 16, 6:00 PM"),
         height: CGFloat = 700,
     ) -> some View {
         FinishedList(FinishedRows(exercises, links: links)) { _ in
-            title(next)
+            title
         } row: { exercise, isDone in
             FinishedRow(exercise.id, line: exercise.line, isDone: isDone) { }
         }
@@ -92,18 +79,9 @@ struct FinishedSnapshotTests {
     @Test("One exercise")
     func one() {
         assertThemedSnapshots(
-            of: page([Self.exercises[1]], links: [], next: .notScheduled, height: 400),
+            of: page([Self.exercises[1]], links: [], height: 400),
             width: Self.screenWidth,
             includingLight: true,
-            atLargestSize: false,
-        )
-    }
-
-    @Test("Its workout deleted since: the day opens no menu")
-    func deleted() {
-        assertThemedSnapshots(
-            of: page([Self.exercises[1]], links: [], next: nil, height: 400),
-            width: Self.screenWidth,
             atLargestSize: false,
         )
     }

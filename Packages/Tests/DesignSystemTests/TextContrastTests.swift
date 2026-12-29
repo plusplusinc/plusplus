@@ -60,8 +60,8 @@ nonisolated struct TextContrastTests {
         // holds them.
         #if os(iOS)
         pairs += [
-            Pair(words: "Today", drawn: NextMenu.color(of: .up("Today")), ground: .pill),
-            Pair(words: "Done today", drawn: NextMenu.color(of: .doneToday), ground: .pill),
+            Pair(words: "Today", drawn: DayCapsule.Face.color(of: .up("Today")), ground: .pill),
+            Pair(words: "Done today", drawn: DayCapsule.Face.color(of: .doneToday), ground: .pill),
             Pair(words: "Add a note, in its sheet", drawn: NoteCard.ink, ground: .background),
         ]
         #endif

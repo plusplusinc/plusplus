@@ -1,19 +1,15 @@
 import SwiftUI
 
 /// A workout's day and, right after it, how long the workout takes or took, "35 min", quiet, on
-/// the day's baseline: under its name on the workout screen, whose day is a button (`NextMenu`),
-/// and on a finished one, whose day is `FinishedDay`. At the accessibility sizes the length goes
-/// under the day, so neither is cut. `isGoing` fades the length out in the first part of a turn,
-/// where the day stays and becomes another's (`FinishedHead`).
+/// the day's baseline: in the bar (`BarDay`), and under the name of one that runs, whose sets done
+/// are in the day's place. At the accessibility sizes the length goes under it, so neither is cut.
 public struct DayAndLength<Day: View>: View {
     private let length: String?
-    private let isGoing: Bool
     private let day: Day
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    public init(length: String?, isGoing: Bool = false, @ViewBuilder day: () -> Day) {
+    public init(length: String?, @ViewBuilder day: () -> Day) {
         self.length = length
-        self.isGoing = isGoing
         self.day = day()
     }
 
@@ -25,8 +21,6 @@ public struct DayAndLength<Day: View>: View {
                     .font(.ppRowDetail)
                     .foregroundStyle(.pp(.textSecondary))
                     .fixedSize()
-                    .modifier(Ramp(isGoing ? 1 : 0, from: 0.3, to: 0))
-                    .accessibilityShown(!isGoing)
                     .transition(.opacity.animation(.fade))
             }
         }

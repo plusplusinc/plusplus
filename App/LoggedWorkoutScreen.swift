@@ -65,7 +65,7 @@ struct LoggedWorkoutScreen: View {
                         .animation(isTitleUnderBar ? .fadeAfterOut : .fadeOut) {
                             $0.opacity(isTitleUnderBar ? 1 : 0)
                         }
-                        .accessibilityHidden(!isTitleUnderBar)
+                        .accessibilityShown(isTitleUnderBar)
                     WorkoutDay(
                         session: session,
                         log: id,

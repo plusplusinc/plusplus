@@ -2,7 +2,8 @@
 import SwiftUI
 
 /// A workout's day and, after it, its length, "45 min", on one line of the bar, which has only the
-/// room its buttons leave: where the two don't fit, the day says it `short`, then the length goes.
+/// room its buttons leave: where the two don't fit, the day says it `short`, then the length goes,
+/// then the day is smaller.
 /// Past the largest of the standard text sizes it grows no more, as the bar's own buttons don't.
 public struct BarDay: View {
     private let day: FinishedDay
@@ -21,6 +22,7 @@ public struct BarDay: View {
             row(day, length: length)
             row(short, length: length)
             row(short, length: nil)
+            row(short, length: nil).dynamicTypeSize(...DynamicTypeSize.xLarge)
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .frame(height: Touch.minimum)

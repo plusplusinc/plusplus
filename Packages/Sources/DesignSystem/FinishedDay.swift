@@ -1,11 +1,10 @@
 #if os(iOS)
 import SwiftUI
 
-/// What a finished workout's title says under its name, the day it was, in a purple capsule where
-/// the workout screen has its own (`NextMenu`), and as that one, a button opening the system's
-/// menu, with the same rows (`WorkoutMenu`). With no
-/// `menu`, its workout deleted, it is the day alone: no chevron, and VoiceOver reads it as text.
-/// As the page turns into the workout, it becomes that screen's button where it is (`turnsTo`).
+/// A workout's day in the bar (`BarDay`), a button opening the system's menu (`WorkoutMenu`): the
+/// day a finished one was, purple, or, as `turnsTo`, when the workout comes up next, so the one
+/// becomes the other where it is as the page turns into the workout. With no `menu`, its workout
+/// deleted, it is the day alone: no chevron, and VoiceOver reads it as text.
 public struct FinishedDay: View {
     private let day: String
     private let spoken: String
