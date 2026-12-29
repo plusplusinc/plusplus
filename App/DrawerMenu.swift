@@ -52,16 +52,16 @@ struct DrawerMenu: View {
                 .accessibilityFocused($isTitleFocused)
                 .padding(.horizontal, Spacing.sm)
                 VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Button("Workouts", systemImage: "checklist") {
+                    Button("Workouts", systemImage: PlaceSymbol.workout.rawValue) {
                         go(to: .workouts, from: showing)
                     }
                     // An open workout is one of the Workouts, so it marks their row too.
                     .buttonStyle(.drawer(isSelected: marksWorkouts(showing)))
-                    Button("Routine", systemImage: "calendar") {
+                    Button("Routine", systemImage: PlaceSymbol.routine.rawValue) {
                         go(to: .routine, from: showing)
                     }
                     .buttonStyle(.drawer(isSelected: showing == .routine))
-                    Button("Log", systemImage: "book.closed") {
+                    Button("Log", systemImage: PlaceSymbol.log.rawValue) {
                         go(to: .log, from: showing)
                     }
                     .buttonStyle(.drawer(isSelected: showing == .log))

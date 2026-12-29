@@ -28,8 +28,7 @@ public struct LogsMenu: View {
 
     public var body: some View {
         if !logs.isEmpty {
-            // No picture: the rows beside it have none (`PlaceButton`), and one set its words in.
-            Menu("Logs") {
+            Menu("Logs", systemImage: PlaceSymbol.log.rawValue) {
                 ForEach(logs) { log in
                     Button { open(log.id) } label: {
                         Text(log.day)

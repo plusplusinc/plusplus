@@ -55,8 +55,13 @@ public struct FinishedDay: View {
     public var body: some View {
         if let next {
             Menu {
-                PlaceButton("Workout", line: Self.line(for: next), action: action)
-                    .accessibilityIdentifier("finished.toWorkout")
+                PlaceButton(
+                    "Workout",
+                    symbol: .workout,
+                    line: Self.line(for: next),
+                    action: action,
+                )
+                .accessibilityIdentifier("finished.toWorkout")
                 PlacesMenu(openRoutine: openRoutine, logs: logs, openLog: openLog)
             } label: {
                 DayCapsule(face: face)
