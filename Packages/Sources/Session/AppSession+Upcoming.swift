@@ -98,7 +98,8 @@ extension AppSession {
 
     /// Opens the workout the routine has next, up today or not, on the workout screen, as a
     /// launch does (`Store.launch(weightUnit:now:calendar:)`), from wherever the app is. One
-    /// showing already stays as it is. A workout in progress keeps the screen, and so do a
+    /// showing already stays as it is, one of its logs over it closed. A workout in progress keeps
+    /// the screen, and so do a
     /// finish's hold and an open row's sheet or Add exercise: they are an edit under way.
     func openWorkoutUp() async {
         if readFinishes == nil {
@@ -115,6 +116,7 @@ extension AppSession {
             // As a launch's: untouched, it gives way at a new day.
             launchPick = (id, now())
         }
+        closeLog()
         closeDrawer()
     }
 }

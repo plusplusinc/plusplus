@@ -9,8 +9,8 @@ import Testing
 @Suite("Session upcoming workouts")
 struct AppSessionUpcomingTests {
     private let container: ModelContainer
-    private let push = Self.workout("Push")
-    private let pull = Self.workout("Pull")
+    let push = Self.workout("Push")
+    let pull = Self.workout("Pull")
     private let fake = FakeReminders(.allowed)
     private let defaults: UserDefaults
 
@@ -33,7 +33,7 @@ struct AppSessionUpcomingTests {
 
     /// Every day, or `days`, at one minute to midnight, Push then Pull, a reminder ten minutes
     /// before. `clock` is what the reminders go by.
-    private func session(
+    func session(
         on open: Workout? = nil,
         clock: @escaping () -> Date = { .now },
         calendar: WorkoutCalendar = WorkoutCalendar(client: .unavailable),
@@ -57,7 +57,7 @@ struct AppSessionUpcomingTests {
         return session
     }
 
-    private func read(_ session: AppSession) async {
+    func read(_ session: AppSession) async {
         await session.refreshRecent(weightUnit: .pounds)
         await session.refreshLog()
         await session.landReminders()

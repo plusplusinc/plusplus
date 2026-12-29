@@ -11,4 +11,12 @@ extension AppSessionRoutineTests {
         let session = try await newDayAfterLaunch(later: 12 * 3600) { _ in }
         #expect(session.current.id == push.id)
     }
+
+    @Test("At a new day, a log open in the workout's place stays")
+    func newDayKeepsLog() async throws {
+        let log = UUID()
+        let session = try await newDayAfterLaunch { $0.openLog(log) }
+        #expect(session.current.id == push.id)
+        #expect(session.logInPlace == log)
+    }
 }

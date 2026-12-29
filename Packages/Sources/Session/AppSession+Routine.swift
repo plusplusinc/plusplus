@@ -38,10 +38,10 @@ extension AppSession {
     }
 
     /// Whether the workout screen shows at rest, as a launch left it: no workout in progress,
-    /// no switch under way, and no sheet open.
+    /// no switch under way, no sheet open, and no log in its place.
     private var mayRepick: Bool {
         screen == .workout && workoutSession == nil && !isSwitching && addExercise == nil
-            && rowSheet == nil
+            && rowSheet == nil && logInPlace == nil
     }
 
     /// Chooses `day`, a calendar weekday number, as a day you train, or clears it if chosen.
