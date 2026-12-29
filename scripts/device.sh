@@ -30,7 +30,7 @@
 # The workouts on the phone must survive every install, so scripts/phone-data.py copies the app's
 # store off it just before each one, into phone-backups beside the main checkout, outside the
 # public repo, and compares the store after. No backup, or a workout in progress, stops the
-# install; a row gone after it fails the run. Two installs at once would compare each other's
+# install; anything gone after it fails the run. Two installs at once would compare each other's
 # work, so the second is refused. An install by link gets none of this: the phone is out of reach.
 #
 # The link is a development-signed .ipa, an install manifest, and a one-button page, deployed
@@ -318,9 +318,12 @@ install_watch() {
 
 # Backs up or compares the store on the phone being installed on.
 #
-#   phone_data back-up|compare <folder>
+#   phone_data back-up <folder>
+#   phone_data compare <backup> <version>
 phone_data() {
-    python3 -I "$ROOT/scripts/phone-data.py" "$1" "$UDID" "$BUNDLE_ID" "$2"
+    local command=$1
+    shift
+    python3 -I "$ROOT/scripts/phone-data.py" "$command" "$UDID" "$BUNDLE_ID" "$@"
 }
 
 # Prints a link setting from the environment, else from the last line setting it in a
@@ -565,11 +568,15 @@ if ! xcrun devicectl device process launch --quiet --terminate-existing --device
     "$BUNDLE_ID"; then
     echo "installed on $NAME, but not launched (devicectl says why above; usually it is locked):" \
         "open PlusPlus there"
-else
-    echo "launched on $NAME"
+    behind_main
+    # The build opens the phone's data on its first launch, so there is nothing to compare yet.
+    [ -z "$BACKUP" ] || echo "the phone's data is NOT CHECKED: once PlusPlus has been opened, run" \
+        "python3 -I scripts/phone-data.py compare \"$UDID\" $BUNDLE_ID \"$BACKUP\" $NEWEST"
+    exit 0
 fi
+echo "launched on $NAME"
 behind_main
-if [ -n "$BACKUP" ] && ! phone_data compare "$BACKUP"; then
+if [ -n "$BACKUP" ] && ! phone_data compare "$BACKUP" "$NEWEST"; then
     echo "installed on $NAME, but its data is not as it was, or could not be checked, for the" \
         "reason above: look before anything else is installed" >&2
     exit 1

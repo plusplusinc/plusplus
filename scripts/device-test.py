@@ -8,6 +8,7 @@ each call: no build, no phone, no network.
 import fcntl
 import json
 import os
+import plistlib
 import shutil
 import sqlite3
 import subprocess
@@ -299,13 +300,14 @@ case "$*" in
     "devicectl list devices"*) echo "$DEVICES" ;;
     "devicectl device info apps"*) echo "{\\"result\\": {\\"apps\\": [${HAS_APP-1}]}}" ;;
     "devicectl device info files"*)
-        echo '{"result": {"files": [{"relativePath": "Application Support/PlusPlus.store"}]}}' ;;
+        echo '{"result": {"files": [{"relativePath": "'"${KEPT_AT:-Application Support}"'/PlusPlus.store"}]}}' ;;
     "devicectl device copy from"*)
         [ -z "${COPY_FAILS:-}" ] || exit 1
+        [ -z "${KEEPS_WRITING:-}" ] || sqlite3 "$STORE" "UPDATE ZSTOREDWORKOUT SET ZNAME = ZNAME || '.'"
         while [ "$1" != --destination ]; do shift; done
         cp "$STORE" "$2" && echo '{"result": {}}' ;;
     "devicectl device install app"*) eval "${ON_INSTALL:-}" ;;
-    "devicectl device process launch"*) ;;
+    "devicectl device process launch"*) [ -z "${LOCKED:-}" ] || exit 1; eval "${ON_LAUNCH:-}" ;;
     *) exit 1 ;;
 esac
 """
@@ -326,8 +328,21 @@ class PhonesData(ScratchRepository):
         self.backups = Path(self.dir.name) / "phone-backups"
         self.env.update(DEVICES=PHONE_AND_WATCH, HOME=self.dir.name, STORE=str(self.phone),
                         BUILT=str(self.root / ".build/device/Build/Products/Debug-iphoneos/PlusPlus.app"))
-        self.sql("CREATE TABLE ZSTOREDWORKOUTSESSION (Z_PK, Z_OPT, ZID, ZENDEDAT, ZWORKOUTNAME);"
-                 "INSERT INTO ZSTOREDWORKOUTSESSION VALUES (1, 1, 'a', 9, 'Secret'), (2, 1, 'b', 9, 'Legs')")
+        self.env["PLUSPLUS_SETTLE_SECONDS"] = "0.5"
+        self.sql("""
+            CREATE TABLE Z_METADATA (Z_PLIST);
+            CREATE TABLE ZSTOREDWORKOUT (Z_PK, Z_OPT, ZID, ZNAME);
+            INSERT INTO ZSTOREDWORKOUT VALUES (1, 1, 'w', 'Secret');
+            CREATE TABLE ZSTOREDWORKOUTSESSION (Z_PK, Z_OPT, ZID, ZENDEDAT, ZWORKOUT);
+            INSERT INTO ZSTOREDWORKOUTSESSION VALUES (1, 1, 'a', 9, 1), (2, 1, 'b', 9, 1);
+            """)
+        self.set_version("2.0.0")
+
+    def set_version(self, version):
+        with closing(sqlite3.connect(self.phone)) as store, store:
+            store.execute("DELETE FROM Z_METADATA")
+            store.execute("INSERT INTO Z_METADATA VALUES (?)",
+                          [plistlib.dumps({"NSStoreModelVersionIdentifiers": [version]})])
 
     def sql(self, script):
         with closing(sqlite3.connect(self.phone)) as store:
@@ -349,26 +364,55 @@ class PhonesData(ScratchRepository):
         result = self.run_device()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.installs(), 1)
-        self.assertIn("the phone's data is as it was: 2 rows in 1 tables", result.stdout)
+        self.assertIn("the phone's data is as it was: 3 rows in 2 tables", result.stdout)
         [backup] = self.backups.iterdir()
         self.assertEqual((backup / "PlusPlus.store").read_bytes(), self.phone.read_bytes())
         self.assertEqual(backup.stat().st_mode & 0o077, 0)
 
     def test_it_names_what_changed_and_never_a_value(self):
-        # Renumbered too, as a migration may: a row is known by its own id.
-        self.on_install("UPDATE ZSTOREDWORKOUTSESSION SET Z_PK = Z_PK + 10, "
-                        "ZWORKOUTNAME = replace(ZWORKOUTNAME, 'Secret', 'Hush')")
+        # Renumbered too, as a migration may: a row, and a link to one, is known by its own id.
+        self.on_install("UPDATE ZSTOREDWORKOUT SET Z_PK = 11, Z_OPT = 2, ZNAME = 'Hush'; "
+                        "UPDATE ZSTOREDWORKOUTSESSION SET ZWORKOUT = 11")
         result = self.run_device()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("  ZSTOREDWORKOUTSESSION: 1 changed (ZWORKOUTNAME)\n", result.stdout)
+        self.assertIn("3 rows before:\n  ZSTOREDWORKOUT: 1 changed (ZNAME)\n", result.stdout)
+        self.assertNotIn("SESSION", result.stdout)
         self.assertNotRegex(result.stdout + result.stderr, "Secret|Hush")
 
-    def test_a_row_gone_after_the_install_fails_the_run(self):
-        self.on_install("DELETE FROM ZSTOREDWORKOUTSESSION WHERE Z_PK = 1")
+    def test_a_row_or_a_column_gone_after_the_install_fails_the_run(self):
+        self.on_install("DELETE FROM ZSTOREDWORKOUTSESSION WHERE Z_PK = 1; "
+                        "ALTER TABLE ZSTOREDWORKOUT RENAME COLUMN ZNAME TO ZTITLE")
         result = self.run_device()
         self.assertEqual(result.returncode, 1)
         self.assertIn("ZSTOREDWORKOUTSESSION: 1 gone", result.stdout)
-        self.assertIn("rows have gone from the phone", result.stderr)
+        self.assertIn("ZSTOREDWORKOUT: columns gone (ZNAME)", result.stdout)
+        self.assertIn("something has gone from the phone", result.stderr)
+
+    def test_a_row_twice_under_one_id_is_counted(self):
+        self.on_install("INSERT INTO ZSTOREDWORKOUTSESSION VALUES (3, 1, 'b', 9, 1)")
+        self.assertIn("ZSTOREDWORKOUTSESSION: 1 new", self.run_device().stdout)
+
+    def test_a_locked_phone_is_never_called_checked(self):
+        self.env["LOCKED"] = "1"
+        result = self.run_device()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("NOT CHECKED", result.stdout)
+        self.assertNotIn("as it was", result.stdout)
+
+    def test_a_store_the_app_never_brought_to_the_builds_version_is_no_pass(self):
+        self.set_version("1.0.0")
+        result = self.run_device()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("it may not have opened it", result.stderr)
+
+    def test_a_store_being_written_is_not_taken_for_a_backup(self):
+        self.env["KEEPS_WRITING"] = "1"
+        self.assert_refused(self.run_device(), 65, "the app kept writing to it")
+        self.assertEqual(list(self.backups.iterdir()), [])
+
+    def test_only_the_store_the_app_uses_is_backed_up(self):
+        self.env["KEPT_AT"] = "Application Support/PlusPlus-before-rename"
+        self.assert_refused(self.run_device(), 65, "there is no PlusPlus.store where it keeps one")
 
     def test_a_store_it_cannot_read_after_the_install_is_no_pass(self):
         self.env["ON_INSTALL"] = 'echo broken > "$STORE"'
