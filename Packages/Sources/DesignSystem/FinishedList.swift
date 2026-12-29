@@ -231,7 +231,10 @@ public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
         guard isMeasured, isAfterFinish, !isPlaced else { return }
         isPlaced = true
         if !voiceOver {
-            position.scrollTo(y: titleHeight)
+            // At once: with Reduce Motion the fade it comes in on would carry the scroll too.
+            withTransaction(\.disablesAnimations, true) {
+                position.scrollTo(y: titleHeight)
+            }
         }
         guard !hasArrived else { return }
         withAnimation(FinishedMotion.arrival) {
