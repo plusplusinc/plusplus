@@ -43,13 +43,22 @@ struct WorkoutLogTextTests {
             == "left 48 seconds, right 1 minute")
     }
 
-    @Test("How long it took reads in minutes alone at the top of its page, over an hour too")
+    @Test("How long it took reads in minutes alone in its workout's menu, over an hour too")
     func minutes() {
         var workoutSession = Fixture.workoutSession(daysAgo: 2, [])
         #expect(workoutSession.minutesText(locale: locale) == "51 min")
         workoutSession.endedAt = workoutSession.startedAt.addingTimeInterval(65 * 60)
         #expect(workoutSession.minutesText(locale: locale) == "65 min")
         #expect(workoutSession.lengthText(locale: locale) == "1 hr 5 min")
+    }
+
+    @Test("In the bar a length is as short as it goes, and VoiceOver hears it in full", arguments: [
+        (40, "40m", "40 minutes"), (60, "1h", "1 hour"), (65, "1h 5m", "1 hour, 5 minutes"),
+    ])
+    func shortLength(minutes: Int, short: String, spoken: String) {
+        let length = Duration.seconds(minutes * 60)
+        #expect(length.shortLength(locale: locale) == short)
+        #expect(length.spokenLength(locale: locale) == spoken)
     }
 
     @Test("Each row reads to VoiceOver as one sentence")

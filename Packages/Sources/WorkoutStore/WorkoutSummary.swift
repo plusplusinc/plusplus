@@ -98,6 +98,11 @@ extension Workout {
         exercises.isEmpty ? nil : WorkoutSummary.length(estimatedSeconds)
     }
 
+    /// `length` as a duration.
+    public var estimate: Duration? {
+        exercises.isEmpty ? nil : .seconds(minutes * 60)
+    }
+
     /// The workout's shape, nil with no exercises. A group's share counts each exercise's sets
     /// in full toward every group it mainly works (`Exercise.mainGroups`). The kind is the one
     /// most rows' exercises are (`[Exercise].kind`).

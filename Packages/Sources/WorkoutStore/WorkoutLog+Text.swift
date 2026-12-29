@@ -118,6 +118,11 @@ extension WorkoutSession {
         )
     }
 
+    /// How long it took.
+    public var length: Duration {
+        elapsed(at: endedAt ?? startedAt)
+    }
+
     /// "65 min": how long it took, as a workout's estimate reads.
     public func minutesText(locale: Locale = .current) -> String {
         elapsed(at: endedAt ?? startedAt)
@@ -129,6 +134,19 @@ extension WorkoutSession {
         elapsed(at: endedAt ?? startedAt)
             .formatted(.units(allowed: [.hours, .minutes], width: .abbreviated).locale(locale))
             .replacing(",", with: "")
+    }
+}
+
+extension Duration {
+    /// "40m", "1h", "1h 5m": a workout's length where room is short.
+    public func shortLength(locale: Locale = .current) -> String {
+        formatted(.units(allowed: [.hours, .minutes], width: .narrow).locale(locale))
+            .replacing(",", with: "")
+    }
+
+    /// "1 hour, 5 minutes", for VoiceOver.
+    public func spokenLength(locale: Locale = .current) -> String {
+        formatted(.units(allowed: [.hours, .minutes], width: .wide).locale(locale))
     }
 }
 

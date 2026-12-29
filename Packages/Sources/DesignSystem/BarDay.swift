@@ -40,7 +40,7 @@ public struct BarDay: View {
     private let menu: WorkoutMenu?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// `spoken` is what VoiceOver reads for the day and its time, before the length.
+    /// `spoken` is all VoiceOver reads: it takes "40m" for forty meters.
     public init(
         _ face: Face,
         time: String? = nil,
@@ -56,7 +56,6 @@ public struct BarDay: View {
     }
 
     public var body: some View {
-        let label = [spoken, length].compactMap(\.self).joined(separator: ", ")
         if let menu {
             Menu {
                 menu
@@ -66,12 +65,12 @@ public struct BarDay: View {
             .menuStyle(.button)
             .buttonStyle(BarItemStyle())
             // A menu reads as a pop-up button, which says it opens one.
-            .accessibilityLabel(label)
+            .accessibilityLabel(spoken)
         } else {
             fitted
                 .padding(.horizontal, Spacing.md)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(label)
+                .accessibilityLabel(spoken)
         }
     }
 
@@ -144,8 +143,8 @@ private struct WholeWidth: Layout {
         ForEach([402.0, 190, 150], id: \.self) { width in
             BarDay(
                 .init(.coming("Wednesday, Dec 16")),
-                time: "6:00 PM",
-                length: "1 hr 45 min",
+                time: "6 PM",
+                length: "1h 45m",
                 spoken: "",
                 menu: WorkoutMenu(next: .notScheduled),
             )
@@ -153,11 +152,11 @@ private struct WholeWidth: Layout {
         }
         BarDay(
             .init(done: "Thu, Dec 24"),
-            length: "42 min",
+            length: "42m",
             spoken: "",
             menu: WorkoutMenu(next: .notScheduled),
         )
-        BarDay(.init(done: "Thu, Dec 24"), length: "42 min", spoken: "", menu: nil)
+        BarDay(.init(done: "Thu, Dec 24"), length: "42m", spoken: "", menu: nil)
     }
     .background(Color.pp(.background))
 }

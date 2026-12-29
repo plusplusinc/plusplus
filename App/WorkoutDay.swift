@@ -42,11 +42,15 @@ struct WorkoutDay: View {
         if log == nil || workoutSession != nil {
             let line = line ?? WorkoutNext.Line(next: .notScheduled, spoken: "Not scheduled")
             let workout = workoutSession.map { session.workout(of: $0)?.id } ?? session.current.id
+            let length = workoutSession?.length ?? session.current.estimate
             BarDay(
                 workoutSession.map { .init(done: $0.dayText(locale: locale)) } ?? .init(line.next),
                 time: workoutSession == nil ? line.time : nil,
-                length: workoutSession?.minutesText(locale: locale) ?? session.current.length,
-                spoken: workoutSession?.spokenDay(locale: locale) ?? line.spoken,
+                length: length?.shortLength(locale: locale),
+                spoken: [
+                    workoutSession?.spokenDay(locale: locale) ?? line.spoken,
+                    length?.spokenLength(locale: locale),
+                ].compactMap(\.self).joined(separator: ", "),
                 // Its rows only while they can be opened.
                 menu: workout.map {
                     isShown ? menu(of: $0, showing: workoutSession) : WorkoutMenu(next: line.next)
@@ -60,7 +64,7 @@ struct WorkoutDay: View {
         let days = WorkoutNext(session, calendar: .current)
         return WorkoutMenu(
             showing: shown.map { .log($0.id) } ?? .workout,
-            next: days.afterFinish(of: workout, locale: locale)?.words ?? .notScheduled,
+            next: days.screenLine(of: workout, locale: locale)?.words ?? .notScheduled,
             logs: session.logRows(of: workout, showing: shown?.id, locale: locale),
             addToRoutine: session.routine.order.contains(workout) ? nil : { addToRoutine(workout) },
             openWorkout: { shown.map(openWorkout) },

@@ -21,7 +21,7 @@ struct WorkoutNext {
         var time: String?
         let spoken: String
 
-        /// The day and its time as one, "Thursday, 6:00 PM".
+        /// The day and its time as one, "Thursday, 6 PM".
         var words: WorkoutRow.Next {
             time.map(next.adding) ?? next
         }
@@ -60,25 +60,31 @@ struct WorkoutNext {
     /// is today's, missed or not; one finished today, other than the next, is done; any other,
     /// the one up included before its day, reads the first day the schedule gives it.
     func line(of id: Workout.ID) -> (next: WorkoutRow.Next, spoken: String)? {
+        if let upNext, upNext.workoutID != id, doneToday.contains(id) {
+            return (.doneToday, "Done today")
+        }
+        return comingUp(id)
+    }
+
+    /// When `id` comes up, done today or not; nil with no routine set.
+    private func comingUp(_ id: Workout.ID) -> (next: WorkoutRow.Next, spoken: String)? {
         guard let upNext else { return nil }
         if upNext.workoutID == id, upNext.isUp {
             return (.up("Today"), upNext.line(now: now, calendar: calendar) ?? "Up today")
-        }
-        if upNext.workoutID != id, doneToday.contains(id) {
-            return (.doneToday, "Done today")
         }
         guard let day = days[id] else { return (.notScheduled, "Not scheduled") }
         return coming(on: day)
     }
 
-    /// The workout screen's line for `id`: `line(of:)`, or "Not scheduled" while no day is
+    /// The workout screen's line for `id`, and its menu's: `line(of:)`, but for one done today the
+    /// next day it comes up (Dave, 2026-12-29); or "Not scheduled" while no day is
     /// chosen or no workout is in the order, since nothing schedules it then. Nil only while a
     /// routine waits for the log, so the line never says "Not scheduled" and then "Today".
     ///
     /// A day has the time Routine gives it; "Today" only on a training day, since one missed is up
     /// on days off too.
     func screenLine(of id: Workout.ID, locale: Locale) -> Line? {
-        if let line = line(of: id) {
+        if let line = comingUp(id) {
             let day = switch line.next {
             case .up: now
             case .coming: days[id]
@@ -89,20 +95,11 @@ struct WorkoutNext {
         return isWaiting ? nil : Line(next: .notScheduled, spoken: "Not scheduled")
     }
 
-    /// The line for `id` in its menu (`WorkoutMenu`): the workout screen's, but for one done
-    /// today the next day it comes up, not "Done today" under the day it was done.
-    func afterFinish(of id: Workout.ID, locale: Locale) -> Line? {
-        guard let line = screenLine(of: id, locale: locale) else { return nil }
-        guard line.next == .doneToday else { return line }
-        return days[id].map { timed(coming(on: $0), on: $0, locale: locale) }
-            ?? Line(next: .notScheduled, spoken: "Not scheduled")
-    }
-
     /// What starting `id` now would be ahead of, where its line gives a later day than today: how
     /// long until it, "In 2 days", since the line above already names the day, and for VoiceOver
-    /// "in 2 days". Nil for one up, not scheduled, or done today, which starts as any other.
+    /// "in 2 days". Nil for one up or not scheduled, which starts as any other.
     func early(for id: Workout.ID, locale: Locale) -> (words: String, spoken: String)? {
-        guard case .coming = line(of: id)?.next, let day = days[id] else { return nil }
+        guard case .coming = comingUp(id)?.next, let day = days[id] else { return nil }
         func ahead(inSentence: Bool) -> String? {
             UpNext.daysAhead(
                 to: day,
@@ -135,10 +132,10 @@ struct WorkoutNext {
         return Line(next: line.next, time: time, spoken: "\(line.spoken), \(time)")
     }
 
-    /// When the workout on `day` starts, as Routine writes it; nil on a day off.
+    /// When the workout on `day` starts, "6 PM" or "6:30 PM"; nil on a day off.
     private func time(on day: Date, locale: Locale) -> String? {
         let weekday = calendar.component(.weekday, from: day)
         guard plan.trainingDays.contains(weekday) else { return nil }
-        return ClockTime(minutes: plan.times.time(on: weekday), locale: locale).whole
+        return ClockTime(minutes: plan.times.time(on: weekday), locale: locale).short
     }
 }
