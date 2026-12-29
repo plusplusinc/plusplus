@@ -61,6 +61,7 @@ struct WorkoutScreen: View {
     /// Whether the title has scrolled up under the bar, where a small copy of it shows instead.
     @State var isTitleUnderBar = false
     @State var finishedTitle = FinishedTitle.arriving
+    @State var barWidths = BarWidths()
     /// How far Start rides down with the rows below the current exercise as it grows at Start.
     @State var startDrop: CGFloat = 0
     /// While the current exercise is scrolled away, which way the key points back to it,
@@ -331,6 +332,7 @@ struct WorkoutScreen: View {
             rowSheet(opened)
                 .id(opened.opening)
         }
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { barWidths.screen = $0 }
         .toolbar { barItems }
     }
 }

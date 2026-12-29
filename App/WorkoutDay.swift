@@ -36,33 +36,39 @@ struct WorkoutDay: View {
             .sensoryFeedback(.rowPlaced, trigger: routineAdds)
     }
 
+    /// One pill for both, so its words roll from one's to the other's.
     @ViewBuilder private var content: some View {
-        if let log, let workoutSession = session.finishedWorkoutSession(log) {
-            let workout = session.workout(of: workoutSession)?.id
-            let day = FinishedDay(
-                day: workoutSession.dayText(locale: locale),
-                spoken: workoutSession.spokenDay(locale: locale),
-                menu: workout.map { menu(of: $0, showing: workoutSession) },
-            )
-            BarDay(day, length: workoutSession.minutesText(locale: locale))
-        } else if log == nil {
-            let workout = session.current
+        let workoutSession = log.flatMap(session.finishedWorkoutSession)
+        if log == nil || workoutSession != nil {
             let days = WorkoutNext(session, calendar: .current)
-            let line = kept ?? days.screenLine(of: workout.id, locale: locale)
+            let workout = workoutSession.map { session.workout(of: $0)?.id } ?? session.current.id
+            let line = kept ?? days.screenLine(of: session.current.id, locale: locale)
             let next = line?.next ?? .notScheduled
-            let menu = isShown ? menu(of: workout.id, showing: nil) : WorkoutMenu(next: next)
+            // The day alone, where its time doesn't fit: that is in the menu too.
+            let short = days.line(of: session.current.id)?.next ?? next
+            let menu = workout.map { workout in
+                isShown ? menu(of: workout, showing: workoutSession) : WorkoutMenu(next: next)
+            }
             BarDay(
-                FinishedDay(day: "", spoken: line?.spoken ?? "", turnsTo: next, menu: menu),
-                // The day alone: its time is in the menu too.
-                short: FinishedDay(
-                    day: "",
-                    spoken: line?.spoken ?? "",
-                    turnsTo: days.line(of: workout.id)?.next ?? next,
-                    menu: menu,
-                ),
-                length: workout.length,
+                day(of: workoutSession, orNext: next, spoken: line?.spoken, menu: menu),
+                short: day(of: workoutSession, orNext: short, spoken: line?.spoken, menu: menu),
+                length: workoutSession?.minutesText(locale: locale) ?? session.current.length,
             )
         }
+    }
+
+    private func day(
+        of workoutSession: WorkoutSession?,
+        orNext next: WorkoutRow.Next,
+        spoken: String?,
+        menu: WorkoutMenu?,
+    ) -> FinishedDay {
+        FinishedDay(
+            day: workoutSession?.dayText(locale: locale) ?? "",
+            spoken: workoutSession?.spokenDay(locale: locale) ?? spoken ?? "",
+            turnsTo: workoutSession == nil ? next : nil,
+            menu: menu,
+        )
     }
 
     private func menu(of workout: Workout.ID, showing shown: WorkoutSession?) -> WorkoutMenu {

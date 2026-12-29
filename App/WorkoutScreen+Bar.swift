@@ -12,7 +12,17 @@ extension WorkoutScreen {
             // Always there, faded out rather than taken out: the bar drew its edge effect only
             // while the item had something showing, so the band under the bar came and went
             // with the title, on the frame, and a title taken out went on the frame too.
-            ZStack {
+            BarRow(
+                screenWidth: barWidths.screen,
+                // Alone, ••• is drawn by the bar and measures as its dots.
+                trailing: max(
+                    barWidths.trailing + (hasOwnGlass ? 0 : Self.sharedGlass),
+                    Touch.minimum,
+                ),
+                roomAtRest: isPage ? nil : barWidths.roomAtRest,
+                // A log has no •••, and slides over for it as it turns into the workout.
+                isLast: isPage && !isFinished && !leavesFinish,
+            ) {
                 smallTitle(logName ?? shownName)
                     .animation(showsSmallTitle ? .fadeAfterOut : .fadeOut) {
                         $0.opacity(showsSmallTitle ? 1 : 0)
@@ -20,8 +30,13 @@ extension WorkoutScreen {
                     .allowsHitTesting(showsSmallTitle)
                     .accessibilityShown(showsSmallTitle)
                 barDay
-                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) {
+                if !barShowsWorkout, !isPage {
+                    barWidths.roomAtRest = $0
+                }
+            }
+            .animation(reduceMotion ? nil : FinishedMotion.turn, value: isPage)
         }
         // Always there, ++ fading out for a workout and the heart rate in from Start,
         // then back after it: the bar put an item in or took it out on the frame. Each draws its
@@ -127,9 +142,18 @@ extension WorkoutScreen {
             .animation(.fade, value: barIsLive)
             .animation(.fade, value: timed == nil)
             .animation(.fade, value: isPage)
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { barWidths.trailing = $0 }
         }
-        .sharedBackgroundVisibility(isPage || turn != nil ? .hidden : .automatic)
+        .sharedBackgroundVisibility(hasOwnGlass ? .hidden : .automatic)
     }
+
+    /// Whether the last item draws its own glass, or the bar does, wider than what is in it by
+    /// `sharedGlass`.
+    private var hasOwnGlass: Bool {
+        isPage || turn != nil
+    }
+
+    private static let sharedGlass = Spacing.sm
 
     /// The dialog went with the workout not ended: it stays as it was, paused where End was
     /// tapped. One kept going with after being left open begins the count that waited for the
@@ -264,6 +288,13 @@ extension WorkoutScreen {
     var shownName: String? {
         namer.shownName(of: workout)
     }
+}
+
+/// What the bar's middle is laid out from (`BarRow`).
+struct BarWidths {
+    var screen: CGFloat = 0
+    var trailing: CGFloat = 0
+    var roomAtRest: CGFloat?
 }
 
 /// Where the finished workout's title is, against the bar.

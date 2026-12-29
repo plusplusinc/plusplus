@@ -16,8 +16,7 @@ struct LoggedWorkoutScreen: View {
     let workout: OpenWorkoutScreen
 
     @State private var isTitleUnderBar = false
-    /// The most its name takes in the bar: the same on both sides, clear of the back button.
-    @State private var titleRoom: CGFloat?
+    @State private var screenWidth: CGFloat = 0
     @State private var scroll = PageScroll()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.weightUnit) private var weightUnit
@@ -39,9 +38,7 @@ struct LoggedWorkoutScreen: View {
         }
         .animation(.fade, value: isWorkout)
         .background { Color.pp(.background).ignoresSafeArea() }
-        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
-            titleRoom = max(0, width - 2 * (Spacing.md + Touch.minimum + Spacing.md))
-        }
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { screenWidth = $0 }
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -63,8 +60,8 @@ struct LoggedWorkoutScreen: View {
         .navigationTitle(name)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                ZStack {
-                    BarTitle(name, maxWidth: titleRoom)
+                BarRow(screenWidth: screenWidth, trailing: nil) {
+                    BarTitle(name)
                         .animation(isTitleUnderBar ? .fadeAfterOut : .fadeOut) {
                             $0.opacity(isTitleUnderBar ? 1 : 0)
                         }
@@ -84,7 +81,6 @@ struct LoggedWorkoutScreen: View {
                             }
                         },
                     )
-                    .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
         }
