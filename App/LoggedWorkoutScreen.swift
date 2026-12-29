@@ -50,7 +50,7 @@ struct LoggedWorkoutScreen: View {
     }
 
     private var page: some View {
-        let name = session.finishedWorkoutSession(id).map(LogScreen.name) ?? ""
+        let name = session.finishedWorkoutSession(id)?.listedName ?? ""
         return ZStack {
             FinishedView(
                 session: session,

@@ -13,7 +13,7 @@ extension AppSession {
 
     /// The saved workout that `workoutSession` was a time through, as it is now; nil once deleted.
     public func workout(of workoutSession: WorkoutSession) -> Workout? {
-        listed.first { $0.id == workoutSession.workoutID }
+        saved.withOpen(current).first { $0.id == workoutSession.workoutID }
     }
 
     /// How many of a workout's logs its menu lists: what fits without scrolling.

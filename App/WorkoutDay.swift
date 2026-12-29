@@ -53,18 +53,26 @@ struct WorkoutDay: View {
                 ].compactMap(\.self).joined(separator: ", "),
                 // Its rows only while they can be opened.
                 menu: workout.map {
-                    isShown ? menu(of: $0, showing: workoutSession) : WorkoutMenu(next: line.next)
+                    isShown ? menu(of: $0, showing: workoutSession, line: line)
+                        : WorkoutMenu(next: line.next)
                 },
             )
             .accessibilityIdentifier(workoutSession == nil ? "workout.next" : "finished.day")
         }
     }
 
-    private func menu(of workout: Workout.ID, showing shown: WorkoutSession?) -> WorkoutMenu {
-        let days = WorkoutNext(session, calendar: .current)
+    /// `line` is the open workout's; the workout of a finished one has its own.
+    private func menu(
+        of workout: Workout.ID,
+        showing shown: WorkoutSession?,
+        line: WorkoutNext.Line,
+    ) -> WorkoutMenu {
+        let next = shown == nil ? line.words
+            : WorkoutNext(session, calendar: .current)
+            .screenLine(of: workout, locale: locale)?.words ?? .notScheduled
         return WorkoutMenu(
             showing: shown.map { .log($0.id) } ?? .workout,
-            next: days.screenLine(of: workout, locale: locale)?.words ?? .notScheduled,
+            next: next,
             logs: session.logRows(of: workout, showing: shown?.id, locale: locale),
             addToRoutine: session.routine.order.contains(workout) ? nil : { addToRoutine(workout) },
             openWorkout: { shown.map(openWorkout) },

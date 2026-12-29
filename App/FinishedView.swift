@@ -5,8 +5,7 @@ import WorkoutStore
 
 /// A finished workout, one page wherever it shows: on the workout screen
 /// from its Logs until back, and opened from Log (`LoggedWorkoutScreen`). Each exercise says
-/// what was done and how it moved
-/// since the last time, and the day's menu turns the page into the workout itself, where its plan
+/// what was done, and the day's menu turns the page into the workout itself, where its plan
 /// is changed; a workout since deleted leaves none to go to.
 ///
 /// The list is `FinishedList`'s, every exercise a row of it. A tap on one opens its sets
@@ -80,7 +79,7 @@ struct FinishedView: View {
         workout: Workout.ID?,
         isDone: Bool,
     ) -> some View {
-        let name = LogScreen.name(of: workoutSession)
+        let name = workoutSession.listedName
         let isPlan = !isDone
         return VStack(alignment: .leading, spacing: 0) {
             Text(isPlan ? planName ?? name : name)

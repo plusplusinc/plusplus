@@ -144,7 +144,7 @@ extension LogScreen {
         // line with the line under the row, as on Workouts.
         let overhang = Spacing.md - WorkoutsScreen.swipeInset
         return LazyVStack(alignment: .leading, spacing: 0) { ForEach(shown) { workoutSession in
-            let name = Self.name(of: workoutSession)
+            let name = workoutSession.listedName
             let spoken = workoutSession.spokenLogLine(locale: locale, calendar: calendar)
             Button {
                 openWorkoutSession(workoutSession.id)
@@ -187,10 +187,5 @@ extension LogScreen {
     private func fadesIn(_ id: WorkoutSession.ID) {
         guard id == fadingIn else { return }
         withAnimation(.snappy) { fadingIn = nil }
-    }
-
-    /// A workout session's name as it was, New workout for an empty one.
-    static func name(of workoutSession: WorkoutSession) -> String {
-        workoutSession.workoutName.isEmpty ? WorkoutNamer.unnamed : workoutSession.workoutName
     }
 }

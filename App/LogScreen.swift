@@ -121,7 +121,7 @@ struct LogScreen: View {
             Button("Delete", role: .destructive) { delete(workoutSession.id) }
         } message: { workoutSession in
             let day = workoutSession.dayText(locale: locale, calendar: calendar)
-            Text("\(Self.name(of: workoutSession)), \(day)")
+            Text("\(workoutSession.listedName), \(day)")
         }
         .endWorkoutDialog(choosing: $pushedEnd, session: session)
         .task { await bringIn() }

@@ -160,7 +160,7 @@ extension WorkoutScreen {
 
     /// What the workout was called at the time of the log in its place.
     private var logName: String? {
-        session.logInPlace.flatMap(session.finishedWorkoutSession).map(LogScreen.name)
+        session.logInPlace.flatMap(session.finishedWorkoutSession).map(\.listedName)
     }
 
     /// Whether the finished workout's title is under the bar, as its list says.

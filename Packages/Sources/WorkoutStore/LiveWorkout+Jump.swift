@@ -32,15 +32,13 @@ extension LiveWorkout {
     public func unlogOffer(for set: PlannedSet) -> UnlogOffer? {
         let logged = workoutSession.sets.map(\.planned).filter { $0.wholeSet == set.wholeSet }
         guard workoutSession.isInProgress, let first = logged.first else { return nil }
-        let isLeft = workout.setOrder.contains {
-            $0.wholeSet == set.wholeSet && !$0.isDone(in: Set(logged))
-        }
+        let isLeft = workout.setsLeft(notIn: Set(logged)).contains { $0.wholeSet == set.wholeSet }
         return UnlogOffer(set: isLeft && logged.count == 1 ? first : set.wholeSet)
     }
 
     private func firstLeft(of row: WorkoutExercise.ID) -> PlannedSet? {
         let done = Set(workoutSession.sets.map(\.planned))
-        return workout.setOrder.first { $0.row == row && !$0.isDone(in: done) }
+        return workout.setsLeft(notIn: done).first { $0.row == row }
     }
 
     /// The workout session gone to the first set not done of `row`, at `now`. Nothing is logged;
@@ -71,7 +69,7 @@ extension LiveWorkout {
         var unlogged = self
         unlogged.workoutSession.sets.removeAll(where: isTaken)
         let done = Set(unlogged.workoutSession.sets.map(\.planned))
-        let again = workout.setOrder.first { $0.wholeSet == set.wholeSet && !$0.isDone(in: done) }
+        let again = workout.setsLeft(notIn: done).first { $0.wholeSet == set.wholeSet }
         let isAgain = isTaken(newest) || current == nil || current?.row == set.row
         if let wanted = isAgain ? again ?? current : current {
             unlogged.workoutSession.jump = unlogged.jump(leadingTo: wanted)

@@ -75,8 +75,6 @@ public enum LiveWorkoutPhase: Equatable, Sendable {
         /// Whether the list still draws the workout as it was: from End's choice, which ends the
         /// stored workout at once, until the list shrinks or crossfades out of it.
         public internal(set) var drawsLiveWorkout = true
-        /// Whether a finish has closed the current exercise (`listSettles()`).
-        public internal(set) var isListSettled = false
         /// The rest showing when End came, drawn until the workout goes (`drawnRest`).
         public internal(set) var rest: Resting?
         /// The set's status when End took over at rest on it, drawn so until the workout

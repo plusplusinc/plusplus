@@ -44,7 +44,7 @@ struct LockScreenCard: View {
                 HStack(alignment: .firstTextBaseline) {
                     name
                     Spacer(minLength: 8)
-                    islandCaption.layoutPriority(1)
+                    cardCaption.fixedSize().layoutPriority(1)
                 }
             } else {
                 HStack(alignment: .firstTextBaseline) {
@@ -123,13 +123,6 @@ struct LockScreenCard: View {
         Text(state.caption)
             .smallText()
             .lineLimit(1)
-    }
-
-    private var islandCaption: some View {
-        Text(state.caption)
-            .smallText()
-            .lineLimit(1)
-            .fixedSize()
     }
 
     /// The large numbers, or the count, with what's next at the row's end on their baseline.

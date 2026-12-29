@@ -2,7 +2,7 @@
 import SwiftUI
 
 /// The bar's trailing end: a workout's day (`BarDay`) and right after it what ends the row, •••
-/// or Done or the workout's time, all from the trailing edge. They are one item, so the bar draws
+/// or the workout's time, all from the trailing edge. They are one item, so the bar draws
 /// one pill of its glass around them, and one view: a day past the end of its item, where a
 /// hidden ••• was, took no taps there.
 ///

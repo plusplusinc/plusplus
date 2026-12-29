@@ -92,9 +92,7 @@ extension WorkoutSession {
         locale: Locale = .current,
         calendar: Calendar = .current,
     ) -> String {
-        let length = elapsed(at: endedAt ?? startedAt)
-            .formatted(.units(allowed: [.hours, .minutes], width: .wide).locale(locale))
-        return "\(spokenDay(locale: locale, calendar: calendar)), \(length)"
+        "\(spokenDay(locale: locale, calendar: calendar)), \(length.spokenLength(locale: locale))"
     }
 
     /// "Thursday, November 19", for VoiceOver.
@@ -125,13 +123,13 @@ extension WorkoutSession {
 
     /// "65 min": how long it took, as a workout's estimate reads.
     public func minutesText(locale: Locale = .current) -> String {
-        elapsed(at: endedAt ?? startedAt)
+        length
             .formatted(.units(allowed: [.minutes], width: .abbreviated).locale(locale))
     }
 
     /// "51 min", "1 hr 5 min": how long it took.
     public func lengthText(locale: Locale = .current) -> String {
-        elapsed(at: endedAt ?? startedAt)
+        length
             .formatted(.units(allowed: [.hours, .minutes], width: .abbreviated).locale(locale))
             .replacing(",", with: "")
     }

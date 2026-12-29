@@ -148,7 +148,7 @@ extension WorkoutScreen {
         let rest = drawnRestBlock()
         return workout.exercises.reduce(into: [:]) { parts, item in
             parts[item.id] = RowParts(
-                bars: phase.isListSettled ? nil : bars[item.id],
+                bars: bars[item.id],
                 restBetween: setWait(of: item.id, current: current),
                 restAfter: rest?.block(in: item.id, above: false) ?? .closed,
                 restBefore: rest?.block(in: item.id, above: true) ?? .closed,
