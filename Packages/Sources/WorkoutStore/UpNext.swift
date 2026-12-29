@@ -66,6 +66,30 @@ public struct UpNext: Equatable, Sendable {
         }
     }
 
+    /// How long until a later day than today: "Tomorrow", "In 2 days", "In 9 days", or within a
+    /// sentence "tomorrow", "in 2 days". Nil for today and before.
+    public static func daysAhead(
+        to day: Date,
+        now: Date,
+        calendar: Calendar,
+        locale: Locale = .current,
+        inSentence: Bool = false,
+    ) -> String? {
+        let today = calendar.startOfDay(for: now)
+        let start = calendar.startOfDay(for: day)
+        guard start > today else { return nil }
+        var style = Date.AnchoredRelativeFormatStyle(
+            anchor: start,
+            allowedFields: [.day],
+            presentation: .named,
+            unitsStyle: .wide,
+            locale: locale,
+            calendar: calendar,
+        )
+        style.capitalizationContext = inSentence ? .middleOfSentence : .beginningOfSentence
+        return style.format(today)
+    }
+
     /// How far ahead a day is, as its words say it.
     private enum Ahead {
         /// Today, or a day before it.

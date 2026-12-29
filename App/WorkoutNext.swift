@@ -92,6 +92,25 @@ struct WorkoutNext {
             ?? (.notScheduled, "Not scheduled")
     }
 
+    /// What starting `id` now would be ahead of, where its line gives a later day than today: how
+    /// long until it, "In 2 days", since the line above already names the day, and for VoiceOver
+    /// "in 2 days". Nil for one up, not scheduled, or done today, which starts as any other.
+    func early(for id: Workout.ID, locale: Locale) -> (words: String, spoken: String)? {
+        guard case .coming = line(of: id)?.next, let day = days[id] else { return nil }
+        func ahead(inSentence: Bool) -> String? {
+            UpNext.daysAhead(
+                to: day,
+                now: now,
+                calendar: calendar,
+                locale: locale,
+                inSentence: inSentence,
+            )
+        }
+        guard let words = ahead(inSentence: false), let spoken = ahead(inSentence: true)
+        else { return nil }
+        return (words, spoken)
+    }
+
     private func coming(on day: Date) -> (next: WorkoutRow.Next, spoken: String) {
         (
             .coming(UpNext.dayWords(on: day, now: now, calendar: calendar)),

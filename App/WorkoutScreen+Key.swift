@@ -47,9 +47,29 @@ extension WorkoutScreen {
                 onEnd: { press(liveKey.end) },
                 onKey: { tapKey() },
             )
+        } else if role == .start {
+            startKey(isOut: isOut)
         } else {
             mainKey(role, isOut: isOut)
         }
+    }
+
+    /// Start, or for a workout the routine has on a later day, "Start early", with how long until
+    /// then in a tab on the key's top, "In 2 days" (`WorkoutNext.early(for:locale:)`). It starts
+    /// the same.
+    private func startKey(isOut: Bool) -> some View {
+        let early = WorkoutNext(session, calendar: .current).early(for: workout.id, locale: locale)
+        let words = early == nil
+            ? String(localized: "Start") : String(localized: "Start early")
+        return Button {
+            if !isOut {
+                tapKey()
+            }
+        } label: { Label(words, systemImage: "play.fill") }
+            .accessibilityLabel(
+                early.map { String(localized: "Start early. Scheduled \($0.spoken).") } ?? words,
+            )
+            .keyTab(early?.words)
     }
 
     private func mainKey(_ role: LiveWorkoutKey.Role, isOut: Bool) -> some View {
@@ -59,19 +79,17 @@ extension WorkoutScreen {
             }
         } label: { keyLabel(role) }
             .accessibilityLabel(spokenKey(role))
-            // Not on Start, which the tests find by its label.
-            .accessibilityIdentifier(role == .start ? "" : "liveWorkout.key")
+            // Not on Start (`startKey`), which the tests find by its label.
+            .accessibilityIdentifier("liveWorkout.key")
     }
 
     @ViewBuilder
     private func keyLabel(_ role: LiveWorkoutKey.Role) -> some View {
         switch role {
-        case .start:
-            Label("Start", systemImage: "play.fill")
         case let .back(exercise, isAbove):
             // Whole, wrapping at the largest text sizes rather than cut short.
             Label(exercise, systemImage: isAbove ? "arrow.up" : "arrow.down")
-        case .log, .finish, .finishPaused, .rest, .count, .continueWorkout:
+        case .start, .log, .finish, .finishPaused, .rest, .count, .continueWorkout:
             // One branch, so words that stay are the same view: a branch per role crossfaded
             // "Log last set" into itself as the last set's row closed, which dimmed it.
             Text(verbatim: spokenKey(role))
