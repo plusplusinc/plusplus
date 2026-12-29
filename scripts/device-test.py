@@ -299,6 +299,8 @@ echo "$(basename "$0") $*" >> "$CALLS"
 case "$*" in
     "devicectl list devices"*) echo "$DEVICES" ;;
     "devicectl device info apps"*) echo "{\\"result\\": {\\"apps\\": [${HAS_APP-1}]}}" ;;
+    "devicectl device info processes"*)
+        echo '{"result": {"runningProcesses": [{"executable": "'"${RUNNING-/x/PlusPlus.app/PlusPlus}"'"}]}}' ;;
     "devicectl device info files"*)
         echo '{"result": {"files": [{"relativePath": "'"${KEPT_AT:-Application Support}"'/PlusPlus.store"}]}}' ;;
     "devicectl device copy from"*)
@@ -385,8 +387,21 @@ class PhonesData(ScratchRepository):
         result = self.run_device()
         self.assertEqual(result.returncode, 1)
         self.assertIn("ZSTOREDWORKOUTSESSION: 1 gone", result.stdout)
-        self.assertIn("ZSTOREDWORKOUT: columns gone (ZNAME)", result.stdout)
+        self.assertIn("ZSTOREDWORKOUT: values gone (ZNAME)", result.stdout)
         self.assertIn("something has gone from the phone", result.stderr)
+
+    def test_a_link_emptied_by_the_install_fails_the_run(self):
+        self.on_install("UPDATE ZSTOREDWORKOUTSESSION SET ZWORKOUT = NULL")
+        result = self.run_device()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("ZSTOREDWORKOUTSESSION: values gone (ZWORKOUT)", result.stdout)
+
+    def test_a_build_that_crashes_as_it_opens_is_no_pass(self):
+        self.env["RUNNING"] = "/x/Other.app/Other"
+        result = self.run_device()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("PlusPlus is not running", result.stderr)
+        self.assertNotIn("as it was:", result.stdout)
 
     def test_a_row_twice_under_one_id_is_counted(self):
         self.on_install("INSERT INTO ZSTOREDWORKOUTSESSION VALUES (3, 1, 'b', 9, 1)")
@@ -436,6 +451,8 @@ class PhonesData(ScratchRepository):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.installs(), 1)
         self.assertFalse(self.backups.exists())
+        self.assertIn("nothing to back up", result.stderr)
+        self.assertIn("--include-all-apps", self.calls.read_text())
 
     def test_a_second_install_at_once_is_refused(self):
         (self.root / ".build").mkdir(exist_ok=True)
