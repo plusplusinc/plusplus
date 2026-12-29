@@ -114,7 +114,6 @@ struct PerSideSwitchTests {
         let rounds = live.workoutSession.loggedExercises(in: .builtIn).flatMap(\.rounds)
         #expect(rounds.map(\.round) == [1, 2, 3])
         #expect(rounds[1].counted.numbers == plan, "Set 2 reads as done whole, not its left")
-        #expect(rounds[1].ways.isEmpty)
         #expect(live.workoutSession.setsDone == 3)
     }
 

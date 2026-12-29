@@ -83,7 +83,6 @@ struct WorkoutLogTextTests {
         let pullUp = workoutSession.loggedExercises(in: .builtIn)[0]
         #expect(pullUp.spoken(
             change: .up(.reps(2)),
-            showsPlan: true,
             locale: locale,
         ) == "Name. Up 2 reps. 2 sets: 8 and 6 reps")
         #expect(Change.same.spokenText(locale: locale) == "Same as last time")

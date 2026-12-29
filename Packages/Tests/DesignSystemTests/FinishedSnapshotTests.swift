@@ -9,112 +9,64 @@ import Testing
 /// `FinishedView` composes it from.
 @Suite("A finished workout")
 struct FinishedSnapshotTests {
-    static let screenWidth: CGFloat = 390
+    private static let screenWidth: CGFloat = 390
 
-    func screen(@ViewBuilder _ content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.lg, content: content)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(Spacing.md)
-            .background(Color.pp(.background))
-    }
-
-    struct Exercise: Identifiable {
+    private struct Exercise: Identifiable {
         let id: String
-        var line: FinishedLine
-        var labels: [String] = []
-        var figures: [(number: String, unit: String)] = []
+        let line: FinishedLine
     }
 
     private static let exercises = [
-        Exercise(
-            id: "Barbell bench press",
-            line: .init(done: "3 × 5 reps · 55 lb", standing: .more, spoken: ""),
-            labels: ["5×55", "5×55", "5×55"],
-            figures: [("5", "reps"), ("45", "lb")],
-        ),
-        Exercise(
-            id: "Pull-up",
-            line: .init(done: "6, 5, 4 reps", standing: .less, spoken: ""),
-            labels: ["6", "5", "4"],
-            figures: [("6", "reps")],
-        ),
-        Exercise(
-            id: "Single-leg Romanian deadlift with a dumbbell",
-            line: .init(
-                done: "8, 8, 6 reps per side · 65 lb",
-                note: .init("next 60 lb", .next),
-                spoken: "",
-            ),
-            labels: ["8×65", "8×65", "6×65"],
-            figures: [("8", "reps per side"), ("60", "lb")],
-        ),
-        Exercise(id: "Plank", line: .init(done: "Not done", isDone: false, spoken: "")),
+        Exercise(id: "Barbell bench press", line: .init(
+            done: "3 × 5 reps · 55 lb",
+            note: "up 10 lb from last time",
+            spoken: "",
+        )),
+        Exercise(id: "Pull-up", line: .init(
+            done: "6, 5, 4 reps",
+            note: "Same as last time",
+            spoken: "",
+        )),
+        Exercise(id: "Single-leg Romanian deadlift with a dumbbell", line: .init(
+            done: "8, 8, 6 reps per side · 65 lb",
+            note: "First time",
+            spoken: "",
+        )),
+        Exercise(id: "Plank", line: .init(done: "3 × 45s", spoken: "")),
     ]
 
-    /// The page as it comes up from Log, its title over it.
-    private var title: some View {
+    /// The page's title, with when the workout is up next.
+    private func title(_ next: WorkoutRow.Next?) -> some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             Text("Upper body push and pull with shoulder prehab")
                 .ppScreenTitleFont()
                 .foregroundStyle(.pp(.textPrimary))
-            DayAndLength(length: "42 min") { FinishedDay(day: "Thu, Dec 24", spoken: "") }
+            FinishedHead(isPlan: false) {
+                DayAndLength(length: "42 min") { FinishedDay(day: "Thu, Dec 24", spoken: "") }
+            } next: {
+                next.map { NextUpButton($0, spoken: "") { } }
+            } plan: { }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Spacing.md)
     }
 
-    private func work(of exercise: Exercise) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.lg) {
-            FinishedSets(
-                exercise.labels.map {
-                    SetMark(full: $0, short: $0, state: .logged, opens: true, standing: .more)
-                },
-                isPerSide: false,
-            )
-            VStack(alignment: .leading, spacing: Spacing.sm) {
-                NextTimeHeading()
-                NextSets("3 sets") { }
-                StepFigures(
-                    exercise.figures.enumerated().map {
-                        .init(
-                            id: $0,
-                            number: $1.number,
-                            unit: $1.unit,
-                            was: nil,
-                            spoken: "",
-                            canGoUp: true,
-                            canGoDown: true,
-                        )
-                    },
-                    step: { _, _ in },
-                    open: { _ in },
-                )
-            }
-        }
-        .padding(.bottom, Spacing.md)
-    }
-
     private func page(
         _ exercises: [Exercise] = Self.exercises,
         links: Set<String> = ["Barbell bench press"],
+        next: WorkoutRow.Next? = .coming("Wednesday, Dec 16, 6:00 PM"),
         height: CGFloat = 700,
     ) -> some View {
-        FinishedList(
-            exercises,
-            links: links,
-            undone: Set(exercises.filter { !$0.line.isDone }.map(\.id)),
-        ) {
-            title
-        } row: { exercise, state in
-            FinishedRow(exercise.id, line: exercise.line, state: state) {
-                work(of: exercise)
-            }
+        FinishedList(FinishedRows(exercises, links: links)) { _ in
+            title(next)
+        } row: { exercise, isDone in
+            FinishedRow(exercise.id, line: exercise.line, isDone: isDone) { }
         }
         .frame(height: height)
         .background(Color.pp(.background))
     }
 
-    @Test("A superset, a long name, next time changed, and one not done")
+    @Test("A superset, a long name, a long next day, and an exercise with nothing to compare")
     func finished() {
         assertThemedSnapshots(of: page(), width: Self.screenWidth, includingLight: true)
     }
@@ -133,15 +85,44 @@ struct FinishedSnapshotTests {
         assertThemedSnapshots(of: page(height: 603), width: 375, atLargestSize: false)
     }
 
-    @Test("One exercise")
+    @Test("One exercise, its workout not scheduled")
     func one() {
         assertThemedSnapshots(
-            of: page(
-                [Self.exercises[1]],
-                links: [],
-            ),
+            of: page([Self.exercises[1]], links: [], next: .notScheduled, height: 400),
             width: Self.screenWidth,
             includingLight: true,
+        )
+    }
+
+    @Test("Its workout deleted since: no way to it")
+    func deleted() {
+        assertThemedSnapshots(
+            of: page([Self.exercises[1]], links: [], next: nil, height: 400),
+            width: Self.screenWidth,
+            atLargestSize: false,
+        )
+    }
+
+    @Test("A set's two sides, the left picked and the right, at one weight and at two")
+    func sides() {
+        func choice(_ right: String, picked: Int) -> some View {
+            SideChoice(
+                [
+                    .init(id: 0, name: "Left", numbers: "10 × 30 lb", spoken: ""),
+                    .init(id: 1, name: "Right", numbers: right, spoken: ""),
+                ],
+                picked: picked,
+            ) { _ in }
+        }
+        assertThemedSnapshots(
+            of: VStack(alignment: .leading, spacing: Spacing.lg) {
+                choice("8 × 30 lb", picked: 0)
+                choice("8 × 27.5 lb", picked: 1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Spacing.md)
+            .background(Color.pp(.background)),
+            width: Self.screenWidth,
         )
     }
 }

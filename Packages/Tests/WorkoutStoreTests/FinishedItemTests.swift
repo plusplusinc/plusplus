@@ -54,6 +54,25 @@ struct FinishedItemTests {
         #expect(try items(done(workout, first)).map(\.name) == ["Pull-up"])
     }
 
+    @Test("The workout's rows are the ones done, by row, then by exercise, else their own")
+    func keysOfWorkout() throws {
+        let finished = try done(workout("Pull-up", "Plank", "Push-up"))
+        let done = items(finished)
+        var changed = finished.workout
+        #expect(done.keys(of: changed).count == 3)
+        #expect(changed.exercises.map { done.keys(of: changed)[$0.id] } == done.map(\.id))
+
+        // Plank taken out and added again at the top, Push-up taken out, a second Pull-up added.
+        let readded = try WorkoutExercise.builtIn("Plank") { _ in }
+        let second = try WorkoutExercise.builtIn("Pull-up") { _ in }
+        changed.exercises = [readded, changed.exercises[0], second]
+        let keys = done.keys(of: changed)
+        #expect(keys[readded.id] == done[1].id)
+        #expect(keys[changed.exercises[1].id] == done[0].id)
+        #expect(keys[second.id] == .init(row: second.id, exercise: second.exercise.id))
+        #expect(Set(keys.values).count == 3)
+    }
+
     @Test("A superset is joined, and not once its workout is deleted")
     func superset() throws {
         let finished = try done(workout("Pull-up", "Push-up", "Plank", joins: true))

@@ -22,7 +22,6 @@ extension WorkoutFinishUITests {
                 XCTAssertTrue(app.workoutKey.settles(), "The key kept moving")
                 app.workoutKey.doubleTap()
                 XCTAssertFalse(app.buttons["Discard workout"].exists, "Finish workout asked first")
-                setsNextTime(in: app)
                 leaveFinishedScreen(named: name, in: app)
                 XCTAssertTrue(app.drawerTitle.appears(within: 4), "The drawer never opened")
                 XCTAssertTrue(app.drawerTitle.disappears(within: 4), "The drawer never closed")
@@ -57,34 +56,12 @@ extension WorkoutFinishUITests {
             }
     }
 
-    /// The one exercise is open, and its next time's number opens a sheet that raises it. What
-    /// that stores is `AppSessionFinishedScreenTests`'.
-    private func setsNextTime(in app: XCUIApplication) {
-        XCTAssertTrue(
-            app.buttons["Done"].appears(within: 4),
-            "The key never turned into Done",
-        )
-        let time = app.buttons["next.figure.0"]
-        XCTAssertTrue(time.appears(), "Its exercise isn't open on its next time")
-        XCTAssertTrue(time.settles(), "Next time's numbers kept moving")
-        let before = time.value as? String
-        // On the number, left of its chevrons.
-        time.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.3)).tap()
-        let more = app.buttons["Increase"].firstMatch
-        XCTAssertTrue(more.appears(), "The number opened no stepper")
-        XCTAssertTrue(more.settles(), "The stepper kept moving")
-        more.tap()
-        XCTAssertEqual(time.value as? String, before, "It changed before the checkmark")
-        confirmSheet(in: app)
-        XCTAssertNotEqual(time.value as? String, before, "Next time reads as it did")
-    }
-
     /// The "++" and the rest after it, then the workout finished where it is, with no tap; Done
     /// leaves it by the drawer. What the screen shows and stores are `FinishedWorkoutTests`' and
     /// `AppSessionFinishedScreenTests`'.
     private func leaveFinishedScreen(named name: String, in app: XCUIApplication) {
         let done = app.buttons["Done"]
-        XCTAssertTrue(done.appears(within: 4), "The key never turned into Done")
+        XCTAssertTrue(done.appears(within: 4), "The time never turned into Done")
         XCTAssertTrue(app.staticTexts[name].exists, "It doesn't name the workout")
         XCTAssertFalse(app.buttons["Menu"].exists, "It shows ++, which Done alone should replace")
         XCTAssertTrue(done.settles(), "Done kept moving")
@@ -107,6 +84,7 @@ extension WorkoutFinishUITests {
             let plank = app.descendants(matching: .any)["finished.exercise"].firstMatch
             XCTAssertTrue(plank.appears(), "The opened workout shows no exercise")
             fixesItsSet(of: plank, in: app)
+            turnsIntoTheWorkout(in: app)
             app.tapBack()
             XCTAssertTrue(logged.appears(), "Back did not return to Log")
             // The month over the calendar reads as the days shown, in words.
@@ -120,20 +98,32 @@ extension WorkoutFinishUITests {
         dialogFinishGoesToLog(named: name, in: app)
     }
 
-    /// In the opened workout, a tap on its exercise's set opens a sheet that changes it: dropped
-    /// by the ×, and kept by the checkmark. What a fix stores is `AppSessionFinishedScreenTests`'.
+    /// When the workout is up next turns the page into it where it is, and back turns it into the
+    /// page again, by the bar's button, which the app draws there itself. Where each leads is
+    /// `AppSessionFinishedScreenTests`', and what the list ends as `FinishedListTests`'.
+    private func turnsIntoTheWorkout(in app: XCUIApplication) {
+        let next = app.buttons["finished.nextUp"]
+        XCTAssertTrue(next.settles(), "The next day kept moving")
+        next.tap()
+        XCTAssertTrue(app.workoutKey.appears(), "The next day brought no Start")
+        XCTAssertTrue(app.buttons["workout.next"].appears(), "The page never became the workout")
+        XCTAssertFalse(next.exists, "The page stayed over the workout")
+        app.tapBack()
+        XCTAssertTrue(next.appears(), "Back did not return to what was done")
+        XCTAssertTrue(app.workoutKey.disappears(), "Start stayed on what was done")
+        XCTAssertTrue(app.buttons["workout.next"].disappears(), "The workout stayed under it")
+    }
+
+    /// In the opened workout, a tap on its exercise, of one set, opens a sheet that changes it:
+    /// dropped by the ×, and kept by the checkmark. What a fix stores is
+    /// `AppSessionFinishedScreenTests`'.
     private func fixesItsSet(of exercise: XCUIElement, in app: XCUIApplication) {
         let before = exercise.label
-        XCTAssertFalse(app.buttons["next.figure.0"].exists, "Log offers a next time")
-        let set = app.buttons
-            .matching(NSPredicate(format: "label BEGINSWITH %@", "Set 1, "))
-            .firstMatch
-        XCTAssertTrue(set.appears(), "The open exercise shows no set")
-        XCTAssertTrue(set.settles(), "The set kept moving")
+        XCTAssertTrue(exercise.settles(), "The exercise kept moving")
         let more = app.buttons["Increase"].firstMatch
         func raise() {
-            set.tap()
-            XCTAssertTrue(more.appears(), "The set opened no numbers")
+            exercise.tap()
+            XCTAssertTrue(more.appears(), "The exercise opened no numbers")
             XCTAssertTrue(more.settles(), "The numbers kept moving")
             more.tap()
         }
@@ -141,7 +131,7 @@ extension WorkoutFinishUITests {
         app.buttons["Close"].tap()
         XCTAssertTrue(more.disappears(), "The × left the sheet up")
         XCTAssertEqual(exercise.label, before, "The × kept the change")
-        XCTAssertTrue(set.settles(), "The set kept moving")
+        XCTAssertTrue(exercise.settles(), "The exercise kept moving")
         raise()
         confirmSheet(in: app)
         XCTAssertNotEqual(exercise.label, before, "The exercise reads as it did")

@@ -85,6 +85,7 @@ extension GeometryProxy {
     }
 }
 
+#if os(iOS)
 #Preview {
     NavigationStack {
         ScrollView {
@@ -102,3 +103,4 @@ extension GeometryProxy {
         .navigationBarTitleDisplayMode(.inline)
     }
 }
+#endif

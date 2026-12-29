@@ -63,7 +63,7 @@ of the types that draw it, with its timings in named constants. Change them with
   `RowLabel.swift` (`RowFocus`, `SetLine`, `CaptionLine`), `GrowingName`, `RailStack`, `RailEntry` (joining a rail).
   Their beats are `LiveWorkoutPhase`'s `starting` and `ending`, on a log's `SequenceTask`; Start's scroll to the top waits on `ScrollBeat.settled(after:orWhen:)`.
 - The key at the bottom: `LiveWorkoutKey`, `WorkoutScreen+Key.swift`,
-  `PrimaryKeyButtonStyle.swift`, `PrimaryKeyBar.swift`. A finish: `WorkoutScreen+Ending.swift`, `+LeftOpen.swift`, `FinishBurst`; after it, and from Log: `FinishedView`, `FinishedList`, `FinishedPlacing`, `FinishedRow`. The key's swap as its kind changes:
+  `PrimaryKeyButtonStyle.swift`, `PrimaryKeyBar.swift`. A finish: `WorkoutScreen+Ending.swift`, `+LeftOpen.swift`, `FinishBurst`; after it, and from Log: `FinishedView`, `FinishedList`, `FinishedRow`; turning into the workout, `PageTurn`, `FinishedHead`, `NextUpButton`. The key's swap as its kind changes:
   `KeyTray`, drawn by `KeyTravel`.
 - Logging a set and moving on to the next exercise: `WorkoutScreen+Logging.swift` (`play(_:leadingTo:)`,
   the one entry that shows a stored log), `SetMotion`, `RailPulse`, `SetBeat` in `RailRow.swift`.
@@ -91,7 +91,7 @@ of the types that draw it, with its timings in named constants. Change them with
   `PlanValueRow`, each set's `SetSteps`, `SegmentedChoice`, `SideChoice`, `PiecedValue`, `ExerciseSheet.swift`, its note `NoteCard`, `NoteSheet`, sets `SheetSets`; a set's, `SetSheet`. The current exercise's
   numbers: `CurrentFigures`, sized by `CurrentFigure`; `LoggedSets`.
 - Settings: `SettingsSheet` (`AppearanceChoice`, `UnitsChoice`, `HealthChoice`), `AppWeightUnit`, `AboutScreen`, `SettingRow`, `ChoiceRow`, `InfoRow`, `AppearancePicture`, `PhoneScheme`,
-  `Appearance`, `Look`, `Palette`, `sheetGround(filled:)`.
+  `Appearance`, `Look`, `Palette`, `sheetGround(filled:)`. Under every bar: `headerGround()`.
 
 ## Pitfalls
 
@@ -142,7 +142,7 @@ The code at each named spot works around it.
 - Pass an optional view as a value (`x.map { … }`), never through an `if let` in a
   `@ViewBuilder`, which builds a view that is never nil.
 - Never add or remove a toolbar item to show or hide it: keep the item and fade its content.
-  The bar draws its edge effect only while the title item shows something.
+- A row's `.transition` goes after its other modifiers: `Rail`'s dropped it.
 - Controls in a navigation bar or `safeAreaBar` are hosted apart from the screen and ignore
   `accessibilityHidden`: behind the drawer each applies `.hiddenBehindDrawer()`. A bar item's
   elements update only with its host's state, so their state lives there (`BarSearchField`'s

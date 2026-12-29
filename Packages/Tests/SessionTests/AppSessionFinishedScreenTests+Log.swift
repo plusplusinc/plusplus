@@ -88,10 +88,10 @@ extension AppSessionFinishedScreenTests {
         let session = try await finished()
         await session.writesLanded()
         await session.refreshLog()
-        await session.refreshList()
+        await session.refreshRecent(weightUnit: .pounds)
         let done = try #require(session.log?.workoutSessions.first)
         session.showLog()
-        session.showWorkoutSession(done.id)
+        session.openWorkoutSession(done.id)
         return (session, done)
     }
 }

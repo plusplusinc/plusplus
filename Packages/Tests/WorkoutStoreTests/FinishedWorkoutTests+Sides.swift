@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import WorkoutStore
 
-/// A side of a set put right on its own: the other side and the count of sets stay, and what reads
-/// the pair follows its lesser side.
+/// A side of a set put right on its own: the other side and the count of sets stay, and what
+/// reads the pair follows its lesser side.
 extension FinishedWorkoutTests {
     /// Three sets of 10 a side at 20 lb, as planned.
     private func splitSquat() throws -> WorkoutExercise {

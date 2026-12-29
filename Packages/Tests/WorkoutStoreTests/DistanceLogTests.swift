@@ -65,7 +65,7 @@ struct DistanceLogTests {
         #expect(logged.workoutSession.sets.first?.numbers.target == Self.twoMiles)
     }
 
-    @Test("Log reads a run's distance, its gain, and a set short of its plan")
+    @Test("Log reads a run's distance, and its gain")
     func log() throws {
         let session = LogFixture.workoutSession(daysAgo: 0, [
             LogFixture.set("running", round: 1, Self.twoMiles),
@@ -73,7 +73,6 @@ struct DistanceLogTests {
         ])
         let run = try #require(session.loggedExercises(in: DistanceTests.list(.pounds)).first)
         #expect(run.topSet.numbers.target == Self.twoMiles)
-        #expect(run.offPlan(locale: Self.locale) == "Planned 2 miles, under plan")
 
         let mile = TopSet(SetNumbers(target: Self.mile, weight: nil))
         let gained = run.topSet.change(from: mile)
