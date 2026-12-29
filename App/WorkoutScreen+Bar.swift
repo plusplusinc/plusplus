@@ -3,7 +3,7 @@ import SwiftUI
 import WorkoutStore
 
 /// The screen's bar: ++ or a workout's heart rate, the title once it is under the bar, and ••• or
-/// a workout's time.
+/// a workout's time, or Done once it is finished.
 extension WorkoutScreen {
     @ToolbarContentBuilder
     var barItems: some ToolbarContent {
@@ -21,7 +21,7 @@ extension WorkoutScreen {
         // then back after it: the bar put an item in or took it out on the frame. Each draws its
         // own glass, which fades with it: the bar's own stayed as an empty circle.
         let barIsLive = barShowsWorkout
-        let timed = session.workoutSession ?? finishedTime ?? endingTime
+        let timed = session.workoutSession ?? endingTime
         ToolbarItem(placement: .topBarLeading) {
             ZStack(alignment: .leading) {
                 if !barIsLive, !isPushed, !isFinished {
@@ -47,7 +47,8 @@ extension WorkoutScreen {
             .animation(.fade, value: timed == nil)
         }
         .sharedBackgroundVisibility(.hidden)
-        // One item, as leading's: ••• outside a workout and its time during one, crossfading
+        // One item, as leading's: ••• outside a workout, its time during one, and Done after it, in
+        // glass of its own where the time's was, crossfading
         // inside the time's glass. Taken out, the bar took the item's content out on the frame
         // and only faded its glass. The glass changes size on the frame: it grows at Start
         // before the crossfade, and shrinks at End once the time has faded out.
@@ -63,25 +64,31 @@ extension WorkoutScreen {
                 moreMenu
                     .fixedSize()
                     .opacity(barIsLive || isFinished ? 0 : 1)
-                    .allowsHitTesting(timed == nil)
-                    .accessibilityShown(timed == nil)
+                    .allowsHitTesting(timed == nil && !isFinished)
+                    .accessibilityShown(timed == nil && !isFinished)
                 if let timed {
-                    LiveWorkoutTimeKey(workoutSession: timed, isOver: isFinished) {
+                    LiveWorkoutTimeKey(workoutSession: timed) {
                         closeHeartRate()
                         togglePause()
                     }
-                    .opacity(showsTime ? 1 : 0)
-                    .accessibilityShown(showsTime)
+                    .opacity(barIsLive ? 1 : 0)
+                    .accessibilityShown(barIsLive)
                     // Under a finish's "++" there is nothing to pause, nor to flash.
                     .allowsHitTesting(session.workoutSession != nil)
                     .transition(.opacity)
+                }
+                if isFinished {
+                    Button("Done", action: leaveFinished)
+                        .font(.ppRowTitle)
+                        .foregroundStyle(.pp(.textPrimary))
+                        .buttonStyle(.barGlass(width: nil, growsWithText: false))
+                        .hiddenBehindDrawer()
+                        .transition(.opacity)
                 }
             }
             .animation(.fade, value: barIsLive)
             .animation(.fade, value: timed == nil)
         }
-        // Finished, the time stays, no longer a key, while the title is under the bar: in sight,
-        // that says it.
         .sharedBackgroundVisibility(isFinished ? .hidden : .automatic)
     }
 
@@ -109,24 +116,11 @@ extension WorkoutScreen {
         isFinished && finishedTitle != .arriving ? finishedTitle == .underBar : isTitleUnderBar
     }
 
-    private var showsTime: Bool {
-        isFinished ? showsSmallTitle || finishedTitle == .arriving : barShowsWorkout
-    }
-
     /// Whether the finished workout's title is under the bar, as its list says.
     var finishedTitleUnderBar: Binding<Bool> {
         Binding { finishedTitle == .underBar } set: { isUnder in
-            // It starts in sight only with VoiceOver and with Reduce Motion; else it is on its way
-            // under the bar.
-            if isUnder || voiceOver || reduceMotion || finishedTitle != .arriving {
-                finishedTitle = isUnder ? .underBar : .inSight
-            }
+            finishedTitle = isUnder ? .underBar : .inSight
         }
-    }
-
-    /// The time of the workout finished, as Log has it.
-    private var finishedTime: WorkoutSession? {
-        isFinished ? session.finished?.workoutSession : nil
     }
 
     /// The ending workout's time, stopped at End while a finish holds the screen still, so it

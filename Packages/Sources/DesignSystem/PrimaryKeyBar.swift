@@ -226,6 +226,12 @@ private struct PrimaryKeyBar<
                     isPresented ? $0 : nil
                 }
                 .modifier(KeyTravel(away: drawn.away, reach: reach, isPresented: isPresented))
+                // Taken away by an update with no animation, as a finish's, it still goes down.
+                .transaction(value: isPresented) {
+                    if !isPresented, !$0.disablesAnimations, $0.animation == nil {
+                        $0.animation = .fade
+                    }
+                }
                 .keySwap(drawn.swap, reach: reach)
                 // At its own pace, outside the screen's animation.
                 .keyRide(drawn.ride, reach: reach)

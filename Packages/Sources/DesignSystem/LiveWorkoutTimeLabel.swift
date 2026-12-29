@@ -14,12 +14,8 @@ import SwiftUI
 public struct LiveWorkoutTimeLabel: View {
     private let text: String
     private let isPaused: Bool
-    private let isOver: Bool
     private let flash: Flash?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Which copy of the time shows, paused or running, as the workout last had it: finished, it
-    /// is neither, and keeps the one it ended with.
-    @State private var endedPaused = false
 
     /// What a tap did, shown for a moment by its icon.
     public enum Flash: Sendable {
@@ -38,12 +34,9 @@ public struct LiveWorkoutTimeLabel: View {
         }
     }
 
-    /// `isOver` once the workout is finished: of one ended while paused, the word goes, and the
-    /// time settles to where it stands alone.
-    public init(_ text: String, isPaused: Bool, isOver: Bool = false, flash: Flash? = nil) {
+    public init(_ text: String, isPaused: Bool, flash: Flash? = nil) {
         self.text = text
         self.isPaused = isPaused
-        self.isOver = isOver
         self.flash = flash
     }
 
@@ -52,16 +45,10 @@ public struct LiveWorkoutTimeLabel: View {
         // the word under it, and one time moving there would slide on every pause.
         ZStack {
             time
-                .id(isOver ? endedPaused : isPaused)
+                .id(isPaused)
                 .transition(.opacity)
         }
         .animation(.fade, value: isPaused)
-        .animation(.fade, value: isOver)
-        .onChange(of: isPaused, initial: true) {
-            if !isOver {
-                endedPaused = isPaused
-            }
-        }
         .opacity(flash == nil ? 1 : 0)
         .overlay {
             // Not a `Label`: in a bar, a label shows its icon alone.

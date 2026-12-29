@@ -187,8 +187,6 @@ final class KeptStatus {
 /// and draws once while paused.
 struct LiveWorkoutTimeKey: View {
     let workoutSession: WorkoutSession
-    /// Whether the workout is finished: then it is only the time it took.
-    var isOver = false
     /// The screen's pause or resume (`WorkoutScreen.togglePause()`), which animates the key.
     let togglePause: () -> Void
 
@@ -242,14 +240,12 @@ struct LiveWorkoutTimeKey: View {
         let elapsed = workoutSession.elapsed(at: date)
         return LiveWorkoutTimeLabel(
             WorkoutSession.elapsedText(elapsed, locale: locale),
-            isPaused: workoutSession.isPaused && !isOver,
-            isOver: isOver,
+            isPaused: workoutSession.isPaused,
             flash: flash,
         )
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(isOver ? "Workout time" : workoutSession.isPaused ? "Resume" : "Pause")
+        .accessibilityLabel(workoutSession.isPaused ? "Resume" : "Pause")
         .accessibilityValue(WorkoutSession.spokenElapsed(elapsed, locale: locale))
-        .accessibilityRemoveTraits(isOver ? .isButton : [])
     }
 }
 

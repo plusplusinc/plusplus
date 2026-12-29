@@ -3,7 +3,8 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// A set of a finished workout, to put right, opened from its bar: the workout's own rows for its
+/// A set of a finished workout, to put right, opened from its sets (`DoneSets`): the workout's own
+/// rows for its
 /// reps, time, or distance and its weight, or each of its sides'. The checkmark keeps what was
 /// changed, of both sides (`FittingSheet`).
 struct FinishedSetSheet: View {
@@ -84,13 +85,67 @@ struct FinishedSetSheet: View {
     }
 }
 
-/// What a row asks for next time, exactly and by set, opened from its figures: the exercise
-/// sheet's own rows, one open at a time. The checkmark keeps what was changed (`FittingSheet`).
-struct NextTimeSheet: View {
+/// What was done of a finished workout's exercise: its sets as the workout's own sheet has them
+/// (`RowSets`), an arrow where one went over or under its plan, and any left undone a gray bar. A
+/// tap on one opens it over this, to put right.
+struct DoneSets: View {
+    let item: FinishedItem
+    let showsPlan: Bool
+    let correct: (PlannedSet, SetNumbers) -> Void
+
+    @State private var opened: Opened?
+    @Environment(\.locale) private var locale
+
+    private struct Opened: Identifiable {
+        let id: Int
+    }
+
+    var body: some View {
+        let sets = item.logged?.sets(locale: locale) ?? []
+        let total = max(item.setsPlanned ?? 0, sets.count)
+        let halves = Set(sets.indices.filter { sets[$0].isOneSide })
+        RowSets(
+            progress: SetProgress(
+                done: sets.count,
+                total: total,
+                sidesDone: item.logged?.isPerSide == true ? 0 : nil,
+                doneSets: Set(sets.indices).subtracting(halves),
+                halfSets: halves,
+                spoken: "What you did",
+            ),
+            marks: sets.map { mark($0) }
+                // A set never done has a bar and nothing to say under it.
+                + Array(
+                    repeating: SetMark(full: "", short: "", state: .toCome, opens: false),
+                    count: total - sets.count,
+                ),
+        ) { opened = Opened(id: $0) }
+            .sheet(item: $opened) { opened in
+                if sets.indices.contains(opened.id) {
+                    FinishedSetSheet(name: item.name, set: sets[opened.id], correct: correct)
+                }
+            }
+    }
+
+    private func mark(_ set: ReviewedSet) -> SetMark {
+        SetMark(
+            full: set.label.full,
+            short: set.label.short,
+            state: .logged,
+            opens: !set.editable.isEmpty,
+            standing: !showsPlan || set.isMore == set.isLess ? .same : set.isMore ? .more : .less,
+            spoken: set.spoken + (showsPlan ? set.spokenPlan : ""),
+        )
+    }
+}
+
+/// What a row asks for next time, exactly and by set: the exercise sheet's own rows, one open at a
+/// time, over `footer`. The checkmark keeps what was changed (`FittingSheet`).
+struct NextTimeSheet<Footer: View>: View {
     let session: AppSession
     let finished: FinishedWorkout
     let row: WorkoutExercise
-    let opensOn: PlanPart
+    let footer: Footer
 
     /// The row as the sheet opened, and as changed here.
     @State private var original: WorkoutExercise
@@ -105,12 +160,12 @@ struct NextTimeSheet: View {
         session: AppSession,
         finished: FinishedWorkout,
         row: WorkoutExercise,
-        opensOn: PlanPart,
+        @ViewBuilder footer: () -> Footer,
     ) {
         self.session = session
         self.finished = finished
         self.row = row
-        self.opensOn = opensOn
+        self.footer = footer()
         _original = State(initialValue: row)
         _changed = State(initialValue: row)
     }
@@ -126,11 +181,14 @@ struct NextTimeSheet: View {
                 session.setNext(row.id, row.plan.merging(changed.plan, since: original.plan))
             },
         ) {
-            rows
+            VStack(alignment: .leading, spacing: Spacing.sm) {
+                rows
+                footer
+            }
         }
         // Not from the first layout, before the sheet has its width: a ruler then landed off its
         // value.
-        .onAppear { open = opensOn }
+        .onAppear { open = .target }
     }
 
     private var isChanged: Bool {

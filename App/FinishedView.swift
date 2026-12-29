@@ -4,13 +4,12 @@ import SwiftUI
 import WorkoutStore
 
 /// A finished workout, in the two places it shows: on the workout screen itself from Finish until
-/// Done, where each exercise has next time's numbers to set, and opened from Log, where each says
-/// how it moved since the last time.
+/// Done, where each exercise says what was done and what next time asks for, and opened from Log,
+/// where each says what was done and how it moved since the last time.
 ///
-/// The list and how it moves are `FinishedList`'s. One exercise is open at a time: its sets as
-/// purple bars, each opening a sheet to put it right (`FinishedSetSheet`), and after Finish, "Next
-/// time" over the numbers it will ask for, large, set by the chevrons beside them or, exactly and
-/// by set, in the sheet a tap on one opens (`NextTimeSheet`).
+/// The list is `FinishedList`'s, every exercise a row of it. A tap on one after Finish opens next
+/// time's numbers (`NextTimeSheet`), with its sets under them, each opening a sheet to put it right
+/// (`FinishedSetSheet`); in Log, its sets alone (`DoneSets`).
 struct FinishedView: View {
     /// Where it shows.
     enum Place: Equatable {
@@ -19,17 +18,8 @@ struct FinishedView: View {
         case log
     }
 
-    enum Opened: Identifiable {
-        /// A set, by its place among those done of the exercise.
-        case set(FinishedItem.ID, Int)
-        case next(WorkoutExercise.ID, PlanPart)
-
-        var id: String {
-            switch self {
-            case let .set(item, index): "\(item.row) \(item.exercise) \(index)"
-            case let .next(row, part): "\(row) \(part.rawValue)"
-            }
-        }
+    struct Opened: Identifiable {
+        let id: FinishedItem.ID
     }
 
     let session: AppSession
@@ -83,13 +73,12 @@ struct FinishedView: View {
             items,
             links: Set(items.filter(\.joinsNext).map(\.id)),
             undone: Set(items.filter { $0.logged == nil }.map(\.id)),
-            from: from,
-            moves: !reduceMotion,
+            from: reduceMotion ? nil : from,
             toTop: toTop,
         ) {
             title(workoutSession)
-        } row: { item, state in
-            row(item, state, finished, changes[item.id.exercise])
+        } row: { item, isDone in
+            row(item, isDone: isDone, finished, changes[item.id.exercise])
         }
         .sheet(item: $opened) { sheet($0, of: items) }
         .onAppear {

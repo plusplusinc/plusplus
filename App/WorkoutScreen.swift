@@ -247,7 +247,7 @@ struct WorkoutScreen: View {
         .animation(.fade, value: reduceMotion && isFinished)
         .primaryKeyBar(
             isPresented: showsKey,
-            face: keyRole,
+            face: liveKey.role,
             keepsRoom: keyKeepsRoom,
             finishes: finishBeats.first,
             drop: startDrop,

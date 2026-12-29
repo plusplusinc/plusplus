@@ -7,189 +7,99 @@ import WorkoutStore
 extension FinishedView {
     func row(
         _ item: FinishedItem,
-        _ state: FinishedRowState,
+        isDone: Bool,
         _ finished: FinishedWorkout?,
         _ change: Change?,
     ) -> some View {
-        FinishedRow(
+        let opens = item.logged?.sets(locale: locale).contains { !$0.editable.isEmpty } == true
+            || finished?.next.exercises.contains { $0.id == item.id.row } == true
+        return FinishedRow(
             item.name,
             line: line(of: item, finished, change),
-            state: state,
-        ) {
-            VStack(alignment: .leading, spacing: Spacing.lg) {
-                if let logged = item.logged {
-                    VStack(alignment: .leading, spacing: Spacing.sm) {
-                        sets(
-                            of: logged,
-                            in: item,
-                            isOpen: state.isOpen,
-                            showsPlan: finished != nil,
-                        )
-                        planned(logged, item, finished).map(PlannedLine.init)
-                    }
-                    if let finished {
-                        next(item.id.row, finished, in: state)
-                    } else if let since = change?.sinceText(locale: locale) {
-                        Text(since)
-                            .font(.ppRowDetail)
-                            .foregroundStyle(.pp(.textSecondary))
-                    }
-                }
-            }
-            // As far from the next row as the parts are from each other.
-            .padding(.bottom, Spacing.md)
-        }
+            isDone: isDone,
+            open: opens ? { opened = Opened(id: item.id) } : nil,
+        )
     }
 
-    /// What the workout had for `item`, "3 × 5 reps · 45 lb".
-    private func plan(of item: FinishedItem, _ finished: FinishedWorkout?) -> String? {
-        finished?.workout.exercises.first { $0.id == item.id.row }
-            .flatMap {
-                RowLabel.detailText(
-                    $0.detailParts(locale: locale),
-                    stacked: dynamicTypeSize.isAccessibilitySize,
-                )
-            }
-    }
-
-    /// The plan, to say under the sets where any went otherwise; nil where they all went to it.
-    private func planned(
-        _ logged: LoggedExercise,
-        _ item: FinishedItem,
-        _ finished: FinishedWorkout?,
-    ) -> String? {
-        let differs = item.setsPlanned != nil
-            || logged.sets(locale: locale).contains { $0.isMore || $0.isLess }
-        return differs ? plan(of: item, finished) : nil
-    }
-
-    /// A closed row's line: what was done, and trailing, what next time asks for once that has
-    /// changed, or in Log how it moved.
+    /// What was done, over what next time asks for, or in Log how it moved.
     private func line(
         of item: FinishedItem,
         _ finished: FinishedWorkout?,
         _ change: Change?,
     ) -> FinishedLine {
-        let planned = plan(of: item, finished)
+        let next = finished?.next.exercises.first { $0.id == item.id.row }
+        let note = next.flatMap(detail).map {
+            FinishedLine.Note.next(
+                $0,
+                isChanged: finished?.nextText(of: item.id.row, locale: locale) != nil,
+            )
+        } ?? change?.sinceText(locale: locale).map { .since($0) }
+        let planned = finished?.workout.exercises.first { $0.id == item.id.row }.flatMap(detail)
+        let spokenNext = next.map { "Next time \($0.spokenDetail(locale: locale))" }
         guard let logged = item.logged else {
             return FinishedLine(
                 planned: planned,
                 done: "Not done",
                 isDone: false,
-                spoken: "\(item.name). Not done",
+                note: note,
+                spoken: ["\(item.name). Not done", spokenNext].compactMap(\.self)
+                    .joined(separator: ". "),
             )
         }
-        let next = finished?.nextText(of: item.id.row, locale: locale)
-        let moved = change?.note(locale: locale)
-        let spoken = [
-            logged.spoken(
-                change: change,
-                showsPlan: finished != nil,
-                plannedSets: item.setsPlanned,
-                locale: locale,
-            ),
-            next.map { "Next time \($0.spoken)" },
-        ]
+        let spoken = logged.spoken(
+            change: change,
+            showsPlan: finished != nil,
+            plannedSets: item.setsPlanned,
+            locale: locale,
+        )
+        let done = RowLabel.detailText(
+            logged.doneParts(plannedSets: item.setsPlanned, locale: locale),
+            stacked: dynamicTypeSize.isAccessibilitySize,
+        ) ?? ""
         return FinishedLine(
             planned: planned,
-            done: RowLabel.detailText(
-                logged.doneParts(plannedSets: item.setsPlanned, locale: locale),
-                stacked: dynamicTypeSize.isAccessibilitySize,
-            ) ?? "",
+            done: finished == nil ? done : "Did \(done)",
             standing: finished == nil ? .same : PlanStanding(item.standing),
-            note: next.map { .init("next \($0.text)", .next) }
-                ?? moved.map { .init($0.text, $0.against == .more ? .up : .quiet) },
-            spoken: spoken.compactMap(\.self).joined(separator: ". "),
+            note: note,
+            spoken: [spoken, spokenNext].compactMap(\.self).joined(separator: ". "),
         )
     }
 
-    private func sets(
-        of logged: LoggedExercise,
-        in item: FinishedItem,
-        isOpen: Bool,
-        showsPlan: Bool,
-    ) -> some View {
-        let sets = logged.sets(locale: locale)
-        // A set never done has a bar and nothing to say under it.
-        let undone = SetMark(full: "", short: "", state: .toCome, opens: false)
-        let left = max((item.setsPlanned ?? 0) - sets.count, 0)
-        return FinishedSets(
-            sets.map { set in
-                SetMark(
-                    full: set.label.full,
-                    short: set.label.short,
-                    state: .logged,
-                    opens: !set.editable.isEmpty,
-                    standing: !showsPlan || set.isMore == set.isLess ? .same
-                        : set.isMore ? .more : .less,
-                    spoken: set.spoken + (showsPlan ? set.spokenPlan : ""),
-                )
-            } + Array(repeating: undone, count: left),
-            isPerSide: logged.isPerSide,
-            halves: Set(sets.indices.filter { sets[$0].isOneSide }),
+    /// `row`'s plan as the workout's own list has it, "3 × 5 reps · 45 lb".
+    private func detail(_ row: WorkoutExercise) -> String? {
+        RowLabel.detailText(
+            row.detailParts(locale: locale),
+            stacked: dynamicTypeSize.isAccessibilitySize,
         )
-        .environment(\.openSet, isOpen ? SetOpener(row: item.id.row) { target in
-            if case let .set(index) = target {
-                opened = .set(item.id, index)
-            }
-        } : nil)
     }
 
-    @ViewBuilder
-    private func next(
-        _ row: WorkoutExercise.ID,
-        _ finished: FinishedWorkout,
-        in state: FinishedRowState,
-    ) -> some View {
-        let figures = finished.nextFigures(of: row, locale: locale)
-        if let item = finished.next.exercises.first(where: { $0.id == row }), !figures.isEmpty {
-            VStack(alignment: .leading, spacing: Spacing.sm) {
-                NextTimeHeading()
-                if let sets = finished.nextSets(of: row, locale: locale) {
-                    NextSets(sets) { opened = .next(row, .sets) }
-                        .comesLast(inRow: state)
-                }
-                StepFigures(
-                    figures.enumerated().map { index, figure in
-                        StepFigure(
-                            id: index,
-                            number: figure.number,
-                            unit: figure.unit,
-                            was: figure.was,
-                            spoken: figure.spoken,
-                            canGoUp: item.canStepEverySet(figure.part, by: .up),
-                            canGoDown: item.canStepEverySet(figure.part, by: .down),
-                        )
-                    },
-                    step: { index, isUp in
-                        // Read afresh: a held chevron's step can follow another before a redraw.
-                        guard var item = session.finished?.next.exercises.first(where: {
-                            $0.id == row
-                        }) else { return }
-                        item.stepEverySet(figures[index].part, by: isUp ? .up : .down)
-                        session.setNext(row, item.plan)
-                    },
-                    open: { opened = .next(row, figures[$0].part) },
-                )
-                .comesLast(inRow: state)
-            }
-        }
-    }
-
+    /// Next time's numbers, with what was done under them; in Log, and for an exercise no longer
+    /// in the workout, what was done alone, one set opening at once.
     @ViewBuilder
     func sheet(_ opened: Opened, of items: [FinishedItem]) -> some View {
-        switch opened {
-        case let .set(id, index):
-            if let item = items.first(where: { $0.id == id }), let logged = item.logged,
-               let set = logged.sets(locale: locale).dropFirst(index).first
+        if let item = items.first(where: { $0.id == opened.id }) {
+            let sets = item.logged?.sets(locale: locale) ?? []
+            if place != .log, let finished,
+               let row = finished.next.exercises.first(where: { $0.id == item.id.row })
             {
-                FinishedSetSheet(name: item.name, set: set, correct: correct)
-            }
-        case let .next(row, part):
-            if let finished,
-               let item = finished.next.exercises.first(where: { $0.id == row })
-            {
-                NextTimeSheet(session: session, finished: finished, row: item, opensOn: part)
+                NextTimeSheet(session: session, finished: finished, row: row) {
+                    if !sets.isEmpty {
+                        VStack(alignment: .leading, spacing: Spacing.sm) {
+                            Text("What you did")
+                                .font(.ppFigureCaption)
+                                .foregroundStyle(.pp(.textSecondary))
+                                .accessibilityAddTraits(.isHeader)
+                            DoneSets(item: item, showsPlan: true, correct: correct)
+                        }
+                        .padding(.top, Spacing.sm)
+                    }
+                }
+            } else if sets.count == 1 {
+                FinishedSetSheet(name: item.name, set: sets[0], correct: correct)
+            } else {
+                FittingSheet(title: item.name, subtitle: "What you did") {
+                    DoneSets(item: item, showsPlan: false, correct: correct)
+                }
             }
         }
     }

@@ -70,8 +70,8 @@ extension WorkoutScreen {
 
     /// Done goes to Log through the drawer, where the workout comes in, and is the one way off a
     /// finished workout: the drawer keeps shut (`AppSession.isDrawerLocked`), so ++ isn't there.
-    /// With VoiceOver it goes straight there. A tap while the key still reads Finish workout is
-    /// that key's, late, and does nothing.
+    /// With VoiceOver it goes straight there. A tap before it has faded in, where the time was,
+    /// is the time's, late, and does nothing.
     func leaveFinished() {
         if let doneReads, doneReads > .now { return }
         guard !voiceOver else {

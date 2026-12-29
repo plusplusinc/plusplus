@@ -19,11 +19,6 @@ extension WorkoutScreen {
         )
     }
 
-    /// What the key in the bar is: the workout's, or once finished, Done.
-    var keyRole: LiveWorkoutKey.Role {
-        isFinished ? .done : liveKey.role
-    }
-
     /// The key that `primaryKeyBar` holds, for `role`. Within a kind, one key whose words
     /// change; across kinds, another key, which the bar swaps in. While the bar has it out in a
     /// swap, a tap or a VoiceOver activation does nothing, and the key stays enabled, so
@@ -59,9 +54,7 @@ extension WorkoutScreen {
 
     private func mainKey(_ role: LiveWorkoutKey.Role, isOut: Bool) -> some View {
         Button {
-            if role == .done {
-                leaveFinished()
-            } else if !isOut {
+            if !isOut {
                 tapKey()
             }
         } label: { keyLabel(role) }
@@ -78,15 +71,10 @@ extension WorkoutScreen {
         case let .back(exercise, isAbove):
             // Whole, wrapping at the largest text sizes rather than cut short.
             Label(exercise, systemImage: isAbove ? "arrow.up" : "arrow.down")
-        case .log, .finish, .finishPaused, .done, .rest, .count, .continueWorkout:
+        case .log, .finish, .finishPaused, .rest, .count, .continueWorkout:
             // One branch, so words that stay are the same view: a branch per role crossfaded
             // "Log last set" into itself as the last set's row closed, which dimmed it.
-            // But for Done, which the key turns into in place, one over the other.
-            ZStack {
-                Text(verbatim: spokenKey(role))
-                    .id(role == .done)
-                    .transition(.swap)
-            }
+            Text(verbatim: spokenKey(role))
         }
     }
 
@@ -96,7 +84,6 @@ extension WorkoutScreen {
         case let .log(text), let .count(text): text
         case let .back(exercise, _): String(localized: "Go to current exercise, \(exercise)")
         case .finish, .finishPaused: String(localized: "Finish workout")
-        case .done: String(localized: "Done")
         case .rest: String(localized: "Skip rest")
         case .continueWorkout: String(localized: "Continue workout")
         }
