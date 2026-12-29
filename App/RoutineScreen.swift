@@ -162,7 +162,7 @@ struct RoutineScreen: View {
                                     onMove: reorder,
                                     row: { workout in
                                         let place = places[workout.id] ?? 0
-                                        let line = next.line(of: workout.id)
+                                        let line = next.routineLine(of: workout.id)
                                         let summary = summaries[workout.id]
                                         actions(
                                             on: OrderRow(

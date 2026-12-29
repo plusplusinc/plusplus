@@ -8,9 +8,10 @@ import WorkoutStore
 /// in gray, "Thursday" up to six days ahead, "Next Wednesday" a week or more ahead in the
 /// calendar's next week, and "Wednesday, Dec 16" past it (`UpNext.dayWords`); VoiceOver, "Up
 /// Thursday", "Up next Wednesday", "Up Wednesday, Dec 16"; one the schedule never reaches,
-/// "Not scheduled"; one finished today, other than the next, "Done today" in purple, until the
-/// day ends. VoiceOver reads the fuller words: "Up next, since Monday", "Up Thursday", "Done
-/// today". None at all until the routine has a day chosen and a workout in its order, since
+/// "Not scheduled"; on Routine alone, one finished today, other than the next, "Done today" in
+/// purple, until the day ends. VoiceOver reads the fuller words: "Up next, since Monday", "Up
+/// Thursday", "Done today". None at all until the routine has a day chosen and a workout in its
+/// order, since
 /// before that nothing is scheduled and the line would say so on every row, and none until the
 /// log is read. The workout screen's line is the one exception (`screenLine(of:)`): it says
 /// "Not scheduled" before a routine is set too, and has the day's time after a day.
@@ -56,18 +57,19 @@ struct WorkoutNext {
         self.calendar = calendar
     }
 
-    /// The line for `id`, and what VoiceOver reads for it; nil with no routine set. The one up
-    /// is today's, missed or not; one finished today, other than the next, is done; any other,
-    /// the one up included before its day, reads the first day the schedule gives it.
-    func line(of id: Workout.ID) -> (next: WorkoutRow.Next, spoken: String)? {
+    /// The line for `id` on Routine: `line(of:)`, but "Done today" for one finished today, other
+    /// than the next, which says why it is at the bottom.
+    func routineLine(of id: Workout.ID) -> (next: WorkoutRow.Next, spoken: String)? {
         if let upNext, upNext.workoutID != id, doneToday.contains(id) {
             return (.doneToday, "Done today")
         }
-        return comingUp(id)
+        return line(of: id)
     }
 
-    /// When `id` comes up, done today or not; nil with no routine set.
-    private func comingUp(_ id: Workout.ID) -> (next: WorkoutRow.Next, spoken: String)? {
+    /// When `id` comes up, done today or not, and what VoiceOver reads for it; nil with no routine
+    /// set. The one up is today's, missed or not; any other, the one up included before its day,
+    /// reads the first day the schedule gives it.
+    func line(of id: Workout.ID) -> (next: WorkoutRow.Next, spoken: String)? {
         guard let upNext else { return nil }
         if upNext.workoutID == id, upNext.isUp {
             return (.up("Today"), upNext.line(now: now, calendar: calendar) ?? "Up today")
@@ -76,15 +78,15 @@ struct WorkoutNext {
         return coming(on: day)
     }
 
-    /// The workout screen's line for `id`, and its menu's: `line(of:)`, but for one done today the
-    /// next day it comes up (Dave, 2026-12-29); or "Not scheduled" while no day is
-    /// chosen or no workout is in the order, since nothing schedules it then. Nil only while a
+    /// The workout screen's line for `id`, and its menu's: `line(of:)`, or "Not scheduled" while no
+    /// day is chosen or no workout is in the order, since nothing schedules it then. Nil only while
+    /// a
     /// routine waits for the log, so the line never says "Not scheduled" and then "Today".
     ///
     /// A day has the time Routine gives it; "Today" only on a training day, since one missed is up
     /// on days off too.
     func screenLine(of id: Workout.ID, locale: Locale) -> Line? {
-        if let line = comingUp(id) {
+        if let line = line(of: id) {
             let day = switch line.next {
             case .up: now
             case .coming: days[id]
@@ -99,7 +101,7 @@ struct WorkoutNext {
     /// long until it, "In 2 days", since the line above already names the day, and for VoiceOver
     /// "in 2 days". Nil for one up or not scheduled, which starts as any other.
     func early(for id: Workout.ID, locale: Locale) -> (words: String, spoken: String)? {
-        guard case .coming = comingUp(id)?.next, let day = days[id] else { return nil }
+        guard case .coming = line(of: id)?.next, let day = days[id] else { return nil }
         func ahead(inSentence: Bool) -> String? {
             UpNext.daysAhead(
                 to: day,

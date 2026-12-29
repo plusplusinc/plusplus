@@ -126,6 +126,31 @@ final nonisolated class RoutineUITests: XCTestCase {
         XCTAssertTrue(sets.label.hasPrefix("0 of "), "The sets done read \(sets.label)")
     }
 
+    /// Legs, done today, says when it is next in Workouts and on its own screen, and only on
+    /// Routine that it is done: each screen picks its words, so only the running app shows it.
+    @MainActor
+    func testDoneToday() {
+        let app = launch(
+            on: "2026-11-26",
+            done: "Push@2026-11-23,Pull@2026-11-24,Legs@2026-11-26",
+        )
+        app.openDrawer(andTap: "Workouts")
+        let row = app.listedWorkout(named: "Legs")
+        XCTAssertTrue(row.appears(), "Legs isn't in Workouts")
+        let listed = row.value as? String
+        XCTAssertTrue(listed?.contains("Up Monday") == true, "The row reads \(listed ?? "")")
+        row.tap()
+        let line = app.buttons["workout.next"]
+        XCTAssertTrue(line.appears(), "No line under Legs")
+        XCTAssertTrue(line.label.hasPrefix("Up Monday, 6\u{A0}AM, "), line.label)
+        app.tapBack()
+        app.openDrawer(andTap: "Routine")
+        let legs = app.buttons["3, Legs"]
+        XCTAssertTrue(legs.appears(within: 5), "Legs, done last, isn't at the bottom")
+        let value = legs.value as? String
+        XCTAssertTrue(value?.hasPrefix("Done today") == true, "Routine reads \(value ?? "")")
+    }
+
     /// The line's menu, the system's, reached only in the running app: on Core, saved last and
     /// in no routine, opened from Workouts over Legs, which is due and so is what launch opens,
     /// "Not scheduled" offers Add to routine, which stays on Core, its line turning to the day it
