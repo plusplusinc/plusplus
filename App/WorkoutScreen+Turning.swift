@@ -118,8 +118,8 @@ extension WorkoutScreen {
     }
 
     /// A log chosen from the workout's Logs: the workout turns into its page where it is, as it
-    /// turns back into the one in Log it was opened from. With Reduce Motion one fades to the
-    /// other.
+    /// turns back into the one in Log it was opened from. With Reduce Motion one fades out, then
+    /// the other in.
     func openLog(_ id: WorkoutSession.ID) {
         guard turn == nil, phase == .idle else { return }
         session.openLog(id)

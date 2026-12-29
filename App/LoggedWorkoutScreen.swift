@@ -8,7 +8,7 @@ import WorkoutStore
 ///
 /// Its next day turns it into the workout where it is, on the workout's own screen, which takes
 /// this one's place showing the same page (`PageTurn`) and gives it back the same way. With Reduce
-/// Motion, and once the workout is deleted there, one fades to the other.
+/// Motion one fades out, then the other in; once the workout is deleted there, it fades to this.
 struct LoggedWorkoutScreen: View {
     let session: AppSession
     let id: WorkoutSession.ID
@@ -26,13 +26,14 @@ struct LoggedWorkoutScreen: View {
         ZStack {
             if isWorkout {
                 workout.over(LoggedPage(id: id, scroll: scroll, turns: !reduceMotion))
-                    .transition(.asymmetric(
-                        insertion: reduceMotion ? .opacity : .identity,
-                        removal: .opacity,
-                    ))
+                    .transition(
+                        reduceMotion
+                            ? .fadeThrough
+                            : .asymmetric(insertion: .identity, removal: .opacity),
+                    )
                     .zIndex(1)
             } else {
-                page.transition(reduceMotion ? .opacity : .identity)
+                page.transition(reduceMotion ? .fadeThrough : .identity)
             }
         }
         .animation(.fade, value: isWorkout)
@@ -45,12 +46,16 @@ struct LoggedWorkoutScreen: View {
 
     private var page: some View {
         let name = session.finishedWorkoutSession(id).map(LogScreen.name) ?? ""
-        return FinishedView(
-            session: session,
-            id: id,
-            isTitleUnderBar: $isTitleUnderBar,
-            scroll: scroll,
-        )
+        return ZStack {
+            FinishedView(
+                session: session,
+                id: id,
+                isTitleUnderBar: $isTitleUnderBar,
+                scroll: scroll,
+            )
+            .id(reduceMotion ? id : nil)
+            .transition(.fadeThrough)
+        }
         // Another of the workout's logs, chosen from its day: the stack hands it on without the
         // animation it was chosen with.
         .animation(reduceMotion ? .fade : FinishedMotion.turn, value: id)

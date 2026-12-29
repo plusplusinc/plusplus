@@ -234,21 +234,25 @@ struct WorkoutScreen: View {
     }
 
     private var screen: some View {
-        // One over the other, for Reduce Motion's crossfade.
+        // One over the other, for a crossfade, or Reduce Motion's fade through.
         ZStack {
             if let id = pageShown {
                 page(id)
+                    // One log goes before another comes, as it does for the workout.
+                    .id(reduceMotion ? id : nil)
                     .allowsHitTesting(turn == nil)
                     .transition(
                         turnsInPlace
                             ? .asymmetric(insertion: .identity, removal: .opacity.animation(.fade))
-                            : .opacity,
+                            : reduceMotion ? .fadeThrough : .opacity,
                     )
                     .zIndex(1)
             }
             if !isFinished {
                 list
-                    .opacity(isListCovered ? 0 : 1)
+                    .animation(reduceMotion ? isListCovered ? .fadeOut : .fadeAfterOut : nil) {
+                        $0.opacity(isListCovered ? 0 : 1)
+                    }
                     .allowsHitTesting(!isListCovered)
                     .accessibilityShown(!isListCovered)
                     .transition(
@@ -258,7 +262,7 @@ struct WorkoutScreen: View {
                                 removal: AnyTransition(HeadLeaves(firstRow: firstRow))
                                     .animation(.quickChange),
                             )
-                            : .opacity,
+                            : reduceMotion ? .fadeThrough : .opacity,
                     )
             }
         }

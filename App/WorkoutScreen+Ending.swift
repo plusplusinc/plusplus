@@ -69,7 +69,7 @@ extension WorkoutScreen {
     }
 
     /// Whether the workout's rows turn into the finished one's where they are; otherwise, with
-    /// Reduce Motion too, one screen fades to the other.
+    /// Reduce Motion too, one screen fades to the other, with Reduce Motion once the first is gone.
     var turnsInPlace: Bool {
         !reduceMotion && session.finished?.keepsRows(in: session.exercises) == true
     }
