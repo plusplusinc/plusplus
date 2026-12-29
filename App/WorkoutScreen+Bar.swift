@@ -24,8 +24,12 @@ extension WorkoutScreen {
         let timed = session.workoutSession ?? endingTime
         ToolbarItem(placement: .topBarLeading) {
             ZStack(alignment: .leading) {
-                if !barIsLive, !isPushed, !isFinished {
+                if !barIsLive, !isPushed, !isPage {
                     MenuButton(session: session, drawsGlass: true)
+                        .transition(.opacity)
+                }
+                if page != nil, !barIsLive, !isFinished {
+                    GlassBackButton(action: turnBack)
                         .transition(.opacity)
                 }
                 if let timed {
@@ -45,6 +49,7 @@ extension WorkoutScreen {
             }
             .animation(.fade, value: barIsLive)
             .animation(.fade, value: timed == nil)
+            .animation(.fade, value: isPage)
         }
         .sharedBackgroundVisibility(.hidden)
         // One item, as leading's: ••• outside a workout, its time during one, and Done after it, in
@@ -60,12 +65,16 @@ extension WorkoutScreen {
                 // swaps the two on the frame: at Start the bar fades its ••• out itself, and at
                 // End ••• fades in here while the time still holds the item, so it is whole when
                 // the glass shrinks. Taken out, a ••• going faded at the glass's top-left corner,
-                // where it sat before the glass grew.
-                moreMenu
-                    .fixedSize()
-                    .opacity(barIsLive || isFinished ? 0 : 1)
-                    .allowsHitTesting(timed == nil && !isFinished)
-                    .accessibilityShown(timed == nil && !isFinished)
+                // where it sat before the glass grew. Only its picture stands in for it below, on
+                // the frame.
+                if turn == nil {
+                    moreMenu
+                        .fixedSize()
+                        .opacity(barIsLive || isPage ? 0 : 1)
+                        .allowsHitTesting(timed == nil && !isPage)
+                        .accessibilityShown(timed == nil && !isPage)
+                        .transition(.identity)
+                }
                 if let timed {
                     LiveWorkoutTimeKey(workoutSession: timed) {
                         closeHeartRate()
@@ -77,20 +86,38 @@ extension WorkoutScreen {
                     .allowsHitTesting(session.workoutSession != nil)
                     .transition(.opacity)
                 }
-                if isFinished {
+                // •••'s picture, in glass of its own, while a finished workout and the workout turn
+                // into each other: the menu itself wouldn't fade.
+                if turn != nil {
+                    Button { } label: {
+                        Image(systemName: "ellipsis").font(.ppBarGlyph)
+                    }
+                    .buttonStyle(.barGlass(width: 0, growsWithText: false))
+                    .foregroundStyle(.pp(.textPrimary))
+                    .opacity(isPage ? 0 : 1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .transition(.identity)
+                }
+                // Kept until the turn is over: without it the item narrowed on the frame, and
+                // what faded slid.
+                if isFinished || (turn != nil && page == nil) {
                     Button("Done", action: leaveFinished)
                         .font(.ppRowTitle)
                         .foregroundStyle(.pp(.textPrimary))
                         .buttonStyle(.barGlass(width: nil, growsWithText: false))
                         .hiddenBehindDrawer()
+                        .opacity(isPage ? 1 : 0)
+                        .allowsHitTesting(turn == nil)
                         // Once the time has gone, not over it.
                         .transition(.opacity.animation(.fade.delay(Motion.fade)))
                 }
             }
             .animation(.fade, value: barIsLive)
             .animation(.fade, value: timed == nil)
+            .animation(.fade, value: isPage)
         }
-        .sharedBackgroundVisibility(isFinished ? .hidden : .automatic)
+        .sharedBackgroundVisibility(isPage || turn != nil ? .hidden : .automatic)
     }
 
     /// The dialog went with the workout not ended: it stays as it was, paused where End was
@@ -114,7 +141,10 @@ extension WorkoutScreen {
     /// Whether the title is under the bar. Once finished it is the finished list's to say, from
     /// when that is in its place: the workout's, on its way out, can still report.
     private var showsSmallTitle: Bool {
-        isFinished && finishedTitle != .arriving ? finishedTitle == .underBar : isTitleUnderBar
+        // Turning, the page's title comes to rest in sight.
+        guard turn == nil else { return false }
+        return isFinished && finishedTitle != .arriving
+            ? finishedTitle == .underBar : isTitleUnderBar
     }
 
     /// Whether the finished workout's title is under the bar, as its list says.

@@ -158,6 +158,11 @@ struct WorkoutScreen: View {
     @State var firstRow = FirstRow()
     /// Counts taps on the small title of the workout finished, each back to its top.
     @State var finishedToTop = 0
+    /// The page in Log this workout was opened from, which back returns to.
+    let page: LoggedPage?
+    /// A finished workout turning into this one, or this one into it.
+    @State var turn: PageTurn?
+    @State var listScroll = PageScroll()
     @Environment(\.locale) var locale
     @Environment(\.weightUnit) var weightUnit
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
@@ -170,9 +175,13 @@ struct WorkoutScreen: View {
         namer: WorkoutNamer,
         finishBeats: Binding<FinishBeats>,
         pushedEnd: Binding<EndChoices?>? = nil,
+        page: LoggedPage? = nil,
     ) {
         _finishBeats = finishBeats
+        self.page = page
         let workout = session.current
+        let turns = page?.turns == true && session.workoutSession == nil
+        _turn = State(initialValue: turns ? page.map { .toWorkout($0.id, isUnderWay: false) } : nil)
         _opensOnCurrent = State(initialValue: session.workoutSession != nil)
         _phase = State(initialValue: LiveWorkoutPhase(
             resuming: session.workoutSession
@@ -225,36 +234,30 @@ struct WorkoutScreen: View {
     private var screen: some View {
         // One over the other, for Reduce Motion's crossfade.
         ZStack {
-            if isFinished, let id = session.finished?.workoutSession.id {
-                FinishedView(
-                    session: session,
-                    id: id,
-                    arrival: .init(
-                        from: turnsInPlace ? firstRow.top : nil,
-                        showsName: turnsInPlace && !isTitleUnderBar,
-                    ),
-                    isTitleUnderBar: finishedTitleUnderBar,
-                    toTop: finishedToTop,
-                    // The workout at rest again, unseen: its key would come back as Finish, then
-                    // turn into Start.
-                    willEdit: settleAtOnce,
-                )
-                .transition(
-                    turnsInPlace
-                        ? .asymmetric(insertion: .identity, removal: .opacity.animation(.fade))
-                        : .opacity,
-                )
-                .zIndex(1)
-            } else {
-                list.transition(
-                    turnsInPlace
-                        ? .asymmetric(
-                            insertion: .opacity.animation(.fade),
-                            removal: AnyTransition(HeadLeaves(firstRow: firstRow))
-                                .animation(.quickChange),
-                        )
-                        : .opacity,
-                )
+            if let id = pageShown {
+                page(id)
+                    .allowsHitTesting(turn == nil)
+                    .transition(
+                        turnsInPlace
+                            ? .asymmetric(insertion: .identity, removal: .opacity.animation(.fade))
+                            : .opacity,
+                    )
+                    .zIndex(1)
+            }
+            if !isFinished {
+                list
+                    .opacity(turn == nil ? 1 : 0)
+                    .allowsHitTesting(turn == nil)
+                    .accessibilityShown(turn == nil)
+                    .transition(
+                        turnsInPlace
+                            ? .asymmetric(
+                                insertion: .opacity.animation(.fade),
+                                removal: AnyTransition(HeadLeaves(firstRow: firstRow))
+                                    .animation(.quickChange),
+                            )
+                            : .opacity,
+                    )
             }
         }
         // Only for the crossfade: an animation of nil would hold for the list's arrival too.
@@ -269,12 +272,14 @@ struct WorkoutScreen: View {
             key(role, isOut: isOut)
         } floating: {
             addButton
-                .opacity(isFinished ? 0 : 1)
-                .scaleEffect(isFinished && !reduceMotion ? 0.7 : 1)
-                .allowsHitTesting(!isFinished)
-                .accessibilityShown(!isFinished)
-                .animation(.fade, value: isFinished)
+                .opacity(isPage ? 0 : 1)
+                .scaleEffect(isPage && !reduceMotion ? 0.7 : 1)
+                .allowsHitTesting(!isPage)
+                .accessibilityShown(!isPage)
+                .animation(.fade, value: isPage)
         }
+        .task(id: turn) { await seeTurnThrough() }
+        .onBackSwipe(isEnabled: turnsBack, perform: turnBack)
         .onAppear { attach() }
         .onChange(of: reduceMotion) { attach() }
         // A workout started since, as on the Watch, on this same screen.
@@ -303,8 +308,8 @@ struct WorkoutScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         // A workout in progress pushed on the Workouts screen has no back button, and no back
         // swipe: nothing leaves it until it ends, by End once paused or by Finish workout, and
-        // then Done does.
-        .navigationBarBackButtonHidden(isPushed && (barShowsWorkout || isFinished))
+        // then Done does. One opened from a finished workout in Log has a back of its own.
+        .navigationBarBackButtonHidden(isPushed && (barShowsWorkout || isFinished || page != nil))
         .sheet(item: addExerciseOpening, content: picker)
         // By item, so the sheet keeps its content as it slides away; by opening, so each opening
         // starts from fresh state (`RowSheet.opening`).

@@ -4,24 +4,28 @@ import SwiftUI
 /// what was done, in purple, and under that how it moved since the last time. A tap anywhere on it
 /// opens it.
 ///
-/// It comes from the workout's row: the plan's line has gone before what was done comes in, and
-/// the row grows for the line under it.
+/// It and the workout's row turn into each other: the plan's line has gone before what was done
+/// comes in, and the row grows for the line under it.
 public struct FinishedRow: View {
     private let name: String
     private let line: FinishedLine
     private let isDone: Bool
+    private let isFromFinish: Bool
     private let open: (() -> Void)?
 
-    /// With no `open` it takes no tap.
+    /// With no `open` it takes no tap. Until `isDone` it is the workout's row at rest, or, with
+    /// `isFromFinish`, the quiet one of an exercise whose sets are all logged (`RowLabel`).
     public init(
         _ name: String,
         line: FinishedLine,
         isDone: Bool,
+        isFromFinish: Bool = false,
         open: (() -> Void)?,
     ) {
         self.name = name
         self.line = line
         self.isDone = isDone
+        self.isFromFinish = isFromFinish
         self.open = open
     }
 
@@ -48,9 +52,12 @@ public struct FinishedRow: View {
             GrowingName(
                 title: name,
                 growth: 0,
-                color: isDone ? .textPrimary : .textSecondary,
+                color: !isDone && isFromFinish ? .textSecondary : .textPrimary,
             )
-            line.view(hasArrived: isDone)
+            line.view(
+                hasArrived: isDone,
+                plannedInk: isFromFinish ? RowLabel.doneDetailInk : .textSecondary,
+            )
             if let note = line.note {
                 Text(note)
                     .font(.ppRowDetail)
@@ -66,10 +73,10 @@ public struct FinishedRow: View {
 
 /// What a finished exercise says under its name.
 public struct FinishedLine {
-    /// What the workout had there, shown until it becomes a finished one.
+    /// What the workout has there, shown while the row is the workout's.
     var planned: String?
-    /// "3 × 5 reps · 55 lb".
-    var done: String
+    /// "3 × 5 reps · 55 lb"; nil in a row only the workout has.
+    var done: String?
     /// How it moved since the last time.
     var note: AttributedString?
     var spoken: String
@@ -77,7 +84,7 @@ public struct FinishedLine {
     /// `spoken` is the whole row in words.
     public init(
         planned: String? = nil,
-        done: String,
+        done: String?,
         note: AttributedString? = nil,
         spoken: String,
     ) {
@@ -88,16 +95,18 @@ public struct FinishedLine {
     }
 
     @MainActor
-    fileprivate func view(hasArrived: Bool) -> some View {
+    fileprivate func view(hasArrived: Bool, plannedInk: ColorToken) -> some View {
         ZStack(alignment: .topLeading) {
             if let planned {
                 Text(AttributedString.monoNumbers(planned, font: .ppRowDetailNumber))
-                    .foregroundStyle(.pp(RowLabel.doneDetailInk))
+                    .foregroundStyle(.pp(plannedInk))
                     .modifier(Ramp(hasArrived ? 1 : 0, from: 0.45, to: 0))
             }
-            Text(AttributedString.monoNumbers(done, font: .ppRowDetailNumber))
-                .foregroundStyle(.pp(.done))
-                .modifier(Ramp(hasArrived ? 1 : 0, from: 0.55, to: 1))
+            if let done {
+                Text(AttributedString.monoNumbers(done, font: .ppRowDetailNumber))
+                    .foregroundStyle(.pp(.done))
+                    .modifier(Ramp(hasArrived ? 1 : 0, from: 0.55, to: 1))
+            }
         }
         .font(.ppRowDetail)
         .fixedSize(horizontal: false, vertical: true)

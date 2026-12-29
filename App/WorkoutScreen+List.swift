@@ -25,7 +25,7 @@ extension WorkoutScreen {
             ZStack(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: Spacing.md) {
                     title(suggesting: generatedName)
-                    nextAndEquipment
+                    nextAndEquipment()
                     Rail(
                         workout.exercises,
                         links: workout.joinedToNext,
@@ -113,6 +113,7 @@ extension WorkoutScreen {
         }
         .onScrollGeometryChange(for: Bool.self, of: Self.endIsInView(of:)) { isEndInView = $1 }
         .onScrollGeometryChange(for: ScrollExtent.self, of: ScrollExtent.init) { old, new in
+            listScroll.y = new.scrolledY
             scrollBeat.listMoved(to: new, asked: scrollPosition)
             // Back from past the top, where the key's role was held.
             if old.scrolledY < 0, new.scrolledY >= 0 {

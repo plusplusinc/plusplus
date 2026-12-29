@@ -74,8 +74,8 @@ extension WorkoutScreen {
         !reduceMotion && session.finished?.keepsRows(in: session.exercises) == true
     }
 
-    /// Done goes to Log through the drawer, where the workout comes in; it and Edit
-    /// workout are the ways off a finished workout: the drawer keeps shut
+    /// Done goes to Log through the drawer, where the workout comes in; it and the next day, which
+    /// turns it back into the workout, are the ways off a finished workout: the drawer keeps shut
     /// (`AppSession.isDrawerLocked`), so ++ isn't there.
     /// With VoiceOver it goes straight there. A tap before it has faded in, where the time was,
     /// is the time's, late, and does nothing.

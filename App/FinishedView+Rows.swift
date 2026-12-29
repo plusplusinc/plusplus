@@ -4,24 +4,57 @@ import WorkoutStore
 
 /// The rows of a finished workout's list, and the sheets they open.
 extension FinishedView {
-    /// `plan`, the workout's own row it comes from, right after Finish.
+    /// Each exercise done, and `workout`'s own rows, for the page to turn into or come from; an
+    /// exercise in both is one row. Right after Finish, those are the exercises just done, their
+    /// nodes purple already.
+    func rows(
+        _ items: [FinishedItem],
+        over workout: Workout?,
+        isFromFinish: Bool,
+    ) -> (done: FinishedRows<Row>, plan: FinishedRows<Row>?) {
+        let keys = workout.map { items.keys(of: $0) } ?? [:]
+        let plans = Dictionary(uniqueKeysWithValues: (workout?.exercises ?? []).compactMap { row in
+            keys[row.id].map { ($0, row) }
+        })
+        let done = FinishedRows(
+            items.map { Row(id: $0.id, done: $0, plan: plans[$0.id]) },
+            links: Set(items.filter(\.joinsNext).map(\.id)),
+        )
+        let plan = workout.map { workout in
+            FinishedRows(
+                workout.exercises.compactMap { row in
+                    keys[row.id].map { key in
+                        Row(id: key, done: items.first { $0.id == key }, plan: row)
+                    }
+                },
+                links: Set(workout.joinedToNext.compactMap { keys[$0] }),
+                doneOnce: Set(workout.doneOnce.compactMap { keys[$0] }),
+                done: isFromFinish ? nil : [],
+            )
+        }
+        return (done, plan)
+    }
+
     func row(
-        _ item: FinishedItem,
+        _ row: Row,
         isDone: Bool,
-        plan: WorkoutExercise?,
+        isFromFinish: Bool,
         _ change: Change?,
     ) -> some View {
-        let opens = item.logged.sets(locale: locale).contains { !$0.editable.isEmpty }
+        let opens = row.done?.logged.sets(locale: locale)
+            .contains { !$0.editable.isEmpty } == true
+        let name = isDone ? row.done?.name : row.plan?.exercise.name
         return FinishedRow(
-            item.name,
+            name ?? row.done?.name ?? row.plan?.exercise.name ?? "",
             line: FinishedLine(
-                planned: plan.flatMap { detail($0.detailParts(locale: locale)) },
-                done: detail(item.logged.doneParts(locale: locale)) ?? "",
-                note: change?.sinceText(locale: locale),
-                spoken: item.logged.spoken(change: change, locale: locale),
+                planned: row.plan.flatMap { detail($0.detailParts(locale: locale)) },
+                done: row.done.flatMap { detail($0.logged.doneParts(locale: locale)) },
+                note: row.done == nil ? nil : change?.sinceText(locale: locale),
+                spoken: row.done?.logged.spoken(change: change, locale: locale) ?? "",
             ),
             isDone: isDone,
-            open: opens ? { opened = Opened(id: item.id) } : nil,
+            isFromFinish: isFromFinish,
+            open: opens ? { opened = Opened(id: row.id) } : nil,
         )
     }
 

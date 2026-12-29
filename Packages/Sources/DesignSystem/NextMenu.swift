@@ -69,12 +69,10 @@ public struct NextMenu: View {
         }
     }
 
-    /// The capsule drawn, without its touch room.
-    static func capsule(
-        _ next: WorkoutRow.Next,
-        chevron: String = "chevron.down",
-    ) -> some View {
-        NextCapsule(next: next, chevron: chevron)
+    /// The capsule drawn, without its touch room. Its chevron points down, or, where it
+    /// `leadsOn` to another screen, right.
+    static func capsule(_ next: WorkoutRow.Next, leadsOn: Bool = false) -> some View {
+        NextCapsule(next: next, leadsOn: leadsOn)
     }
 
     public var body: some View {
@@ -100,7 +98,7 @@ public struct NextMenu: View {
 /// where the words can be wider than the screen, they take a second line, then shrink.
 private struct NextCapsule: View {
     let next: WorkoutRow.Next
-    let chevron: String
+    let leadsOn: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -119,9 +117,11 @@ private struct NextCapsule: View {
                     .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
                     .rollsWords(on: next, reduceMotion: reduceMotion)
             }
-            Image(systemName: chevron)
+            Image(systemName: "chevron.down")
                 .imageScale(.small)
                 .fontWeight(.semibold)
+                // Turned, not another symbol, so it turns where it is.
+                .rotationEffect(leadsOn ? .degrees(-90) : .zero)
                 .accessibilityHidden(true)
         }
         .font(.ppRowDetail)

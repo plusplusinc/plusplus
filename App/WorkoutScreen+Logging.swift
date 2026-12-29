@@ -370,7 +370,7 @@ extension WorkoutScreen {
     /// "Start in" or its 0:00 hold, where its room stays (`keyKeepsRoom`) and the set's key comes
     /// in as the set is up (decided 2026-11-24). A finished workout has none, its Done in the bar.
     var showsKey: Bool {
-        !isFinished && !footShowsEmpty && phase.keyGone == nil && !liveKey.waitsToStart
+        !isPage && !footShowsEmpty && phase.keyGone == nil && !liveKey.waitsToStart
     }
 
     /// Whether the bar keeps the key's room with no key in it, so the list doesn't move.

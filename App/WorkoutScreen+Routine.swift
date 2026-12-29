@@ -6,14 +6,16 @@ extension WorkoutScreen {
     /// Under the workout's name: when it is next and how long it takes, at the leading edge
     /// (`nextLine`), and what it needs (`equipmentLine`), at the trailing edge on the same line
     /// where all of it fits there, as a Workouts row sets its equipment to the right, else under
-    /// them, as always at the accessibility sizes.
-    @ViewBuilder var nextAndEquipment: some View {
+    /// them, as always at the accessibility sizes. `hidesDay` leaves out the day's button, its
+    /// room kept, where a finished workout's turns into it (`FinishedHead`).
+    @ViewBuilder
+    func nextAndEquipment(hidesDay: Bool = false) -> some View {
         if dynamicTypeSize.isAccessibilitySize {
-            nextLine
+            nextLine(hidesDay: hidesDay)
             equipmentLine
         } else {
             BesideOrUnder {
-                nextLine
+                nextLine(hidesDay: hidesDay)
                 equipmentLine
             }
         }
@@ -48,14 +50,15 @@ extension WorkoutScreen {
     /// holds with the words it last had (`keptNextLine`). Right after the day, and after the
     /// sets done, is how long the workout takes, the number its row on the Workouts list reads,
     /// which stays the plan's while the workout runs.
-    @ViewBuilder var nextLine: some View {
+    @ViewBuilder
+    private func nextLine(hidesDay: Bool) -> some View {
         if !workout.exercises.isEmpty {
             let line = isNextLineAway ? keptNextLine.line : workedOutNextLine
             let isInRoutine = session.routine.order.contains(workout.id)
-            let isShown = phase == .idle && line != nil
+            let isShown = phase == .idle && line != nil && !hidesDay
             // Drawn through Start's beats and End's, when the list has it out of sight or is
             // bringing it back; only at rest does it take a tap.
-            let isDrawn = !isNextLineAway && line != nil
+            let isDrawn = !isNextLineAway && line != nil && !hidesDay
             ZStack(alignment: .leading) {
                 DayAndLength(length: workout.length) {
                     NextMenu(
