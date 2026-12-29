@@ -10,7 +10,6 @@ struct PlacesMenu: View {
 
     var body: some View {
         PlaceButton("Routine", action: openRoutine)
-            .accessibilityIdentifier("menu.routine")
         LogsMenu(logs, open: openLog)
     }
 }

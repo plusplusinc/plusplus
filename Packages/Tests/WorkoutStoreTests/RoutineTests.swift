@@ -177,6 +177,27 @@ struct RoutineTests {
         #expect(words(37, from: 29, firstWeekday: 2) == "Monday, Dec 7")
     }
 
+    @Test("A later day is counted in days, by the calendar rather than the hour; today isn't")
+    func daysAhead() {
+        func ahead(_ day: Int, inSentence: Bool = false) -> String? {
+            UpNext.daysAhead(
+                to: Week.nov(day, 6),
+                now: Week.nov(24, 23),
+                calendar: Week.calendar,
+                locale: Week.locale,
+                inSentence: inSentence,
+            )
+        }
+        #expect(ahead(23) == nil)
+        #expect(ahead(24) == nil)
+        #expect(ahead(25) == "Tomorrow")
+        #expect(ahead(26) == "In 2 days")
+        #expect(ahead(31) == "In 7 days")
+        #expect(ahead(40) == "In 16 days")
+        #expect(ahead(25, inSentence: true) == "tomorrow")
+        #expect(ahead(26, inSentence: true) == "in 2 days")
+    }
+
     @Test("Done on a rest day, the order moves on, and the next is up from the next day you train")
     func doneOnRestDay() throws {
         let finishes = [Week.done(Week.push, 23), Week.done(Week.pull, 25)]

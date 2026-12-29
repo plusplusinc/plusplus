@@ -29,6 +29,19 @@ struct LiveWorkoutKeySnapshotTests {
         .background(Color.pp(.background))
         assertThemedSnapshots(of: keys, width: Self.width)
     }
+
+    @Test("Start early, with how long until the workout's day in a tab on its top")
+    func early() {
+        let keys = VStack(spacing: Spacing.lg) {
+            Button("Start early", systemImage: "play.fill") { }.keyTab("Tomorrow")
+            Button("Start early", systemImage: "play.fill") { }.keyTab("In 12 days")
+            Button("Start", systemImage: "play.fill") { }.keyTab(nil)
+        }
+        .buttonStyle(.primaryKey)
+        .padding(Spacing.md)
+        .background(Color.pp(.background))
+        assertThemedSnapshots(of: keys, width: 375, includingLight: true)
+    }
 }
 
 #endif

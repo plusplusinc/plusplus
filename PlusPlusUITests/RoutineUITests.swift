@@ -152,6 +152,11 @@ final nonisolated class RoutineUITests: XCTestCase {
             // Legs is up today, Thursday; Push, Pull, then Core follow on the training days.
             XCTAssertNotEqual(line.label(becoming: "Up Monday"), "Not scheduled")
             XCTAssertEqual(app.workoutTitle.value as? String, "Core", "The add left Core")
+            // The key follows the line: Core is a later day's now.
+            XCTAssertTrue(
+                app.buttons["Start early. Scheduled in 4 days."].appears(),
+                "The key still reads Start",
+            )
             // Pushed on Workouts, Core has back in ++'s place.
             app.tapBack()
             app.openDrawer(andTap: "Routine")
@@ -163,9 +168,10 @@ final nonisolated class RoutineUITests: XCTestCase {
             XCTAssertEqual(app.workoutTitle.value(becoming: "Legs"), "Legs")
             XCTAssertEqual(line.label(becoming: "Up today"), "Up today")
             line.tap()
-            let view = app.buttons["menu.routine"]
-            XCTAssertTrue(view.appears(), "The line's menu has no Routine")
-            view.tap()
+            // By its words: a row in a menu's section loses its identifier.
+            let routine = app.buttons["Routine"]
+            XCTAssertTrue(routine.appears(), "The line's menu has no Routine")
+            routine.tap()
             XCTAssertTrue(
                 app.buttons["1, Legs"].appears(within: 5),
                 "The menu's Routine stayed on Legs",
