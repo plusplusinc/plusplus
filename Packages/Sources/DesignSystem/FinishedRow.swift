@@ -135,7 +135,8 @@ public struct FinishedLine {
     }
 }
 
-/// What was done, and its note at the trailing edge; under it at the accessibility sizes.
+/// What was done, and its note at the trailing edge; under it at the accessibility sizes. One a tap
+/// opens ends in a chevron saying so.
 private struct LineAndNote: View {
     let line: FinishedLine
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -144,13 +145,20 @@ private struct LineAndNote: View {
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xxs))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.sm))
-        layout {
-            done.frame(maxWidth: .infinity, alignment: .leading)
-            if let note = line.note {
-                FinishedLine.text(note.text, note.color)
-                    .contentTransition(.opacity)
-                    .layoutPriority(1)
-                    .transition(.opacity)
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
+            layout {
+                done.frame(maxWidth: .infinity, alignment: .leading)
+                if let note = line.note {
+                    FinishedLine.text(note.text, note.color)
+                        .contentTransition(.opacity)
+                        .layoutPriority(1)
+                        .transition(.opacity)
+                }
+            }
+            if line.isDone {
+                Image(systemName: "chevron.down")
+                    .font(.ppRowDetail.weight(.semibold))
+                    .foregroundStyle(.pp(.rail))
             }
         }
         .animation(.fade, value: line.note)

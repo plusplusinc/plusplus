@@ -290,7 +290,7 @@ private struct PreviewExercise: Identifiable {
             .padding(Spacing.md)
     } row: { exercise, state in
         FinishedRow(exercise.id, line: .init(done: exercise.done, spoken: ""), state: state) {
-            NextTimeHeading(nil) { }
+            NextTimeHeading()
         }
     }
     .background(Color.pp(.background))

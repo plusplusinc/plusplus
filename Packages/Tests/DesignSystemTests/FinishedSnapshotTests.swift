@@ -72,7 +72,7 @@ struct FinishedSnapshotTests {
                 isPerSide: false,
             )
             VStack(alignment: .leading, spacing: Spacing.sm) {
-                NextTimeHeading(.useDone) { }
+                NextTimeHeading()
                 NextSets("3 sets") { }
                 StepFigures(
                     exercise.figures.enumerated().map {

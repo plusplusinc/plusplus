@@ -76,7 +76,7 @@ public struct FinishedDay: View {
             ],
             isPerSide: false,
         )
-        NextTimeHeading(.useDone) { }
+        NextTimeHeading()
         StepFigures(
             [
                 .init(

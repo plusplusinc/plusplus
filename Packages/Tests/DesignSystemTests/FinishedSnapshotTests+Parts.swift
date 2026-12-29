@@ -22,20 +22,20 @@ extension FinishedSnapshotTests {
         }
         assertThemedSnapshots(
             of: screen {
-                NextTimeHeading(.useDone) { }
+                NextTimeHeading()
                 StepFigures(
                     [figure(0, "5", "reps"), figure(1, "55", "lb", was: "was 45")],
                     step: { _, _ in },
                     open: { _ in },
                 )
-                NextTimeHeading(.undo) { }
+                NextTimeHeading()
                 NextSets("2 sets, was 3") { }
                 StepFigures(
                     [figure(0, "6–10", "reps per side"), figure(1, "102.5", "lb/side")],
                     step: { _, _ in },
                     open: { _ in },
                 )
-                NextTimeHeading(nil) { }
+                NextTimeHeading()
                 StepFigures([figure(0, "0", "seconds")], step: { _, _ in }, open: { _ in })
             },
             width: Self.screenWidth,

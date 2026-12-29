@@ -3,74 +3,17 @@ import SwiftUI
 import UIKit
 #endif
 
-/// "Next time" over the numbers it asks for, as "Start in" is over its count, with a pill that has
-/// them all take what was done, or once they have, puts them back. The heading keeps the pill's
-/// height without one.
+/// Over the numbers next time asks for: what they are there for, as something to do.
 public struct NextTimeHeading: View {
-    /// What the pill does.
-    public enum Offer: Equatable {
-        case useDone
-        case undo
-
-        var title: String {
-            switch self {
-            case .useDone: "Use what you did"
-            case .undo: "Undo"
-            }
-        }
-    }
-
-    private let offer: Offer?
-    private let action: () -> Void
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    public init(_ offer: Offer?, action: @escaping () -> Void) {
-        self.offer = offer
-        self.action = action
-    }
+    public init() { }
 
     public var body: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.sm))
-            : AnyLayout(HStackLayout(spacing: Spacing.sm))
-        layout {
-            Text("Next time")
-                .font(.ppFigureCaption)
-                .foregroundStyle(.pp(.textSecondary))
-                .fixedSize()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-            if let offer {
-                Button(offer.title, action: action)
-                    .buttonStyle(SmallPillStyle())
-                    // Whole, wrapping at the largest text sizes rather than cut short.
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                    .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.7)
-                    .multilineTextAlignment(.leading)
-                    .layoutPriority(1)
-                    .id(offer)
-                    .transition(.swap)
-            }
-        }
-        .frame(minHeight: Touch.minimum)
-        // Taller than a touch, the pill keeps clear of the numbers.
-        .padding(.bottom, dynamicTypeSize.isAccessibilitySize ? Spacing.md : 0)
-        .animation(.fade, value: offer)
-    }
-}
-
-/// A gray capsule beside a heading, slimmer than `.pill` and taking touches as tall as one.
-private struct SmallPillStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.ppRowDetail.weight(.semibold))
+        Text("Adjust for next time")
+            .font(.ppFigureCaption.weight(.semibold))
             .foregroundStyle(.pp(.textPrimary))
-            .padding(.horizontal, Spacing.md)
-            .padding(.vertical, Spacing.sm)
-            .background(.pp(.pill), in: .capsule)
-            .frame(minHeight: Touch.minimum)
-            .contentShape(.rect)
-            .keyPress(isPressed: configuration.isPressed)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, Spacing.sm)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 

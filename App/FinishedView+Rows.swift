@@ -124,12 +124,8 @@ extension FinishedView {
     ) -> some View {
         let figures = finished.nextFigures(of: row, locale: locale)
         if let item = finished.next.exercises.first(where: { $0.id == row }), !figures.isEmpty {
-            let takesDone = finished.takesDone(row)
-            let differs = finished.differences(locale: locale).contains { $0.id == row }
             VStack(alignment: .leading, spacing: Spacing.sm) {
-                NextTimeHeading(differs ? takesDone ? .undo : .useDone : nil) {
-                    session.adopt(row, !takesDone)
-                }
+                NextTimeHeading()
                 if let sets = finished.nextSets(of: row, locale: locale) {
                     NextSets(sets) { opened = .next(row, .sets) }
                         .comesLast(inRow: state)
