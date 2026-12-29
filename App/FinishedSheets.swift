@@ -4,110 +4,153 @@ import SwiftUI
 import WorkoutStore
 
 /// A set of a finished workout, to put right, opened from its bar: the workout's own rows for its
-/// reps, time, or distance and its weight (`SetValueRows`), or each of its sides'. A change is kept
-/// as it is made.
+/// reps, time, or distance and its weight, or each of its sides'. The checkmark keeps what was
+/// changed, of both sides (`FittingSheet`).
 struct FinishedSetSheet: View {
     let name: String
     let set: ReviewedSet
     let correct: (PlannedSet, SetNumbers) -> Void
 
+    /// The set, or each side of it, as changed here.
+    @State private var changed: [PlannedSet: WorkoutExercise] = [:]
     @State private var open: PlanPart? = .target
     @State private var picked: PlannedSet?
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// What the checkmark has to keep.
+    private var edits: [(id: PlannedSet, numbers: SetNumbers)] {
+        let sides = set.editable
+        return sides.compactMap { side in
+            let numbers = row(of: side).plannedNumbers(round: 1)
+            return numbers == side.row.plannedNumbers(round: 1) ? nil : (side.id, numbers)
+        }
+    }
+
     var body: some View {
-        FittingSheet(title: name, subtitle: "\(set.title), what you did") {
+        FittingSheet(
+            title: name,
+            subtitle: "\(set.title), what you did",
+            confirming: .init(isChanged: !edits.isEmpty) {
+                for edit in edits {
+                    correct(edit.id, edit.numbers)
+                }
+            },
+        ) {
             VStack(alignment: .leading, spacing: Spacing.sm) {
                 if let shown = set.editable.first(where: { $0.id == picked }) ?? set.editable
                     .first
                 {
                     if set.editable.count > 1 {
                         SideChoice(
-                            set.editable.map { .init(id: $0.id, item: $0.row, locale: locale) },
+                            set.editable.map {
+                                .init(id: $0.id, item: row(of: $0), locale: locale)
+                            },
                             picked: shown.id,
                         ) { side in
                             withAnimation(reduceMotion ? nil : .quickChange) { picked = side }
                         }
                     }
-                    SetValueRows(
-                        item: Binding { shown.row } set: {
-                            correct(shown.id, $0.plannedNumbers(round: 1))
-                        },
-                        parts: shown.parts,
-                        open: $open,
-                    )
-                    // Each side's own, so a ruler still coasting lands on the side it was moved on.
-                    .id(shown.id)
-                    .transition(.identity)
+                    rows(shown)
+                        // Each side's own, so a ruler still coasting lands on the side it was
+                        // moved on.
+                        .id(shown.id)
+                        .transition(.identity)
                 }
             }
         }
     }
-}
 
-/// What a row asks for next time, exactly and by set, opened from its figures: the exercise
-/// sheet's own rows, one open at a time.
-struct NextTimeSheet: View {
-    let session: AppSession
-    let finished: FinishedWorkout
-    let row: WorkoutExercise.ID
-    let opensOn: PlanPart
-
-    @State private var open: PlanPart?
-    @State private var hold = RulerHold<WorkoutExercise>()
-    /// The motion the sheet grows and shrinks in, as what it holds changes.
-    @State private var motion = Animation.tapChange
-    @Environment(\.locale) private var locale
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        if let item = finished.next.exercises.first(where: { $0.id == row }) {
-            FittingSheet(title: item.exercise.name, subtitle: "Next time", motion: motion) {
-                rows(item)
-            }
-            .onAppear { open = opensOn }
-            .onChange(of: item) { hold.landed() }
-            // Gone while a ruler coasts: what it showed last goes out.
-            .onDisappear { rulerMoved(.resting, item) }
-        }
-    }
-
-    private func rows(_ item: WorkoutExercise) -> some View {
-        let word = WorkoutExercise.progressWord(inRounds: finished.workout.goesInRounds(row))
-        let partners = finished.workout.partnerNames(of: row)
-        return VStack(spacing: Spacing.sm) {
-            ForEach(finished.partsToSet(of: row), id: \.self) { part in
-                let isRounds = part == .sets && partners != nil
-                PlanValueRow(
-                    item: Binding { hold.row(over: stored(item)) } set: { changed in
-                        let stored = stored(item)
-                        if let changed = hold.change(changed, stored: hold.current(stored)) {
-                            session.setNext(row, changed.plan)
+    private func rows(_ side: EditableSet) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            ForEach(side.parts, id: \.self) { part in
+                PlanValueRow<EmptyView, EmptyView>(
+                    item: Binding { row(of: side) } set: { changed[side.id] = $0 },
+                    part: part,
+                    isOpen: open == part,
+                    onToggle: {
+                        withAnimation(reduceMotion ? nil : .tapChange) {
+                            open = open == part ? nil : part
                         }
                     },
-                    part: part,
-                    label: isRounds ? "Rounds" : nil,
-                    note: isRounds ? partners.map { "Shared with \($0)" } : nil,
-                    spokenValue: isRounds ? item.value(of: part, locale: locale) : nil,
-                    isOpen: open == part,
-                    onToggle: { animate(.tapChange) { open = open == part ? nil : part } },
-                    onRulerMotion: { rulerMoved($0, item) },
-                    bySet: .init(word: word) { change in animate(.roll, change) },
                 )
             }
         }
     }
 
-    /// Read afresh: a change can follow another before this redraws.
-    private func stored(_ item: WorkoutExercise) -> WorkoutExercise {
-        session.finished?.next.exercises.first { $0.id == row } ?? item
+    private func row(of side: EditableSet) -> WorkoutExercise {
+        changed[side.id] ?? side.row
+    }
+}
+
+/// What a row asks for next time, exactly and by set, opened from its figures: the exercise
+/// sheet's own rows, one open at a time. The checkmark keeps what was changed (`FittingSheet`).
+struct NextTimeSheet: View {
+    let session: AppSession
+    let finished: FinishedWorkout
+    let row: WorkoutExercise
+    let opensOn: PlanPart
+
+    /// The row as the sheet opened, and as changed here.
+    @State private var original: WorkoutExercise
+    @State private var changed: WorkoutExercise
+    @State private var open: PlanPart?
+    /// The motion the sheet grows and shrinks in, as what it holds changes.
+    @State private var motion = Animation.tapChange
+    @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(
+        session: AppSession,
+        finished: FinishedWorkout,
+        row: WorkoutExercise,
+        opensOn: PlanPart,
+    ) {
+        self.session = session
+        self.finished = finished
+        self.row = row
+        self.opensOn = opensOn
+        _original = State(initialValue: row)
+        _changed = State(initialValue: row)
+        _open = State(initialValue: opensOn)
     }
 
-    /// A ruler's drag goes out at the lift and as it comes to rest, not on every tick.
-    private func rulerMoved(_ motion: RulerMotion, _ item: WorkoutExercise) {
-        if let changed = hold.move(motion, over: stored(item)) {
-            session.setNext(row, changed.plan)
+    var body: some View {
+        FittingSheet(
+            title: row.exercise.name,
+            subtitle: "Next time",
+            motion: motion,
+            confirming: .init(isChanged: isChanged) {
+                guard isChanged else { return }
+                // Over the row as it is now: a set the Watch sent late may have changed it.
+                session.setNext(row.id, row.plan.merging(changed.plan, since: original.plan))
+            },
+        ) {
+            rows
+        }
+    }
+
+    private var isChanged: Bool {
+        changed.plan != original.plan
+    }
+
+    private var rows: some View {
+        let word = WorkoutExercise.progressWord(inRounds: finished.workout.goesInRounds(row.id))
+        let partners = finished.workout.partnerNames(of: row.id)
+        return VStack(spacing: Spacing.sm) {
+            ForEach(finished.partsToSet(of: row.id), id: \.self) { part in
+                let isRounds = part == .sets && partners != nil
+                PlanValueRow<EmptyView, EmptyView>(
+                    item: $changed,
+                    part: part,
+                    label: isRounds ? "Rounds" : nil,
+                    note: isRounds ? partners.map { "Shared with \($0)" } : nil,
+                    spokenValue: isRounds ? changed.value(of: part, locale: locale) : nil,
+                    isOpen: open == part,
+                    onToggle: { animate(.tapChange) { open = open == part ? nil : part } },
+                    bySet: .init(word: word) { change in animate(.roll, change) },
+                )
+            }
         }
     }
 

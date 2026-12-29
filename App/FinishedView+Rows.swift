@@ -171,8 +171,10 @@ extension FinishedView {
                 FinishedSetSheet(name: item.name, set: set, correct: correct)
             }
         case let .next(row, part):
-            if let finished {
-                NextTimeSheet(session: session, finished: finished, row: row, opensOn: part)
+            if let finished,
+               let item = finished.next.exercises.first(where: { $0.id == row })
+            {
+                NextTimeSheet(session: session, finished: finished, row: item, opensOn: part)
             }
         }
     }

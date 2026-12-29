@@ -38,6 +38,10 @@ private nonisolated struct SheetRoom: Equatable {
 /// Close, and the drag indicator. It grows and shrinks with its content, in the motion of the row
 /// that opens or closes in it (`motion`), and scrolls only where the screen is too short for it:
 /// to its end as `needsEnd` turns true, when something to act on has come in there.
+///
+/// One whose changes wait to be confirmed (`confirming`) has the app's checkmark at the top right,
+/// which keeps them and closes, and behaves as the note's does (`NoteSheet`): once something has
+/// changed, Close asks before it throws that away, and a drag down doesn't close the sheet.
 struct FittingSheet<Content: View>: View {
     let title: String
     /// Smaller, under the title.
@@ -45,7 +49,13 @@ struct FittingSheet<Content: View>: View {
     var needsEnd = false
     /// The motion its content is changing in.
     var motion = Animation.tapChange
+    var confirming: Confirming?
     @ViewBuilder let content: Content
+
+    struct Confirming {
+        let isChanged: Bool
+        let keep: () -> Void
+    }
 
     @State private var fitted = SheetFit()
     @State private var position = ScrollPosition()
@@ -53,6 +63,7 @@ struct FittingSheet<Content: View>: View {
     /// `needsEnd` has turned true, and the sheet hasn't come to its new height: scrolled to before
     /// then, the end is where it was.
     @State private var owesEnd = false
+    @State private var asksToDiscard = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -93,14 +104,38 @@ struct FittingSheet<Content: View>: View {
                     .accessibilityShowsLargeContentViewer()
                 }
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .close) { dismiss() }
+                    Button(role: .close, action: close)
+                        .accessibilityIdentifier("fittingSheet.close")
+                }
+                if let confirming {
+                    ToolbarItem(placement: .confirmationAction) {
+                        SaveButton {
+                            confirming.keep()
+                            dismiss()
+                        }
+                        .accessibilityIdentifier("fittingSheet.save")
+                    }
                 }
             }
         }
+        // Outside the stack: iOS draws a popover pointing at the view this is on.
+        .confirmationDialog("Discard your changes?", isPresented: $asksToDiscard) {
+            Button("Discard Changes", role: .destructive) { dismiss() }
+            Button("Keep Editing", role: .cancel) { }
+        }
+        .interactiveDismissDisabled(confirming?.isChanged == true)
         .onGeometryChange(for: SheetRoom.self, of: SheetRoom.init) { room = $0 }
         .modifier(FittedSheet(shown: fitted.height ?? 0, fit: fitted))
         .presentationDragIndicator(.visible)
         .sheetGround()
+    }
+
+    private func close() {
+        if confirming?.isChanged == true {
+            asksToDiscard = true
+        } else {
+            dismiss()
+        }
     }
 
     /// The height inside the sheet's safe area that fits its content: the bar's, which insets the
