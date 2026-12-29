@@ -23,8 +23,15 @@
 # Wi-Fi, and then the script makes a link. The build targets any iPhone, not this one, since
 # xcodebuild refuses a locked phone as a destination while devicectl installs on it: a locked
 # phone that is reachable takes the install but not the launch, and the script says to open the
-# app there. When the install itself fails, devicectl's reason is printed and it makes a link. The build is incremental in
-# the worktree's .build/device, apart from the simulator's derived data so both can build at once.
+# app there. When the install itself fails, devicectl's reason is printed, it makes a link, and it
+# exits 1, since the build is not on the phone. The build is incremental in the worktree's
+# .build/device, apart from the simulator's derived data so both can build at once.
+#
+# The workouts on the phone must survive every install, so scripts/phone-data.py copies the app's
+# store off it just before each one, into phone-backups beside the main checkout, outside the
+# public repo, and compares the store after. No backup, or a workout in progress, stops the
+# install; a row gone after it fails the run. Two installs at once would compare each other's
+# work, so the second is refused. An install by link gets none of this: the phone is out of reach.
 #
 # The link is a development-signed .ipa, an install manifest, and a one-button page, deployed
 # under a fresh random path as static assets of a Cloudflare Worker on workers.dev. Opened in
@@ -309,6 +316,13 @@ install_watch() {
     fi
 }
 
+# Backs up or compares the store on the phone being installed on.
+#
+#   phone_data back-up|compare <folder>
+phone_data() {
+    python3 -I "$ROOT/scripts/phone-data.py" "$1" "$UDID" "$BUNDLE_ID" "$2"
+}
+
 # Prints a link setting from the environment, else from the last line setting it in a
 # Config/Local.xcconfig, or fails naming what to set.
 link_setting() {
@@ -520,13 +534,29 @@ run_xcodebuild device build -configuration Debug \
     -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
     ${SIGNING_KEY[@]+"${SIGNING_KEY[@]}"}
 
+# Held from the backup to the comparison, and dropped by the kernel if this run dies.
+mkdir -p "$MAIN/.build"
+exec 9> "$MAIN/.build/phone-install.lock"
+if ! python3 -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)' 2> /dev/null; then
+    echo "not installed: another install onto the phone is running; run again once it is done" >&2
+    exit 75
+fi
+
 APP="$DERIVED_DATA/Build/Products/Debug-iphoneos/$SCHEME.app"
 BUNDLE_ID=$(app_bundle_id "$APP")
+if ! BACKUP=$(phone_data back-up "$(dirname "$MAIN")/phone-backups"); then
+    echo "not installed: the app on $NAME is as it was, for the reason above" >&2
+    exit 65
+fi
+[ -z "$BACKUP" ] || echo "backed up the phone's data to $BACKUP"
 if ! xcrun devicectl device install app --quiet --device "$UDID" "$APP"; then
     echo "built, but could not install on $NAME (devicectl says why above; tell the maintainer" \
         "that, not a guess at its cause), so making an install link"
+    # Nothing is installing now, and the archive can leave a process running that would hold it.
+    exec 9>&-
     install_link
-    exit
+    echo "NOT INSTALLED on $NAME: there is only the link above" >&2
+    exit 1
 fi
 record_schema
 install_watch "$APP"
@@ -535,8 +565,12 @@ if ! xcrun devicectl device process launch --quiet --terminate-existing --device
     "$BUNDLE_ID"; then
     echo "installed on $NAME, but not launched (devicectl says why above; usually it is locked):" \
         "open PlusPlus there"
-    behind_main
-    exit 0
+else
+    echo "launched on $NAME"
 fi
-echo "launched on $NAME"
 behind_main
+if [ -n "$BACKUP" ] && ! phone_data compare "$BACKUP"; then
+    echo "installed on $NAME, but its data is not as it was, or could not be checked, for the" \
+        "reason above: look before anything else is installed" >&2
+    exit 1
+fi
