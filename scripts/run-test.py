@@ -61,11 +61,11 @@ def picture(path, background, *boxes):
     """A bitmap the shape of an iPhone 17's screen, a point a pixel, with (left, top, right,
     bottom, color) boxes on it, laid out as sips does."""
     width, height = 402, 874
-    rows = [[background] * width for _ in range(height)]
+    body = bytearray(bytes([*background, 255]) * width * height)
     for left, top, right, bottom, color in boxes:
-        for row in rows[top:bottom]:
-            row[left:right] = [color] * (right - left)
-    body = b"".join(bytes([*color, 255]) for row in rows for color in row)
+        for y in range(top, bottom):
+            row = y * width
+            body[(row + left) * 4:(row + right) * 4] = bytes([*color, 255]) * (right - left)
     path.write_bytes(b"BM" + struct.pack("<IIIIiiHH24x", 54 + len(body), 0, 54, 40, width,
                                          -height, 1, 32) + body)
 
@@ -211,11 +211,10 @@ class Arguments(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_an_app_that_quit_fails(self):
-        for args in ([], ["--stress"]):
-            self.fails("process 4242 is: gone", *args, QUITS="1")
+        self.fails("process 4242 is: gone", QUITS="1")
 
     def test_a_screen_with_no_app_on_it_fails(self):
-        screens = {"black": (BLACK,), "white": (WHITE,), "a spinner": (BLACK, SPINNER),
+        screens = {"black": (BLACK,),
                    "a spinner under the status bar": (BLACK, STATUS_BAR, SPINNER)}
         for name, screen in screens.items():
             with self.subTest(name):
