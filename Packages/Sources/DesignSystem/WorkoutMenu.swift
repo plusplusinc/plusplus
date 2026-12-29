@@ -9,7 +9,7 @@ public enum PlaceSymbol: String {
 }
 
 /// A workout's menu, the same rows wherever it opens (Dave, 2026-12-29), on the
-/// workout's day and a finished one's (`FinishedDay`): Add to routine, for a workout not in
+/// workout's day and a finished one's (`BarDay`): Add to routine, for a workout not in
 /// the routine's order; then, apart, the places it has: the workout, saying when it is up next,
 /// Routine, and Logs, a submenu of the times it was done, the newest first, left out while there
 /// are none. The place `showing` has the system's checkmark, and a tap on it only closes the

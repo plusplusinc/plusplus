@@ -56,12 +56,12 @@ nonisolated struct TextContrastTests {
                 ground: .background,
             ),
         ]
-        // The workout's day capsule and the note's sheet are iOS's alone, so the simulator run
+        // The workout's day in the bar and the note's sheet are iOS's alone, so the simulator run
         // holds them.
         #if os(iOS)
         pairs += [
-            Pair(words: "Today", drawn: DayCapsule.Face.color(of: .up("Today")), ground: .pill),
-            Pair(words: "Done today", drawn: DayCapsule.Face.color(of: .doneToday), ground: .pill),
+            Pair(words: "Today", drawn: BarDay.Face(.up("Today")).ink, ground: .pill),
+            Pair(words: "Done today", drawn: BarDay.Face(.doneToday).ink, ground: .pill),
             Pair(words: "Add a note, in its sheet", drawn: NoteCard.ink, ground: .background),
         ]
         #endif
