@@ -27,12 +27,19 @@ public struct BarGlassButtonStyle: PrimitiveButtonStyle {
         let height: CGFloat
 
         func makeBody(configuration: Configuration) -> some View {
-            configuration.label
-                .padding(.horizontal, width == nil ? Spacing.md : 0)
-                .frame(width: width, height: height)
-                .contentShape(.capsule)
-                .glassEffect(.regular.interactive(), in: .capsule)
+            configuration.label.inBarGlass(width: width, height: height)
         }
+    }
+}
+
+extension View {
+    /// The bar's glass around a label, `height` tall and `width` wide, or with none as wide as the
+    /// label and its padding: a button's in `barGlass`, and a menu's, which takes no such style.
+    func inBarGlass(width: CGFloat? = nil, height: CGFloat = Touch.minimum) -> some View {
+        padding(.horizontal, width == nil ? Spacing.md : 0)
+            .frame(width: width, height: height)
+            .contentShape(.capsule)
+            .glassEffect(.regular.interactive(), in: .capsule)
     }
 }
 

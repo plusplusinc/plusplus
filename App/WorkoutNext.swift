@@ -15,6 +15,18 @@ import WorkoutStore
 /// log is read. The workout screen's line is the one exception (`screenLine(of:)`): it says
 /// "Not scheduled" before a routine is set too, and has the day's time after a day.
 struct WorkoutNext {
+    /// A workout's line with the time of its day, once Routine's times are set.
+    struct Line {
+        let next: WorkoutRow.Next
+        var time: String?
+        let spoken: String
+
+        /// The day and its time as one, "Thursday, 6:00 PM".
+        var words: WorkoutRow.Next {
+            time.map(next.adding) ?? next
+        }
+    }
+
     /// Nil until a routine is set and the log read.
     private let upNext: UpNext?
     /// A routine is set and its log not yet read, so no line can say when.
@@ -63,12 +75,9 @@ struct WorkoutNext {
     /// chosen or no workout is in the order, since nothing schedules it then. Nil only while a
     /// routine waits for the log, so the line never says "Not scheduled" and then "Today".
     ///
-    /// Once Routine's times are set, a day has its own after it, "Thursday, 6:00 PM"; "Today" only
-    /// on a training day, since one missed is up on days off too.
-    func screenLine(
-        of id: Workout.ID,
-        locale: Locale,
-    ) -> (next: WorkoutRow.Next, spoken: String)? {
+    /// Once Routine's times are set, a day has its own; "Today" only on a training day, since one
+    /// missed is up on days off too.
+    func screenLine(of id: Workout.ID, locale: Locale) -> Line? {
         if let line = line(of: id) {
             let day = switch line.next {
             case .up: now
@@ -77,19 +86,16 @@ struct WorkoutNext {
             }
             return timed(line, on: day, locale: locale)
         }
-        return isWaiting ? nil : (.notScheduled, "Not scheduled")
+        return isWaiting ? nil : Line(next: .notScheduled, spoken: "Not scheduled")
     }
 
     /// The line for `id` in its menu (`WorkoutMenu`): the workout screen's, but for one done
     /// today the next day it comes up, not "Done today" under the day it was done.
-    func afterFinish(
-        of id: Workout.ID,
-        locale: Locale,
-    ) -> (next: WorkoutRow.Next, spoken: String)? {
+    func afterFinish(of id: Workout.ID, locale: Locale) -> Line? {
         guard let line = screenLine(of: id, locale: locale) else { return nil }
         guard line.next == .doneToday else { return line }
         return days[id].map { timed(coming(on: $0), on: $0, locale: locale) }
-            ?? (.notScheduled, "Not scheduled")
+            ?? Line(next: .notScheduled, spoken: "Not scheduled")
     }
 
     /// What starting `id` now would be ahead of, where its line gives a later day than today: how
@@ -118,14 +124,15 @@ struct WorkoutNext {
         )
     }
 
-    /// `line` with the time `day` has, if any, after it.
+    /// `line` with the time `day` has, if any.
     private func timed(
         _ line: (next: WorkoutRow.Next, spoken: String),
         on day: Date?,
         locale: Locale,
-    ) -> (next: WorkoutRow.Next, spoken: String) {
-        guard let time = day.flatMap({ time(on: $0, locale: locale) }) else { return line }
-        return (line.next.adding(time), "\(line.spoken), \(time)")
+    ) -> Line {
+        guard let time = day.flatMap({ time(on: $0, locale: locale) })
+        else { return Line(next: line.next, spoken: line.spoken) }
+        return Line(next: line.next, time: time, spoken: "\(line.spoken), \(time)")
     }
 
     /// When the workout on `day` starts, as Routine writes it; nil on a day off, and while the

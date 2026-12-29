@@ -87,7 +87,7 @@ extension WorkoutScreen {
                 session: session,
                 log: isPage ? pageShown : nil,
                 isShown: !barShowsWorkout && !showsSmallTitle && (isPage || line != nil),
-                kept: line,
+                line: line,
                 openWorkout: { finished in
                     leavePage()
                     Task { await session.editWorkout(of: finished, weightUnit: weightUnit) }
@@ -104,28 +104,22 @@ extension WorkoutScreen {
         }
     }
 
-    /// The sets done and the workout's length: both plain words, so on one line they are set
-    /// apart as a row's detail is (`SpacedParts`).
-    @ViewBuilder private func setsAndLength(_ sets: String) -> some View {
-        if dynamicTypeSize.isAccessibilitySize {
-            DayAndLength(length: workout.length) { setsDone(sets) }
-        } else {
-            let parts = [sets, workout.length].compactMap(\.self)
-            setsDone(SpacedParts.text(parts, stacked: false) ?? sets)
-                .accessibilityLabel(parts.joined(separator: ", "))
-        }
-    }
-
-    /// While a workout runs, in the day's place: how far along it is, "2 of 9 sets"
-    /// (`LiveWorkout.setsText(locale:)`), and how long it takes, in plain words, since the menu
-    /// has nowhere to go mid-workout and its place left empty read as something missing (Dave,
-    /// 2026-12-03).
-    private func setsDone(_ words: String) -> some View {
-        Text(AttributedString.monoNumbers(words, font: .ppRowDetailNumber))
-            .font(.ppRowDetail)
-            .foregroundStyle(.pp(.textSecondary))
-            .lineLimit(1)
-            .accessibilityIdentifier("liveWorkout.setsDone")
+    /// While a workout runs, how far along it is, "2 of 9 sets"
+    /// (`LiveWorkout.setsText(locale:)`), and how long it takes, in plain words, set apart as a
+    /// row's detail is (`SpacedParts`): the menu has nowhere to go mid-workout, and with nothing
+    /// there it read as something missing (Dave, 2026-12-03).
+    private func setsAndLength(_ sets: String) -> some View {
+        let parts = [sets, workout.length].compactMap(\.self)
+        let isStacked = dynamicTypeSize.isAccessibilitySize
+        return Text(AttributedString.monoNumbers(
+            SpacedParts.text(parts, stacked: isStacked) ?? sets,
+            font: .ppRowDetailNumber,
+        ))
+        .font(.ppRowDetail)
+        .foregroundStyle(.pp(.textSecondary))
+        .lineLimit(isStacked ? nil : 1)
+        .accessibilityLabel(parts.joined(separator: ", "))
+        .accessibilityIdentifier("liveWorkout.setsDone")
     }
 
     /// The sets done: the running workout's, or, once a finish has ended it in the store, as it
@@ -137,7 +131,7 @@ extension WorkoutScreen {
     }
 
     /// The line as the routine reads now, kept for while it is away.
-    private var workedOutNextLine: (next: WorkoutRow.Next, spoken: String)? {
+    private var workedOutNextLine: WorkoutNext.Line? {
         let line = WorkoutNext(session, calendar: .current).screenLine(
             of: workout.id,
             locale: locale,
@@ -178,5 +172,5 @@ extension AppSession {
 /// The workout screen's line under the name as last worked out, read, not observed, so keeping
 /// it redraws nothing: while a workout runs, its room holds with these words.
 final class KeptNextLine {
-    var line: (next: WorkoutRow.Next, spoken: String)?
+    var line: WorkoutNext.Line?
 }

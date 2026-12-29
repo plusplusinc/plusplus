@@ -1,38 +1,5 @@
 import SwiftUI
 
-/// A workout's day and, right after it, how long the workout takes or took, "35 min", quiet, on
-/// the day's baseline: in the bar (`BarDay`), and under the name of one that runs, whose sets done
-/// are in the day's place. At the accessibility sizes the length goes under it, so neither is cut.
-public struct DayAndLength<Day: View>: View {
-    private let length: String?
-    private let day: Day
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    public init(length: String?, @ViewBuilder day: () -> Day) {
-        self.length = length
-        self.day = day()
-    }
-
-    public var body: some View {
-        layout {
-            day
-            if let length {
-                Text(AttributedString.monoNumbers(length, font: .ppRowDetailNumber))
-                    .font(.ppRowDetail)
-                    .foregroundStyle(.pp(.textSecondary))
-                    .fixedSize()
-                    .transition(.opacity.animation(.fade))
-            }
-        }
-    }
-
-    private var layout: AnyLayout {
-        dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.sm))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.sm))
-    }
-}
-
 /// Two views on one line, the second at the trailing edge, their first baselines level; where the
 /// second doesn't fit there whole, it goes under the first, from the leading edge.
 public struct BesideOrUnder: Layout {
@@ -98,22 +65,16 @@ public struct BesideOrUnder: Layout {
     }
 }
 
-#if os(iOS)
 #Preview {
     VStack(alignment: .leading, spacing: Spacing.lg) {
-        ForEach(["Thu, Dec 24", "Today"], id: \.self) { day in
-            DayAndLength(length: "42 min") { FinishedDay(day: day, spoken: "") }
-        }
-        BesideOrUnder {
-            DayAndLength(length: "42 min") { FinishedDay(day: "Thu, Dec 24", spoken: "") }
-            Tags(["Dumbbells", "Bench"])
-        }
-        BesideOrUnder {
-            DayAndLength(length: "42 min") { FinishedDay(day: "Thu, Dec 24", spoken: "") }
-            Tags(["Dumbbells", "Kettlebell", "Barbell", "Bench"])
+        ForEach([["Dumbbells"], ["Dumbbells", "Kettlebell", "Barbell", "Bench"]], id: \.self) {
+            let needs = $0
+            BesideOrUnder {
+                Text("2 of 9 sets").font(.ppRowDetail)
+                Tags(needs)
+            }
         }
     }
     .padding(Spacing.md)
     .background(Color.pp(.background))
 }
-#endif
