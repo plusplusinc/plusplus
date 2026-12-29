@@ -115,12 +115,20 @@ public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
                     .modifier(placing(.title))
                     .id(headerCrossfades)
                     .transition(.opacity)
-                rail
-                    .padding(.horizontal, Spacing.md)
-                    .modifier(placing(.list))
-                    .id(crossfades)
-                    .transition(.opacity)
-                    .padding(.top, gap)
+                ZStack(alignment: .top) {
+                    if isAfterFinish {
+                        // The room to scroll the title out of sight, from the first layout: room
+                        // that came once the rows were measured was too late for a scroll with no
+                        // animation, which stopped short.
+                        Color.clear.containerRelativeFrame(.vertical).accessibilityHidden(true)
+                    }
+                    rail
+                        .padding(.horizontal, Spacing.md)
+                        .modifier(placing(.list))
+                        .id(crossfades)
+                        .transition(.opacity)
+                        .padding(.top, gap)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)

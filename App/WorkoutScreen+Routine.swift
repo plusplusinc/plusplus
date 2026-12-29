@@ -76,17 +76,27 @@ extension WorkoutScreen {
                 }
                 .opacity(isNextLineAway ? 0 : 1)
                 .accessibilityShown(!isNextLineAway)
-                (isNextLineAway ? setsText : nil).map { sets in
-                    DayAndLength(length: workout.length) { setsDone(sets) }
-                }
+                (isNextLineAway ? setsText : nil).map(setsAndLength)
             }
             .animation(.fade, value: isDrawn)
             .transition(.opacity)
         }
     }
 
+    /// The sets done and the workout's length: both plain words, so on one line they are one
+    /// phrase,
+    /// as a row's detail is.
+    @ViewBuilder private func setsAndLength(_ sets: String) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            DayAndLength(length: workout.length) { setsDone(sets) }
+        } else {
+            setsDone([sets, workout.length].compactMap(\.self).joined(separator: " · "))
+        }
+    }
+
     /// While a workout runs, in the day's place: how far along it is, "2 of 9 sets"
-    /// (`LiveWorkout.setsText(locale:)`), in plain words, since the menu has nowhere to go
+    /// (`LiveWorkout.setsText(locale:)`), and how long it takes, in plain words, since the menu has
+    /// nowhere to go
     /// mid-workout and its place left empty read as something missing (Dave, 2026-12-03).
     private func setsDone(_ words: String) -> some View {
         Text(AttributedString.monoNumbers(words, font: .ppRowDetailNumber))
