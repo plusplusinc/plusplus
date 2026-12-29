@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// What a `FinishedChart`, or a running workout's plot, draws: its heart rate from its start, 0
-/// across, to its end, 1,
-/// and from the bottom of its scale, 0 up, to the top, 1.
+/// What a running workout's plot draws: its heart rate from its start, 0 across, on toward 1, and
+/// from the bottom of its scale, 0 up, to the top, 1.
 public nonisolated struct HeartRateTrace: Equatable, Sendable {
     /// A set done.
     public struct Mark: Equatable, Identifiable, Sendable {
@@ -47,40 +46,16 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
     let runs: [[CGPoint]]
     /// Lowest first.
     let lines: [Line]
-    /// The workout's own figures, as they read, on one line where they fit it.
-    let figures: [String]
     let marks: [Mark]
-    /// The heart rates at its foot and its top.
-    let range: ClosedRange<Double>
-    let spoken: String
 
-    /// `figures` are as "low 106", "avg 123", "high 151".
     public init(
         runs: [[CGPoint]],
         lines: [Line],
-        figures: [String],
-        marks: [Mark] = [],
-        range: ClosedRange<Double> = 0 ... 1,
-        spoken: String,
+        marks: [Mark],
     ) {
         self.runs = runs
         self.lines = lines
-        self.figures = figures
         self.marks = marks
-        self.range = range
-        self.spoken = spoken
-    }
-}
-
-extension HeartRateTrace {
-    /// Where `run` is at `x`, or past an end, that end.
-    nonisolated static func place(on run: [CGPoint], nearest x: Double) -> CGPoint? {
-        guard let first = run.first, let last = run.last else { return nil }
-        guard x > first.x else { return first }
-        guard x < last.x, let index = run.firstIndex(where: { $0.x >= x }) else { return last }
-        let (before, after) = (run[index - 1], run[index])
-        let share = (x - before.x) / max(after.x - before.x, .leastNonzeroMagnitude)
-        return CGPoint(x: x, y: before.y + share * (after.y - before.y))
     }
 }
 

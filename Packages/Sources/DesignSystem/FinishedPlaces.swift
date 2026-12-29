@@ -12,27 +12,26 @@ nonisolated struct FinishedPlaces: Equatable {
     var rows: [Row] = []
     /// From under the bar to over the key.
     var visible: CGFloat = 0
-    /// The workout's title, first in the list, and the chart under it.
+    /// The workout's title, first in the list, and the room under it.
     var header: CGFloat = 0
-    var chart: CGFloat = 0
+    var gap: CGFloat = 0
     /// The room under the last row.
     var end: CGFloat = 0
 
     /// The whole list with the row at `row` open.
     func height(opening row: Int?) -> CGFloat {
-        header + chart + top(of: rows.count) + grown(row) + end
+        header + gap + top(of: rows.count) + grown(row) + end
     }
 
     /// Where a list scrolled to `scrolled` goes as the row at `row` opens from a tap and the one
     /// at `open` closes. The tapped row stays where it is, unless that leaves some of it under the
-    /// key; then it goes just far enough to show whole. The title and the chart never come back
-    /// down for it: with any of them in sight they stay as they are, and the row moves up as the
-    /// one over it closes.
+    /// key; then it goes just far enough to show whole. The title never comes back down for
+    /// it: in sight it stays as it is, and the row moves up as the one over it closes.
     func scrolled(opening row: Int, closing open: Int?, from scrolled: CGFloat) -> CGFloat {
         let above = open.map { $0 < row ? grown($0) : 0 } ?? 0
-        let top = header + chart + top(of: row)
+        let top = header + gap + top(of: row)
         let whole = max(scrolled - above, top + rows[row].open - visible)
-        let shown = max(min(whole, top), min(scrolled, header + chart))
+        let shown = max(min(whole, top), min(scrolled, header + gap))
         return min(shown, max(height(opening: row) - visible, header))
     }
 

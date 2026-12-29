@@ -63,7 +63,7 @@ of the types that draw it, with its timings in named constants. Change them with
   `RowLabel.swift` (`RowFocus`, `SetLine`, `CaptionLine`), `GrowingName`, `RailStack`, `RailEntry` (joining a rail).
   Their beats are `LiveWorkoutPhase`'s `starting` and `ending`, on a log's `SequenceTask`; Start's scroll to the top waits on `ScrollBeat.settled(after:orWhen:)`.
 - The key at the bottom: `LiveWorkoutKey`, `WorkoutScreen+Key.swift`,
-  `PrimaryKeyButtonStyle.swift`, `PrimaryKeyBar.swift`. A finish: `WorkoutScreen+Ending.swift`, `+LeftOpen.swift`, `FinishBurst`; after it, and from Log: `FinishedView`, `FinishedList`, `FinishedPlacing`, `FinishedRow`, `FinishedChart`, `HeartRateStrip`. The key's swap as its kind changes:
+  `PrimaryKeyButtonStyle.swift`, `PrimaryKeyBar.swift`. A finish: `WorkoutScreen+Ending.swift`, `+LeftOpen.swift`, `FinishBurst`; after it, and from Log: `FinishedView`, `FinishedList`, `FinishedPlacing`, `FinishedRow`. The key's swap as its kind changes:
   `KeyTray`, drawn by `KeyTravel`.
 - Logging a set and moving on to the next exercise: `WorkoutScreen+Logging.swift` (`play(_:leadingTo:)`,
   the one entry that shows a stored log), `SetMotion`, `RailPulse`, `SetBeat` in `RailRow.swift`.
@@ -84,7 +84,7 @@ of the types that draw it, with its timings in named constants. Change them with
   `WorkoutsScreen`, `WorkoutRow`, `LengthSheet`, `NeedsHeader`. The drawer's mark and its trip: `drawerMarks()`, `DrawerTripMotion`,
   `AppSession.show(_:after:throughDrawer:markWait:)`. Routine: `RoutineScreen`, `DayToggles`, `OrderRow`, `RowArrival`, `OrderTurn`, `WorkoutNext`, `NextMenu`; times, `DayTimes`, `TimeSheet` (`FittingSheet`), `TimeCards.swift`, `ClockWheel`.
 - Log: `LogScreen`, `+Calendar`, `+List`, `LoggedWorkoutScreen`, `DayCalendar`, `DayGrid`, `LogRow`,
-  `PillButtonStyle`, `WorkoutLog`, `LogWeeks`, `PromptRow`, `QuietOffer`, `CutAway`. Add exercise, Customize: `ExercisePicker`, `ExerciseListView`, `CustomizeScreen`,
+  `PillButtonStyle`, `WorkoutLog`, `LogWeeks`, `PromptRow`, `CutAway`. Add exercise, Customize: `ExercisePicker`, `ExerciseListView`, `CustomizeScreen`,
   `ExerciseForm`, `EquipmentChecklist`, `EquipmentEditor`, `BarSearchField` (`BarSearchPhase`), `FilterBar`, `ChipSheet`, `FilterButtonRow`, `CreateLabel`.
 - The title, its length (`NameAndLength`), and a generated name typing in: `TitleTextView`, `EditableTitle+Typing.swift`,
   `SuggestionTiming`. The exercise sheet: `ValueRow`, `ValueRuler` (`RulerScale`), `TimePiece`,

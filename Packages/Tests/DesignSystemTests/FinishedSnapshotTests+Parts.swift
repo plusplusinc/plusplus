@@ -61,46 +61,6 @@ extension FinishedSnapshotTests {
         )
     }
 
-    @Test("Its chart: as it is; a finger on it; levels near each other; and none")
-    func chart() {
-        assertThemedSnapshots(
-            of: screen {
-                FinishedChart(.jagged, beats: .init(high: 158, average: 124, low: 96))
-                FinishedChart(
-                    .sample,
-                    beats: .init(high: 155, average: 132, low: 102),
-                    finger: 0.98,
-                ) { _ in "Single-leg Romanian deadlift with a kettlebell" }
-                FinishedChart(.flatSample, beats: .init(high: 122, average: 119, low: 116))
-                FinishedChart(nil, note: "No heart rate recorded")
-            },
-            width: Self.screenWidth,
-            includingLight: true,
-        )
-    }
-
-    @Test("An exercise's own heart rate: in one stretch, and in parts with a set cut by a gap")
-    func strip() {
-        assertThemedSnapshots(
-            of: screen {
-                HeartRateStrip(
-                    .flatSample,
-                    sets: [0 ... 0.3, 0.42 ... 0.6, 0.8 ... 1],
-                    high: 122,
-                    low: 116,
-                )
-                HeartRateStrip(
-                    .jagged,
-                    sets: [0 ... 0.2, 0.25 ... 0.4, 0.7 ... 1],
-                    high: 158,
-                    low: 96,
-                )
-            },
-            width: Self.screenWidth,
-            includingLight: true,
-        )
-    }
-
     @Test("A set's two sides, the left picked and the right, at one weight and at two")
     func sides() {
         func choice(_ right: String, picked: Int) -> some View {

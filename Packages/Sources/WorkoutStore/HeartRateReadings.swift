@@ -4,21 +4,15 @@ import Foundation
 public struct HeartRateLine: Equatable, Sendable {
     public struct Point: Equatable, Sendable {
         public let at: Double
-        /// How far up what is drawn, from 0 to 1 (`HeartRateScale`).
-        public let level: Double
         public let beats: Double
     }
 
-    /// The heart rates at the foot and the top of what is drawn.
-    public let range: ClosedRange<Double>
     /// The line, broken where the Watch stopped reading for a while.
     public let runs: [[Point]]
 }
 
 /// A set done, where it stands on the heart rate line.
 public struct HeartRateSet: Equatable, Sendable {
-    /// The set, whole, as its exercise's own list has it (`ReviewedSet.id`).
-    public let set: PlannedSet
     public let exercise: Exercise.ID
     public let name: String
     /// "Set 2 of 3".
@@ -26,7 +20,6 @@ public struct HeartRateSet: Equatable, Sendable {
     let spokenPlace: String
     let spokenAmount: String
     public let at: Double
-    public let level: Double
     /// Beats a minute as it was logged, whole; nil for one in a running workout with no reading
     /// then.
     public internal(set) var beats: Int?
@@ -87,8 +80,6 @@ public struct HeartRateReadings: Equatable, Sendable {
     static let linePoints = 120
     /// The Watch reads about every five seconds; a gap longer than this breaks the line.
     private static let longestGap: TimeInterval = 60
-    /// Fewer readings than this are no line, as from a Watch put on at the end.
-    private static let fewestReadings = 6
     /// How far from the line, in seconds, a set can be logged and still be put at its end.
     private static let farthestFromLine: TimeInterval = 30
 
@@ -105,43 +96,13 @@ public struct HeartRateReadings: Equatable, Sendable {
         (workoutSession.clock(at: date) / length).clamped(to: 0 ... 1)
     }
 
-    /// Them drawn, or nil with too few: through the lowest and the highest.
-    public func line() -> HeartRateLine? {
-        guard readings.count >= Self.fewestReadings else { return nil }
-        let beats = readings.map(\.beatsPerMinute)
-        guard let low = beats.min(), let highest = beats.max() else { return nil }
-        let runs = thinnedRuns { $0.beatsPerMinute == low || $0.beatsPerMinute == highest }
-        let scale = HeartRateScale(low ... highest)
-        return HeartRateLine(
-            range: scale.range,
-            runs: runs.map { run in
-                run.map { point in
-                    HeartRateLine.Point(
-                        at: point.at,
-                        level: scale.level(point.beats),
-                        beats: point.beats,
-                    )
-                }
-            },
-        )
-    }
-
-    /// Only those in `part` of the workout, each where it was.
-    func part(_ part: ClosedRange<Double>) -> Self {
-        Self(
-            readings.filter { part.contains(place(of: $0.at)) },
-            of: workoutSession,
-            leastLength: leastLength,
-        )
-    }
-
     /// In runs apart by a gap, each thinned to the mean of a few at a time, but for those it is to
-    /// drawn through, each itself, to about `points` in all.
+    /// be
+    /// drawn through, each itself, to about `linePoints` in all.
     func thinnedRuns(
-        to points: Int = linePoints,
         through isDrawn: (HeartRate) -> Bool,
     ) -> [[(at: Double, beats: Double)]] {
-        let size = max(1, (readings.count + points - 1) / points)
+        let size = max(1, (readings.count + Self.linePoints - 1) / Self.linePoints)
         return readings.reduce(into: [[HeartRate]]()) { runs, reading in
             if let last = runs.last?.last,
                reading.at.timeIntervalSince(last.at) <= Self.longestGap
@@ -169,13 +130,6 @@ public struct HeartRateReadings: Equatable, Sendable {
         }
     }
 
-    /// The reading nearest `place`, or nil with none as near as a set must be to the line.
-    func nearest(to place: Double) -> HeartRate? {
-        let far = { (reading: HeartRate) in abs(self.place(of: reading.at) - place) }
-        return readings.min { far($0) < far($1) }
-            .flatMap { far($0) <= Self.farthestFromLine / length ? $0 : nil }
-    }
-
     static func average(_ beats: [Double]) -> Int {
         Int((beats.reduce(0, +) / Double(beats.count)).rounded())
     }
@@ -200,14 +154,12 @@ public struct HeartRateReadings: Equatable, Sendable {
                     max(exercise.rounds.count, planned[exercise.id] ?? 0).localized(locale),
                 )
                 return HeartRateSet(
-                    set: round.sides[0].planned.wholeSet,
                     exercise: exercise.id,
                     name: exercise.name,
                     place: "Set \(number) of \(count)",
                     spokenPlace: "set \(number) of \(count)",
                     spokenAmount: round.counted.numbers.target.spokenText(locale: locale),
                     at: point.at,
-                    level: point.level,
                     beats: Int(point.beats.rounded()),
                     lineBeats: point.beats,
                 )
@@ -229,7 +181,6 @@ extension HeartRateLine {
             let share = other.at > one.at ? (place - one.at) / (other.at - one.at) : 1
             return Point(
                 at: place,
-                level: one.level + (other.level - one.level) * share,
                 beats: one.beats + (other.beats - one.beats) * share,
             )
         }

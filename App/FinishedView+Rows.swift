@@ -10,24 +10,20 @@ extension FinishedView {
         _ state: FinishedRowState,
         _ finished: FinishedWorkout?,
         _ change: Change?,
-        _ heartRate: FinishedHeartRate?,
     ) -> some View {
         FinishedRow(
             item.name,
-            line: line(of: item, finished, change, heartRate),
+            line: line(of: item, finished, change),
             state: state,
         ) {
             VStack(alignment: .leading, spacing: Spacing.lg) {
                 if let logged = item.logged {
-                    VStack(alignment: .leading, spacing: Spacing.md) {
-                        sets(
-                            of: logged,
-                            in: item,
-                            isOpen: state.isOpen,
-                            showsPlan: finished != nil,
-                        )
-                        heartRate?.strip(of: item.id)
-                    }
+                    sets(
+                        of: logged,
+                        in: item,
+                        isOpen: state.isOpen,
+                        showsPlan: finished != nil,
+                    )
                     if let finished {
                         next(item.id.row, finished, in: state)
                     } else if let since = change?.sinceText(locale: locale) {
@@ -48,7 +44,6 @@ extension FinishedView {
         of item: FinishedItem,
         _ finished: FinishedWorkout?,
         _ change: Change?,
-        _ heartRate: FinishedHeartRate?,
     ) -> FinishedLine {
         let planned = finished?.workout.exercises.first { $0.id == item.id.row }
             .flatMap {
@@ -75,7 +70,6 @@ extension FinishedView {
                 locale: locale,
             ),
             next.map { "Next time \($0.spoken)" },
-            heartRate?.spokenBeats(of: item.id),
         ]
         return FinishedLine(
             planned: planned,

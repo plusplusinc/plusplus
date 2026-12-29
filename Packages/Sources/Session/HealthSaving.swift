@@ -5,7 +5,7 @@ import OSLog
 import WorkoutStore
 
 /// Saving finished workouts to Apple Health, and reading heart rate from it
-/// (`heartRate(over:)`): whether the system lets the app save, which Settings
+/// (`heartRates(over:)`): whether the system lets the app save, which Settings
 /// shows, and the ask, removals, and saves the session makes (`AppSession.askToSaveToHealth()`,
 /// `AppSession.catchUpHealth()`). Nothing here reads HealthKit until it is first used, so none
 /// of it runs on the way to the app's first frame.
@@ -64,15 +64,13 @@ public final class HealthSaving {
     public static let removalsKey = "healthRemovalsOwed"
     /// The key Log's prompt's offer is kept under.
     static let offerKey = "healthOffer"
-    /// Whether the Watch app has ever sent this phone a heart rate (`noteWatchHeartRate()`).
-    public static let watchHeartRateKey = "watchSentHeartRate"
     /// The key the workouts still waiting for their heart rate are kept under.
     static let heartRateWaitsKey = "healthHeartRateWaits"
     /// Whether the app has asked by itself to attach heart rate (`askToAttach(while:)`).
     static let askedToAttachKey = "healthAskedToAttachHeartRate"
     /// Every key this keeps on the device, for a reset.
     public static let keys = [
-        removalsKey, offerKey, watchHeartRateKey, heartRateWaitsKey, askedToAttachKey,
+        removalsKey, offerKey, heartRateWaitsKey, askedToAttachKey,
     ]
 
     public init(client: HealthClient, defaults: UserDefaults = .standard) {

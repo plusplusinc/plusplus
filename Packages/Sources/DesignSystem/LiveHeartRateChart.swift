@@ -245,7 +245,6 @@ private struct LiveHeartRatePlot: View, Animatable {
         return HeartRateTrace(
             runs: runs,
             lines: trace.lines.map { .init($0.number, at: level(0, $0.beats).y) },
-            figures: [],
             marks: trace.marks.map { mark in
                 .init(
                     id: mark.id,
@@ -256,7 +255,6 @@ private struct LiveHeartRatePlot: View, Animatable {
                     at: level(mark.place.x, mark.place.y),
                 )
             },
-            spoken: "",
         )
     }
 }

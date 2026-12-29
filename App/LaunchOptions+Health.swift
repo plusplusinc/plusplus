@@ -36,33 +36,6 @@ extension LaunchOptions {
         let lows = [nil] + tops.map { $0 + 1 }
         return zip(lows, tops + [nil]).map { HeartRateRange(low: $0, high: $1) }
     }
-
-    /// `-seedHealthDelay <seconds>`, with a seeded Health: it has a jagged heart rate over every
-    /// other day, and takes this long to hand any over, as a phone's own takes a while.
-    nonisolated static func healthHeartRates(over window: DateInterval) async throws
-        -> [HeartRate]
-    {
-        guard let delay = UserDefaults.standard.string(forKey: "seedHealthDelay")
-            .flatMap(Double.init)
-        else { return [] }
-        try await Task.sleep(for: .seconds(delay))
-        let day = Int(window.start.timeIntervalSinceReferenceDate / 86400)
-        return day.isMultiple(of: 2) ? jaggedHeartRates(over: window) : []
-    }
-
-    /// `-seedHealthHeartRate YES`, with `-seedLog YES -seedHealth live`: puts a heart rate in the
-    /// simulator's Health for every other workout of the log, asking to write it first.
-    /// `-seedWatchHeartRate YES`: as if the Watch app had sent this phone a heart rate before.
-    static func seedHealth(_ log: [WorkoutSession]) async throws {
-        if UserDefaults.standard.bool(forKey: "seedWatchHeartRate") {
-            UserDefaults.standard.set(true, forKey: HealthSaving.watchHeartRateKey)
-        }
-        guard UserDefaults.standard.bool(forKey: "seedHealthHeartRate") else { return }
-        try await HealthClient.seed(
-            log.enumerated().filter { $0.offset.isMultiple(of: 2) }
-                .flatMap { heartRates(of: $0.element) },
-        )
-    }
 }
 
 /// A Health that answers as seeded and removes and saves nothing, handing back a new id for each
@@ -90,7 +63,7 @@ private final class FakeHealth: Sendable {
             askForHeartRate: { },
             asksToAttachHeartRate: { false },
             attachesHeartRate: { false },
-            heartRates: { try await LaunchOptions.healthHeartRates(over: $0) },
+            heartRates: { _ in [] },
             heartRateZones: { LaunchOptions.heartRateZones },
         )
     }

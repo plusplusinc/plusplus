@@ -61,15 +61,6 @@ struct HeartRatesKeptTests {
         }
     }
 
-    @Test("Finished, what the phone had heard goes to its page, apart from the Watch's own")
-    func heardByTheFinish() throws {
-        let (session, id) = try started()
-        session.take(reading(10), for: id)
-        session.finish(at: start.addingTimeInterval(60))
-        #expect(session.finished?.heardHeartRates == [reading(10)])
-        #expect(session.finished?.heartRates == [])
-    }
-
     @Test("Apple Health fills only what the phone missed, in order, of this workout alone")
     func fills() async throws {
         let fixture = try HealthFixture()
@@ -88,6 +79,10 @@ struct HeartRatesKeptTests {
         await session.fillHeartRates(at: start.addingTimeInterval(200))
         #expect(session.heartRates
             == [reading(40, 90), reading(100), reading(105), reading(160, 90)])
+        // A read that fails changes nothing.
+        health.heartRates.withLock { $0 = nil }
+        await session.fillHeartRates(at: start.addingTimeInterval(200))
+        #expect(session.heartRates.count == 4)
     }
 
     @Test("Never asks Apple Health for heart rate, nor reads it before the person was asked")
@@ -97,7 +92,6 @@ struct HeartRatesKeptTests {
         health.asksForHeartRate.withLock { $0 = true }
         health.heartRates.withLock { $0 = [reading(40)] }
         let session = fixture.launched(health, workout: workout)
-        session.health.noteWatchHeartRate()
         session.start(on: session.current.id, at: start)
         await session.fillHeartRates(at: start.addingTimeInterval(200))
         #expect(session.heartRates.isEmpty)

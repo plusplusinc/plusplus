@@ -65,11 +65,8 @@ struct FinishedListTests {
                 (0 ..< 20).map(Item.init),
                 links: [],
                 undone: [],
-                hasChart: true,
             ) {
-                Color.clear.frame(height: 160)
-            } chart: {
-                Color.clear.frame(height: 160)
+                Color.clear.frame(height: 320)
             } row: { item, state in
                 FinishedRow(
                     "Exercise \(item.id)",
@@ -150,7 +147,7 @@ struct FinishedListTests {
         #expect(abs(scroll.contentSize.height - tall) < 0.5)
     }
 
-    @Test("Opening a row with the chart in sight moves nothing over the list")
+    @Test("Opening a row with the title in sight moves nothing over the list")
     func headerStays() throws {
         let drawn = Drawn()
         let (window, scroll) = try host(drawn)

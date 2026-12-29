@@ -9,8 +9,6 @@ import UIKit.UIGestureRecognizerSubclass
 struct HeartRateTouch: ViewModifier {
     /// How much at the trailing edge is the numbers', not the line's.
     let trailing: CGFloat
-    /// How far in from the sides the line's ends are.
-    var side = HeartRateMetrics.dot(of: 0)
     let pick: (Double) -> Void
     let lift: () -> Void
     let forget: () -> Void
@@ -28,6 +26,7 @@ struct HeartRateTouch: ViewModifier {
 
     /// The line starts at the right in a right-to-left layout, and `x` is always from the left.
     private func share(_ x: CGFloat) -> Double {
+        let side = HeartRateMetrics.dot(of: 0)
         let along = layoutDirection == .rightToLeft ? width - x : x
         return Double((along - side) / max(width - trailing - 2 * side, 1))
     }

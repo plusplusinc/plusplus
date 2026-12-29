@@ -10,7 +10,6 @@ struct HeartRateTraceTests {
         HeartRateTrace(
             runs: [run],
             lines: [],
-            figures: [],
             marks: marks.enumerated().map { index, mark in
                 .init(
                     id: index,
@@ -21,45 +20,7 @@ struct HeartRateTraceTests {
                     at: CGPoint(x: mark.x, y: 0),
                 )
             },
-            spoken: "",
         )
-    }
-
-    @Test("Reading it: the line's own height at the finger, off either end too")
-    func reading() {
-        let trace = HeartRateTrace(
-            runs: [
-                [CGPoint(x: 0.1, y: 0), CGPoint(x: 0.3, y: 1)],
-                [CGPoint(x: 0.7, y: 0.5), CGPoint(x: 0.9, y: 0.5)],
-            ],
-            lines: [],
-            figures: [],
-            range: 100 ... 160,
-            spoken: "",
-        )
-        func read(_ x: Double) -> Int? {
-            trace.place(at: x).map(trace.beats)
-        }
-        #expect(read(0.2) == 130)
-        #expect(read(-1) == 100)
-        #expect(read(2) == 130)
-        #expect(read(0.45) == 160, "In a gap, the nearer end of the line")
-        #expect(HeartRateTrace(runs: [], lines: [], figures: [], spoken: "").place(at: 0) == nil)
-    }
-
-    @Test("A set's stretch keeps to the line, with its corners, and parts at a gap")
-    func stretch() {
-        let trace = HeartRateTrace(
-            runs: [run, [CGPoint(x: 2, y: 0), CGPoint(x: 3, y: 1)]],
-            lines: [],
-            figures: [],
-            spoken: "",
-        )
-        #expect(trace.stretch(from: 0.25, to: 2.5) == [
-            [CGPoint(x: 0.25, y: 0.5), CGPoint(x: 0.5, y: 1), CGPoint(x: 1, y: 0)],
-            [CGPoint(x: 2, y: 0), CGPoint(x: 2.5, y: 0.5)],
-        ])
-        #expect(trace.stretch(from: 1.2, to: 1.8).isEmpty, "All of it in a gap")
     }
 
     @Test("A finger picks the nearest set, off either end too")
@@ -78,11 +39,9 @@ struct HeartRateTraceTests {
         let trace = HeartRateTrace(
             runs: [line],
             lines: [],
-            figures: [],
             marks: marks.enumerated().map {
                 .init(id: $0, exercise: "", name: "", detail: "", spoken: "", at: $1)
             },
-            spoken: "",
         )
         return HeartRateDrawn(trace, width: 370)
     }

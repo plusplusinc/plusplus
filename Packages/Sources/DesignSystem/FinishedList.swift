@@ -1,36 +1,33 @@
 import SwiftUI
 
 /// A finished workout, as the workout screen shows it: the same list on the same rail, with one
-/// exercise open, under its title and its heart rate, which scroll away with the rest.
+/// exercise open, under its title, which scrolls away with the rest.
 ///
 /// It scrolls as any list does, and scrolling changes no row: a tap on a closed one opens it as the
-/// open one closes, the tapped row staying under the finger, or with the chart in sight, the chart
+/// open one closes, the tapped row staying under the finger, or with the title in sight, the title
 /// where it is (`FinishedPlaces`).
 ///
 /// Right after Finish it starts from the workout's own rows, the first at `from` below the bar,
-/// and comes to its place in one motion, the chart first under the bar and the title out of sight
-/// above it. With VoiceOver the title stays in sight, first to be read.
-public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: View>: View {
+/// and comes to its place in one motion, the first exercise under the bar as Start has it, and the
+/// title out of sight above it. With VoiceOver the title stays in sight, first to be read.
+public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
     private let items: [Item]
     private let links: Set<Item.ID>
     private let undone: Set<Item.ID>
-    private let hasChart: Bool
     private let from: CGFloat?
     private let isAfterFinish: Bool
     private let moves: Bool
     private let toTop: Int
     private let title: Title
-    private let chart: Chart
     private let row: (Item, FinishedRowState) -> Row
 
-    /// The room over the first row with no chart: right after Finish, under the bar as the current
+    /// The room over the first row: right after Finish, under the bar as the current
     /// exercise is; opened from Log, the title's.
     private let gap: CGFloat
 
     @State private var opened: Item.ID?
     @State private var heights: [Item.ID: FinishedRowHeights] = [:]
     @State private var titleHeight: CGFloat = 0
-    @State private var chartHeight: CGFloat = 0
     /// The list's room between the bars.
     @State private var visible: CGFloat = 0
     @State private var position = ScrollPosition()
@@ -47,8 +44,6 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
     @State private var hasArrived: Bool
     /// Whether it has been scrolled past its title after Finish.
     @State private var isPlaced = false
-    /// `hasChart`, once the list has begun to make room for it.
-    @State private var showsChart: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
@@ -59,29 +54,24 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         _ items: [Item],
         links: Set<Item.ID>,
         undone: Set<Item.ID>,
-        hasChart: Bool,
         from: CGFloat? = nil,
         moves: Bool = true,
         toTop: Int = 0,
         @ViewBuilder title: () -> Title,
-        @ViewBuilder chart: () -> Chart,
         @ViewBuilder row: @escaping (Item, FinishedRowState) -> Row,
     ) {
         self.items = items
         self.links = links
         self.undone = undone
-        self.hasChart = hasChart
         self.from = moves ? from : nil
         self.moves = moves
         isAfterFinish = from != nil
         gap = from == nil ? 0 : Spacing.lg
         self.toTop = toTop
         self.title = title()
-        self.chart = chart()
         self.row = row
         let hasArrived = from == nil || !moves
         _hasArrived = State(initialValue: hasArrived)
-        _showsChart = State(initialValue: hasArrived && hasChart)
         _opened = State(
             initialValue: hasArrived ? items.first { !undone.contains($0.id) }?.id : nil,
         )
@@ -95,7 +85,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
             },
             visible: visible,
             header: titleHeight,
-            chart: hasChart ? chartHeight : gap,
+            gap: gap,
             // With the rail's own, over its end.
             end: Spacing.md + Spacing.xxs,
         )
@@ -113,9 +103,6 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
             FinishedPlacing(
                 part,
                 header: titleHeight,
-                chart: chartHeight,
-                gap: gap,
-                hasChart: showsChart,
                 moved: moved,
                 lift: lift,
                 arrival: .init(from: from, progress: arrived),
@@ -128,47 +115,18 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
                     .modifier(placing(.title))
                     .id(headerCrossfades)
                     .transition(.opacity)
-                    // Over the chart's ground as that comes in, which reaches up behind it.
-                    .zIndex(2)
-                // The chart's in a stack that is there before it, so one that comes late slides in
-                // too. The rows keep its room by its height as measured, so they move only as
-                // `placing` has them.
-                ZStack(alignment: .top) {
-                    VStack(spacing: 0) { chart }
-                        .onGeometryChange(for: CGFloat.self, of: \.size.height) {
-                            chartHeight = $0
-                        }
-                        .background {
-                            FinishedChartGround().modifier(UntilArrived(progress: arrived))
-                        }
-                        .modifier(placing(.chart))
-                        .id(headerCrossfades)
-                        .transition(.opacity)
-                        .accessibilityShown(hasChart)
-                        .zIndex(1)
-                    rail
-                        .padding(.horizontal, Spacing.md)
-                        .modifier(placing(.list))
-                        .id(crossfades)
-                        .transition(.opacity)
-                        .animation(nil) { $0.padding(.top, chartHeight) }
-                }
+                rail
+                    .padding(.horizontal, Spacing.md)
+                    .modifier(placing(.list))
+                    .id(crossfades)
+                    .transition(.opacity)
+                    .padding(.top, gap)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
             // As tall as it will be, at once, as a row opens: what it scrolls to is within it, and
             // is not pulled in as the rows change height.
             .animation(nil) { $0.frame(height: height(places, opened: index), alignment: .top) }
-        }
-        .overlay(alignment: .top) {
-            // After a finish the chart comes down from behind the bar, which shows it through.
-            if hasChart, from != nil {
-                Color.clear
-                    .frame(height: 0)
-                    .background { Color.pp(.background).ignoresSafeArea(edges: .top) }
-                    .modifier(UntilArrived(progress: arrived))
-                    .allowsHitTesting(false)
-            }
         }
         .scrollPosition($position)
         // Its own height, not the scroll geometry's, whose container has the bars' insets in it on
@@ -182,10 +140,6 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         // In a turn of its own, after the workout's list has gone: in that update it would run
         // under that change's animation, or none.
         .task(id: isMeasured) { arrive() }
-        .onChange(of: hasChart) {
-            guard hasArrived else { return }
-            withAnimation(moves ? FinishedMotion.arrival : nil) { showsChart = hasChart }
-        }
         .onChange(of: toTop) {
             withAnimation(.snappy) { position.scrollTo(edge: .top) }
         }
@@ -248,7 +202,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         crossfade(
             to: id,
             lifted: target - start,
-            withHeader: target != start && min(start, target) < titleHeight + places.chart,
+            withHeader: target != start && min(start, target) < titleHeight,
         )
     }
 
@@ -282,7 +236,6 @@ public struct FinishedList<Item: Identifiable, Title: View, Chart: View, Row: Vi
         guard !hasArrived else { return }
         withAnimation(FinishedMotion.arrival) {
             hasArrived = true
-            showsChart = hasChart
             opened = items.first { !undone.contains($0.id) }?.id
         }
     }
@@ -307,28 +260,6 @@ private final class Scrolled {
     var y: CGFloat = 0
 }
 
-/// The chart's ground as it comes down over the workout after Finish, up behind the bar too, and
-/// out in a short fade below it.
-private struct FinishedChartGround: View {
-    /// More than any bar's height with the status bar's.
-    private static let reach: CGFloat = 400
-
-    var body: some View {
-        Color.pp(.background)
-            .padding(.top, -Self.reach)
-            .overlay(alignment: .bottom) {
-                LinearGradient(
-                    colors: [Color.pp(.background), Color.pp(.background).opacity(0)],
-                    startPoint: .top,
-                    endPoint: .bottom,
-                )
-                .frame(height: Spacing.md)
-                .offset(y: Spacing.md)
-            }
-            .allowsHitTesting(false)
-    }
-}
-
 private struct PreviewExercise: Identifiable {
     let id: String
     let done: String
@@ -343,11 +274,10 @@ private struct PreviewExercise: Identifiable {
         ],
         links: ["Barbell bench press"],
         undone: [],
-        hasChart: false,
     ) {
         FinishedDay(day: "Thu, Dec 24", spoken: "")
             .padding(Spacing.md)
-    } chart: { } row: { exercise, state in
+    } row: { exercise, state in
         FinishedRow(exercise.id, line: .init(done: exercise.done, spoken: ""), state: state) {
             NextTimeHeading(nil) { }
         }

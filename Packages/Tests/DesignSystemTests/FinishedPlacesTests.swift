@@ -4,13 +4,13 @@ import Testing
 
 @Suite("Where a finished workout's list goes as a row opens")
 struct FinishedPlacesTests {
-    /// Rows of 64, 276 open, under a title of 100 and a chart of 160, in 610 of room.
+    /// Rows of 64, 276 open, under a title of 244 and a gap of 16, in 610 of room.
     private func places(_ count: Int) -> FinishedPlaces {
         FinishedPlaces(
             rows: (0 ..< count).map { _ in .init(closed: 64, open: 276) },
             visible: 610,
-            header: 100,
-            chart: 160,
+            header: 244,
+            gap: 16,
             end: 16,
         )
     }
@@ -37,7 +37,7 @@ struct FinishedPlacesTests {
         #expect(top(6, open: 6, at: high) == 0)
     }
 
-    @Test("With any of the title or the chart in sight, they stay where they are")
+    @Test("With the title in sight, it stays where it is")
     func headerStays() {
         let places = places(20)
         for scrolled in stride(from: CGFloat(0), through: 260, by: 20) {
@@ -61,27 +61,20 @@ struct FinishedPlacesTests {
         }
     }
 
-    @Test("After Finish the rows start where the workout had them and the chart under the bar")
+    @Test("After Finish the rows start where the workout had them and go straight under the bar")
     func arrival() {
-        func placing(_ part: FinishedPart, _ progress: CGFloat, chart: Bool) -> FinishedPlacing {
+        func placing(_ part: FinishedPart, _ progress: CGFloat) -> FinishedPlacing {
             FinishedPlacing(
                 part,
                 header: 100,
-                chart: 164,
-                hasChart: chart,
                 moved: 0,
                 arrival: .init(from: 220, progress: progress),
             )
         }
-        #expect(placing(.list, 0, chart: false).place(laidOutAt: 164) == 220)
-        #expect(placing(.chart, 0, chart: false).place(laidOutAt: 0) == -164)
-        var halfway = placing(.list, 0.5, chart: true)
-        halfway.charted = 0.5
-        #expect(halfway.place(laidOutAt: 164) == 192, "Straight from one to the other")
-        #expect(placing(.list, 1, chart: true).place(laidOutAt: 164) == 164)
-        #expect(placing(.chart, 1, chart: true).place(laidOutAt: 0) == 0)
-        #expect(placing(.chart, 1, chart: true).place(laidOutAt: -600) == -600, "It scrolls away")
-        #expect(placing(.list, 1, chart: true).place(laidOutAt: -436) == -436, "As it is laid out")
-        #expect(placing(.list, 1, chart: false).place(laidOutAt: 164) == 0, "No heart rate")
+        #expect(placing(.list, 0).place(laidOutAt: 16) == 220)
+        #expect(placing(.title, 0).place(laidOutAt: -100) == 120, "Over the rows")
+        #expect(placing(.list, 0.5).place(laidOutAt: 16) == 118)
+        #expect(placing(.list, 1).place(laidOutAt: 16) == 16)
+        #expect(placing(.list, 1).place(laidOutAt: -436) == -436, "As it is laid out")
     }
 }

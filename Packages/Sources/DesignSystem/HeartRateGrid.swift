@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The lines behind a `FinishedChart` at round heart rates, hairlines as a list's rows have, each
+/// The lines behind a `LiveHeartRateChart` at round heart rates, hairlines as a list's rows have,
+/// each
 /// with its number centered on it in a column at the trailing edge that nothing is drawn over. As
 /// the chart shrinks they go with it, and where two numbers would touch only the outer ones stay.
 struct HeartRateGrid: View {

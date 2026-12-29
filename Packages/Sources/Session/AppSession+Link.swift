@@ -28,7 +28,6 @@ extension AppSession {
         }
         guard reading.at >= heartRate?.at ?? .distantPast else { return }
         heartRate = reading
-        health.noteWatchHeartRate()
         for follower in onHeartRate {
             follower()
         }

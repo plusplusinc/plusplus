@@ -22,21 +22,15 @@ public struct FinishedWorkout: Equatable, Sendable {
     /// The numbers set by hand that what was done took the place of, to go back to.
     private var setAside: [WorkoutExercise.ID: ExercisePlan] = [:]
     /// The Watch's heart rate through it, once it has come over; empty until then, and with none.
-    /// `HeartRateReadings` draws it.
+    /// That it came is all it is for (`AppSession.showsFinishWithWatch`).
     public private(set) var heartRates: [HeartRate] = []
-
-    /// What the phone had heard of it by the finish, to draw until the Watch's own comes, which
-    /// is whole.
-    public let heardHeartRates: [HeartRate]
 
     public init(
         workoutSession: WorkoutSession,
         workout: Workout,
-        heardHeartRates: [HeartRate] = [],
     ) {
         self.workoutSession = workoutSession
         self.workout = workout
-        self.heardHeartRates = heardHeartRates
     }
 
     /// The exercises done at other numbers than planned, in the workout's order.

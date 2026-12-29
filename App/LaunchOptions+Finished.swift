@@ -11,9 +11,8 @@ extension LaunchOptions {
         UserDefaults.standard.integer(forKey: "seedMinutes")
     }
 
-    /// `-seedHeartRate YES`: a workout has a heart rate, as if from the Watch: up through each set
-    /// and down after it. A finished one's shows on its page, and a running one's in its graph,
-    /// which `-heartRate` puts the button for in the bar.
+    /// `-seedHeartRate YES`: a running workout's graph, which `-heartRate` puts the button for in
+    /// the bar, has a heart rate, as if from the Watch: up through each set and down after it.
     static var seedsHeartRate: Bool {
         UserDefaults.standard.bool(forKey: "seedHeartRate")
     }
@@ -40,9 +39,6 @@ extension LaunchOptions {
 
     static func heartRates(of workoutSession: WorkoutSession) -> [HeartRate] {
         guard let end = workoutSession.endedAt else { return [] }
-        if UserDefaults.standard.bool(forKey: "seedJagged") {
-            return jaggedHeartRates(over: .init(start: workoutSession.startedAt, end: end))
-        }
         let length = end.timeIntervalSince(workoutSession.startedAt)
         let logs = workoutSession.sets
             .map { $0.loggedAt.timeIntervalSince(workoutSession.startedAt) }
@@ -58,33 +54,6 @@ extension LaunchOptions {
                 at: workoutSession.startedAt.addingTimeInterval(second),
             )
         }
-    }
-
-    /// `-seedJagged YES`, with `-seedHeartRate YES`: a heart rate as uneven as a real one, made
-    /// up: every one to nine seconds, jumping about, with two stretches missing. The same each
-    /// time.
-    nonisolated static func jaggedHeartRates(over window: DateInterval) -> [HeartRate] {
-        var state: UInt64 = 7
-        func random() -> Double {
-            state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-            return Double(state >> 33) / Double(UInt64(1) << 31)
-        }
-        var readings: [HeartRate] = []
-        var second = 0.0
-        var wander = 0.0
-        while second < window.duration {
-            let share = second / window.duration
-            wander = wander * 0.8 + (random() - 0.5) * 14
-            let isMissing = (0.3 ... 0.36).contains(share) || (0.71 ... 0.74).contains(share)
-            if !isMissing {
-                readings.append(HeartRate(
-                    beatsPerMinute: 118 + 22 * sin(second / 47) + 10 * share + wander,
-                    at: window.start.addingTimeInterval(second),
-                ))
-            }
-            second += 1 + 8 * random()
-        }
-        return readings
     }
 }
 #endif

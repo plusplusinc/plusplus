@@ -81,34 +81,3 @@ extension HealthClient {
         return fullest.flatMap { bySource[$0] } ?? []
     }
 }
-
-#if DEBUG
-extension HealthClient {
-    /// Puts `readings` in Health in place of any the app put there, asking first, for the
-    /// simulator, which has no Watch. Debug builds only: the app never writes a heart
-    /// rate of its own.
-    public static func seed(_ readings: [HeartRate]) async throws {
-        // Workouts too, so the app is as one already asked about saving.
-        try await store.requestAuthorization(
-            toShare: [heartRateType, HKObjectType.workoutType()],
-            read: [],
-        )
-        try await store.deleteObjects(
-            of: heartRateType,
-            predicate: HKQuery.predicateForObjects(from: .default()),
-        )
-        guard !readings.isEmpty else { return }
-        try await store.save(readings.map { reading in
-            HKQuantitySample(
-                type: heartRateType,
-                quantity: HKQuantity(
-                    unit: beatsPerMinute,
-                    doubleValue: reading.beatsPerMinute.rounded(),
-                ),
-                start: reading.at,
-                end: reading.at,
-            )
-        })
-    }
-}
-#endif

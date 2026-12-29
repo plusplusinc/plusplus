@@ -75,10 +75,9 @@ struct HealthAttachAskTests {
         #expect(health.savedIDs.count == 2)
     }
 
-    @Test("Only for a workout the Watch sent heart rate for, whatever Watch was used before")
+    @Test("Only for a workout the Watch sent heart rate for")
     func onlyWithWatch() async throws {
         let session = try await finished(withWatch: false)
-        session.health.noteWatchHeartRate()
         await session.askToAttachHeartRate()
         #expect(asks == 0)
         // Not spent: the next one done with the Watch asks.

@@ -17,7 +17,6 @@ extension LaunchOptions {
         for workoutSession in log {
             try await store.save(workoutSession)
         }
-        try await seedHealth(log)
     }
 }
 

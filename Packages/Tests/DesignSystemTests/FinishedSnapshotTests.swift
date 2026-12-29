@@ -66,33 +66,14 @@ struct FinishedSnapshotTests {
         .padding(Spacing.md)
     }
 
-    private var pageChart: some View {
-        FinishedChart(
-            .sample,
-            beats: .init(high: 155, average: 132, low: 102),
-        )
-        .padding(.horizontal, Spacing.md)
-        .padding(.vertical, Spacing.sm)
-    }
-
-    private func work(of exercise: Exercise, hasHeartRate: Bool) -> some View {
+    private func work(of exercise: Exercise) -> some View {
         VStack(alignment: .leading, spacing: Spacing.lg) {
-            VStack(alignment: .leading, spacing: Spacing.md) {
-                FinishedSets(
-                    exercise.labels.map {
-                        SetMark(full: $0, short: $0, state: .logged, opens: true, standing: .more)
-                    },
-                    isPerSide: false,
-                )
-                if hasHeartRate {
-                    HeartRateStrip(
-                        .sample,
-                        sets: [0 ... 0.22, 0.4 ... 0.6, 0.8 ... 1],
-                        high: 148,
-                        low: 106,
-                    )
-                }
-            }
+            FinishedSets(
+                exercise.labels.map {
+                    SetMark(full: $0, short: $0, state: .logged, opens: true, standing: .more)
+                },
+                isPerSide: false,
+            )
             VStack(alignment: .leading, spacing: Spacing.sm) {
                 NextTimeHeading(.useDone) { }
                 NextSets("3 sets") { }
@@ -119,23 +100,17 @@ struct FinishedSnapshotTests {
     private func page(
         _ exercises: [Exercise] = Self.exercises,
         links: Set<String> = ["Barbell bench press"],
-        hasChart: Bool = true,
         height: CGFloat = 700,
     ) -> some View {
         FinishedList(
             exercises,
             links: links,
             undone: Set(exercises.filter { !$0.line.isDone }.map(\.id)),
-            hasChart: hasChart,
         ) {
             title
-        } chart: {
-            if hasChart {
-                pageChart
-            }
         } row: { exercise, state in
             FinishedRow(exercise.id, line: exercise.line, state: state) {
-                work(of: exercise, hasHeartRate: hasChart)
+                work(of: exercise)
             }
         }
         .frame(height: height)
@@ -161,23 +136,12 @@ struct FinishedSnapshotTests {
         assertThemedSnapshots(of: page(height: 603), width: 375, atLargestSize: false)
     }
 
-    @Test("Its chart right to left: the line starts at the right, its numbers at the left")
-    func rightToLeft() {
-        assertThemedSnapshots(
-            of: pageChart.background(Color.pp(.background))
-                .environment(\.layoutDirection, .rightToLeft),
-            width: Self.screenWidth,
-            atLargestSize: false,
-        )
-    }
-
-    @Test("A short one with no heart rate: no chart")
-    func withoutHeartRate() {
+    @Test("One exercise")
+    func one() {
         assertThemedSnapshots(
             of: page(
                 [Self.exercises[1]],
                 links: [],
-                hasChart: false,
             ),
             width: Self.screenWidth,
             includingLight: true,

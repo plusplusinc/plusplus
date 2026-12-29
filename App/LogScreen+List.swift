@@ -60,10 +60,6 @@ extension LogScreen {
         }
         .onScrollTargetVisibilityChange(idType: WorkoutSession.ID.self) { ids in
             inView = ids
-            // None while a workout is open over them.
-            if !ids.isEmpty {
-                session.readHeartRates(ofLogged: ids)
-            }
             follow(ids, in: log, weeks: weeks)
         }
         // A new week, the oldest workout deleted, or a text size that shows fewer weeks can leave

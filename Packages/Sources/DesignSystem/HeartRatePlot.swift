@@ -45,13 +45,12 @@ struct HeartRatePlot: View {
 /// line and its neighbors.
 struct HeartRateDot: View {
     let radius: CGFloat
-    var color = ColorToken.done
 
     var body: some View {
         let ring = HeartRateMetrics.ring
         ZStack {
             Circle().fill(.pp(.background))
-            Circle().fill(.pp(color))
+            Circle().fill(.pp(.done))
                 .padding(ring)
         }
         .frame(width: 2 * (radius + ring), height: 2 * (radius + ring))
@@ -60,13 +59,11 @@ struct HeartRateDot: View {
 
 nonisolated struct HeartRateShape: Shape {
     let runs: [[CGPoint]]
-    /// How far in from the sides its ends are.
-    var side = HeartRateMetrics.dot(of: 0)
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
         for run in runs where run.count > 1 {
-            path.addLines(run.map { rect.point($0, side: side) })
+            path.addLines(run.map(rect.point))
         }
         return path
     }
@@ -74,12 +71,10 @@ nonisolated struct HeartRateShape: Shape {
 
 extension CGRect {
     /// A trace's place in it, its line's ends in from the sides by a dot's radius and ring, so a
-    /// dot at either end is whole, or by `side`.
-    nonisolated func point(
-        _ place: CGPoint,
-        side: CGFloat = HeartRateMetrics.dot(of: 0),
-    ) -> CGPoint {
-        CGPoint(
+    /// dot at either end is whole.
+    nonisolated func point(_ place: CGPoint) -> CGPoint {
+        let side = HeartRateMetrics.dot(of: 0)
+        return CGPoint(
             x: minX + side + place.x * (width - 2 * side),
             y: maxY - place.y * height,
         )

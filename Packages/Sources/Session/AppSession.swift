@@ -146,7 +146,6 @@ public final class AppSession {
 
     /// Saving finished workouts to Apple Health.
     public let health: HealthSaving
-    let loggedHeartRates = LoggedHeartRates()
     /// Reminders before the workouts coming.
     public let reminders: WorkoutReminders
     /// The workouts coming, kept in Calendar once turned on.
