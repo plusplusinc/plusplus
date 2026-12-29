@@ -13,27 +13,43 @@ nonisolated struct HeartRateLevel: Equatable {
     let beats: Int
     /// How far up the chart, from 0 to 1.
     let level: Double
+    /// Where across the chart its own line stops, from 0 to 1; nil for one of the whole chart's.
+    var end: Double?
 }
 
 extension FinishedChart.Beats {
     /// Highest first, on `trace`'s scale.
     nonisolated func levels(on trace: HeartRateTrace) -> [HeartRateLevel] {
-        let kinds: [(HeartRateLevel.Kind, Int?)] = [(.high, high), (.average, average), (.low, low)]
-        return kinds.compactMap { kind, beats in
-            beats.map { .init(kind: kind, beats: $0, level: trace.level(of: $0)) }
+        [(HeartRateLevel.Kind.high, high), (.average, average), (.low, low)].map { kind, beats in
+            .init(kind: kind, beats: beats, level: trace.level(of: beats))
         }
+    }
+}
+
+extension FinishedChart.Part {
+    /// Its highest and its lowest where they are on `trace`'s line, or only the one where they are
+    /// the same.
+    nonisolated func levels(on trace: HeartRateTrace) -> [HeartRateLevel] {
+        [(HeartRateLevel.Kind.high, high), (.low, low?.at == high?.at ? nil : low)]
+            .compactMap { kind, moment in
+                guard let moment, let place = trace.place(at: moment.at) else { return nil }
+                return .init(kind: kind, beats: moment.beats, level: place.y, end: place.x)
+            }
     }
 }
 
 /// The labels at one side of a `FinishedChart`, "161 high", each level with its line, or as near as
 /// leaves it clear of the next one's. The number is on the chart's side, and at the accessibility
-/// sizes over its word. As the levels change they glide to where they go, the numbers rolling.
+/// sizes over its word. A level with an `end` has its own line to there. As the levels change they
+/// glide to where they go, the numbers rolling.
 struct FinishedChartAxis: View {
     let levels: [HeartRateLevel]
     /// Which side of the chart it is on.
     let edge: HorizontalEdge
     let color: ColorToken
     let insets: EdgeInsets
+    /// How far in from its room's sides the line's ends are.
+    var side: CGFloat = 0
 
     @ScaledMetric(relativeTo: .caption) private var height: CGFloat = 15
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -51,6 +67,14 @@ struct FinishedChartAxis: View {
             )
             let width = edge == .leading ? insets.leading : insets.trailing
             ForEach(Array(zip(levels, places)), id: \.0.kind) { level, y in
+                if let end = level.end {
+                    Lead(
+                        from: CGPoint(x: room.minX - Spacing.xs, y: y),
+                        to: room.point(CGPoint(x: end, y: level.level), side: side),
+                        bend: room.minX,
+                    )
+                    .stroke(.pp(.textSecondary), style: .init(lineWidth: 1, lineJoin: .round))
+                }
                 label(level, isStacked: isStacked)
                     .frame(
                         width: width,
@@ -63,6 +87,30 @@ struct FinishedChartAxis: View {
             }
         }
         .allowsHitTesting(false)
+    }
+
+    /// From a label to a moment on the line, straight across at its level, or with the label moved
+    /// off that, by a short bend beside it.
+    private nonisolated struct Lead: Shape {
+        var from: CGPoint
+        var to: CGPoint
+        let bend: CGFloat
+
+        var animatableData: AnimatablePair<CGPoint.AnimatableData, CGPoint.AnimatableData> {
+            get { .init(from.animatableData, to.animatableData) }
+            set {
+                from.animatableData = newValue.first
+                to.animatableData = newValue.second
+            }
+        }
+
+        func path(in _: CGRect) -> Path {
+            Path { path in
+                path.move(to: from)
+                path.addLine(to: CGPoint(x: bend, y: to.y))
+                path.addLine(to: to)
+            }
+        }
     }
 
     private func label(_ level: HeartRateLevel, isStacked: Bool) -> some View {

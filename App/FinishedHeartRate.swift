@@ -33,11 +33,9 @@ struct FinishedHeartRate {
         sets = items.map { item in
             items.spans(of: item.id, in: spans).map { $0.start ... max($0.start, $0.end) }
         }
-        let highs = items.compactMap { item in
-            items.readings(of: item.id, in: readings, on: spans)
-                .max { $0.beatsPerMinute < $1.beatsPerMinute }
-        }
-        guard let line = readings.line(through: highs) else { return nil }
+        let named = items.compactMap { items.extremes(of: $0.id, in: readings, on: spans) }
+            .flatMap { [$0.high, $0.low] }
+        guard let line = readings.line(through: named) else { return nil }
         trace = HeartRateTrace(
             runs: line.runs.map { $0.map(CGPoint.init) },
             lines: [],
@@ -50,25 +48,26 @@ struct FinishedHeartRate {
     /// The part of `item`, and its heart rates there.
     func part(of item: FinishedItem.ID) -> FinishedChart.Part? {
         guard let exercise = items.firstIndex(where: { $0.id == item }) else { return nil }
-        let summary = summary(of: item)
+        let extremes = items.extremes(of: item, in: readings, on: spans)
         return .init(
             exercise: exercise,
             name: items[exercise].name,
             bands: items.stretches(of: item, on: spans),
-            beats: summary.map { .init(high: $0.high, average: $0.average) },
-            spoken: summary.map {
-                "\(items[exercise].name): \($0.spokenHigh(locale: locale))"
+            high: extremes.map { moment($0.high) },
+            low: extremes.map { moment($0.low) },
+            spoken: extremes.map {
+                "\(items[exercise].name): \($0.spoken(locale: locale))"
             } ?? "",
         )
     }
 
-    /// "Average 134, high 151 beats per minute", for VoiceOver.
-    func spokenBeats(of item: FinishedItem.ID) -> String? {
-        summary(of: item)?.spokenHigh(locale: locale)
+    private func moment(_ reading: HeartRate) -> FinishedChart.Moment {
+        .init(beats: reading.beats, at: readings.place(of: reading.at))
     }
 
-    private func summary(of item: FinishedItem.ID) -> HeartRateSummary? {
-        HeartRateSummary(of: items.readings(of: item, in: readings, on: spans))
+    /// "High 151, low 104 beats per minute", for VoiceOver.
+    func spokenBeats(of item: FinishedItem.ID) -> String? {
+        items.extremes(of: item, in: readings, on: spans)?.spoken(locale: locale)
     }
 
     /// The exercise whose time `place` is.

@@ -3,10 +3,11 @@ import SwiftUI
 /// A finished workout's heart rate, under the bar: one line from its start to its end, with the
 /// workout's highest, average, and lowest across it, each named on the axis trailing under a heart.
 /// Behind the part that was the open exercise's, a gray band, more than one where it was gone back
-/// to; its own highest and average across that, named on the axis leading; and each of its sets
-/// purple, the line's own stretch as long as the set lasted (`HeartRateStroke`). From one exercise
-/// to the next its bands and levels glide, the numbers rolling, and the purple fades; the line
-/// itself never moves.
+/// to; its own highest and lowest named on the axis leading, each with a line from there to the
+/// moment it was read; and each of its sets purple, the line's own stretch as long as the set
+/// lasted (`HeartRateStroke`). From one exercise to the next its bands glide, and its two lines to
+/// their new moments, the numbers rolling, and the purple fades; the heart rate itself never moves.
+/// A workout of one exercise has only its sets' purple: the rest would say the workout's again.
 ///
 /// With no trace, not read yet, it keeps the room it will take, and what it draws fades in there.
 ///
@@ -18,12 +19,23 @@ public struct FinishedChart: View {
     public struct Beats: Equatable, Sendable {
         let high: Int
         let average: Int
-        let low: Int?
+        let low: Int
 
-        public init(high: Int, average: Int, low: Int? = nil) {
+        public init(high: Int, average: Int, low: Int) {
             self.high = high
             self.average = average
             self.low = low
+        }
+    }
+
+    /// A heart rate of the line's, in beats a minute, and when, from 0 to 1.
+    public struct Moment: Equatable, Sendable {
+        let beats: Int
+        let at: Double
+
+        public init(beats: Int, at place: Double) {
+            self.beats = beats
+            at = place
         }
     }
 
@@ -32,22 +44,25 @@ public struct FinishedChart: View {
         let exercise: Int
         let name: String
         let bands: [ClosedRange<Double>]
-        let beats: Beats?
+        let high: Moment?
+        let low: Moment?
         let spoken: String
 
         /// `exercise` is which of the chart's `sets` are its own, `name` what it is called, and
-        /// `beats` its own, nil where none was read.
+        /// `high` and `low` its own, nil where none was read.
         public init(
             exercise: Int,
             name: String,
             bands: [ClosedRange<Double>],
-            beats: Beats?,
+            high: Moment?,
+            low: Moment?,
             spoken: String = "",
         ) {
             self.exercise = exercise
             self.name = name
             self.bands = bands
-            self.beats = beats
+            self.high = high
+            self.low = low
             self.spoken = spoken
         }
     }
@@ -127,8 +142,16 @@ public struct FinishedChart: View {
 
     private var spoken: String {
         guard let trace else { return note ?? "Heart rate" }
+        let part = sets.isOfOne ? nil : part
         return ([trace.spoken] + [part?.spoken].compactMap(\.self).filter { !$0.isEmpty })
             .joined(separator: ". ")
+    }
+}
+
+extension [[ClosedRange<Double>]] {
+    /// Whether they are all one exercise's sets.
+    nonisolated var isOfOne: Bool {
+        count { !$0.isEmpty } == 1
     }
 }
 
@@ -179,12 +202,13 @@ extension HeartRateTrace {
             spoken: "",
         ),
         beats: .init(high: 160, average: 128, low: 90),
-        sets: [[0.1 ... 0.2, 0.3 ... 0.42]],
+        sets: [[0.1 ... 0.2, 0.3 ... 0.42], [0.6 ... 0.7]],
         part: .init(
             exercise: 0,
             name: "Pull-up",
             bands: [0.1 ... 0.45],
-            beats: .init(high: 151, average: 133),
+            high: .init(beats: 151, at: 0.13),
+            low: .init(beats: 94, at: 0.18),
         ),
     ) { _ in }
         .padding(Spacing.md)

@@ -48,12 +48,13 @@ struct FinishedPlot: View {
             : FinishedChartMetrics.line
     }
 
-    /// The axes' room at the sides, and half a label's over and under the line.
+    /// The axes' room at the sides, with none leading for a workout of one exercise, and half a
+    /// label's over and under the line.
     private var insets: EdgeInsets {
         let axis = (dynamicTypeSize.isAccessibilitySize ? stackedLabel : label) + Spacing.sm
         return EdgeInsets(
             top: digit / 2 + Spacing.xxs,
-            leading: axis,
+            leading: sets.isOfOne ? 0 : axis,
             bottom: digit / 2 + Spacing.xxs,
             trailing: axis,
         )
@@ -178,40 +179,25 @@ struct FinishedPlot: View {
         line.point(CGPoint(x: place, y: 0), side: Self.side).x
     }
 
-    /// The open exercise's bands, its levels across them, and those on its axis.
+    /// The open exercise's bands, its highest and lowest on its axis, and each one's line.
     private func highlight(on trace: HeartRateTrace) -> some View {
-        let levels = part?.beats?.levels(on: trace) ?? []
-        let end = part?.bands.map(\.upperBound).max().map { x($0) } ?? line.minX
+        let part = sets.isOfOne ? nil : part
         return ZStack(alignment: .topLeading) {
-            // Fainter from the axis to the bands, so each label leads to its line.
-            ForEach(levels, id: \.kind) { level in
-                Rectangle()
-                    .fill(.pp(.rail))
-                    .frame(width: max(end - line.minX, 0), height: 1)
-                    .offset(x: line.minX, y: line.maxY - level.level * line.height - 0.5)
-            }
             ForEach(Array((part?.bands ?? []).enumerated()), id: \.offset) { _, band in
                 let start = x(band.lowerBound) - FinishedChartMetrics.bandSide
                 let end = x(band.upperBound) + FinishedChartMetrics.bandSide
-                ZStack(alignment: .topLeading) {
-                    RoundedRectangle(cornerRadius: Radius.sm)
-                        .fill(.pp(.pill))
-                    ForEach(levels, id: \.kind) { level in
-                        Rectangle()
-                            .fill(.pp(.textSecondary))
-                            .frame(height: 1)
-                            .offset(y: line.maxY - level.level * line.height - 0.5)
-                    }
-                }
-                .frame(width: max(end - start, 0))
-                .offset(x: start)
-                .transition(.opacity)
+                RoundedRectangle(cornerRadius: Radius.sm)
+                    .fill(.pp(.pill))
+                    .frame(width: max(end - start, 0))
+                    .offset(x: start)
+                    .transition(.opacity)
             }
             FinishedChartAxis(
-                levels: levels,
+                levels: part?.levels(on: trace) ?? [],
                 edge: .leading,
                 color: .textPrimary,
                 insets: insets,
+                side: Self.side,
             )
         }
         // With Reduce Motion one goes where it is as the other comes.

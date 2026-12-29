@@ -100,18 +100,19 @@ public struct HeartRateReadings: Equatable, Sendable {
         )
     }
 
-    func place(of date: Date) -> Double {
+    /// How far into the workout `date` is, from 0 to 1.
+    public func place(of date: Date) -> Double {
         (workoutSession.clock(at: date) / length).clamped(to: 0 ... 1)
     }
 
-    /// Them drawn, or nil with too few: through the lowest, the highest, and each of `highs`, so
-    /// the line reaches every heart rate said to be one.
-    public func line(through highs: [HeartRate] = []) -> HeartRateLine? {
+    /// Them drawn, or nil with too few: through the lowest, the highest, and each of `named`, so
+    /// the line reaches every heart rate the chart names.
+    public func line(through named: [HeartRate] = []) -> HeartRateLine? {
         guard readings.count >= Self.fewestReadings else { return nil }
         let beats = readings.map(\.beatsPerMinute)
         guard let low = beats.min(), let highest = beats.max() else { return nil }
         let runs = thinnedRuns {
-            $0.beatsPerMinute == low || $0.beatsPerMinute == highest || highs.contains($0)
+            $0.beatsPerMinute == low || $0.beatsPerMinute == highest || named.contains($0)
         }
         let scale = HeartRateScale(low ... highest)
         return HeartRateLine(

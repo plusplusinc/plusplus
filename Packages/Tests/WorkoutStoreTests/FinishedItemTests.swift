@@ -126,6 +126,21 @@ struct FinishedItemTests {
         #expect(summaries.map { $0?.average } == [102, 104])
     }
 
+    @Test("Its highest and lowest are its own time's, each the first time it was reached")
+    func extremes() throws {
+        let finished = try done(workout("Pull-up", "Push-up", joins: true))
+        // In a set of the second row, far over and under what the first row has.
+        let readings = readings(finished, [2: 150, 8: 90, 13: 60, 15: 180, 25: 150, 28: 90])
+        let items = finished.items(in: .builtIn)
+        let own = try #require(
+            items.extremes(of: items[0].id, in: readings, on: spans(finished)),
+        )
+        #expect([own.high, own.low].map(\.beats) == [150, 90])
+        #expect([own.high, own.low].map { $0.at.timeIntervalSince(start) } == [20, 80])
+        #expect(own.spoken(locale: Locale(identifier: "en_US"))
+            == "High 150, low 90 beats per minute")
+    }
+
     @Test("Its heart rates count one in a rest between its sets")
     func readingsInARest() throws {
         let finished = try done(workout("Pull-up", rest: 60))

@@ -52,11 +52,6 @@ public struct HeartRateSummary: Equatable, Sendable {
         ]
     }
 
-    /// "Average 134, high 151 beats per minute", an exercise's for VoiceOver.
-    public func spokenHigh(locale: Locale = .current) -> String {
-        "Average \(average.localized(locale)), high \(high.localized(locale)) beats per minute"
-    }
-
     /// For VoiceOver.
     public func spoken(locale: Locale = .current) -> String {
         "Low \(low.localized(locale)), average \(average.localized(locale)), "

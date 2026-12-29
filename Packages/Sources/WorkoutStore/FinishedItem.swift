@@ -91,6 +91,18 @@ extension FinishedItem {
     }
 }
 
+/// The highest and lowest heart rate of an exercise, each when it was read.
+public struct HeartRateExtremes: Equatable, Sendable {
+    public let high: HeartRate
+    public let low: HeartRate
+
+    /// "High 151, low 104 beats per minute", for VoiceOver.
+    public func spoken(locale: Locale = .current) -> String {
+        let (high, low) = (high.beats.localized(locale), low.beats.localized(locale))
+        return "High \(high), low \(low) beats per minute"
+    }
+}
+
 /// Where a finished workout's rows are on its heart rate line.
 extension [FinishedItem] {
     /// The parts of the workout `item` took, from its first set to its last: one, or more where it
@@ -149,6 +161,21 @@ extension [FinishedItem] {
         }
         guard own.isEmpty, let end = stretches.last?.upperBound else { return own }
         return readings.nearest(to: end).map { [$0] } ?? []
+    }
+
+    /// The highest and the lowest of `readings(of:in:on:)`, each the first of any as high or low;
+    /// nil with none. The first set begins as the rest before it ends, so a low there is how
+    /// rested it was begun, not the exercise before's.
+    public func extremes(
+        of item: FinishedItem.ID,
+        in readings: HeartRateReadings,
+        on spans: [HeartRateSpan],
+    ) -> HeartRateExtremes? {
+        let own = self.readings(of: item, in: readings, on: spans)
+        guard let high = own.max(by: { $0.beatsPerMinute < $1.beatsPerMinute }),
+              let low = own.min(by: { $0.beatsPerMinute < $1.beatsPerMinute })
+        else { return nil }
+        return HeartRateExtremes(high: high, low: low)
     }
 
     /// The rows of the superset the row at `index` is in, itself included.
