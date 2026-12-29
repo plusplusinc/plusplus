@@ -3,6 +3,22 @@ import SwiftUI
 import UIKit
 #endif
 
+/// Under a finished exercise's sets, what they were to be, where they went otherwise.
+public struct PlannedLine: View {
+    private let plan: String
+
+    public init(_ plan: String) {
+        self.plan = plan
+    }
+
+    public var body: some View {
+        Text(AttributedString.monoNumbers("Planned \(plan)", font: .ppRowDetailNumber))
+            .font(.ppRowDetail)
+            .foregroundStyle(.pp(.textSecondary))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// Over the numbers next time asks for: what they are there for, as something to do.
 public struct NextTimeHeading: View {
     public init() { }

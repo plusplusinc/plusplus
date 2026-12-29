@@ -18,12 +18,15 @@ extension FinishedView {
         ) {
             VStack(alignment: .leading, spacing: Spacing.lg) {
                 if let logged = item.logged {
-                    sets(
-                        of: logged,
-                        in: item,
-                        isOpen: state.isOpen,
-                        showsPlan: finished != nil,
-                    )
+                    VStack(alignment: .leading, spacing: Spacing.sm) {
+                        sets(
+                            of: logged,
+                            in: item,
+                            isOpen: state.isOpen,
+                            showsPlan: finished != nil,
+                        )
+                        planned(logged, item, finished).map(PlannedLine.init)
+                    }
                     if let finished {
                         next(item.id.row, finished, in: state)
                     } else if let since = change?.sinceText(locale: locale) {
@@ -38,6 +41,28 @@ extension FinishedView {
         }
     }
 
+    /// What the workout had for `item`, "3 × 5 reps · 45 lb".
+    private func plan(of item: FinishedItem, _ finished: FinishedWorkout?) -> String? {
+        finished?.workout.exercises.first { $0.id == item.id.row }
+            .flatMap {
+                RowLabel.detailText(
+                    $0.detailParts(locale: locale),
+                    stacked: dynamicTypeSize.isAccessibilitySize,
+                )
+            }
+    }
+
+    /// The plan, to say under the sets where any went otherwise; nil where they all went to it.
+    private func planned(
+        _ logged: LoggedExercise,
+        _ item: FinishedItem,
+        _ finished: FinishedWorkout?,
+    ) -> String? {
+        let differs = item.setsPlanned != nil
+            || logged.sets(locale: locale).contains { $0.isMore || $0.isLess }
+        return differs ? plan(of: item, finished) : nil
+    }
+
     /// A closed row's line: what was done, and trailing, what next time asks for once that has
     /// changed, or in Log how it moved.
     private func line(
@@ -45,13 +70,7 @@ extension FinishedView {
         _ finished: FinishedWorkout?,
         _ change: Change?,
     ) -> FinishedLine {
-        let planned = finished?.workout.exercises.first { $0.id == item.id.row }
-            .flatMap {
-                RowLabel.detailText(
-                    $0.detailParts(locale: locale),
-                    stacked: dynamicTypeSize.isAccessibilitySize,
-                )
-            }
+        let planned = plan(of: item, finished)
         guard let logged = item.logged else {
             return FinishedLine(
                 planned: planned,
