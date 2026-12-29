@@ -5,8 +5,8 @@ import WorkoutStore
 
 /// A finished workout, one page wherever it shows: on the workout screen from Finish until Done,
 /// and opened from Log (`LoggedWorkoutScreen`). Each exercise says what was done and how it moved
-/// since the last time, and Edit workout, across from the day, goes to the workout itself, where
-/// its plan is changed; a workout since deleted leaves none to go to.
+/// since the last time, and when the workout is up next, under the day, goes to the workout
+/// itself, where its plan is changed; a workout since deleted leaves none to go to.
 ///
 /// The list is `FinishedList`'s, every exercise a row of it. A tap on one opens its sets
 /// (`DoneSets`), each opening a sheet to put it right (`FinishedSetSheet`).
@@ -30,7 +30,7 @@ struct FinishedView: View {
     @Binding var isTitleUnderBar: Bool
     /// Raised to scroll it to its title.
     var toTop = 0
-    /// Called as Edit workout is tapped, before the workout shows.
+    /// Called as the way to the workout is tapped, before the workout shows.
     var willEdit: () -> Void = { }
 
     @State var opened: Opened?
@@ -71,7 +71,7 @@ struct FinishedView: View {
             from: arrival?.from,
             toTop: toTop,
         ) { hasArrived in
-            title(workoutSession, canEdit: workout != nil, hasArrived: hasArrived)
+            title(workoutSession, workout: workout?.id, hasArrived: hasArrived)
         } row: { item, isDone in
             row(
                 item,
@@ -99,13 +99,16 @@ struct FinishedView: View {
 
     /// The workout's name as its own screen has it, and under it, where that has when it is next
     /// and how long it takes, when it was and how long it took.
-    /// Across from them, the way to the workout.
+    /// Under them, the way to the workout.
     private func title(
         _ workoutSession: WorkoutSession,
-        canEdit: Bool,
+        workout: Workout.ID?,
         hasArrived: Bool,
     ) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.md) {
+        let next = workout.flatMap {
+            WorkoutNext(session, calendar: .current).afterFinish(of: $0, locale: locale)
+        }
+        return VStack(alignment: .leading, spacing: Spacing.md) {
             Text(LogScreen.name(of: workoutSession))
                 .ppScreenTitleFont()
                 .foregroundStyle(.pp(.textPrimary))
@@ -116,15 +119,15 @@ struct FinishedView: View {
                 .accessibilityFocused($isNameFocused)
                 .accessibilityIdentifier("finished.title")
                 .opacity(hasArrived || arrival?.showsName == true ? 1 : 0)
-            BesideOrUnder {
+            VStack(alignment: .leading, spacing: Spacing.sm) {
                 DayAndLength(length: workoutSession.minutesText(locale: locale)) {
                     FinishedDay(
                         day: workoutSession.dayText(locale: locale),
                         spoken: workoutSession.spokenDay(locale: locale),
                     )
                 }
-                if canEdit {
-                    EditWorkoutButton {
+                if let next {
+                    NextUpButton(next.next, spoken: "Next up: \(next.spoken)") {
                         willEdit()
                         Task {
                             await session.editWorkout(of: workoutSession, weightUnit: weightUnit)

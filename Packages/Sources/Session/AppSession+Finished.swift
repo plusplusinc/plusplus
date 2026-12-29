@@ -36,7 +36,7 @@ extension AppSession {
         listed.first { $0.id == workoutSession.workoutID }
     }
 
-    /// Edit workout, on a finished workout: opens the workout it was a time through. Just finished,
+    /// From a finished workout's next day: opens the workout it was a time through. Just finished,
     /// the screen it was done on turns back into it; from Log, it is pushed onto the workout
     /// session, where back returns.
     public func editWorkout(of workoutSession: WorkoutSession, weightUnit: WeightUnit) async {

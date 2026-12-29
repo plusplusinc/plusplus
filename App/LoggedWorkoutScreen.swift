@@ -8,7 +8,7 @@ import WorkoutStore
 struct LoggedWorkoutScreen: View {
     let session: AppSession
     let id: WorkoutSession.ID
-    /// The workout Edit workout pushes over it.
+    /// The workout its next day pushes over it.
     let workout: OpenWorkoutScreen
 
     @State private var isTitleUnderBar = false

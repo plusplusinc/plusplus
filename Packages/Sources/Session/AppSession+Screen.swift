@@ -17,7 +17,7 @@ extension AppSession {
         case log
         /// A finished workout session, pushed onto Log from its list.
         case workoutSession(WorkoutSession.ID)
-        /// The open workout, pushed onto a finished workout session in Log from its Edit workout.
+        /// The open workout, pushed onto a finished workout session in Log from its next day.
         case loggedWorkout(WorkoutSession.ID)
         /// The workout just finished, on the workout's own screen where that was
         /// (`workoutScreen`), until Done goes on to Log.
@@ -42,7 +42,7 @@ extension AppSession {
     /// While a workout is in progress, and through a trip's lead, as a finish's before its workout
     /// shows finished (`isHeldStill`), the drawer stays shut: neither ++ nor a swipe opens it, only
     /// the trip. So it does over a workout just finished, which Done leaves, by a trip to Log, and
-    /// Edit workout.
+    /// its next day, by turning back into the workout.
     public var isDrawerLocked: Bool {
         isInProgress || isHeldStill || screen == .finished && trip == nil
     }

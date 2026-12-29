@@ -19,7 +19,7 @@ import WorkoutStore
 /// Purple marks what is done: the count and the calendar's days. A
 /// workout session's row pushes it (`LoggedWorkoutScreen`) with the system push, as a saved workout
 /// is
-/// pushed on Workouts, its Edit workout pushes the saved one onto that, and swiped left it offers
+/// pushed on Workouts, its next day pushes the saved one onto that, and swiped left it offers
 /// Delete, as a saved workout's row does there.
 struct LogScreen: View {
     @Bindable var session: AppSession

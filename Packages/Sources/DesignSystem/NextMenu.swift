@@ -70,8 +70,11 @@ public struct NextMenu: View {
     }
 
     /// The capsule drawn, without its touch room.
-    static func capsule(_ next: WorkoutRow.Next) -> some View {
-        NextCapsule(next: next)
+    static func capsule(
+        _ next: WorkoutRow.Next,
+        chevron: String = "chevron.down",
+    ) -> some View {
+        NextCapsule(next: next, chevron: chevron)
     }
 
     public var body: some View {
@@ -97,6 +100,7 @@ public struct NextMenu: View {
 /// where the words can be wider than the screen, they take a second line, then shrink.
 private struct NextCapsule: View {
     let next: WorkoutRow.Next
+    let chevron: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -115,7 +119,7 @@ private struct NextCapsule: View {
                     .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
                     .rollsWords(on: next, reduceMotion: reduceMotion)
             }
-            Image(systemName: "chevron.down")
+            Image(systemName: chevron)
                 .imageScale(.small)
                 .fontWeight(.semibold)
                 .accessibilityHidden(true)
@@ -134,7 +138,7 @@ private struct NextCapsule: View {
 }
 
 extension EdgeInsets {
-    fileprivate var negated: EdgeInsets {
+    var negated: EdgeInsets {
         EdgeInsets(top: -top, leading: -leading, bottom: -bottom, trailing: -trailing)
     }
 }

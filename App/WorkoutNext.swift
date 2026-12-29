@@ -56,10 +56,7 @@ struct WorkoutNext {
             return (.doneToday, "Done today")
         }
         guard let day = days[id] else { return (.notScheduled, "Not scheduled") }
-        return (
-            .coming(UpNext.dayWords(on: day, now: now, calendar: calendar)),
-            UpNext.coming(on: day, now: now, calendar: calendar),
-        )
+        return coming(on: day)
     }
 
     /// The workout screen's line for `id`: `line(of:)`, or "Not scheduled" while no day is
@@ -78,10 +75,38 @@ struct WorkoutNext {
             case .coming: days[id]
             case .notScheduled, .doneToday: Date?.none
             }
-            guard let time = day.flatMap({ time(on: $0, locale: locale) }) else { return line }
-            return (line.next.adding(time), "\(line.spoken), \(time)")
+            return timed(line, on: day, locale: locale)
         }
         return isWaiting ? nil : (.notScheduled, "Not scheduled")
+    }
+
+    /// A finished workout's line for `id` (`NextUpButton`): the workout screen's, but for one done
+    /// today the next day it comes up, not "Done today" under the day it was done.
+    func afterFinish(
+        of id: Workout.ID,
+        locale: Locale,
+    ) -> (next: WorkoutRow.Next, spoken: String)? {
+        guard let line = screenLine(of: id, locale: locale) else { return nil }
+        guard line.next == .doneToday else { return line }
+        return days[id].map { timed(coming(on: $0), on: $0, locale: locale) }
+            ?? (.notScheduled, "Not scheduled")
+    }
+
+    private func coming(on day: Date) -> (next: WorkoutRow.Next, spoken: String) {
+        (
+            .coming(UpNext.dayWords(on: day, now: now, calendar: calendar)),
+            UpNext.coming(on: day, now: now, calendar: calendar),
+        )
+    }
+
+    /// `line` with the time `day` has, if any, after it.
+    private func timed(
+        _ line: (next: WorkoutRow.Next, spoken: String),
+        on day: Date?,
+        locale: Locale,
+    ) -> (next: WorkoutRow.Next, spoken: String) {
+        guard let time = day.flatMap({ time(on: $0, locale: locale) }) else { return line }
+        return (line.next.adding(time), "\(line.spoken), \(time)")
     }
 
     /// When the workout on `day` starts, as Routine writes it; nil on a day off, and while the
