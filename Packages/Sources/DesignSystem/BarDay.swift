@@ -63,7 +63,10 @@ public struct BarDay: View {
             } label: {
                 fitted
             }
-            .buttonStyle(.plain)
+            // As a button, in its neighbors' style: left to the bar, a menu is a control of the
+            // bar's own, 36 pt tall, which cut the glass off above and below as the menu closed.
+            .menuStyle(.button)
+            .buttonStyle(BarMenuStyle())
             // A menu reads as a pop-up button, which says it opens one.
             .accessibilityLabel(label)
         } else {
@@ -75,20 +78,12 @@ public struct BarDay: View {
 
     private var fitted: some View {
         ViewThatFits(in: .horizontal) {
-            drawn([time, length])
-            drawn([length])
-            drawn([length]).dynamicTypeSize(...DynamicTypeSize.large)
+            lines([time, length])
+            lines([length])
+            lines([length]).dynamicTypeSize(...DynamicTypeSize.large)
         }
         // The largest at which both lines fit the bar's height, which doesn't grow.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-    }
-
-    @ViewBuilder private func drawn(_ details: [String?]) -> some View {
-        if menu == nil {
-            lines(details).frame(height: Touch.minimum)
-        } else {
-            lines(details).inBarGlass()
-        }
     }
 
     private func lines(_ details: [String?]) -> some View {

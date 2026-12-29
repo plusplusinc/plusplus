@@ -65,7 +65,6 @@ public struct LiveWorkoutTimeLabel: View {
             }
         }
         .animation(flash == nil ? .fade : .quickChange, value: flash)
-        .padding(.horizontal, Spacing.xs)
         .fixedSize()
     }
 

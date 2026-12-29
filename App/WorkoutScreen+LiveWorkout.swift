@@ -165,7 +165,9 @@ extension WorkoutScreen {
     var landingRoomTop: CGFloat? {
         let isLanding = currentID != nil || isMovingOn || isStarting || isResting
         let place = currentPlace.flatMap { $0.isLaidOut ? $0 : nil }
-        return closingRoomTop ?? (isLanding ? place?.landingY : nil)
+        // At Start, for the row where the sets' line will have moved it.
+        let opening = isStarting ? firstRow.setsRoom : 0
+        return closingRoomTop ?? (isLanding ? place.map { $0.landingY + opening } : nil)
     }
 
     /// Whether the landing room is worked out from the current exercise's row as the list lays

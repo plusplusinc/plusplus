@@ -51,6 +51,42 @@ extension PrimitiveButtonStyle where Self == BarGlassButtonStyle {
     }
 }
 
+/// `BarGlassButtonStyle` for a menu in the bar.
+struct BarMenuStyle: ButtonStyle {
+    var width: CGFloat?
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.inBarGlass(width: width)
+    }
+}
+
+/// A menu behind a symbol, in the bar's round glass, for an item that holds it beside other
+/// buttons, as the bar draws one that is alone in its item. `label` is what VoiceOver reads.
+public struct BarGlyphMenu<Content: View>: View {
+    private let label: String
+    private let systemImage: String
+    private let content: Content
+
+    public init(_ label: String, systemImage: String, @ViewBuilder content: () -> Content) {
+        self.label = label
+        self.systemImage = systemImage
+        self.content = content()
+    }
+
+    public var body: some View {
+        Menu {
+            content
+        } label: {
+            Image(systemName: systemImage)
+                .font(.ppBarGlyph)
+                .foregroundStyle(.pp(.textPrimary))
+        }
+        .menuStyle(.button)
+        .buttonStyle(BarMenuStyle(width: Touch.minimum))
+        .accessibilityLabel(label)
+    }
+}
+
 /// The system's Close in its glass circle, as the bar draws it, in the label's own primary
 /// white, not the search button's cream: Add exercise's Close and a chip sheet's ×. `label`
 /// is what VoiceOver reads.

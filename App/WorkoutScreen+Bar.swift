@@ -12,31 +12,17 @@ extension WorkoutScreen {
             // Always there, faded out rather than taken out: the bar drew its edge effect only
             // while the item had something showing, so the band under the bar came and went
             // with the title, on the frame, and a title taken out went on the frame too.
-            BarRow(
-                screenWidth: barWidths.screen,
-                // Alone, ••• is drawn by the bar and measures as its dots.
-                trailing: max(
-                    barWidths.trailing + (hasOwnGlass ? 0 : Self.sharedGlass),
-                    Touch.minimum,
-                ),
-                roomAtRest: isPage ? nil : barWidths.roomAtRest,
-                // A log has no •••, and slides over for it as it turns into the workout.
-                isLast: isPage && !isFinished && !leavesFinish,
-            ) {
-                smallTitle(logName ?? shownName)
-                    .animation(showsSmallTitle ? .fadeAfterOut : .fadeOut) {
-                        $0.opacity(showsSmallTitle ? 1 : 0)
-                    }
-                    .allowsHitTesting(showsSmallTitle)
-                    .accessibilityShown(showsSmallTitle)
-                barDay
-            }
-            .onGeometryChange(for: CGFloat.self, of: \.size.width) {
-                if !barShowsWorkout, !isPage {
-                    barWidths.roomAtRest = $0
+            smallTitle(logName ?? shownName)
+                .animation(showsSmallTitle ? .fadeAfterOut : .fadeOut) {
+                    $0.opacity(showsSmallTitle ? 1 : 0)
                 }
-            }
-            .animation(reduceMotion ? nil : FinishedMotion.turn, value: isPage)
+                .allowsHitTesting(showsSmallTitle)
+                .accessibilityShown(showsSmallTitle)
+                .inBarTitle(
+                    screenWidth: barWidths.screen,
+                    leading: barWidths.leading,
+                    trailing: barWidths.trailing,
+                )
         }
         // Always there, ++ fading out for a workout and the heart rate in from Start,
         // then back after it: the bar put an item in or took it out on the frame. Each draws its
@@ -72,88 +58,69 @@ extension WorkoutScreen {
             .animation(.fade, value: barIsLive)
             .animation(.fade, value: timed == nil)
             .animation(.fade, value: isPage)
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { barWidths.leading = $0 }
         }
         .sharedBackgroundVisibility(.hidden)
-        // One item, as leading's: ••• outside a workout, its time during one, and Done after it, in
-        // glass of its own where the time's was, crossfading
-        // inside the time's glass. Taken out, the bar took the item's content out on the frame
-        // and only faded its glass. The glass changes size on the frame: it grows at Start
-        // before the crossfade, and shrinks at End once the time has faded out.
+        // One item, as leading's, each in glass of its own, which fades with it: the day, and after
+        // it ••• outside a workout, its time during one, or Done after it. Taken out, the bar took
+        // the item's content out on the frame.
         ToolbarItem(placement: .topBarTrailing) {
-            // Trailing, where ••• sits in its own glass, so it holds still as the glass changes.
-            ZStack(alignment: .trailing) {
-                // Always there, faded rather than put in or taken out. While the item holds only
-                // the menu, the bar draws it as a menu item of its own, ignoring any fade, and
-                // swaps the two on the frame: at Start the bar fades its ••• out itself, and at
-                // End ••• fades in here while the time still holds the item, so it is whole when
-                // the glass shrinks. Taken out, a ••• going faded at the glass's top-left corner,
-                // where it sat before the glass grew. Only its picture stands in for it below, on
-                // the frame, and holds the item, unseen, on a log: alone there, the bar drew the
-                // menu whatever its fade.
-                let isPictured = turn != nil || !isFinished && session.logInPlace != nil
-                if !isPictured {
+            let isLog = isPage && !isFinished && !leavesFinish
+            BarEnd(
+                // A log has nothing after its day, which slides over for ••• as it turns into the
+                // workout.
+                beside: isLog ? 0 : isPage ? barWidths.done : Touch.minimum,
+                dayRoom: barWidths.dayRoom,
+                showsDay: showsDay,
+            ) {
+                ZStack { barDay }
+                ZStack(alignment: .trailing) {
                     moreMenu
-                        .fixedSize()
-                        .opacity(barIsLive || isPage ? 0 : 1)
+                        // Coming, once the day has mostly slid over for it.
+                        .animation(
+                            turn != nil && !isPage ? .fade.delay(Motion.fade) : .fade,
+                        ) { $0.opacity(barIsLive || isPage ? 0 : 1) }
                         .allowsHitTesting(timed == nil && !isPage)
                         .accessibilityShown(timed == nil && !isPage)
-                        .transition(.identity)
-                }
-                if let timed {
-                    LiveWorkoutTimeKey(workoutSession: timed) {
-                        closeHeartRate()
-                        togglePause()
+                    if let timed {
+                        LiveWorkoutTimeKey(workoutSession: timed) {
+                            closeHeartRate()
+                            togglePause()
+                        }
+                        .opacity(barIsLive ? 1 : 0)
+                        .accessibilityShown(barIsLive)
+                        // Under a finish's "++" there is nothing to pause, nor to flash.
+                        .allowsHitTesting(session.workoutSession != nil)
+                        .transition(.opacity)
                     }
-                    .opacity(barIsLive ? 1 : 0)
-                    .accessibilityShown(barIsLive)
-                    // Under a finish's "++" there is nothing to pause, nor to flash.
-                    .allowsHitTesting(session.workoutSession != nil)
-                    .transition(.opacity)
-                }
-                // •••'s picture, in glass of its own, while a finished workout and the workout turn
-                // into each other: the menu itself wouldn't fade.
-                if isPictured {
-                    Button { } label: {
-                        Image(systemName: "ellipsis").font(.ppBarGlyph)
+                    // Kept until the turn is over: without it what faded slid.
+                    if isFinished || leavesFinish {
+                        Button("Done", action: leaveFinished)
+                            .font(.ppRowTitle)
+                            .foregroundStyle(.pp(.textPrimary))
+                            .buttonStyle(.barGlass(width: nil, growsWithText: false))
+                            .fixedSize()
+                            .onGeometryChange(for: CGFloat.self, of: \.size.width) {
+                                barWidths.done = $0
+                            }
+                            .hiddenBehindDrawer()
+                            .opacity(isPage ? 1 : 0)
+                            .allowsHitTesting(turn == nil)
+                            // Once the time has gone, not over it.
+                            .transition(.opacity.animation(.fade.delay(Motion.fade)))
                     }
-                    .buttonStyle(.barGlass(width: 0, growsWithText: false))
-                    .foregroundStyle(.pp(.textPrimary))
-                    .opacity(isPage ? 0 : 1)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                    .transition(.identity)
                 }
-                // Kept until the turn is over: without it the item narrowed on the frame, and
-                // what faded slid. At its own width even so: on a small iPhone the item narrows to
-                // ••• as the turn starts, and squeezed it to a "D".
-                if isFinished || leavesFinish {
-                    Button("Done", action: leaveFinished)
-                        .font(.ppRowTitle)
-                        .foregroundStyle(.pp(.textPrimary))
-                        .buttonStyle(.barGlass(width: nil, growsWithText: false))
-                        .fixedSize()
-                        .hiddenBehindDrawer()
-                        .opacity(isPage ? 1 : 0)
-                        .allowsHitTesting(turn == nil)
-                        // Once the time has gone, not over it.
-                        .transition(.opacity.animation(.fade.delay(Motion.fade)))
+                .animation(.fade, value: barIsLive)
+                .animation(.fade, value: timed == nil)
+                .animation(.fade, value: isPage)
+                .onGeometryChange(for: CGFloat.self, of: \.size.width) {
+                    barWidths.trailing = $0
                 }
             }
-            .animation(.fade, value: barIsLive)
-            .animation(.fade, value: timed == nil)
-            .animation(.fade, value: isPage)
-            .onGeometryChange(for: CGFloat.self, of: \.size.width) { barWidths.trailing = $0 }
+            .animation(reduceMotion ? nil : FinishedMotion.turn, value: isPage)
         }
-        .sharedBackgroundVisibility(hasOwnGlass ? .hidden : .automatic)
+        .sharedBackgroundVisibility(.hidden)
     }
-
-    /// Whether the last item draws its own glass, or the bar does, wider than what is in it by
-    /// `sharedGlass`.
-    private var hasOwnGlass: Bool {
-        isPage || turn != nil
-    }
-
-    private static let sharedGlass = Spacing.sm
 
     /// The dialog went with the workout not ended: it stays as it was, paused where End was
     /// tapped. One kept going with after being left open begins the count that waited for the
@@ -210,7 +177,7 @@ extension WorkoutScreen {
     /// It asks first in a centered alert, "Delete <name>?", the name as the title shows it;
     /// confirmed, the session shows Workouts on a new workout (`AppSession.delete(_:)`).
     private var moreMenu: some View {
-        Menu("More", systemImage: "ellipsis") {
+        BarGlyphMenu("More", systemImage: "ellipsis") {
             Button("Delete", systemImage: "trash", role: .destructive) {
                 isAskingToDeleteWorkout = true
             }
@@ -290,11 +257,18 @@ extension WorkoutScreen {
     }
 }
 
-/// What the bar's middle is laid out from (`BarRow`).
+/// What the bar's title and its trailing end are laid out from: the screen, and the buttons.
 struct BarWidths {
     var screen: CGFloat = 0
+    var leading: CGFloat = 0
+    /// The last button's, without the day.
     var trailing: CGFloat = 0
-    var roomAtRest: CGFloat?
+    var done: CGFloat = Touch.minimum
+
+    /// What the leading button leaves the day and what is after it.
+    var dayRoom: CGFloat {
+        screen - 2 * Spacing.md - leading - BarEnd.gap
+    }
 }
 
 /// Where the finished workout's title is, against the bar.

@@ -78,6 +78,11 @@ extension WorkoutScreen {
         phase.showsSetsDone || (phase.isOnWayIn && phase != .starting(.pressed))
     }
 
+    /// Whether the bar has the day, not the name or a running workout's time in its place.
+    var showsDay: Bool {
+        !barShowsWorkout && !showsSmallTitle && (isPage || !workout.exercises.isEmpty)
+    }
+
     /// The day in the bar: the workout's, or the finished one's on its page. None on a workout
     /// with no exercise yet, nor while a routine waits for the log, nor while a workout runs.
     @ViewBuilder var barDay: some View {
@@ -86,7 +91,7 @@ extension WorkoutScreen {
             WorkoutDay(
                 session: session,
                 log: isPage ? pageShown : nil,
-                isShown: !barShowsWorkout && !showsSmallTitle && (isPage || line != nil),
+                isShown: showsDay && (isPage || line != nil),
                 line: line,
                 openWorkout: { finished in
                     leavePage()

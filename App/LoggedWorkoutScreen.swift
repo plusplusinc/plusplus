@@ -16,7 +16,8 @@ struct LoggedWorkoutScreen: View {
     let workout: OpenWorkoutScreen
 
     @State private var isTitleUnderBar = false
-    @State private var screenWidth: CGFloat = 0
+    /// The back button is the system's, as wide as it is tall.
+    @State private var barWidths = BarWidths(leading: Touch.minimum)
     @State private var scroll = PageScroll()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.weightUnit) private var weightUnit
@@ -38,7 +39,7 @@ struct LoggedWorkoutScreen: View {
         }
         .animation(.fade, value: isWorkout)
         .background { Color.pp(.background).ignoresSafeArea() }
-        .onGeometryChange(for: CGFloat.self, of: \.size.width) { screenWidth = $0 }
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { barWidths.screen = $0 }
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -60,12 +61,19 @@ struct LoggedWorkoutScreen: View {
         .navigationTitle(name)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                BarRow(screenWidth: screenWidth, trailing: nil) {
-                    BarTitle(name)
-                        .animation(isTitleUnderBar ? .fadeAfterOut : .fadeOut) {
-                            $0.opacity(isTitleUnderBar ? 1 : 0)
-                        }
-                        .accessibilityShown(isTitleUnderBar)
+                BarTitle(name)
+                    .animation(isTitleUnderBar ? .fadeAfterOut : .fadeOut) {
+                        $0.opacity(isTitleUnderBar ? 1 : 0)
+                    }
+                    .accessibilityShown(isTitleUnderBar)
+                    .inBarTitle(
+                        screenWidth: barWidths.screen,
+                        leading: barWidths.leading,
+                        trailing: 0,
+                    )
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                BarEnd(beside: 0, dayRoom: barWidths.dayRoom, showsDay: !isTitleUnderBar) {
                     WorkoutDay(
                         session: session,
                         log: id,
@@ -83,6 +91,7 @@ struct LoggedWorkoutScreen: View {
                     )
                 }
             }
+            .sharedBackgroundVisibility(.hidden)
         }
     }
 }
