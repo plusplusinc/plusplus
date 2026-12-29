@@ -7,10 +7,12 @@ import SwiftUI
 /// A press of any length works it, at every text size (`liftsUnderLargeLabel`).
 public struct BarGlassButtonStyle: PrimitiveButtonStyle {
     let width: CGFloat
+    let growsWithText: Bool
 
-    @ScaledMetric(relativeTo: .body) private var height = Touch.minimum
+    @ScaledMetric(relativeTo: .body) private var scaledHeight = Touch.minimum
 
     public func makeBody(configuration: Configuration) -> some View {
+        let height = growsWithText ? scaledHeight : Touch.minimum
         let size = CGSize(width: max(width, height), height: height)
         Button(configuration)
             .buttonStyle(Glass(size: size))
@@ -30,9 +32,10 @@ public struct BarGlassButtonStyle: PrimitiveButtonStyle {
 }
 
 extension PrimitiveButtonStyle where Self == BarGlassButtonStyle {
-    /// `.buttonStyle(.barGlass(width: 0))`: a circle as tall as the search button.
-    public static func barGlass(width: CGFloat) -> Self {
-        BarGlassButtonStyle(width: width)
+    /// `.buttonStyle(.barGlass(width: 0))`: a circle as tall as the search button. Beside a button
+    /// the bar draws, whose glass keeps its height at every text size, it doesn't grow either.
+    public static func barGlass(width: CGFloat, growsWithText: Bool = true) -> Self {
+        BarGlassButtonStyle(width: width, growsWithText: growsWithText)
     }
 }
 
