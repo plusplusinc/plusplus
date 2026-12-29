@@ -95,23 +95,27 @@ custom_rules:
   whole_scroll_geometry:
     name: "Whole scroll geometry"
     regex: 'onScrollGeometryChange\(\s*for: ScrollGeometry\.self'
+    excluded_match_kinds: [comment, doccomment, string]
     message: "React to what the action reads (ScrollExtent or one value), not the whole ScrollGeometry, whose insets settle in several passes a frame"
     severity: error
   observable_object:
     name: "ObservableObject"
     regex: '(\bObservableObject\b|@Published\b|@StateObject\b|@EnvironmentObject\b)'
+    excluded_match_kinds: [comment, doccomment, string]
     message: "State is @Observable; see .claude/rules/swift.md"
     severity: error
   workout_store_imports:
     name: "WorkoutStore imports"
     included: "Packages/Sources/WorkoutStore/.*"
     regex: '^import (SwiftUI|UIKit)\b'
+    excluded_match_kinds: [comment, doccomment, string]
     message: "WorkoutStore has no UI dependencies"
     severity: error
   session_imports:
     name: "Session imports"
     included: "Packages/Sources/Session/.*"
     regex: '^import (SwiftUI|UIKit|DesignSystem)\b'
+    excluded_match_kinds: [comment, doccomment, string]
     message: "Session holds state over the store, with no UI framework"
     severity: error
   health_kit_imports:
@@ -120,44 +124,99 @@ custom_rules:
     # whose `handle(_:)` is how watchOS hands it the workout the phone started.
     excluded: "(Packages/(Sources/Health/|Tests/SessionTests/HealthKitTests\\.swift)|PlusPlusWatch Watch App/WatchAppDelegate\\.swift).*"
     regex: '^import HealthKit\b'
+    excluded_match_kinds: [comment, doccomment, string]
     message: "Only the Health target talks to HealthKit; everything above it uses HealthClient"
     severity: error
   user_notifications_imports:
     name: "UserNotifications imports"
     excluded: "Packages/Sources/Reminders/.*"
     regex: '^import UserNotifications\b'
+    excluded_match_kinds: [comment, doccomment, string]
     message: "Only the Reminders target talks to UserNotifications; everything above it uses ReminderClient"
     severity: error
   event_kit_imports:
     name: "EventKit imports"
     excluded: "Packages/Sources/Calendars/.*"
     regex: '^import EventKit\b'
+    excluded_match_kinds: [comment, doccomment, string]
     message: "Only the Calendars target talks to EventKit; everything above it uses CalendarClient"
     severity: error
   design_system_imports:
     name: "DesignSystem imports"
     included: "Packages/Sources/DesignSystem/.*"
     regex: '^import (WorkoutStore|Session)\b'
+    excluded_match_kinds: [comment, doccomment, string]
     message: "DesignSystem never imports domain code; components take strings and numbers"
     severity: error
   fixed_font_size:
     name: "Fixed font size"
     included: "(App|PlusPlusWatch Watch App)/.*"
-    regex: '\.font\(\.system\(size:'
-    message: "Use a Font.pp* token so Dynamic Type works"
+    regex: '\.system\(\s*size:|\b(systemFont|monospacedSystemFont|monospacedDigitSystemFont)\(\s*ofSize:'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Use a Font.pp* token, so Dynamic Type works; if none fits, add one to Tokens+Typography.swift"
+    severity: error
+  literal_font_size:
+    name: "Literal font size"
+    # Only a number written in the call: DesignSystem's own fonts take a size that @ScaledMetric
+    # or a measured layout worked out.
+    included: "Packages/Sources/DesignSystem/.*"
+    regex: '\.system\(\s*size:\s*\d|\b(systemFont|monospacedSystemFont|monospacedDigitSystemFont)\(\s*ofSize:\s*\d'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Use a Font.pp* token, or size it with @ScaledMetric(relativeTo:) as Tokens+Typography.swift does, so Dynamic Type works"
     severity: error
   region_weight_unit:
     name: "Region's weight unit"
     included: "App/.*"
     excluded: "App/AppWeightUnit\\.swift"
     regex: 'WeightUnit\(region:'
+    excluded_match_kinds: [comment, doccomment, string]
     message: "Read @Environment(\\.weightUnit), which holds the unit chosen in Settings"
     severity: error
   literal_color:
     name: "Literal color"
-    included: "(App|PlusPlusWatch Watch App)/.*"
-    regex: 'Color\((red|hue|white|uiColor|\.sRGB|#)'
-    message: "Use Color.pp(.token) from DesignSystem"
+    included: "(App|PlusPlusWatch Watch App|Packages/Sources/DesignSystem)/.*"
+    excluded: "Packages/Sources/DesignSystem/Tokens\\+.*\\.swift"
+    regex: 'Color\(\s*(red|hue|white|uiColor|\.sRGB|\.displayP3|#)'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Use Color.pp(.token); if none fits, add a ColorToken case in Tokens+Color.swift, its colorset, and its Palette value"
+    severity: error
+  unnamed_animation:
+    name: "Unnamed animation"
+    regex: 'withAnimation\s*(\{|\(\s*(\)|completionCriteria:)|\([^,)\n]*\.(default|spring)\b)|\.animation\(\s*(\)|[^,)\n]*\.(default|spring)\b)|\bAnimation\.(default|spring)\b'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Name the curve: a token from Tokens+Motion.swift, the named curve of the motion this joins (SetMotion), or .snappy; unnamed, it is the default spring"
+    severity: error
+  view_that_fits:
+    name: "ViewThatFits"
+    # The Watch has no title to take focus. These two draw apart from the workout screen's title:
+    # a finished workout's plan choice, and a row of the Workouts list.
+    included: "((?<!Watch )App|Packages/Sources/DesignSystem)/.*"
+    excluded: "Packages/Sources/DesignSystem/(PlanChoice|WorkoutRow)\\.swift"
+    regex: '\bViewThatFits\b'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Use a small Layout, as FigureLayout does: on the workout screen this hung the app as the title took focus"
+    severity: error
+  screen_edge_pan:
+    name: "Screen edge pan"
+    regex: '\bUIScreenEdgePanGestureRecognizer\b'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Use a plain pan that checks where the touch came down, as DrawerSwipe does: this never begins on the simulator's synthesized touches"
+    severity: error
+  swiftui_long_press:
+    name: "SwiftUI long press"
+    included: "((?<!Watch )App|Packages/Sources/DesignSystem)/.*"
+    regex: '\b(onLongPressGesture|LongPressGesture)\b'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Use a UIKit long press, as RailLiftGesture does, outside the row's SwiftUI tap: SwiftUI's stops the scroll view scrolling"
+    severity: error
+  confirmation_dialog:
+    name: "Confirmation dialog"
+    # NoteSheet means its popover, which points at the sheet.
+    included: "((?<!Watch )App|Packages/Sources/DesignSystem)/.*"
+    excluded: "Packages/Sources/DesignSystem/NoteSheet\\.swift"
+    regex: '\bconfirmationDialog\('
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Ask with an alert, as endWorkoutDialog does: iOS 27 draws this as a popover pointing at its view, without its cancel button"
     severity: error
   literal_motion:
     name: "Literal motion"
@@ -173,10 +232,11 @@ custom_rules:
     excluded: ".*/(Tokens\\+Motion\\.swift|Packages/Tests/.*|PlusPlusUITests/.*)"
     regex: '\.impact\(|\bSensoryFeedback\.\w|sensoryFeedback\(\s*\.(selection|success|warning|error|increase|decrease|start|stop|alignment|levelChange|pathComplete)\b'
     excluded_match_kinds: [comment, doccomment, string]
-    message: "Use a haptic token from Tokens+Motion.swift"
+    message: "Use a haptic token from Tokens+Motion.swift; a tick is .slotPassed, since .alignment plays nothing on iPhone"
     severity: error
   escaped_file_path:
     name: "Escaped file path"
     regex: '\.path\(\)'
+    excluded_match_kinds: [comment, doccomment, string]
     message: "path() escapes a space, as in Application Support, so a file API finds nothing; use path(percentEncoded: false)"
     severity: error
