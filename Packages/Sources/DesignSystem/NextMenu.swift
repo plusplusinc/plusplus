@@ -102,6 +102,8 @@ private struct NextCapsule: View {
 
     /// Small enough for the longest words, "Wednesday, Dec 16", on the narrowest iPhone.
     private static let smallestScale = 0.55
+    /// Half its height on one line, a capsule's; on two, the same corners, clear of the words.
+    @ScaledMetric(relativeTo: .subheadline) private var corner: CGFloat = 16
 
     var body: some View {
         HStack(spacing: Spacing.xs) {
@@ -126,7 +128,7 @@ private struct NextCapsule: View {
         .padding(.vertical, Spacing.xs + Spacing.xxs)
         .background(Color.pp(.pill))
         // The going words leave inside the capsule, never over what is around it.
-        .clipShape(.capsule)
+        .clipShape(.rect(cornerRadius: corner))
         .animation(reduceMotion ? .fade : .roll, value: next)
     }
 }
