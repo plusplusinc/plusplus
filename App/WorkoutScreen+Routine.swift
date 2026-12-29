@@ -1,4 +1,5 @@
 import DesignSystem
+import Session
 import SwiftUI
 import WorkoutStore
 
@@ -41,9 +42,9 @@ extension WorkoutScreen {
     /// "Thursday, 6:00 PM", "Done today" in purple, "Not scheduled" in white, before any day is
     /// chosen too. None on a workout with no exercise yet, which comes in with its first, as the
     /// equipment does, nor while a routine waits for the log. A tap opens a menu (`NextMenu`):
-    /// "View routine" for a workout in
-    /// the routine's order (`goToRoutine()`), "Add to routine" for one not in it
-    /// (`addToRoutine()`), and Logs, the times it was done (`openLog(_:)`). It stays through
+    /// "Add to routine" for one not in the routine's order (`addToRoutine()`), Routine
+    /// (`AppSession.goToRoutine(voiceOver:reduceMotion:)`), and Logs, the times it was done
+    /// (`openLog(_:)`). It stays through
     /// Start's beats, and once the workout runs, with the
     /// list scrolled past it, the sets done take its place (`setsDone(_:)`) until End's beats
     /// bring it back, a fade if either is in sight; a finish keeps them until the next screen
@@ -55,7 +56,7 @@ extension WorkoutScreen {
     private func nextLine(hidesDay: Bool) -> some View {
         if !workout.exercises.isEmpty {
             let line = isNextLineAway ? keptNextLine.line : workedOutNextLine
-            let isInRoutine = session.routine.order.contains(workout.id)
+            let add = session.routine.order.contains(workout.id) ? nil : { addToRoutine() }
             let isShown = phase == .idle && line != nil && !hidesDay
             // Drawn through Start's beats and End's, when the list has it out of sight or is
             // bringing it back; only at rest does it take a tap.
@@ -65,16 +66,13 @@ extension WorkoutScreen {
                     NextMenu(
                         line?.next ?? .notScheduled,
                         spoken: line?.spoken ?? "",
-                        item: isInRoutine ? .viewRoutine : .addToRoutine,
                         logs: isShown ? session.logRows(of: workout.id, locale: locale) : [],
                         openLog: openLog,
-                    ) {
-                        if isInRoutine {
-                            goToRoutine()
-                        } else {
-                            addToRoutine()
-                        }
-                    }
+                        openRoutine: {
+                            session.goToRoutine(voiceOver: voiceOver, reduceMotion: reduceMotion)
+                        },
+                        addToRoutine: add,
+                    )
                     .opacity(isDrawn ? 1 : 0)
                     .allowsHitTesting(isShown)
                     .accessibilityShown(isShown)
@@ -135,27 +133,11 @@ extension WorkoutScreen {
         return line
     }
 
-    /// A trip to Routine, as Done after a workout takes to Log (`showThroughDrawer`): once the menu
-    /// has folded away (`menuGone`), the drawer opens, its mark slides to Routine, and it closes
-    /// over Routine. With VoiceOver it goes straight there, as the drawer's other trips do. On a
-    /// workout pushed onto Routine, Routine is under it: back returns there.
-    private func goToRoutine() {
-        guard session.screen != .routineWorkout else {
-            session.popWorkout()
-            return
-        }
-        if voiceOver {
-            session.showRoutine()
-        } else {
-            session.showThroughDrawer(.routine, after: Self.menuGone, reduceMotion: reduceMotion)
-        }
-    }
-
     /// Add to routine, staying on the workout (Dave, 2026-12-03): a light impact at the tap,
     /// and once the menu has folded away (`menuGone`) the workout goes last in the order
     /// (`AppSession.addToRoutine(_:)`) and the button's words roll from "Not scheduled" to the day
     /// it now comes up, its capsule resizing with them, which says it took. Its menu then
-    /// offers View routine.
+    /// offers it no more.
     private func addToRoutine() {
         routineAdds += 1
         let id = workout.id
@@ -173,6 +155,27 @@ extension WorkoutScreen {
     /// 0.11 s after the tap; a faint trace of its glass lingers to about 0.5 s, under the
     /// drawer's slide.
     static let menuGone: Duration = .milliseconds(250)
+}
+
+extension AppSession {
+    /// A trip to Routine from a workout's menu, or a finished one's, as Done after a workout takes
+    /// to Log (`showThroughDrawer`): once the menu has folded away (`WorkoutScreen.menuGone`), the
+    /// drawer opens, its mark slides to Routine, and it closes over Routine. With VoiceOver it goes
+    /// straight there, as the drawer's other trips do. On a workout pushed onto Routine, Routine is
+    /// under it: this goes back there.
+    func goToRoutine(voiceOver: Bool, reduceMotion: Bool) {
+        if screen == .routineWorkout {
+            popWorkout()
+        } else if voiceOver {
+            showRoutine()
+        } else {
+            showThroughDrawer(
+                .routine,
+                after: WorkoutScreen.menuGone,
+                reduceMotion: reduceMotion,
+            )
+        }
+    }
 }
 
 /// The workout screen's line under the name as last worked out, read, not observed, so keeping

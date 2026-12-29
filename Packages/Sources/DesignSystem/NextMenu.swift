@@ -7,39 +7,19 @@ import SwiftUI
 /// green and "Done today" in purple, as theirs, a day and "Not scheduled" in white
 /// (`color(of:)`), on a capsule
 /// with a small chevron, as a filter's button is drawn (`FilterLabel`), so it reads as opening
-/// something. A tap opens the system's menu
-/// with `item`, Add to routine for a workout not in the routine's order, View routine
-/// for one in it, and under it the workout's Logs (`LogsMenu`). It takes touches `touchOutset`
+/// something. A tap opens the system's menu: Add to routine, for a workout not in the routine's
+/// order (`addToRoutine`), then, apart, where it can go, Routine and the workout's Logs
+/// (`PlacesMenu`). It takes touches `touchOutset`
 /// beyond its capsule, down toward what is
 /// under it and up into the gap above, without taking that room from the layout, so nothing
 /// near it moves. VoiceOver reads `spoken`, as a pop-up button, so it hears that it opens a menu.
 public struct NextMenu: View {
-    /// The menu's first item.
-    public enum Item: Equatable, Sendable {
-        case addToRoutine
-        case viewRoutine
-
-        var title: String {
-            switch self {
-            case .addToRoutine: "Add to routine"
-            case .viewRoutine: "View routine"
-            }
-        }
-
-        var systemImage: String {
-            switch self {
-            case .addToRoutine: "calendar.badge.plus"
-            case .viewRoutine: "calendar"
-            }
-        }
-    }
-
     let next: WorkoutRow.Next
     let spoken: String
-    let item: Item
     let logs: [LogsMenu.Log]
     let openLog: (LogsMenu.Log.ID) -> Void
-    let action: () -> Void
+    let openRoutine: () -> Void
+    let addToRoutine: (() -> Void)?
 
     /// How far past its words the line takes touches: up only as far as the gap to the name, so
     /// a tap on the name still edits it, and down and trailing a little more.
@@ -53,17 +33,17 @@ public struct NextMenu: View {
     public init(
         _ next: WorkoutRow.Next,
         spoken: String,
-        item: Item,
         logs: [LogsMenu.Log] = [],
         openLog: @escaping (LogsMenu.Log.ID) -> Void = { _ in },
-        action: @escaping () -> Void,
+        openRoutine: @escaping () -> Void = { },
+        addToRoutine: (() -> Void)? = nil,
     ) {
         self.next = next
         self.spoken = spoken
-        self.item = item
         self.logs = logs
         self.openLog = openLog
-        self.action = action
+        self.openRoutine = openRoutine
+        self.addToRoutine = addToRoutine
     }
 
     /// The words' and the chevron's color: "Today" green and "Done today" purple, as a row's
@@ -83,9 +63,18 @@ public struct NextMenu: View {
 
     public var body: some View {
         Menu {
-            Button(item.title, systemImage: item.systemImage, action: action)
-                .accessibilityIdentifier("next.menu.item")
-            LogsMenu(logs, open: openLog)
+            if let addToRoutine {
+                Section {
+                    Button(
+                        "Add to routine",
+                        systemImage: "calendar.badge.plus",
+                        action: addToRoutine,
+                    )
+                }
+            }
+            Section {
+                PlacesMenu(openRoutine: openRoutine, logs: logs, openLog: openLog)
+            }
         } label: {
             Self.capsule(next)
                 .padding(Self.touchOutset)
@@ -177,10 +166,10 @@ extension EdgeInsets {
 
 #Preview {
     VStack(alignment: .leading, spacing: Spacing.md) {
-        NextMenu(.up("Today"), spoken: "Up today", item: .viewRoutine) { }
-        NextMenu(.coming("Thursday"), spoken: "Up Thursday", item: .viewRoutine) { }
-        NextMenu(.doneToday, spoken: "Done today", item: .viewRoutine) { }
-        NextMenu(.notScheduled, spoken: "Not scheduled", item: .addToRoutine) { }
+        NextMenu(.up("Today"), spoken: "Up today")
+        NextMenu(.coming("Thursday"), spoken: "Up Thursday")
+        NextMenu(.doneToday, spoken: "Done today")
+        NextMenu(.notScheduled, spoken: "Not scheduled", addToRoutine: { })
     }
     .padding(Spacing.md)
     .background(Color.pp(.background))

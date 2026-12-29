@@ -16,7 +16,6 @@ import UIKit
 struct NextMenuSnapshotTests {
     private func line(
         _ next: WorkoutRow.Next,
-        _ item: NextMenu.Item,
         needs: [String],
     ) -> some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
@@ -24,7 +23,7 @@ struct NextMenuSnapshotTests {
                 .font(.ppWorkoutName)
                 .foregroundStyle(.pp(.textPrimary))
             BesideOrUnder {
-                DayAndLength(length: "42 min") { NextMenu(next, spoken: "", item: item) { } }
+                DayAndLength(length: "42 min") { NextMenu(next, spoken: "") }
                 Tags(needs)
             }
         }
@@ -36,12 +35,11 @@ struct NextMenuSnapshotTests {
     )
     func states() {
         let lines = VStack(alignment: .leading, spacing: Spacing.lg) {
-            line(.up("Today"), .viewRoutine, needs: ["Dumbbells", "Barbell"])
-            line(.coming("Thursday, 6:00 PM"), .viewRoutine, needs: ["Bench"])
-            line(.doneToday, .viewRoutine, needs: ["Bench"])
+            line(.up("Today"), needs: ["Dumbbells", "Barbell"])
+            line(.coming("Thursday, 6:00 PM"), needs: ["Bench"])
+            line(.doneToday, needs: ["Bench"])
             line(
                 .notScheduled,
-                .addToRoutine,
                 needs: ["Dumbbells", "Kettlebell", "Barbell", "Band", "Pull-up bar"],
             )
         }
@@ -59,7 +57,7 @@ struct NextMenuSnapshotTests {
     func fitsNarrowPhone(next: WorkoutRow.Next) {
         let room: CGFloat = 375 - 2 * Spacing.md
         let menu = UIHostingController(
-            rootView: NextMenu(next, spoken: "", item: .viewRoutine) { }
+            rootView: NextMenu(next, spoken: "")
                 .dynamicTypeSize(.accessibility5),
         )
         #expect(menu.sizeThatFits(in: CGSize(width: room, height: 1000)).width <= room)
@@ -69,7 +67,7 @@ struct NextMenuSnapshotTests {
     func longestDay() {
         let day = WorkoutRow.Next.coming("Wednesday, Dec 16, 12:30 PM")
         let menu = DayAndLength(length: "105 min") {
-            NextMenu(day, spoken: "", item: .viewRoutine) { }
+            NextMenu(day, spoken: "")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Spacing.md)
@@ -80,7 +78,7 @@ struct NextMenuSnapshotTests {
     @Test("The touch room around the capsule takes no room in the layout")
     func touchRoomOutOfLayout() {
         let menu = UIHostingController(
-            rootView: NextMenu(.coming("Thursday"), spoken: "", item: .viewRoutine) { },
+            rootView: NextMenu(.coming("Thursday"), spoken: ""),
         )
         let capsule = UIHostingController(rootView: NextMenu.capsule(.coming("Thursday")))
         let proposed = CGSize(width: 390, height: 1000)

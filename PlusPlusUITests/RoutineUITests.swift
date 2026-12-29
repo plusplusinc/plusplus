@@ -127,7 +127,7 @@ final nonisolated class RoutineUITests: XCTestCase {
     /// in no routine, opened from Workouts over Legs, which is due and so is what launch opens,
     /// "Not scheduled" offers Add to routine, which stays on Core, its line turning to the day it
     /// now comes up, with Core last on Routine; on Legs, opened from Workouts and up today, it
-    /// offers View routine, which lands on Routine by way of the drawer. Where the add goes and
+    /// offers Routine, which lands on Routine by way of the drawer. Where the add goes and
     /// what Routine takes is `AppSessionRoutineTests`'.
     @MainActor
     func testLineMenus() {
@@ -157,16 +157,19 @@ final nonisolated class RoutineUITests: XCTestCase {
             app.openDrawer(andTap: "Routine")
             XCTAssertTrue(app.buttons["4, Core"].appears(within: 5), "Core isn't last on Routine")
         }
-        XCTContext.runActivity(named: "View routine on Legs shows Routine") { _ in
+        XCTContext.runActivity(named: "Routine in the menu on Legs shows Routine") { _ in
             app.openDrawer(andTap: "Workouts")
             app.listedWorkout(named: "Legs").tap()
             XCTAssertEqual(app.workoutTitle.value(becoming: "Legs"), "Legs")
             XCTAssertEqual(line.label(becoming: "Up today"), "Up today")
             line.tap()
-            let view = app.buttons["View routine"]
-            XCTAssertTrue(view.appears(), "The line opened no View routine")
+            let view = app.buttons["menu.routine"]
+            XCTAssertTrue(view.appears(), "The line's menu has no Routine")
             view.tap()
-            XCTAssertTrue(app.buttons["1, Legs"].appears(within: 5), "View routine left Legs")
+            XCTAssertTrue(
+                app.buttons["1, Legs"].appears(within: 5),
+                "The menu's Routine stayed on Legs",
+            )
         }
     }
 }

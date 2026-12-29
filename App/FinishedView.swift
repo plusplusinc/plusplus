@@ -58,6 +58,7 @@ struct FinishedView: View {
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(\.weightUnit) private var weightUnit
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     /// How long the workout is seen finished before Apple's sheet may cover it.
     private static let seenFor: Duration = .seconds(1)
@@ -197,6 +198,9 @@ struct FinishedView: View {
             openLog: { id in
                 // The same page, its day, its length, and its rows changing where they are.
                 withAnimation(reduceMotion ? .fade : FinishedMotion.turn) { session.openLog(id) }
+            },
+            openRoutine: {
+                session.goToRoutine(voiceOver: voiceOver, reduceMotion: reduceMotion)
             },
             action: {
                 willEdit()
