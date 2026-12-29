@@ -120,9 +120,8 @@ extension WorkoutFinishUITests {
         dialogFinishGoesToLog(named: name, in: app)
     }
 
-    /// In the opened workout, a tap on its exercise's set opens a sheet that changes it: thrown
-    /// away by the ×, once "Discard Changes" confirms it, and kept by the checkmark. What a fix
-    /// stores is `AppSessionFinishedScreenTests`'.
+    /// In the opened workout, a tap on its exercise's set opens a sheet that changes it: dropped
+    /// by the ×, and kept by the checkmark. What a fix stores is `AppSessionFinishedScreenTests`'.
     private func fixesItsSet(of exercise: XCUIElement, in app: XCUIApplication) {
         let before = exercise.label
         XCTAssertFalse(app.buttons["next.figure.0"].exists, "Log offers a next time")
@@ -139,12 +138,9 @@ extension WorkoutFinishUITests {
             more.tap()
         }
         raise()
-        app.buttons["fittingSheet.close"].tap()
-        let discard = app.buttons["Discard Changes"]
-        XCTAssertTrue(discard.appears(), "The × threw a change away unasked")
-        discard.tap()
-        XCTAssertTrue(more.disappears(), "Discard Changes left the sheet up")
-        XCTAssertEqual(exercise.label, before, "A change thrown away was kept")
+        app.buttons["Close"].tap()
+        XCTAssertTrue(more.disappears(), "The × left the sheet up")
+        XCTAssertEqual(exercise.label, before, "The × kept the change")
         XCTAssertTrue(set.settles(), "The set kept moving")
         raise()
         confirmSheet(in: app)

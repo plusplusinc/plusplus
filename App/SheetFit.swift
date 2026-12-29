@@ -41,7 +41,7 @@ private nonisolated struct SheetRoom: Equatable {
 ///
 /// One whose changes wait to be confirmed (`confirming`) has the app's checkmark at the top right,
 /// which keeps them and closes, and is disabled while nothing differs from what the sheet opened
-/// with. Once something does, Close and a drag down each ask before they throw it away.
+/// with. Close and a drag down drop them.
 struct FittingSheet<Content: View>: View {
     let title: String
     /// Smaller, under the title.
@@ -63,7 +63,6 @@ struct FittingSheet<Content: View>: View {
     /// `needsEnd` has turned true, and the sheet hasn't come to its new height: scrolled to before
     /// then, the end is where it was.
     @State private var owesEnd = false
-    @State private var asksToDiscard = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -104,8 +103,7 @@ struct FittingSheet<Content: View>: View {
                     .accessibilityShowsLargeContentViewer()
                 }
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .close, action: close)
-                        .accessibilityIdentifier("fittingSheet.close")
+                    Button(role: .close) { dismiss() }
                 }
                 if let confirming {
                     ToolbarItem(placement: .confirmationAction) {
@@ -119,24 +117,10 @@ struct FittingSheet<Content: View>: View {
                 }
             }
         }
-        // Outside the stack: iOS draws a popover pointing at the view this is on.
-        .confirmationDialog("Discard your changes?", isPresented: $asksToDiscard) {
-            Button("Discard Changes", role: .destructive) { dismiss() }
-            Button("Keep Editing", role: .cancel) { }
-        }
-        .interactiveDismissDisabled(confirming?.isChanged == true) { asksToDiscard = true }
         .onGeometryChange(for: SheetRoom.self, of: SheetRoom.init) { room = $0 }
         .modifier(FittedSheet(shown: fitted.height ?? 0, fit: fitted))
         .presentationDragIndicator(.visible)
         .sheetGround()
-    }
-
-    private func close() {
-        if confirming?.isChanged == true {
-            asksToDiscard = true
-        } else {
-            dismiss()
-        }
     }
 
     /// The height inside the sheet's safe area that fits its content: the bar's, which insets the
