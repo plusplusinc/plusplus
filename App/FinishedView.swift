@@ -112,25 +112,25 @@ struct FinishedView: View {
         return Dictionary(exercises.map { ($0.exercise.id, $0.change) }) { first, _ in first }
     }
 
-    /// The workout's name as its own screen has it, with how long it took where that has how long
-    /// it takes, and under it, where that has when it is next, when it was.
+    /// The workout's name as its own screen has it, and under it, where that has when it is next
+    /// and how long it takes, when it was and how long it took.
     private func title(_ workoutSession: WorkoutSession) -> some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
-            NameAndLength(length: workoutSession.minutesText(locale: locale)) {
-                Text(LogScreen.name(of: workoutSession))
-                    .ppScreenTitleFont()
-                    .foregroundStyle(.pp(.textPrimary))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .marksTitle(underBar: $isTitleUnderBar)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityFocused($isNameFocused)
-                    .accessibilityIdentifier("finished.title")
+            Text(LogScreen.name(of: workoutSession))
+                .ppScreenTitleFont()
+                .foregroundStyle(.pp(.textPrimary))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .marksTitle(underBar: $isTitleUnderBar)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityFocused($isNameFocused)
+                .accessibilityIdentifier("finished.title")
+            DayAndLength(length: workoutSession.minutesText(locale: locale)) {
+                FinishedDay(
+                    day: place == .log ? workoutSession.dayText(locale: locale) : "Today",
+                    spoken: workoutSession.spokenDay(locale: locale),
+                )
             }
-            FinishedDay(
-                day: place == .log ? workoutSession.dayText(locale: locale) : "Today",
-                spoken: workoutSession.spokenDay(locale: locale),
-            )
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Spacing.md)

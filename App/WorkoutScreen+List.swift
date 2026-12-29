@@ -24,7 +24,7 @@ extension WorkoutScreen {
             // list coming in and the one going stood one after the other.
             ZStack(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: Spacing.md) {
-                    titleAndLength(suggesting: generatedName)
+                    title(suggesting: generatedName)
                     nextAndEquipment
                     Rail(
                         workout.exercises,

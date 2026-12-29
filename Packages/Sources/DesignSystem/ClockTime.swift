@@ -4,7 +4,7 @@ import Foundation
 public struct ClockTime: Equatable, Sendable {
     /// "6:00 PM", or "18:00". Its space is a whole one, not the system's narrow one, which all but
     /// closes beside SF Mono's digits.
-    let whole: String
+    public let whole: String
     /// Without its period: "6:00".
     let time: String
     /// "6".

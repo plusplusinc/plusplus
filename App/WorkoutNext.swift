@@ -13,7 +13,7 @@ import WorkoutStore
 /// today". None at all until the routine has a day chosen and a workout in its order, since
 /// before that nothing is scheduled and the line would say so on every row, and none until the
 /// log is read. The workout screen's line is the one exception (`screenLine(of:)`): it says
-/// "Not scheduled" before a routine is set too.
+/// "Not scheduled" before a routine is set too, and has the day's time after a day.
 struct WorkoutNext {
     /// Nil until a routine is set and the log read.
     private let upNext: UpNext?
@@ -21,6 +21,8 @@ struct WorkoutNext {
     private let isWaiting: Bool
     private let days: [Workout.ID: Date]
     private let doneToday: Set<Workout.ID>
+    /// The training days, and when each one's workout starts.
+    private let plan: Routine
     private let now: Date
     private let calendar: Calendar
 
@@ -32,6 +34,7 @@ struct WorkoutNext {
     /// The lines from `outlook`, the session's plan as read now.
     init(_ outlook: Routine.Outlook, of session: AppSession, calendar: Calendar) {
         let plan = session.routine
+        self.plan = plan
         let isSet = !plan.trainingDays.isEmpty && !plan.order.isEmpty
         upNext = isSet ? outlook.upNext : nil
         isWaiting = isSet && upNext == nil
@@ -62,10 +65,30 @@ struct WorkoutNext {
     /// The workout screen's line for `id`: `line(of:)`, or "Not scheduled" while no day is
     /// chosen or no workout is in the order, since nothing schedules it then. Nil only while a
     /// routine waits for the log, so the line never says "Not scheduled" and then "Today".
-    func screenLine(of id: Workout.ID) -> (next: WorkoutRow.Next, spoken: String)? {
+    ///
+    /// Once Routine's times are set, a day has its own after it, "Thursday, 6:00 PM"; "Today" only
+    /// on a training day, since one missed is up on days off too.
+    func screenLine(
+        of id: Workout.ID,
+        locale: Locale,
+    ) -> (next: WorkoutRow.Next, spoken: String)? {
         if let line = line(of: id) {
-            return line
+            let day = switch line.next {
+            case .up: now
+            case .coming: days[id]
+            case .notScheduled, .doneToday: Date?.none
+            }
+            guard let time = day.flatMap({ time(on: $0, locale: locale) }) else { return line }
+            return (line.next.adding(time), "\(line.spoken), \(time)")
         }
         return isWaiting ? nil : (.notScheduled, "Not scheduled")
+    }
+
+    /// When the workout on `day` starts, as Routine writes it; nil on a day off, and while the
+    /// times are the 6:00 AM they start as, which nobody chose.
+    private func time(on day: Date, locale: Locale) -> String? {
+        let weekday = calendar.component(.weekday, from: day)
+        guard plan.times != WorkoutTimes(), plan.trainingDays.contains(weekday) else { return nil }
+        return ClockTime(minutes: plan.times.time(on: weekday), locale: locale).whole
     }
 }

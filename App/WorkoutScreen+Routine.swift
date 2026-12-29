@@ -3,21 +3,17 @@ import SwiftUI
 import WorkoutStore
 
 extension WorkoutScreen {
-    /// Under the workout's name, one line: when it is next, at the leading edge (`nextLine`),
-    /// and what it needs, at the trailing edge (`equipmentLine`), the equipment's first line
-    /// level with the day's words, as a Workouts row sets its equipment to the right. At the
-    /// accessibility sizes, where the two can't share a line, the equipment goes under the day.
+    /// Under the workout's name: when it is next and how long it takes, at the leading edge
+    /// (`nextLine`), and what it needs (`equipmentLine`), at the trailing edge on the same line
+    /// where all of it fits there, as a Workouts row sets its equipment to the right, else under
+    /// them, as always at the accessibility sizes.
     @ViewBuilder var nextAndEquipment: some View {
         if dynamicTypeSize.isAccessibilitySize {
             nextLine
             equipmentLine
         } else {
-            // The labels come within a small gap of the day before they wrap.
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
+            BesideOrUnder {
                 nextLine
-                    .fixedSize()
-                    .layoutPriority(1)
-                Spacer(minLength: 0)
                 equipmentLine
             }
         }
@@ -30,7 +26,7 @@ extension WorkoutScreen {
         let names = session.exercises.equipment
             .names(of: workout.exercises.map(\.exercise).equipment)
         if !names.isEmpty {
-            Tags(names, endsTrailing: !dynamicTypeSize.isAccessibilitySize)
+            Tags(names)
                 .accessibilityIdentifier("workout.equipment")
                 .transition(.opacity)
         }
@@ -39,7 +35,8 @@ extension WorkoutScreen {
     /// Under the workout's name, the equipment beside it (`nextAndEquipment`): when the workout
     /// comes up next in the routine, as Routine's and Workouts' rows say it
     /// (`WorkoutNext.screenLine(of:)`): "Today" in green, "Thursday", "Next Wednesday", or
-    /// "Wednesday, Dec 16" in white, "Done
+    /// "Wednesday, Dec 16" in white, with the day's time once Routine has one set, "Thursday, 6:00
+    /// PM", "Done
     /// today" in purple, "Not scheduled" in white, before any day is chosen too. None on a workout
     /// with no exercise yet, which comes in with its first, as the equipment does, nor while a
     /// routine waits for the log. A tap opens a menu (`NextMenu`): "View routine" for a workout in
@@ -48,7 +45,9 @@ extension WorkoutScreen {
     /// list scrolled past it, the sets done take its place (`setsDone(_:)`) until End's beats
     /// bring it back, a fade if either is in sight; a finish keeps them until the next screen
     /// shows. While it is away it isn't worked out: its
-    /// room holds with the words it last had (`keptNextLine`).
+    /// room holds with the words it last had (`keptNextLine`). Right after the day, and after the
+    /// sets done, is how long the workout takes, the number its row on the Workouts list reads,
+    /// which stays the plan's while the workout runs.
     @ViewBuilder var nextLine: some View {
         if !workout.exercises.isEmpty {
             let line = isNextLineAway ? keptNextLine.line : workedOutNextLine
@@ -58,22 +57,28 @@ extension WorkoutScreen {
             // bringing it back; only at rest does it take a tap.
             let isDrawn = !isNextLineAway && line != nil
             ZStack(alignment: .leading) {
-                NextMenu(
-                    line?.next ?? .notScheduled,
-                    spoken: line?.spoken ?? "",
-                    item: isInRoutine ? .viewRoutine : .addToRoutine,
-                ) {
-                    if isInRoutine {
-                        goToRoutine()
-                    } else {
-                        addToRoutine()
+                DayAndLength(length: workout.length) {
+                    NextMenu(
+                        line?.next ?? .notScheduled,
+                        spoken: line?.spoken ?? "",
+                        item: isInRoutine ? .viewRoutine : .addToRoutine,
+                    ) {
+                        if isInRoutine {
+                            goToRoutine()
+                        } else {
+                            addToRoutine()
+                        }
                     }
+                    .opacity(isDrawn ? 1 : 0)
+                    .allowsHitTesting(isShown)
+                    .accessibilityShown(isShown)
+                    .accessibilityIdentifier("workout.next")
                 }
-                .opacity(isDrawn ? 1 : 0)
-                .allowsHitTesting(isShown)
-                .accessibilityShown(isShown)
-                .accessibilityIdentifier("workout.next")
-                (isNextLineAway ? setsText : nil).map(setsDone)
+                .opacity(isNextLineAway ? 0 : 1)
+                .accessibilityShown(!isNextLineAway)
+                (isNextLineAway ? setsText : nil).map { sets in
+                    DayAndLength(length: workout.length) { setsDone(sets) }
+                }
             }
             .animation(.fade, value: isDrawn)
             .transition(.opacity)
@@ -107,7 +112,10 @@ extension WorkoutScreen {
 
     /// The line as the routine reads now, kept for while it is away.
     private var workedOutNextLine: (next: WorkoutRow.Next, spoken: String)? {
-        let line = WorkoutNext(session, calendar: .current).screenLine(of: workout.id)
+        let line = WorkoutNext(session, calendar: .current).screenLine(
+            of: workout.id,
+            locale: locale,
+        )
         keptNextLine.line = line
         return line
     }

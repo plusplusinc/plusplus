@@ -198,22 +198,18 @@ extension WorkoutScreen {
 
 /// The workout's name, which the bar and the title show.
 extension WorkoutScreen {
-    /// The title at the list's top, and on its first line, at the trailing edge, how long the
-    /// workout takes, the number its row on the Workouts list reads; none with no exercises, where
-    /// the title takes taps across the whole line. It stays the plan's length while the workout
-    /// runs. The two scroll away together, and only the name shows in the bar.
-    func titleAndLength(suggesting generatedName: String?) -> some View {
-        NameAndLength(length: workout.length) {
-            EditableTitle(
-                text: Binding { workout.name } set: { workout.name = $0 },
-                edit: $titleEdit,
-                placeholder: WorkoutNamer.unnamed,
-                suggestion: generatedName,
-                accessibilityLabel: "Workout name",
-                accessibilityHint: "Renames the workout.",
-            )
-            .marksTitle(underBar: $isTitleUnderBar)
-        }
+    /// The title at the list's top, across the whole line. It scrolls away with the list, and
+    /// shows in the bar.
+    func title(suggesting generatedName: String?) -> some View {
+        EditableTitle(
+            text: Binding { workout.name } set: { workout.name = $0 },
+            edit: $titleEdit,
+            placeholder: WorkoutNamer.unnamed,
+            suggestion: generatedName,
+            accessibilityLabel: "Workout name",
+            accessibilityHint: "Renames the workout.",
+        )
+        .marksTitle(underBar: $isTitleUnderBar)
     }
 
     /// The name made for the workout from its exercises, which a chosen name hides and which

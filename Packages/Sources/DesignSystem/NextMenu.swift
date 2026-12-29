@@ -94,7 +94,7 @@ public struct NextMenu: View {
 /// The menu's capsule: its words and a chevron. New words roll in whole as a row's day line
 /// does (`rollsWords(on:)`), inside the capsule, which resizes to them on the same beat: what
 /// shows that Add to routine took. With Reduce Motion they crossfade. At the accessibility sizes,
-/// where the words can be wider than the screen, they shrink to stay inside it.
+/// where the words can be wider than the screen, they take a second line, then shrink.
 private struct NextCapsule: View {
     let next: WorkoutRow.Next
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -108,7 +108,7 @@ private struct NextCapsule: View {
             ZStack {
                 Text(next.words)
                     .fontWeight(next.weight)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                     .minimumScaleFactor(Self.smallestScale)
                     .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
                     .rollsWords(on: next, reduceMotion: reduceMotion)
