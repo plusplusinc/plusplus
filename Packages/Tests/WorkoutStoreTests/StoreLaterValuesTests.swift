@@ -169,13 +169,13 @@ struct StoreLaterValuesTests {
         #expect(builtIn.measure == "calories")
     }
 
-    // MARK: The week plan
+    // MARK: The routine
 
     @Test("A change of training days leaves the ordering as stored; choosing Shuffle wins")
-    func weekOrdering() async throws {
-        try await relaunch().save(WeekPlan(trainingDays: [2]))
+    func routineOrdering() async throws {
+        try await relaunch().save(Routine(trainingDays: [2]))
         try stored(StoredWeekPlan.self) { $0.ordering = "by-weekday" }
-        var plan = try await relaunch().weekPlan()
+        var plan = try await relaunch().routine()
         plan.trainingDays = [2, 4]
         try await relaunch().save(plan)
         let kept = try stored(StoredWeekPlan.self)
@@ -191,13 +191,13 @@ struct StoreLaterValuesTests {
         "A choice of times this one can't read is Constant at the time kept, stored until changed",
         arguments: ["none", "by-workout"],
     )
-    func weekTimeChoice(choice: String) async throws {
-        try await relaunch().save(WeekPlan(trainingDays: [2]))
+    func routineTimeChoice(choice: String) async throws {
+        try await relaunch().save(Routine(trainingDays: [2]))
         try stored(StoredWeekPlan.self) {
             $0.usualTime = 1080
             $0.timeChoice = choice
         }
-        var plan = try await relaunch().weekPlan()
+        var plan = try await relaunch().routine()
         #expect(plan.times == WorkoutTimes(.constant, usual: 1080))
         plan.trainingDays = [2, 4]
         try await relaunch().save(plan)
@@ -210,12 +210,12 @@ struct StoreLaterValuesTests {
     }
 
     @Test("A plan with no time stored reads as 6:00 AM every day, stored only once one is set")
-    func weekTimeDefaults() async throws {
-        try await relaunch().save(WeekPlan(trainingDays: [2]))
+    func routineTimeDefaults() async throws {
+        try await relaunch().save(Routine(trainingDays: [2]))
         let new = try stored(StoredWeekPlan.self)
         #expect(new.timeChoice == "none")
         #expect(new.usualTime == nil)
-        var plan = try await relaunch().weekPlan()
+        var plan = try await relaunch().routine()
         #expect(plan.times == WorkoutTimes(.constant, usual: 360))
         plan.trainingDays = [2, 4]
         try await relaunch().save(plan)
@@ -223,18 +223,18 @@ struct StoreLaterValuesTests {
         plan.times.setUsual(420)
         try await relaunch().save(plan)
         #expect(try stored(StoredWeekPlan.self).usualTime == 420)
-        #expect(try await relaunch().weekPlan().times == plan.times)
+        #expect(try await relaunch().routine().times == plan.times)
     }
 
     @Test("A time out of range isn't read, and stays as stored until that time is changed")
-    func weekTimes() async throws {
-        try await relaunch().save(WeekPlan(trainingDays: [2]))
+    func routineTimes() async throws {
+        try await relaunch().save(Routine(trainingDays: [2]))
         try stored(StoredWeekPlan.self) {
             $0.usualTime = 5000
             $0.dayTimes = "2:540,3:-1,4,9:60"
             $0.timeChoice = "variable"
         }
-        var plan = try await relaunch().weekPlan()
+        var plan = try await relaunch().routine()
         #expect(plan.times == WorkoutTimes(.variable, byDay: [2: 540]))
         plan.trainingDays = [2, 4]
         try await relaunch().save(plan)

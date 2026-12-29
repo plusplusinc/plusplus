@@ -245,24 +245,24 @@ struct TimedSetTests {
         let live = try Self.started(Self.workout())
         let count = try #require(live.setCount)
         let set = try #require(live.currentSet)
-        var running = WorkoutPhase.running
+        var running = LiveWorkoutPhase.running
         let ontoCount = running.settleEdit(on: live, upOn: set, from: nil, at: Self.at(4))
         #expect(ontoCount, "A count begun by the edit enters its Start in")
         #expect(!running.takesLog)
         var dropped = live
         dropped.workoutSession.count = nil
-        var countingIn = WorkoutPhase.countingIn
+        var countingIn = LiveWorkoutPhase.countingIn
         let offCount = countingIn.settleEdit(on: dropped, upOn: set, from: count, at: Self.at(4))
         #expect(offCount, "The row changed to reps, its count gone")
         #expect(countingIn.takesLog)
-        var justRunOut = WorkoutPhase.countingIn
+        var justRunOut = LiveWorkoutPhase.countingIn
         let runOut = justRunOut.settleEdit(on: live, upOn: set, from: count, at: Self.at(12))
         #expect(!runOut, "A Start in just run out is its watch's to end")
         #expect(!justRunOut.takesLog)
-        var same = WorkoutPhase.countingIn
+        var same = LiveWorkoutPhase.countingIn
         let unchanged = same.settleEdit(on: live, upOn: set, from: count, at: Self.at(4))
         #expect(!unchanged)
-        var held = WorkoutPhase.held(set)
+        var held = LiveWorkoutPhase.held(set)
         let midSequence = held.settleEdit(on: live, upOn: set, from: nil, at: Self.at(4))
         #expect(!midSequence)
         #expect(held == .held(set))

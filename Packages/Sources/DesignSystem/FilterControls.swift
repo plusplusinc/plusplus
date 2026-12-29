@@ -229,6 +229,7 @@ struct FilterSheetFrame<Content: View>: View {
                 overflow.read(reading, atMedium: detent == .medium)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .fadesUnderHeader()
         }
         .presentationDetents(
             overflow.offersLarge ? [.medium, .large] : [.medium],

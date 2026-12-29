@@ -67,7 +67,7 @@ extension RenameUITests {
         XCTContext.runActivity(named: "A tap on the small title scrolls back to the top") { _ in
             // The ninth row went in under the +, and the add scrolled to the list's end.
             app.scrollToTop(titled: Self.seededName)
-            let smallTitle = app.navigationBars.firstMatch.buttons[Self.seededName]
+            let smallTitle = app.buttons[Self.seededName]
             XCTAssertTrue(smallTitle.disappears(), "The small title stayed with the title in view")
         }
     }

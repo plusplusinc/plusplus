@@ -131,7 +131,7 @@ struct AppSessionSendTests {
         let session = AppSession(workout: workout, store: relaunch(), namer: .muscleGroupsOnly)
         session.save(workout)
         let set = PlannedSet(row: workout.exercises[0].id, round: 1, side: nil)
-        let events: [WorkoutEvent] = [
+        let events: [LiveWorkoutEvent] = [
             .arrived, .startLanded, .timePassed, .did(.log(set)), .did(.skipRest),
             .did(.extendRest(by: 15)), .did(.extendCount(by: 15)),
             .did(.beginCount(SetCount(set: set, startClock: 0))), .did(.pause), .did(.resume),

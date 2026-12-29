@@ -126,16 +126,16 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
             let bar = app.navigationBars.firstMatch.frame.maxY
             last.nodePoint.holdAndDrag(to: app.point(x: 22, y: max(first.frame.midY, bar + 40)))
             XCTAssertEqual(app.supersets(becoming: ".AA"), ".AA")
-            // Back at the top, as the rows' audit above was: the bar's small title, shown only
-            // scrolled, doesn't scale, which the audit reports.
+            // Back at the top, as the rows' audit above was.
             app.scrollToTop(titled: app.workoutTitle.value as? String ?? "")
             attach(named: "superset-ax5")
-            try app.performAccessibilityAudit(for: [.dynamicType, .textClipped])
+            try auditBelowTheBar(in: app)
         }
     }
 
     /// The audit, passing over what is in the navigation bar: the bar caps its text, End and
-    /// the small title, at a size of its own, and shows the large content viewer on a long press
+    /// the small title and the day, at a size of its own, and shows the large content viewer on a
+    /// long press
     /// instead. In a workout the list lands with the title under the bar, where its small copy
     /// shows cut short.
     /// Passed over as well, any text labeled one of `systemTexts`, such as a dialog's title,

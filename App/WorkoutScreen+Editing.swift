@@ -97,6 +97,8 @@ extension WorkoutScreen {
                     )
                 },
                 onDelete: { delete(id, footDelay: Self.exerciseSheetGone) },
+                onJump: live?.offersJump(to: id) == true ? { jump(to: id) } : nil,
+                sets: { sheetSets(of: item.wrappedValue) },
                 onRulerMotion: { motion in
                     switch motion {
                     case .dragging: session.holdSaves(true)

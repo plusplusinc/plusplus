@@ -3,13 +3,35 @@ import SwiftUI
 import WorkoutStore
 
 /// The open workout's screen, a fresh one for each workout opened. A view with a body of its own:
-/// making the screen reads the workout session, for where it opens, which each set logged changes.
-/// Made in the body of the list it is pushed onto, every set drew that whole hidden list again.
+/// making the screen reads the workout and its session, for where it opens, which each edit and
+/// each set logged changes. Made in the body of the list it is pushed onto, every set drew that
+/// whole hidden list again.
 struct OpenWorkoutScreen: View {
     let session: AppSession
     let namer: WorkoutNamer
     @Binding var finishBeats: FinishBeats
     var pushedEnd: Binding<EndChoices?>?
+    /// The finished workout's page it was opened from in Log.
+    private var page: LoggedPage?
+
+    init(
+        session: AppSession,
+        namer: WorkoutNamer,
+        finishBeats: Binding<FinishBeats>,
+        pushedEnd: Binding<EndChoices?>? = nil,
+    ) {
+        self.session = session
+        self.namer = namer
+        _finishBeats = finishBeats
+        self.pushedEnd = pushedEnd
+    }
+
+    /// The same, in the place of `page`.
+    func over(_ page: LoggedPage) -> Self {
+        var screen = self
+        screen.page = page
+        return screen
+    }
 
     var body: some View {
         // Each workout opened gives a fresh screen: scroll, sheets, and title.
@@ -18,8 +40,9 @@ struct OpenWorkoutScreen: View {
             namer: namer,
             finishBeats: $finishBeats,
             pushedEnd: pushedEnd,
+            page: page,
         )
-        .id(session.opened.id)
+        .id(session.current.id)
     }
 }
 

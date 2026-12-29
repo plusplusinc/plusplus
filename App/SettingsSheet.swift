@@ -54,6 +54,7 @@ struct SettingsSheet: View {
                 .padding(.top, Spacing.md)
                 .padding(.bottom, Spacing.xl)
             }
+            .headerGround()
             .background { Color.pp(.background).ignoresSafeArea() }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -255,28 +256,6 @@ private struct SwitchRow: View {
             .font(.ppRowTitle)
             .foregroundStyle(.pp(.textPrimary))
             .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-/// A group's label on Settings: the headings' style, as "Also needs" is (`NeedsHeader`), a step
-/// above its control.
-private struct GroupLabel: View {
-    let title: LocalizedStringKey
-
-    init(_ title: LocalizedStringKey) {
-        self.title = title
-    }
-
-    var body: some View {
-        Text(title)
-            .font(.ppRowDetail)
-            .fontWeight(.semibold)
-            .foregroundStyle(.pp(.textSecondary))
-            .accessibilityAddTraits(.isHeader)
-            // In by a card's own inset (`settingsCard()`), so it starts where the card's
-            // content does.
-            .padding(.leading, Spacing.md)
-            .padding(.bottom, Spacing.sm)
     }
 }
 

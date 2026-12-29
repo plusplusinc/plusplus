@@ -55,8 +55,8 @@ shows (G), and is weighed by H and I, since it costs the most.
   *Heuristic Risk-Based Testing*; Nagappan and Ball, *Use of Relative Code Churn Measures to
   Predict System Defect Density*)
 - **I. Noticed in use**: the maintainer would see the break by using the app within a day, on
-  a path he uses daily, and it costs only a redo. He uses it in dark, at the default text size,
-  without VoiceOver, and tries every slice before it merges; nothing at AX5, nothing VoiceOver
+  a path he uses daily, and it costs only a redo. Looks are checked in dark, at the default text
+  size and one step above, without VoiceOver, on every slice before it merges; nothing at AX5, nothing VoiceOver
   reads, and nothing that loses work is noticed in use.
   ([Software Engineering at Google, ch. 14](https://abseil.io/resources/swe-book/html/ch14.html):
   dogfooding finds "unanticipated behaviors", but "manual regression testing does not scale
@@ -156,7 +156,7 @@ not the one the last test saved, and with `-noUIKitAnimations YES`; the relaunch
 `-fallbackNames YES`, muscle-group names, which a test can predict where the standard names
 follow the workout's fresh id; and `-seedExercises <id,id,…>` with `-seedName <name>` starts
 from a workout of those built-in exercises, `-seedSets <n>` giving each that many sets and
-`-seedWorkout <n>` starting it with its first `n` sets logged (all `LaunchOptions`,
+`-seedLiveWorkout <n>` starting it with its first `n` sets logged (all `LaunchOptions`,
 Debug only). A test that needs both a seeded workout and a new one launches into the seeded
 one and pushes the new one from Workouts (`openNewWorkout()`), not a second launch.
 With UIKit's animations off, the keyboard and sheets appear at once, and XCTest's wait for

@@ -1,10 +1,12 @@
 import Foundation
 
-/// A `WorkoutAction` on the wire. Each field but `kind` is optional and left out when nil, so
+/// A `LiveWorkoutAction` on the wire. Each field but `kind` is optional and left out when nil, so
 /// a field added later leaves what an older build sends, and reads, as it was.
 public struct WireAction: Codable, Equatable, Sendable {
     var kind: String
     var set: WireSet?
+    /// A jump's.
+    var row: UUID?
     var seconds: Int?
     var count: WireCount?
     /// A set's numbers: a log's own, when it has them, and a change's.
@@ -21,7 +23,7 @@ public struct WireAction: Codable, Equatable, Sendable {
     /// without the field takes both, as the wrist showed them.
     var only: String?
 
-    init(_ action: WorkoutAction) {
+    init(_ action: LiveWorkoutAction) {
         switch action {
         case let .log(set, done): kind = "log"
             self.set = WireSet(set)
@@ -30,6 +32,10 @@ public struct WireAction: Codable, Equatable, Sendable {
             self.set = WireSet(set)
             numbers = to
             only = part?.rawValue
+        case let .jump(row): kind = "jump"
+            self.row = row
+        case let .unlog(set): kind = "unlog"
+            self.set = WireSet(set)
         case .skipRest: kind = "skipRest"
         case let .extendRest(seconds): kind = "extendRest"
             self.seconds = seconds
@@ -45,7 +51,7 @@ public struct WireAction: Codable, Equatable, Sendable {
     }
 
     /// The action, or nil for a kind this build does not know.
-    public var action: WorkoutAction? {
+    public var action: LiveWorkoutAction? {
         switch kind {
         case "log": set.map { .log($0.planned, done: numbers) }
         case "change":
@@ -54,6 +60,8 @@ public struct WireAction: Codable, Equatable, Sendable {
             } else {
                 nil
             }
+        case "jump": row.map { .jump(to: $0) }
+        case "unlog": set.map { .unlog($0.planned) }
         case "skipRest": .skipRest
         case "extendRest": seconds.map { .extendRest(by: $0) }
         case "extendCount": seconds.map { .extendCount(by: $0) }

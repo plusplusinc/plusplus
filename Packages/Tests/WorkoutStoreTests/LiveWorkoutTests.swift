@@ -213,7 +213,7 @@ struct LiveWorkoutTests {
         let push = try WorkoutExercise.builtIn("Push-up") { $0.sets = 3 }
         let pull = try WorkoutExercise.builtIn("Pull-up")
         var stored = live(Workout(exercises: [push, pull]))
-        var phase = WorkoutPhase.running
+        var phase = LiveWorkoutPhase.running
         // Wherever the key takes a log, the set it logs is the one drawn as current.
         func expectDrawnWhereTaken() {
             if phase.takesLog {

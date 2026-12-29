@@ -60,7 +60,7 @@ struct AppSessionEndedRestTests {
         let live = LiveWorkout(workout: shown, workoutSession: reopened)
         for later in [50.0, 51, 129, 131] {
             #expect(try live.situation(at: clock(later)) == .doing(second, nil), "\(later)")
-            #expect(try WorkoutPhase(resuming: live, at: clock(later)).resting == nil)
+            #expect(try LiveWorkoutPhase(resuming: live, at: clock(later)).resting == nil)
         }
 
         // The next set's rest, skipped by a tap, keeps the tap's clock through a later edit.

@@ -60,7 +60,6 @@ extension LinkBothEndsTests {
         let through = try #require(queuedThrough)
 
         wire.deliverToPhone()
-        try? await Task.sleep(for: .milliseconds(100))
         #expect(wire.waitingForPhone.count == 1) // Held by the system until a read succeeds.
         // No answer naming the wrist's sets: only the first launch's own end, if any.
         #expect(!wire.waitingForWatch.contains {
@@ -83,7 +82,7 @@ extension LinkBothEndsTests {
         let relaunch = try await relaunchUnread(link)
         // The link back: the phone, with no workout running, asks; the wrist names its own.
         wire.connect()
-        try? await Task.sleep(for: .milliseconds(300))
+        #expect(await eventually { relaunch.link.askedBeforeLog.contains(relaunch.id) })
         await watchCaughtUp()
         #expect(watch.linked?.sessionID == relaunch.id)
         #expect(watch.linked?.pending.isEmpty == false)

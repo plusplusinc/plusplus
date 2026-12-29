@@ -50,15 +50,6 @@ extension SetNumbersTests {
         #expect(edited.numbers(of: first) == live.workout.exercises[0].plannedNumbers(round: 1))
     }
 
-    @Test("A set done a side at a time opens no sheet of its own yet")
-    func noSheetPerSide() throws {
-        let row = try WorkoutExercise.builtIn("Dumbbell row") { $0.weight = Weight(25, .pounds) }
-        let live = Self.live(Workout(exercises: [row]))
-        let set = try #require(live.currentSet)
-        #expect(live.sheetParts(of: set).isEmpty)
-        #expect(live.line(of: row.id).allSatisfy { $0.set == nil })
-    }
-
     @Test("A set logged at 8 and held back from the screen still reads 8")
     func ownNumbersWhileHeld() throws {
         let live = try Self.bench()

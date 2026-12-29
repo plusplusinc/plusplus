@@ -21,10 +21,10 @@ extension WorkoutScreen {
         }
         // Skipped, its room closes with the move on showing the time it had at the tap: closed
         // as a rest that ran out is, on an empty rest, it read 0:00 as it went.
-        if let move = phase.move, move.isFromRest, let live,
+        if let leaving = phase.leavingRest, leaving.beat != nil, let live,
            let skippedAt = live.workoutSession.sets.last?.restSkippedAt,
-           let skipped = live.rest(), skipped.after == move.set,
-           let row = restRow(after: move.set, isBack: move.isBack, in: live.workoutSession)
+           let skipped = live.rest(), skipped.after == leaving.set,
+           let row = restRow(after: leaving.set, isBack: leaving.isBack, in: live.workoutSession)
         {
             // Held as a pause holds it, where the skip came in one: the time left at the tap.
             let left = skipped.remaining(atClock: skippedAt)
@@ -33,7 +33,7 @@ extension WorkoutScreen {
                 length: 0,
                 state: live.workoutSession.isPaused ? .paused(left: left) : .held(left: left),
             )
-            return DrawnRestBlock(row: row, above: move.isBack, block: block)
+            return DrawnRestBlock(row: row, above: leaving.isBack, block: block)
         }
         // Ended mid-rest, its room closes with the list showing the time it had.
         if let (rest, workoutSession) = phase.restLeft, !rest.isWithinExercise,
@@ -52,13 +52,13 @@ extension WorkoutScreen {
     }
 
     /// Where `rest`'s count stands: running to its end, on `workoutSession`'s clock running on
-    /// from now, or still (`WorkoutRest.shownLeft(atClock:)`): skipped, paused, ended, or
+    /// from now, or still (`LiveWorkoutRest.shownLeft(atClock:)`): skipped, paused, ended, or
     /// `stopped`, the list having left the workout End took, whose going holds it, not a pause it
-    /// ended in; or where it stood at `end`, End's choice (`WorkoutPhase.drawnEnd`), as the list
-    /// shrinks out of that workout: running on through the shrink, the count went on with a
+    /// ended in; or where it stood at `end`, End's choice (`LiveWorkoutPhase.drawnEnd`), as the
+    /// list shrinks out of that workout: running on through the shrink, the count went on with a
     /// second's roll as it went.
     static func countState(
-        of rest: WorkoutRest,
+        of rest: LiveWorkoutRest,
         on workoutSession: WorkoutSession,
         stopped: Bool = false,
         end: Date? = nil,

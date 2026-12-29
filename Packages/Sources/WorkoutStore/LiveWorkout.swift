@@ -14,10 +14,10 @@ public struct LiveWorkout: Equatable, Sendable {
         self.workoutSession = workoutSession
     }
 
-    /// The set it does next: the first in the workout's order not yet logged. None once every
-    /// one is.
+    /// The set it does next: the first left to do (`Workout.setsLeft`), from where the person
+    /// jumped, if they did. None once every one is logged.
     public var currentSet: PlannedSet? {
-        workout.nextSet(after: workoutSession.sets)
+        workout.nextSet(after: workoutSession.sets, jump: workoutSession.jump)
     }
 
     /// The exercise it is on: the row of the set it does next.
@@ -80,7 +80,8 @@ public struct LiveWorkout: Equatable, Sendable {
     /// set's first side is before its second.
     public func step(logging set: PlannedSet, after earlier: [PlannedSet] = []) -> Step {
         let done = Set(workoutSession.sets.map(\.planned)).union(earlier).union([set])
-        guard let next = workout.nextSet(notIn: done) else { return .last }
+        guard let next = workout.nextSet(notIn: done, jump: workoutSession.jump)
+        else { return .last }
         guard next.row != set.row else { return .nextSet }
         let rows = workout.exercises.map(\.id)
         // A set of a row the workout no longer has, as one deleted as it was logged, moves on.
@@ -93,7 +94,9 @@ public struct LiveWorkout: Equatable, Sendable {
         let isBack = nextIndex < setIndex
         let way: MoveWay = if !isBack {
             .onward
-        } else if next.round != set.round, workout.isInSuperset(next.row) {
+        } else if next.round > set.round, workout.group(of: set.row).contains(where: {
+            $0.id == next.row
+        }) {
             .backIntoLaterRound
         } else {
             .back
@@ -110,11 +113,13 @@ public struct LiveWorkout: Equatable, Sendable {
         var hidden = self
         while let last = hidden.workoutSession.sets.last, unshown.contains(last.planned) {
             hidden.workoutSession.sets.removeLast()
-            // As a change would hold them: only where they differ from the plan.
+            // As a change would hold them: only where they differ from those it follows.
+            let followed = row(of: last.planned)
+                .map { hidden.numbersFollowed(by: last.planned, of: $0) }
             hidden.workoutSession.ownNumbers = SetOwnNumbers(
                 set: last.planned,
                 numbers: last.numbers,
-                over: last.plannedNumbers,
+                over: followed ?? last.plannedNumbers,
             )
         }
         return hidden
@@ -155,7 +160,7 @@ public enum MoveWay: Equatable, Sendable {
     /// To a row below the one left.
     case onward
     /// To a row above the one left, round a superset's loop or to a row moved above, holding no
-    /// round: in the same round, or out of a rest (`WorkoutPhase.endRest`).
+    /// round: in the same round, or out of a rest (`LiveWorkoutPhase.endRest`).
     case back
     /// Back to a superset's member, in a later round.
     case backIntoLaterRound

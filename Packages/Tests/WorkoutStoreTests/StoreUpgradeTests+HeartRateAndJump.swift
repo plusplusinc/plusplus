@@ -52,7 +52,7 @@ extension StoreUpgradeTests {
             weight: Weight(12.5, .kilograms),
         )
         #expect(try await store.launch(weightUnit: .pounds).workoutSession == running)
-        #expect(try await store.weekPlan().times == WorkoutTimes(.constant, usual: 420, byDay: [:]))
+        #expect(try await store.routine().times == WorkoutTimes(.constant, usual: 420, byDay: [:]))
     }
 
     /// Opens the store at `url` under today's plan, and expects every row there with none of V32's

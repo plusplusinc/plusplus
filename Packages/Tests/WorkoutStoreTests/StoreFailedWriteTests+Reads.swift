@@ -6,22 +6,22 @@ import Testing
 /// logged, not thrown, a read right after finds nothing of the write, and the next save, of
 /// something else, lands only that.
 extension StoreFailedWriteTests {
-    private typealias Week = WeekFixture
+    private typealias Week = RoutineFixture
 
     @Test("A seed that fails to save is given again at the next read, and never stored")
-    func seedWeekPlan() async throws {
+    func seedRoutine() async throws {
         let store = relaunch()
         // As an older build stored it: no seed.
-        try await store.save(WeekPlan(trainingDays: [2, 4]), at: Self.at(1))
+        try await store.save(Routine(trainingDays: [2, 4]), at: Self.at(1))
         try refuseSaves()
-        let first = try #require(try await store.weekPlan().seed)
+        let first = try #require(try await store.routine().seed)
         // Kept pending, the first seed would be read back here.
-        let second = try #require(try await store.weekPlan().seed)
+        let second = try #require(try await store.routine().seed)
         #expect(second != first)
         let relaunched = try await saveSomethingElse(through: store, at: 2)
-        let stored = try #require(try await relaunched.weekPlan().seed)
+        let stored = try #require(try await relaunched.routine().seed)
         #expect(stored != first && stored != second)
-        #expect(try await relaunch().weekPlan().seed == stored)
+        #expect(try await relaunch().routine().seed == stored)
     }
 
     @Test("A launch whose opened mark fails to save still opens the workout up, unmarked")

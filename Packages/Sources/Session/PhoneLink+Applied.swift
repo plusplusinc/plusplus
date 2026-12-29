@@ -1,9 +1,20 @@
 import Foundation
+import WorkoutStore
 
 /// Where the highest Watch action stored as applied is kept, on the device, so a relaunch
 /// applies none twice: for the two workout sessions last applied to, the one running and the
 /// one before it, whose actions heard after its Finish still join it.
 extension PhoneLink {
+    /// Workout session `id` as it ended: in the log, which takes a finish at once; the one just
+    /// finished before the log is read. Nil for one discarded, or deleted from Log, which no
+    /// late action brings back.
+    func endedSession(_ id: UUID) -> WorkoutSession? {
+        if let log = session?.log {
+            return log.workoutSession(id: id)
+        }
+        return finished?.id == id ? finished : nil
+    }
+
     static func applied(in id: UUID, _ defaults: UserDefaults) -> Int {
         let slot = slots.first { defaults.string(forKey: $0.session) == id.uuidString }
         return slot.map { defaults.integer(forKey: $0.seq) } ?? 0

@@ -9,8 +9,8 @@ import Testing
 @Suite("Session upcoming workouts")
 struct AppSessionUpcomingTests {
     private let container: ModelContainer
-    private let push = Self.workout("Push")
-    private let pull = Self.workout("Pull")
+    let push = Self.workout("Push")
+    let pull = Self.workout("Pull")
     private let fake = FakeReminders(.allowed)
     private let defaults: UserDefaults
 
@@ -33,7 +33,7 @@ struct AppSessionUpcomingTests {
 
     /// Every day, or `days`, at one minute to midnight, Push then Pull, a reminder ten minutes
     /// before. `clock` is what the reminders go by.
-    private func session(
+    func session(
         on open: Workout? = nil,
         clock: @escaping () -> Date = { .now },
         calendar: WorkoutCalendar = WorkoutCalendar(client: .unavailable),
@@ -49,7 +49,7 @@ struct AppSessionUpcomingTests {
             calendar: calendar,
             defaults: defaults,
         )
-        session.setWeekPlan(WeekPlan(
+        session.setRoutine(Routine(
             trainingDays: days,
             order: [push.id, pull.id],
             times: WorkoutTimes(.constant, usual: 1439),
@@ -57,7 +57,7 @@ struct AppSessionUpcomingTests {
         return session
     }
 
-    private func read(_ session: AppSession) async {
+    func read(_ session: AppSession) async {
         await session.refreshRecent(weightUnit: .pounds)
         await session.refreshLog()
         await session.landReminders()
@@ -204,8 +204,8 @@ struct AppSessionUpcomingTests {
         let session = await session()
         let times = WorkoutTimes(.variable, usual: 1080, byDay: [7: 540])
         session.setTimes(times)
-        await session.weekPlanLanded()
-        let stored = try await Store(modelContainer: container).weekPlan()
+        await session.routineLanded()
+        let stored = try await Store(modelContainer: container).routine()
         #expect(stored.times == times)
     }
 
@@ -235,15 +235,14 @@ struct AppSessionUpcomingTests {
         #expect(await eventually { session.current.id == push.id })
     }
 
-    @Test("A tap on a finished workout's page, just finished or in Log, opens the one up next")
+    @Test("A tap just after a finish, or on its page in Log, opens the one up next")
     func tapFromFinished() async throws {
         let session = await session()
         await read(session)
         session.start(on: push.id)
         let done = try #require(session.workoutSession?.id)
         session.finish()
-        session.showFinished()
-        #expect(session.screen == .finished)
+        session.showLog()
         await session.openWorkoutUp()
         #expect(session.current.id == pull.id)
         #expect(session.screen == .workout)

@@ -86,7 +86,23 @@ extension AppSession {
             // A refused removal read the access again: off, nothing would save.
             guard health.access == .on else { return }
         }
+        await oweLateHeartRates(in: store)
         await saveOwed(from: store)
+    }
+
+    /// Owes Health again each workout it was given before its heart rate had come
+    /// (`HeartRateWait`), for `saveOwed(from:)` to put in place of the first. The store forgets
+    /// the Health id before anything is removed, so a run killed anywhere in between leaves the
+    /// workout owed, and the next ends with one in Health.
+    private func oweLateHeartRates(in store: Store) async {
+        for id in await health.heartRatesArrived() where !writes.isWaiting(.workoutSession(id)) {
+            do {
+                try await store.oweHealth(id)
+                health.noteReplaced(id)
+            } catch {
+                Logger.session.error("A workout's late heart rate stays waiting: \(error)")
+            }
+        }
     }
 
     /// Drops the removals whose delete never landed, as when the app closed before it, so

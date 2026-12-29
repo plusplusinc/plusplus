@@ -7,7 +7,7 @@ import UIKit
 @testable import DesignSystem
 
 /// A paused workout's keys: End, narrow and gray, left of the wide light key, and what VoiceOver
-/// reads for them. When they show is `WorkoutKeyTests`'.
+/// reads for them. When they show is `LiveWorkoutKeyTests`'.
 @MainActor
 @Suite("A paused workout's keys")
 struct PausedKeysTests {

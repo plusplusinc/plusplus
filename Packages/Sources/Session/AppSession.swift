@@ -13,9 +13,8 @@ import WorkoutStore
 /// an edit just before a switch is never lost, and the workout opened is newer than the one left.
 @Observable
 public final class AppSession {
-    /// The workout as it was opened. Changes only on a switch, which gives a fresh screen.
-    public private(set) var opened: Workout
-    /// The open workout as it is now, edits included.
+    /// The open workout as it is now, edits included, held here alone. Its screen draws it and
+    /// edits it through `edit(_:to:storing:)`; another's id gives a fresh screen.
     public internal(set) var current: Workout
     /// Opened by `openDrawer()`, which a locked drawer refuses (`isDrawerLocked`); shut by
     /// `closeDrawer()`.
@@ -30,9 +29,9 @@ public final class AppSession {
     /// until cleared; a different workout starts with none (`show(_:on:)`), except one the
     /// Workouts list's Create workout row makes, which starts on its filters (`startNew(from:)`).
     public var addExerciseFilter = ExerciseFilter()
-    /// Set by the Create workout row's New, until the workout screen shows and opens Add
-    /// exercise (`takeAddExerciseOnShow(after:isTouched:)`).
-    @ObservationIgnored var opensAddExerciseOnShow = false
+    /// The workout as the Create workout row's New made it, until its screen shows and, with no
+    /// edit since, opens Add exercise (`takeAddExerciseOnShow(after:isTouched:)`); else nil.
+    @ObservationIgnored var opensAddExerciseOnShow: Workout?
     /// A finger holds the drawer, through `holdDrawer(_:)`: a swipe under way.
     public private(set) var isDrawerHeld = false
     /// Where `show(_:after:throughDrawer:markWait:)` moved the drawer's mark, kept through the
@@ -54,7 +53,10 @@ public final class AppSession {
     /// The clock those beats sleep on: a test steps its own.
     @ObservationIgnored var beatClock: any Clock<Duration> = ContinuousClock()
     /// Where the app is, under the drawer (`Screen`).
-    public internal(set) var screen = Screen.workout
+    public internal(set) var screen = Screen.workout { didSet { screenChanged(from: oldValue) } }
+    /// The finished workout showing in the place of the workout it was a time through
+    /// (`openLog(_:)`): gone as the screen changes or a workout starts.
+    public internal(set) var logInPlace: WorkoutSession.ID?
     /// The finished workout sessions as of the last read (`refreshLog()`), with any finished since
     /// (`finish(at:)`); nil until the first read.
     public internal(set) var log: WorkoutLog?
@@ -74,6 +76,7 @@ public final class AppSession {
         didSet {
             isInProgress = workoutSession != nil
             if oldValue?.id != workoutSession?.id {
+                logInPlace = nil
                 heartRates = []
                 heartRate = nil
             }
@@ -83,8 +86,7 @@ public final class AppSession {
     /// End's dialog, waiting for its answer (`askToEnd(at:)`).
     @ObservationIgnored var endAsk: EndAsk?
     @ObservationIgnored let leftOpenMemory: LeftOpenMemory
-    /// The workout last finished, for the screen after it (`Screen.finished`), from its Finish
-    /// until the next one.
+    /// The workout last finished, for what still comes for it, from its Finish until the next one.
     public internal(set) var finished: FinishedWorkout?
     /// Whether a workout is in progress: unlike `workoutSession`, no set logged changes it.
     public private(set) var isInProgress = false
@@ -98,6 +100,9 @@ public final class AppSession {
     /// Called as the person asks to look for the heart rate again, with whether Apple Health was
     /// just allowed: how `PhoneLink` hears of it.
     @ObservationIgnored var onHeartRateSought: ((Bool) -> Void)?
+    /// Called as each newest reading is taken: how the Live Activity (`followHeartRate(_:)`)
+    /// hears of it. Apart from `onWorkoutChange`, which also sends the workout to the Watch.
+    @ObservationIgnored var onHeartRate: [() -> Void] = []
     /// Every reading of the workout in progress the phone has heard, in order, for its graph.
     /// Never stored, and gone as the workout ends.
     public internal(set) var heartRates: [HeartRate] = []
@@ -112,13 +117,14 @@ public final class AppSession {
     /// The workout screen showing the open workout (`attach(_:)`).
     @ObservationIgnored var shownScreen: ShownScreen?
 
-    /// The week planned on Week (`AppSession+Week.swift`), and its saves, each after the last.
-    public internal(set) var weekPlan = WeekPlan()
-    @ObservationIgnored var weekPlanSave: Task<Void, Never>?
+    /// The days and workouts planned on Routine (`AppSession+Routine.swift`), and its saves, each
+    /// after the last.
+    public internal(set) var routine = Routine()
+    @ObservationIgnored var routineSave: Task<Void, Never>?
     /// The workouts coming in the next 14 days, each at its day's time, by day; nil until they are
     /// known. Changes only where they differ, whatever changed (`followUpcoming()`).
     public internal(set) var upcoming: [UpcomingWorkout]?
-    /// Today, for the week plan and Log; a launch argument sets another day. `newDay()` redraws
+    /// Today, for the routine and Log; a launch argument sets another day. `newDay()` redraws
     /// with it.
     public var now: () -> Date = { .now }
     /// The saved workouts as of the last read, with each workout left since.
@@ -186,7 +192,6 @@ public final class AppSession {
         self.health = health
         self.reminders = reminders
         self.calendar = calendar
-        opened = workout
         current = workout
         leftOpenMemory = LeftOpenMemory(defaults: defaults)
         self.workoutSession = workoutSession.map(leftOpenMemory.restoring)
@@ -197,7 +202,7 @@ public final class AppSession {
         (saves, saving) = Self.startSaving(through: writes)
         workoutSessionWrites = Self.startWritingWorkoutSessions(through: writes)
         writes.onLateWorkoutSession = { [weak self] in self?.catchUpHealth() }
-        // Once whoever makes the session has set it up, its week plan with it.
+        // Once whoever makes the session has set it up, its routine with it.
         Task { [weak self] in self?.followUpcoming() }
     }
 
@@ -208,8 +213,9 @@ public final class AppSession {
     }
 
     /// Saves a change to the open workout, dropping a count whose set's measure it flips and,
-    /// with the workout screen at rest, beginning the count due after it (`WorkoutEvent.edited`).
-    public func save(_ workout: Workout) {
+    /// with the workout screen at rest, beginning the count due after it
+    /// (`LiveWorkoutEvent.edited`).
+    func save(_ workout: Workout) {
         send(.edited(workout, isOnTheWay: isScreenOnTheWay))
     }
 
@@ -307,7 +313,7 @@ public final class AppSession {
         onWorkoutChange.forEach { $0(write) }
     }
 
-    /// Pushes a saved workout onto the Workouts screen, or onto Week from its order, where back
+    /// Pushes a saved workout onto the Workouts screen, or onto Routine from its order, where back
     /// returns, or, from `.workout`, at the root, as a launch does; marked opened, so a relaunch
     /// opens it. The open one shows
     /// as it is now, edits included, and is marked opened too: after a finish it is still the one
@@ -318,10 +324,15 @@ public final class AppSession {
         from place: Showing = .workouts,
     ) async {
         let pushed: Screen = switch place {
-        case .week: .weekWorkout
+        case .routine: .routineWorkout
         case .workout: .workout
-        case .workouts, .log, .finished: .pushedWorkout
+        case .workouts, .log: .pushedWorkout
         }
+        await open(id, weightUnit: weightUnit, on: pushed)
+    }
+
+    /// `open(_:weightUnit:from:)`, on `pushed`.
+    func open(_ id: Workout.ID, weightUnit: WeightUnit, on pushed: Screen) async {
         guard !isSwitching else { return }
         guard id != current.id else {
             show(current, on: pushed)
@@ -376,10 +387,9 @@ public final class AppSession {
         if workout.id != current.id {
             addExerciseFilter = ExerciseFilter()
         }
-        opensAddExerciseOnShow = false
+        opensAddExerciseOnShow = nil
         // Add exercise goes with the workout it was opened on, as at `popWorkout()`.
         addExercise = nil
-        opened = workout
         current = workout
         screen = shown
     }

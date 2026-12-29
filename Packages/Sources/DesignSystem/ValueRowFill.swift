@@ -12,20 +12,9 @@ enum ValueRowFill {
 }
 
 extension View {
-    /// Puts the view on a `ValueRow`'s fill: on a card, a well in the screen's own color.
+    /// Puts the view on a `ValueRow`'s fill.
     func valueRowFill() -> some View {
-        modifier(ValueRowGround())
-    }
-}
-
-private struct ValueRowGround: ViewModifier {
-    @Environment(\.isOnCard) private var isOnCard
-
-    func body(content: Content) -> some View {
-        content.background(
-            Color.pp(isOnCard ? .background : .surface),
-            in: .rect(cornerRadius: ValueRowFill.cornerRadius),
-        )
+        background(Color.pp(.surface), in: .rect(cornerRadius: ValueRowFill.cornerRadius))
     }
 }
 

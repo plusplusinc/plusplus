@@ -70,7 +70,6 @@ struct AppSessionDeleteTests {
         await session.delete(upper.id)
         #expect(session.screen == .workouts)
         #expect(session.current.isEmpty)
-        #expect(session.opened == session.current)
         #expect(session.current.id != upper.id)
         #expect(!session.listed.contains { $0.id == upper.id })
     }

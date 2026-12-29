@@ -39,13 +39,13 @@ final class AppSessionOpeningTests {
         )
     }
 
-    /// Each with what launch opens on read without it: a workout in progress reads no week plan,
+    /// Each with what launch opens on read without it: a workout in progress reads no routine,
     /// and the list after a finish no exercises.
     @Test("A routine that can't be read opens nothing, and the next try has it as stored")
-    func unreadWeekPlan() async throws {
+    func unreadRoutine() async throws {
         let store = try Store.open(at: url)
         try await store.save(push)
-        try await store.save(WeekPlan(trainingDays: [2, 4], order: [push.id]))
+        try await store.save(Routine(trainingDays: [2, 4], order: [push.id]))
         let running = WorkoutSession(workoutID: push.id, workoutName: "Push", startedAt: .now)
         try await store.save(running)
 
@@ -54,8 +54,8 @@ final class AppSessionOpeningTests {
         try execute("ALTER TABLE HIDDEN RENAME TO ZSTOREDWEEKPLAN")
 
         let session = try await open()
-        #expect(session.weekPlan.trainingDays == [2, 4])
-        #expect(session.weekPlan.order == [push.id])
+        #expect(session.routine.trainingDays == [2, 4])
+        #expect(session.routine.order == [push.id])
         #expect(session.workoutSession?.id == running.id)
     }
 

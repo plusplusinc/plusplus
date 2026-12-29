@@ -22,7 +22,6 @@ extension SetNumbersTests {
         let sets = next.workoutSession.sets
         #expect(sets.map(\.numbers) == [Self.eightAt30, plan])
         #expect(sets.map(\.plannedNumbers) == [plan, plan])
-        #expect(sets.map(\.differsFromPlan) == [true, false])
         #expect(next.workout == bench.workout)
     }
 

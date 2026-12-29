@@ -2,8 +2,8 @@
 import Foundation
 import WorkoutStore
 
-/// What the screen after a workout needs to show itself whole on the simulator, which has no
-/// Watch and no time to wait: used with `-seedWorkout`.
+/// What a workout and its log need to show themselves whole on the simulator, which has no
+/// Watch and no time to wait: used with `-seedLiveWorkout`.
 extension LaunchOptions {
     /// `-seedMinutes <n>`: the seeded workout started this long ago, its sets logged evenly
     /// since. Without it, just now.
@@ -11,9 +11,8 @@ extension LaunchOptions {
         UserDefaults.standard.integer(forKey: "seedMinutes")
     }
 
-    /// `-seedHeartRate YES`: a workout has a heart rate, as if from the Watch: up through each set
-    /// and down after it. A finished one's shows on its page, and a running one's in its graph,
-    /// which `-heartRate` puts the button for in the bar.
+    /// `-seedHeartRate YES`: a running workout's graph, which `-heartRate` puts the button for in
+    /// the bar, has a heart rate, as if from the Watch: up through each set and down after it.
     static var seedsHeartRate: Bool {
         UserDefaults.standard.bool(forKey: "seedHeartRate")
     }

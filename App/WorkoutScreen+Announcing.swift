@@ -21,7 +21,7 @@ extension WorkoutScreen {
     /// Tells VoiceOver what `moment` leaves up, the workout as stored just after it. `due`, the
     /// workout's clock a moment that comes by itself was due at: one noticed after time away
     /// says what is up now instead (`LiveWorkout.isLate(due:at:)`).
-    func announce(_ moment: WorkoutMoment, due: @autoclosure () -> Double? = nil) {
+    func announce(_ moment: LiveWorkoutMoment, due: @autoclosure () -> Double? = nil) {
         guard UIAccessibility.isVoiceOverRunning, let live else { return }
         let now = Date.now
         let cue = cues.gate.pass(
@@ -39,7 +39,7 @@ extension WorkoutScreen {
         post(cues.gate.comesBack { live.upNow(at: now) }, in: live)
     }
 
-    private func post(_ cue: WorkoutCue?, in live: LiveWorkout) {
+    private func post(_ cue: LiveWorkoutCue?, in live: LiveWorkout) {
         guard let cue else { return }
         let line = cue.text(label: { spokenUpNext($0, in: live) }, locale: locale)
         AccessibilityNotification.Announcement(line).post()

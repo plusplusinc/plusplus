@@ -45,9 +45,12 @@ struct HeartRateSources {
     /// one average over a minute was 13 of those, more than a Watch with gaps had. A tie goes to
     /// the first by name, so it is the same each time.
     var fullest: [HeartRate] {
-        let source = sources.min { one, other in
-            (-one.value.samples, one.key) < (-other.value.samples, other.key)
-        }
-        return (source?.value.readings ?? []).sorted { $0.at < $1.at }
+        let source = Self.fullest(of: sources.mapValues(\.samples))
+        return (source.flatMap { sources[$0] }?.readings ?? []).sorted { $0.at < $1.at }
+    }
+
+    /// The source with the most of `samples`, a tie going to the first by name.
+    static func fullest(of samples: [String: Int]) -> String? {
+        samples.min { one, other in (-one.value, one.key) < (-other.value, other.key) }?.key
     }
 }

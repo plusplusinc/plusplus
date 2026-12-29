@@ -19,6 +19,7 @@ enum StoreWrite {
         /// The workout last opened, for the next launch to open it.
         case opened
         case workoutSession(WorkoutSession.ID)
+        /// The routine; named as it is saved (`UnsavedEnds`).
         case weekPlan
         /// A created exercise.
         case exercise(Exercise.ID)
@@ -47,19 +48,14 @@ enum StoreWrite {
     }
 
     /// The write in place of `older`, of the same key and still waiting. Each holds the whole of
-    /// what it is of, but for two things: an edit by hand under a change that wasn't one, which
-    /// still counts as when the workout was last edited; and a workout deleted from Log before
+    /// what it is of, but for a workout deleted from Log before
     /// its Finish landed, which the store has in progress.
     func replacing(_ older: Self?) -> Self {
         switch (self, older) {
-        case (.workout(var save), let .workout(earlier)?) where earlier.isEdit && !save.isEdit:
-            save.isEdit = true
-            save.at = earlier.at
-            return .workout(save)
         case (.deleteWorkoutSession, .workoutSession?):
-            return .delete(key)
+            .delete(key)
         default:
-            return self
+            self
         }
     }
 
@@ -71,7 +67,6 @@ enum StoreWrite {
                 lastNumbers: save.lastNumbers,
                 at: save.at,
                 keepsEmpty: save.keepsEmpty,
-                isEdit: save.isEdit,
             )
         case let .workoutSession(workoutSession, owesHealth):
             try await store.save(workoutSession, owesHealth: owesHealth)

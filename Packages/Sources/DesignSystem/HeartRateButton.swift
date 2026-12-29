@@ -34,14 +34,14 @@ public struct HeartRateButton: View {
 
     private struct Glass: ButtonStyle {
         let isOn: Bool
-        @ScaledMetric(relativeTo: .body) private var height = Touch.minimum
         /// How much of the text's color fills it while on.
         private static let fill = 0.2
 
         func makeBody(configuration: Configuration) -> some View {
             configuration.label
                 .padding(.horizontal, Spacing.md)
-                .frame(height: height)
+                // The bar's own glass, the time key's, keeps this height at every text size.
+                .frame(height: Touch.minimum)
                 // The color's own opacity changes, not the capsule's: glass drew a capsule fading
                 // in it solid white until the fade was over.
                 .background(Color.pp(.textPrimary).opacity(isOn ? Self.fill : 0), in: .capsule)

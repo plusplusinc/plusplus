@@ -23,13 +23,11 @@ public enum StepKey: Sendable, Hashable {
 /// went (`.quickChange`), a time's units, handed over as `RowValue.time`, each kept in place as its
 /// shape changes (`TimePiece`), a weight's number apart from its unit. With Reduce Motion a new
 /// number crossfades, the old value and the new each at its own place, and nothing beside it
-/// moves. In `ValueTiles` it is a tile, its stepper apart from it, with room kept for the value as
-/// it is while open, `openValue`, so a tile that fits its place shut fits it open.
+/// moves.
 public struct ValueRow<Accessory: View, Footer: View>: View {
     private let label: String
     private let note: String?
     private let value: RowValue
-    private let openValue: RowValue?
     private let number: Double?
     private let tag: String?
     private let showsTag: Bool
@@ -45,8 +43,6 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
     private let onStep: (StepKey) -> Void
 
     @State private var rulerSteps = RulerSteps()
-    @Environment(\.valueRowIsTile) private var isTile
-    @Environment(\.valueTileID) private var tileID
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -69,7 +65,6 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         label: String,
         note: String? = nil,
         value: RowValue,
-        openValue: RowValue? = nil,
         number: Double? = nil,
         tag: String? = nil,
         showsTag: Bool = true,
@@ -87,7 +82,6 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         self.label = label
         self.note = note
         self.value = value
-        self.openValue = openValue
         self.number = number
         self.tag = tag
         self.showsTag = showsTag
@@ -104,24 +98,6 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
     }
 
     public var body: some View {
-        if isTile {
-            // Two views, which `ValueTiles` lays out apart.
-            header
-                .frame(maxHeight: .infinity)
-                .valueRowFill()
-                .overlay { ValueTileOutline(isShown: isOpen) }
-                .shownInScroll(as: tileID, part: 0)
-            region
-                .padding(.top, isOpen ? ValueRowFill.controlInset : 0)
-                .valueRowFill()
-                .shownInScroll(as: tileID, part: 1)
-        } else {
-            whole
-                .shownInScroll(as: tileID, part: 0)
-        }
-    }
-
-    private var whole: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(spacing: 0) {
                 header
@@ -153,7 +129,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
                 }
             }
             if !stacked {
-                Spacer(minLength: isTile ? 0 : nil)
+                Spacer()
             }
             // The tag sits before the value in a row, on its far side from the label. Stacked, it
             // takes its own line under the value, so its reserved room never narrows the value
@@ -185,7 +161,6 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
                     tagView
                 }
             }
-            .modifier(RoomForValue(text: isTile ? openValue?.text : nil))
             // With Reduce Motion a new number takes its place, and the tag its place beside it, at
             // once. Animated, a time's "0m" slid 10 pt as its seconds went between one digit and
             // two, and the new "10" drew over its "m". Keyed on the number, not the text: as the

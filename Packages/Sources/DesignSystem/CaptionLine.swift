@@ -86,7 +86,7 @@ struct CaptionLine: Layout {
     }
 }
 
-/// The current exercise's caption line as `RowLabel` draws it for a set done a side at a time:
+/// The current exercise's caption line as `RowLabel` draws it where no labels say its sets:
 /// "Set 1 of 3" (`ProgressLine`), and at its end "next rest 1:00" (`CaptionEndWords`), fitted
 /// by the lead without "done"; at the accessibility sizes, "1 of 3" alone. While a
 /// list crossfades by identity, the caption as the screen has it now (`CaptionInPlace`) in place
@@ -127,7 +127,7 @@ struct FocusCaption: View {
 /// The current exercise's caption line as the screen has it now, which a list crossfading by
 /// identity draws in its copy going out too (`FocusCaption`): with Reduce Motion, a rest's start
 /// and end crossfade the whole list, and the line changes in place in it, rather than the old
-/// words, "· Left", fading out over the new, "done"; at the default sizes, the labels under the
+/// words, "Left", fading out over the new, "done"; at the default sizes, the labels under the
 /// bars, their numbers and colors changing in place. Only the line: the rest of the copy going
 /// out, VoiceOver's label included, keeps what it had as it fades.
 public struct CaptionInPlace: Equatable {
@@ -155,7 +155,7 @@ extension View {
 /// The words at the caption line's end, "next rest 1:00", "30 seconds", or "last set": laid out
 /// through a rest too, faded, so the line keeps its height, and with all the words it keeps room
 /// for (`RowFocus.afterRoom`) laid out unseen, so the line is as tall in each of a set's states:
-/// "30 seconds" stays beside "Round 1 of 3 · Left" where "next rest 0:30" will wrap under it,
+/// "30 seconds" stays beside "Round 1 of 3  Left" where "next rest 0:30" will wrap under it,
 /// and the line holds that second line's height throughout. Words that change fade where each
 /// is placed, the old gone before the new show, never legible together, both within the slot's
 /// swap (`SetMotion.restSwap`, `SetRoom.handOff`); each words a view of their own, so an unseen

@@ -12,7 +12,7 @@ extension AppSession {
     public convenience init(
         launch: Store.Launch,
         today: Date = .now,
-        weekPlan: WeekPlan = WeekPlan(),
+        routine: Routine = Routine(),
         exercises: ExerciseList = .builtIn,
         store: Store?,
         namer: WorkoutNamer,
@@ -32,7 +32,7 @@ extension AppSession {
             calendar: calendar,
             defaults: defaults,
         )
-        self.weekPlan = weekPlan
+        self.routine = routine
         if case let .workout(workout) = launch {
             launchPick = (workout.id, today)
         }
@@ -43,7 +43,7 @@ extension AppSession {
     }
 
     /// An `AppSession` on everything `store` holds that a launch opens with, for the app's launch:
-    /// the exercises, the week plan, and where the app opens. Throws when any of them can't be
+    /// the exercises, the routine, and where the app opens. Throws when any of them can't be
     /// read, so the app never opens without it, as if it weren't there, and saves nothing over
     /// it. `Store.launch` marks the workout it opens, so it goes last: a launch that fails on
     /// the others has marked nothing. Before them all, what the last run finished, discarded, or
@@ -62,14 +62,14 @@ extension AppSession {
         let ends = StoreWrites(store: store, ends: UnsavedEnds(defaults: defaults))
         try await Self.landUnsavedEnds(ends, in: store, weightUnit: weightUnit, namer: namer)
         let exercises = try await ends.over(store.exercises(weightUnit: weightUnit))
-        let weekPlan = try await store.weekPlan()
+        let routine = try await store.routine()
         let launch = try await store.launch(weightUnit: weightUnit, now: now)
         let hasEnded = launch.workoutSession.map { ends.isWaiting(.workoutSession($0.id)) }
             ?? launch.workout.map { ends.isWaiting(.workout($0.id)) } ?? false
         self.init(
             launch: hasEnded ? .workouts : launch,
             today: now,
-            weekPlan: weekPlan,
+            routine: routine,
             exercises: exercises,
             store: store,
             namer: namer,

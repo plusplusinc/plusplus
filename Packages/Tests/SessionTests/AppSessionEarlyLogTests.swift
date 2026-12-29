@@ -46,7 +46,7 @@ struct AppSessionEarlyLogTests {
         let set = PlannedSet(row: plank.id, round: 1, side: nil)
         let tapped = Self.at(Self.lead + 12)
         let inBeat = tapped.addingTimeInterval(0.1)
-        var phase = WorkoutPhase.running
+        var phase = LiveWorkoutPhase.running
         let entered = phase.logEarly(set) { session.log(set, at: tapped) }
         #expect(entered)
 
@@ -98,7 +98,7 @@ struct AppSessionEarlyLogTests {
     @Test("Refused off rest, as on a double tap's second, it stores nothing more")
     func refused() {
         let set = PlannedSet(row: UUID(), round: 1, side: nil)
-        for phase in [WorkoutPhase.idle, .countingIn, .loggingEarly(set), .held(set)] {
+        for phase in [LiveWorkoutPhase.idle, .countingIn, .loggingEarly(set), .held(set)] {
             var tapped = phase
             var stores = 0
             let entered = tapped.logEarly(set) { stores += 1 }

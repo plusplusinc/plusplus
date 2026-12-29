@@ -21,7 +21,7 @@ extension StoreUpgradeTests {
 
     /// A store in V21's shape: a created "Cable fly" working chest and shoulders with a cable
     /// machine's nearest kit, timed and per side; bench press customized in every setting; a
-    /// workout of a row of each, in a week plan; a finished session; and one in progress with a
+    /// workout of a row of each, in a routine; a finished session; and one in progress with a
     /// set of each row logged.
     private static func writeV21(at url: URL) throws -> V21Store {
         let ids = V21Store()
@@ -155,7 +155,7 @@ extension StoreUpgradeTests {
         #expect(session.sets.map(\.exerciseName) == ["Cable fly", "Flat press"])
         #expect(session.sets.map(\.numbers.target) == [.time(seconds: 40), .time(seconds: 40)])
         #expect(try await store.finishedWorkoutSessions().map(\.id) == [ids.finishedID])
-        #expect(try await store.weekPlan().order == [ids.workoutID])
+        #expect(try await store.routine().order == [ids.workoutID])
 
         // A note on each survives a second open, and changes no setting.
         var noted = created

@@ -22,8 +22,8 @@ struct AppSessionHeldListTests {
     /// A session with Lower pushed onto `place`'s list, and the list as the push left it.
     private func pushed(onto place: AppSession.Showing) async -> (AppSession, held: [Workout]) {
         let session = AppSession(workout: Workout(), store: store, namer: .muscleGroupsOnly)
-        if place == .week {
-            session.showWeek()
+        if place == .routine {
+            session.showRoutine()
         } else {
             session.showWorkouts()
         }
@@ -38,7 +38,7 @@ struct AppSessionHeldListTests {
 
     @Test(
         "While a workout is pushed, an edit to it leaves the list under it as it was, unredrawn",
-        arguments: [AppSession.Showing.workouts, .week],
+        arguments: [AppSession.Showing.workouts, .routine],
     )
     func heldWhilePushed(place: AppSession.Showing) async {
         let (session, held) = await pushed(onto: place)
@@ -77,7 +77,7 @@ struct AppSessionHeldListTests {
             switch self {
             case .back: session.popWorkout()
             case .drawerToWorkouts: session.showWorkouts()
-            case .drawerToRoutine: session.showWeek()
+            case .drawerToRoutine: session.showRoutine()
             case .toLog: session.showLog()
             case .deleted: await session.delete(session.current.id)
             }
@@ -86,7 +86,7 @@ struct AppSessionHeldListTests {
 
     @Test(
         "However the workout leaves, the list is as it is now, the edit made under it included",
-        arguments: [AppSession.Showing.workouts, .week],
+        arguments: [AppSession.Showing.workouts, .routine],
         Way.allCases,
     )
     func liveOnceLeft(place: AppSession.Showing, way: Way) async {

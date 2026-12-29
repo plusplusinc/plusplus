@@ -44,7 +44,7 @@ public actor Store {
 
     /// What the app opens with (`Launch`). A workout session in progress opens with its workout,
     /// or, if that is gone, an empty one under its id and name; with more than one, as sync could
-    /// leave, the latest started. Otherwise the workout the week plan has next, up today or
+    /// leave, the latest started. Otherwise the workout the routine has next, up today or
     /// not, marked opened (`workoutUp(among:now:calendar:)`). Otherwise the workout last opened
     /// or edited, unless a workout session finished after that, which opens the Workouts list;
     /// with no saved workout, a new one. Every stored workout has been edited, since an
@@ -175,17 +175,17 @@ public actor Store {
         guard let workout = try stored(id: workoutID),
               Workout.holdsNothing(name: workout.name, rowCount: workout.exercises?.count ?? 0)
         else { return }
-        try dropFromWeekPlan(workoutID)
+        try dropFromRoutine(workoutID)
         modelContext.delete(workout)
     }
 
-    /// Deletes the workout and its rows, and takes it out of the week plan's order; nothing if
+    /// Deletes the workout and its rows, and takes it out of the routine's order; nothing if
     /// there is none. Its workout sessions hold its id and name, not a relationship, so they stay
     /// stored.
     public func deleteWorkout(_ id: Workout.ID) throws {
         guard let workout = try stored(id: id) else { return }
         try saveOrRollback {
-            try dropFromWeekPlan(id)
+            try dropFromRoutine(id)
             modelContext.delete(workout)
         }
     }
@@ -212,13 +212,11 @@ public actor Store {
     /// next save without it. Empty is judged on what is stored: a workout still holding a row this
     /// build can't read is kept (`writeRows`). `lastNumbers`, the numbers edits last set for each
     /// exercise, go in the same save, even with a workout emptied before it was ever stored.
-    /// Without `isEdit`, a workout already stored stays as recent as it was.
     public func save(
         _ workout: Workout,
         lastNumbers: [Exercise.ID: LastNumbers] = [:],
         at now: Date = .now,
         keepsEmpty: Bool = false,
-        isEdit: Bool = true,
     ) throws {
         let stored = try stored(id: workout.id)
         if stored == nil, workout.holdsNothing, !keepsEmpty {
@@ -235,11 +233,9 @@ public actor Store {
                 return new
             }()
             target.name = workout.name
-            if isEdit || stored == nil {
-                target.editedAt = now
-            }
+            target.editedAt = now
             let rowCount = try writeRows(workout.exercises, of: target)
-            // Left in the week plan's order, which reads back only saved workouts: one cleared
+            // Left in the routine's order, which reads back only saved workouts: one cleared
             // while open and built again keeps its place.
             if Workout.holdsNothing(name: workout.name, rowCount: rowCount), !keepsEmpty {
                 modelContext.delete(target)
@@ -379,8 +375,8 @@ extension Store {
             for session in try modelContext.fetch(FetchDescriptor<StoredWorkoutSession>()) {
                 modelContext.delete(session)
             }
-            for weekPlan in try modelContext.fetch(FetchDescriptor<StoredWeekPlan>()) {
-                modelContext.delete(weekPlan)
+            for routine in try modelContext.fetch(FetchDescriptor<StoredWeekPlan>()) {
+                modelContext.delete(routine)
             }
         }
     }

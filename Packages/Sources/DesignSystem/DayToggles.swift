@@ -108,7 +108,7 @@ public struct DayToggles: View {
                 .accessibilityLabel(day.name)
                 .accessibilityValue(day.weekday == today ? "Today" : "")
                 .accessibilityAddTraits(isOn ? .isSelected : [])
-                .accessibilityIdentifier("week.day.\(day.weekday)")
+                .accessibilityIdentifier("routine.day.\(day.weekday)")
             }
         }
         .sensoryFeedback(.switched, trigger: chosen)

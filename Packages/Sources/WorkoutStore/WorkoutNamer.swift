@@ -72,3 +72,10 @@ public struct WorkoutNamer: Sendable {
         return exercises.filter { seen.insert($0.id).inserted }
     }
 }
+
+extension WorkoutSession {
+    /// Its workout's name as it was then, New workout for one with none.
+    public var listedName: String {
+        workoutName.isEmpty ? WorkoutNamer.unnamed : workoutName
+    }
+}

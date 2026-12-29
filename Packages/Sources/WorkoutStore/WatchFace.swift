@@ -13,13 +13,8 @@ public struct WatchFace: Equatable, Sendable {
         case quiet
     }
 
-    /// One bar: a set logged (purple), the one up (green), or one to do (gray). Coded by name,
-    /// as the Live Activity's state carries it to the widget extension.
-    public enum Bar: String, Codable, Equatable, Sendable {
-        case done
-        case current
-        case toDo
-    }
+    /// One bar, as the Live Activity draws it too.
+    public typealias Bar = WorkoutActivityState.Bar
 
     /// The big middle of the page.
     public enum Middle: Equatable, Sendable {
@@ -47,28 +42,36 @@ public struct WatchFace: Equatable, Sendable {
         case resume
     }
 
-    /// A stretch of the caption, in the color of the bar it names ("**1** of 3 · **Left**":
+    /// A stretch of the caption, in the color of the bar it names ("**1** of 3  **Left**":
     /// green while that set or side is up, purple once done), or gray (`bar` nil). A spoken-only
     /// run ("Set ") is heard by VoiceOver and not shown: beside the bars the bare numbers say
-    /// enough, without them they say too little. A run that fits or goes (" · 2 × 12") shows
+    /// enough, without them they say too little. A run that fits or goes (", 2 × 12") shows
     /// only where the whole caption fits on one line (`fittedRuns`); VoiceOver hears it always.
     public struct CaptionRun: Hashable, Sendable {
         public var text: String
         public var bar: Bar?
         public var isSpokenOnly: Bool
         public var fitsOrGoes: Bool
+        /// The run as VoiceOver hears it, where it is not as it shows.
+        var spoken: String
 
         init(
             _ text: String,
             _ bar: Bar? = nil,
             spokenOnly: Bool = false,
             fitsOrGoes: Bool = false,
+            spoken: String? = nil,
         ) {
             self.text = text
             self.bar = bar
             isSpokenOnly = spokenOnly
             self.fitsOrGoes = fitsOrGoes
+            self.spoken = spoken ?? text
         }
+
+        /// Sets a side apart from its set by space, which VoiceOver hears as a comma. A caption
+        /// that wraps (the 40 mm SE) breaks after it, the second line starting with the side.
+        static let gap = Self(noBreakSpace + "\u{2002}", spoken: ", ")
     }
 
     /// Which way along the workout the page goes between two exercises: down to a later one, or
@@ -105,7 +108,7 @@ public struct WatchFace: Equatable, Sendable {
     public var spokenFigures: [String] = []
     /// The set whose figures show, and what each figure is: the part a tap on it takes for the
     /// crown to change (`LiveWorkout.turning(_:of:by:)`). No parts where the phone's sheet for
-    /// the set steps none, as for one done a side at a time.
+    /// the set steps none.
     public var set: PlannedSet?
     public var turns: [PlanPart] = []
     /// What each of `turns` is called, for VoiceOver: "Reps", "Distance", "Weight".
@@ -119,19 +122,19 @@ public struct WatchFace: Equatable, Sendable {
     }
 
     /// The runs that show where the whole caption doesn't fit on one line: without those that
-    /// fit or go, "1 of 3" for "1 of 3 · 3 × 8/side × 30 lb".
+    /// fit or go, "1 of 3" for "1 of 3, 3 × 8/side × 30 lb".
     public func fittedRuns(wholeFits: Bool) -> [CaptionRun] {
         wholeFits ? shownRuns : shownRuns.filter { !$0.fitsOrGoes }
     }
 
-    /// The caption as it reads: "2 of 3 · Left".
+    /// The caption as it reads: "2 of 3  Left".
     public var caption: String {
         shownRuns.map(\.text).joined()
     }
 
-    /// The caption as VoiceOver hears it: "Set 2 of 3 · Left".
+    /// The caption as VoiceOver hears it: "Set 2 of 3, Left".
     public var spokenCaption: String {
-        captionRuns.map(\.text).joined()
+        captionRuns.map(\.spoken).joined()
     }
 
     /// The face with a count of `left` seconds in its middle, shown in whole seconds rounded
@@ -229,7 +232,7 @@ extension LiveWorkout {
         return doneFace(after: last, locale: locale, middle: middle, key: .finish)
     }
 
-    /// The page with `set` up: its bars green at it, its caption "2 of 3 · Left".
+    /// The page with `set` up: its bars green at it, its caption "2 of 3  Left".
     private func setFace(
         _ set: PlannedSet,
         locale: Locale,
@@ -238,12 +241,11 @@ extension LiveWorkout {
     ) -> WatchFace {
         var caption = place(of: set, as: .current, locale: locale)
         if let side = set.side {
-            // "2 of 3 ·" held together, so a caption that wraps (the 40 mm SE) breaks after the
-            // dot, the second line starting with the side.
+            // "2 of 3" held together, so a caption that wraps breaks only after the gap.
             for index in caption.indices where !caption[index].isSpokenOnly {
                 caption[index].text.replace(" ", with: noBreakSpace)
             }
-            caption += [.init(noBreakSpace + "· "), .init(side.text, .current)]
+            caption += [.gap, .init(side.text, .current)]
         }
         return WatchFace(
             exercise: set.row,
@@ -261,8 +263,8 @@ extension LiveWorkout {
 
     /// The page through a rest before `next`, on another exercise, in or out of a superset:
     /// "next" over that exercise's name, its dot gray until its set is up and the dot turns
-    /// green, its bars with none up yet, and its caption all gray, the
-    /// coming set's place and, as the phone's next row reads, its plan: "2 of 2 · 2 × 12", or
+    /// green, its bars with none up yet, and its caption all gray, the coming set's place and
+    /// its plan: "2 of 2, 2 × 12", a comma since space alone ran the two numbers together, or
     /// the place alone where the two don't fit on one line, so the caption never takes a second
     /// line from the count. Nothing on it reads as a set done or up, so it is not taken for the
     /// rest after one.
@@ -278,7 +280,7 @@ extension LiveWorkout {
         face.bars = bars(of: next.row, upTo: nil)
         face.captionRuns = place(of: next, as: nil, locale: locale)
         if let plan = row(of: next)?.compactPlan(locale: locale) {
-            face.captionRuns.append(.init(" · " + plan, fitsOrGoes: true))
+            face.captionRuns.append(.init(", " + plan, fitsOrGoes: true))
         }
         return face
     }
@@ -338,12 +340,14 @@ extension LiveWorkout {
         }
     }
 
-    /// The way between `set` and the set `step` from it in the workout's order: back up a loop
-    /// when the later of the two is on an exercise above the earlier's; down otherwise, and with
-    /// no set there.
+    /// The way between `set` and the set `step` from it, in the order logged and then the order
+    /// left to do: back up a loop when the later of the two is on an exercise above the
+    /// earlier's; down otherwise, and with no set there.
     private func way(from set: PlannedSet, by step: Int) -> WatchFace.Way {
-        let order = workout.setOrder
         let ids = workout.exercises.map(\.id)
+        let logged = workoutSession.sets.map(\.planned)
+        let order = logged.filter { ids.contains($0.row) }
+            + workout.setsLeft(notIn: Set(logged), jump: workoutSession.jump)
         guard let at = order.firstIndex(of: set), order.indices.contains(at + step),
               let here = ids.firstIndex(of: set.row),
               let there = ids.firstIndex(of: order[at + step].row)

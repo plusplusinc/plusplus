@@ -7,26 +7,14 @@ import WorkoutStore
 /// `AppSession+Health.swift`.
 extension AppSession {
     /// A workout to save, the numbers edits have set for each exercise since launch
-    /// (`numbersSet`), whether to keep it once it is empty, as while it is in progress, whether
-    /// the person edited it, rather than chose on the screen after a workout, and when, which
-    /// one made again later keeps: a relaunch opens the workout last edited or opened.
+    /// (`numbersSet`), whether to keep it once it is empty, as while it is in progress, and when
+    /// it was edited, which one made again later keeps: a relaunch opens the workout last edited or
+    /// opened.
     struct WorkoutSave {
         let workout: Workout
         var lastNumbers: [Exercise.ID: LastNumbers]
         let keepsEmpty: Bool
-        var isEdit = true
         var at = Date.now
-
-        /// This, replacing `waiting`, not stored yet: the person's edit stays an edit, made when
-        /// it was.
-        func over(_ waiting: Self?) -> Self {
-            guard let waiting, waiting.isEdit, !isEdit, waiting.workout.id == workout.id
-            else { return self }
-            var save = self
-            save.isEdit = true
-            save.at = waiting.at
-            return save
-        }
     }
 
     /// The save of the open workout as it is now.
@@ -52,7 +40,7 @@ extension AppSession {
 
     enum WorkoutSessionQueueEntry {
         case write(WorkoutSessionWrite)
-        /// A finished workout session with a set put right from Log (`correct(_:to:inLog:)`),
+        /// A finished workout session with a set put right (`correct(_:to:in:)`),
         /// which may be while another is under way: `landed` still tells of that one's writes.
         case fix(WorkoutSession)
         /// A finished workout session deleted from Log, after any write of it still on its way.
@@ -151,18 +139,9 @@ extension AppSession {
     /// Sends the workout's save, or holds it while the edit is still moving.
     func queueSave(_ save: WorkoutSave) {
         if holdsSaves {
-            heldSave = save.over(heldSave)
+            heldSave = save
         } else {
-            yieldSave(save)
-        }
-    }
-
-    /// Queues `save` over one still waiting there, which it replaces.
-    private func yieldSave(_ save: WorkoutSave) {
-        guard case let .dropped(waiting) = saves.yield(save) else { return }
-        let merged = save.over(waiting)
-        if merged.isEdit != save.isEdit {
-            saves.yield(merged)
+            saves.yield(save)
         }
     }
 
@@ -172,7 +151,7 @@ extension AppSession {
         guard let heldSave else { return }
         self.heldSave = nil
         guard heldSave.workout.id == current.id else { return }
-        yieldSave(heldSave)
+        saves.yield(heldSave)
     }
 
     /// Lets the last edit land, one held for a moving edit included.
@@ -210,14 +189,14 @@ extension AppSession {
     /// moving edit's held step, then returns once every write sent has landed. The store's queue
     /// can hold a write behind a long read, as of the log. After any switch or exercise change
     /// under way, and as one, so none lands its edits at the same time: the workout's edits, the
-    /// week plan's, the workout session's writes, every write the store refused once more, then
+    /// routine's, the workout session's writes, every write the store refused once more, then
     /// any other store call already made.
     public func landWritesForLeaving() async {
         await afterSwitching()
         isSwitching = true
         defer { isSwitching = false }
         await finishSaving()
-        await weekPlanLanded()
+        await routineLanded()
         await workoutSessionWritesLanded()
         await writes.retryNow()
         await store?.callsLanded()

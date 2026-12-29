@@ -65,8 +65,9 @@ public enum HealthActivity: String, Equatable, Sendable {
 }
 
 /// What Apple Health gets for a finished workout: its type, whether it was indoors, its start and
-/// end, and its pauses, which Health leaves out of the length. Nothing else: no calories and no
-/// distance, neither being measured.
+/// end, and its pauses, which Health leaves out of the length. No calories and no distance,
+/// neither being measured. The heart rate Health already has over it is attached as it is saved
+/// (`HealthClient.save`).
 public struct HealthWorkout: Equatable, Sendable {
     /// The workout session it was made from.
     public let id: WorkoutSession.ID

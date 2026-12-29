@@ -48,7 +48,7 @@ public struct PausedKeys: View {
             }
             .buttonStyle(.primaryKey)
             .accessibilityLabel(spoken)
-            .accessibilityIdentifier("workout.key")
+            .accessibilityIdentifier("liveWorkout.key")
         }
     }
 }

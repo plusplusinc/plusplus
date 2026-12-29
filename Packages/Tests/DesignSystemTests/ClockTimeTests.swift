@@ -12,6 +12,7 @@ struct ClockTimeTests {
     func twelveHours() {
         let clock = evening("en_US")
         #expect(clock.whole == "6:00\u{A0}PM")
+        #expect(clock.short == "6\u{A0}PM")
         #expect(clock.time == "6:00")
         #expect(clock.hour == "6")
         #expect(clock.minute == "00")
@@ -23,9 +24,17 @@ struct ClockTimeTests {
     func twentyFourHours(locale: String) {
         let clock = evening(locale)
         #expect(clock.whole == "18:00")
+        #expect(clock.short == "18:00")
         #expect(clock.time == "18:00")
         #expect(clock.hour == "18")
         #expect(clock.period == nil)
+    }
+
+    @Test("Past the hour its short form keeps the minutes, and midnight is 12")
+    func short() {
+        let locale = Locale(identifier: "en_US")
+        #expect(ClockTime(minutes: 390, locale: locale).short == "6:30\u{A0}AM")
+        #expect(ClockTime(minutes: 0, locale: locale).short == "12\u{A0}AM")
     }
 
     @Test("Korean writes the period first")

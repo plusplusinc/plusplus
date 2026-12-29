@@ -23,7 +23,8 @@ extension WatchWorkout {
     func take(_ state: LinkState, for session: UUID) {
         // A state sent before the end can arrive after it and bring the workout back, or drop
         // what the wrist holds for the phone to join.
-        guard session != endedSession, linked?.sessionID != session || linked?.ended == nil
+        guard !endedSessions.contains(session),
+              linked?.sessionID != session || linked?.ended == nil
         else { return }
         let before = live
         var linked = linked ?? LinkedWorkout()
@@ -59,7 +60,7 @@ extension WatchWorkout {
             over.end(LinkEnd(phone, at: now(), watchSeq: state.watchSeq))
             self.linked = over
             if over.pending.isEmpty {
-                endedSession = session
+                endedSessions.insert(session)
                 letGo()
                 Task { await endSession() }
             } else {

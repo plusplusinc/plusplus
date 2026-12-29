@@ -20,7 +20,7 @@ extension EndedRestTests {
 
         // +15 s on the wrist at 0:35 of the clock, as the 30 s rest ran; the log of set 2 at
         // 0:45, past it.
-        let taps: [(WorkoutAction, Date)] = [
+        let taps: [(LiveWorkoutAction, Date)] = [
             (.extendRest(by: 15), live.workoutSession.date(ofClock: 35)),
             (.pause, live.workoutSession.date(ofClock: 35)),
             (.log(set), live.workoutSession.date(ofClock: 45)),

@@ -70,9 +70,6 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     /// While a Create's store lands: a second tap meanwhile would make a second exercise.
     @State private var isCreating = false
     @State private var isKeyboardUp = false
-    /// Where the list's room starts, at the filter row's bottom edge, in global coordinates:
-    /// where a heading pins, and past which a heading pushed up fades (`LeavesUnderBar`).
-    @State private var listTop: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
@@ -105,9 +102,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                 // Past a pixel's rounding.
                 $0.contentOffset.y + $0.contentInsets.top > 1
             } action: { top.isScrolled = $1 }
-            // The system picked the hard edge while typing, a hairline under the bar over a
-            // lighter band; the soft one, as with the keyboard down, either way.
-            .scrollEdgeEffectStyle(.soft, for: .top)
+            .headerGround()
             .safeAreaBar(edge: .top) {
                 FilterBar(
                     filter: announcedFilter,
@@ -120,9 +115,6 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                     ),
                     onTake: take,
                 )
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: {
-                    listTop = $0
-                }
             }
             .sheet(item: $choosing) { sheet in
                 switch sheet {
@@ -225,7 +217,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                         ) {
                             announcedFilter.wrappedValue.equipment.insert(.piece(section.piece))
                         }
-                        .modifier(LeavesUnderBar(listTop: listTop))
+                        .modifier(PinnedHeading())
                     }
                 }
             } else {
@@ -238,7 +230,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                             .font(.ppRowDetail)
                             .fontWeight(.semibold)
                             .foregroundStyle(.pp(.textSecondary))
-                            .modifier(LeavesUnderBar(listTop: listTop))
+                            .modifier(PinnedHeading())
                     }
                     .indexLabel(section.letter, isShown: showsIndex)
                 }
@@ -355,19 +347,18 @@ extension View {
     }
 }
 
-/// Fades a letter heading out over its own height as the next one pushes it up past the bar's
-/// bottom edge, where it pins. The list draws its pinned headings above the bar's edge effect,
-/// which blurs the rows under the bar: unfaded, a heading pushed up went on sharp under the bar
-/// and the clock until its section's end left the screen.
-private struct LeavesUnderBar: ViewModifier {
-    let listTop: CGFloat
-
+/// A heading's ground as it pins under the filters, the list's width, so the rows go under it as
+/// they do under the filters and never show through its words.
+private struct PinnedHeading: ViewModifier {
     func body(content: Content) -> some View {
-        content.visualEffect { [listTop] content, proxy in
-            let frame = proxy.frame(in: .global)
-            let past = listTop - frame.minY
-            return content.opacity(1 - (past / max(frame.height, 1)).clamped(to: 0 ... 1))
-        }
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                Color.pp(.background)
+                    .padding(.horizontal, -Spacing.xl)
+                    .padding(.top, -Spacing.md)
+                    .padding(.bottom, -Spacing.sm)
+            }
     }
 }
 
