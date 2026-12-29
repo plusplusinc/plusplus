@@ -43,7 +43,8 @@ extension WorkoutScreen {
     /// equipment does, nor while a routine waits for the log. A tap opens a menu (`NextMenu`):
     /// "View routine" for a workout in
     /// the routine's order (`goToRoutine()`), "Add to routine" for one not in it
-    /// (`addToRoutine()`). It stays through Start's beats, and once the workout runs, with the
+    /// (`addToRoutine()`), and Logs, the times it was done (`openLog(_:)`). It stays through
+    /// Start's beats, and once the workout runs, with the
     /// list scrolled past it, the sets done take its place (`setsDone(_:)`) until End's beats
     /// bring it back, a fade if either is in sight; a finish keeps them until the next screen
     /// shows. While it is away it isn't worked out: its room
@@ -65,6 +66,8 @@ extension WorkoutScreen {
                         line?.next ?? .notScheduled,
                         spoken: line?.spoken ?? "",
                         item: isInRoutine ? .viewRoutine : .addToRoutine,
+                        logs: isShown ? session.logRows(of: workout.id, locale: locale) : [],
+                        openLog: openLog,
                     ) {
                         if isInRoutine {
                             goToRoutine()

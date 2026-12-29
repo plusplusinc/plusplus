@@ -15,9 +15,10 @@ struct LoggedPage {
 
 /// The finished workout and the workout itself turn into each other on this screen
 /// (`FinishedList`), the rest of it, its bar, Start, and the +, coming and going with them. The
-/// page's next day turns it into the workout, after Finish and from Log. From Log, back turns the
+/// page's day turns it into the workout, after Finish and from Log. From Log, back turns the
 /// workout into the page again, by the bar's button or a swipe from the edge; after Finish there
-/// is no going back.
+/// is no going back. The workout's own Logs turn it into a page the same way, whose back is the
+/// workout.
 enum PageTurn: Equatable {
     /// `isUnderWay` from the turn after what it starts as first draws, so what moves has a start
     /// to move from.
@@ -41,9 +42,24 @@ enum PageTurn: Equatable {
 }
 
 extension WorkoutScreen {
-    /// The finished workout showing: the one just finished, or one turning.
+    /// The finished workout showing: the one just finished, one turning, or one opened from Logs.
     var pageShown: WorkoutSession.ID? {
-        isFinished ? session.finished?.workoutSession.id : turn?.id
+        isFinished
+            ? session.logInPlace ?? session.finished?.workoutSession.id
+            : turn?.id ?? session.logInPlace
+    }
+
+    /// Whether a finished workout covers the list, turning included.
+    var isListCovered: Bool {
+        turn != nil || session.logInPlace != nil
+    }
+
+    /// Whether back is this screen's own to draw, over one a finish has not just left: to the page
+    /// in Log it was opened from, or from a log to the workout. Pushed, it stands in for the
+    /// system's until the turn is over, so the two never show together.
+    var showsOwnBack: Bool {
+        guard !isFinished, !leavesFinish else { return false }
+        return page != nil || (isPushed ? isListCovered : isPage)
     }
 
     /// Whether the screen is a finished workout's, or on its way to one, for all but its list.
@@ -51,7 +67,7 @@ extension WorkoutScreen {
         switch turn {
         case let .toWorkout(_, isUnderWay): !isUnderWay
         case let .toPage(_, isUnderWay): isUnderWay
-        case nil: isFinished
+        case nil: isFinished || session.logInPlace != nil
         }
     }
 
@@ -76,7 +92,7 @@ extension WorkoutScreen {
     }
 
     private var pageArrival: FinishedView.Arrival? {
-        if isFinished || page == nil {
+        if isFinished || leavesFinish {
             return .finish(
                 from: turnsInPlace ? firstRow.top : nil,
                 showsName: turnsInPlace && !isTitleUnderBar,
@@ -88,25 +104,47 @@ extension WorkoutScreen {
         return nil
     }
 
-    /// The next day tapped on the workout just finished. The workout is at rest again, unseen:
-    /// its key would come back as Finish, then turn into Start. At its top too, where the page
-    /// turns into it: ended partway, its list was still down at the exercise it was on.
+    /// The workout tapped in the day's menu on its page here. The workout is at rest again,
+    /// unseen: after a finish its key would come back as Finish, then turn into Start. At its top
+    /// too, where the page turns into it: ended partway, its list was still down at the exercise it
+    /// was on.
     private func leavePage() {
         settleAtOnce()
         scrollPosition.scrollTo(edge: .top)
         if !reduceMotion, let id = pageShown {
+            leavesFinish = isFinished
             turn = .toWorkout(id, isUnderWay: true)
         }
     }
 
-    /// Whether back turns the workout into the page it was opened from: not while it runs, which
-    /// nothing leaves.
+    /// A log chosen from the workout's Logs: the workout turns into its page where it is, as it
+    /// turns back into the one in Log it was opened from. With Reduce Motion one fades to the
+    /// other.
+    func openLog(_ id: WorkoutSession.ID) {
+        guard turn == nil, phase == .idle else { return }
+        session.openLog(id)
+        guard session.logInPlace == id else { return }
+        finishedTitle = .arriving
+        if !reduceMotion {
+            turn = .toPage(id, isUnderWay: false)
+        }
+    }
+
+    /// Whether back turns the workout into the page it was opened from, or a log into the workout:
+    /// not while it runs, which nothing leaves.
     var turnsBack: Bool {
-        page != nil && turn == nil && session.workoutSession == nil && !isFinished && phase == .idle
+        (page != nil || session.logInPlace != nil) && turn == nil
+            && session.workoutSession == nil && !isFinished && phase == .idle
     }
 
     func turnBack() {
-        guard turnsBack, let page else { return }
+        guard turnsBack else { return }
+        guard session.logInPlace == nil else {
+            leavePage()
+            session.closeLog()
+            return
+        }
+        guard let page else { return }
         guard !reduceMotion else {
             session.popWorkout()
             return
@@ -125,12 +163,15 @@ extension WorkoutScreen {
         }
         let turned = Duration.seconds(FinishedMotion.duration) + .milliseconds(50)
         guard await (try? Task.sleep(for: turned, tolerance: .zero)) != nil else { return }
-        if case .toPage = turn {
+        if case .toPage = turn, session.logInPlace == nil {
             // On the frame: the page in Log is what this one has become.
             withTransaction(\.disablesAnimations, true) { session.popWorkout() }
             // Gone with this screen, but for a workout the Watch has started meanwhile.
             guard session.workoutSession != nil else { return }
         }
-        withTransaction(\.disablesAnimations, true) { self.turn = nil }
+        withTransaction(\.disablesAnimations, true) {
+            self.turn = nil
+            leavesFinish = false
+        }
     }
 }

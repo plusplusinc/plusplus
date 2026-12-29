@@ -87,8 +87,10 @@ enum LaunchOptions {
         namer: WorkoutNamer,
     ) async throws {
         try await store.deleteAll()
+        let seed = seededWorkout
+        let workout = seed?.workout(weightUnit: weightUnit)
         if seedsLog {
-            try await seedLog(store)
+            try await seedLog(store, of: workout)
         }
         if seedsWorkouts {
             try await seedWorkouts(store, weightUnit: weightUnit)
@@ -96,8 +98,7 @@ enum LaunchOptions {
         if seedsRoutine {
             try await seedRoutine(store, weightUnit: weightUnit)
         }
-        guard let seed = seededWorkout else { return }
-        let workout = seed.workout(weightUnit: weightUnit)
+        guard let seed, let workout else { return }
         try await store.save(workout)
         guard let logged = seed.loggedSets else { return }
         // `-seedAgo <seconds>`: its last set logged that long ago, as one left open.

@@ -53,7 +53,10 @@ public final class AppSession {
     /// The clock those beats sleep on: a test steps its own.
     @ObservationIgnored var beatClock: any Clock<Duration> = ContinuousClock()
     /// Where the app is, under the drawer (`Screen`).
-    public internal(set) var screen = Screen.workout
+    public internal(set) var screen = Screen.workout { didSet { logInPlace = nil } }
+    /// The finished workout showing in the place of the workout it was a time through, or of the
+    /// one just finished (`openLog(_:)`): gone as the screen changes or a workout starts.
+    public internal(set) var logInPlace: WorkoutSession.ID?
     /// Where the workout just finished was as it was finished (`workoutScreen`).
     var finishedOn = Screen.workout
     /// The finished workout sessions as of the last read (`refreshLog()`), with any finished since
@@ -75,6 +78,7 @@ public final class AppSession {
         didSet {
             isInProgress = workoutSession != nil
             if oldValue?.id != workoutSession?.id {
+                logInPlace = nil
                 heartRates = []
                 heartRate = nil
             }

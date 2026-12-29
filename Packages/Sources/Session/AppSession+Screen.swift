@@ -42,9 +42,10 @@ extension AppSession {
     /// While a workout is in progress, and through a trip's lead, as a finish's before its workout
     /// shows finished (`isHeldStill`), the drawer stays shut: neither ++ nor a swipe opens it, only
     /// the trip. So it does over a workout just finished, which Done leaves, by a trip to Log, and
-    /// its next day, by turning back into the workout.
+    /// its day's menu, by turning back into the workout; and over one opened from the workout's
+    /// Logs, where the edge swipe goes back (`logInPlace`).
     public var isDrawerLocked: Bool {
-        isInProgress || isHeldStill || screen == .finished && trip == nil
+        isInProgress || isHeldStill || (screen == .finished || logInPlace != nil) && trip == nil
     }
 
     /// Through a trip's lead, as a finish's "++" and the rest after it, the screen holds still:

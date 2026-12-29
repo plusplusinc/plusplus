@@ -157,10 +157,10 @@ public final class PageScroll {
     public init() { }
 }
 
-/// How a workout becomes a finished one, and a finished one the workout.
+/// How a workout becomes a finished one, a finished one the workout, and one log another.
 public enum FinishedMotion {
     public static let duration: TimeInterval = 0.62
-    static let turn = Animation.timingCurve(0.3, 0, 0.15, 1, duration: duration)
+    public static let turn = Animation.timingCurve(0.3, 0, 0.15, 1, duration: duration)
 }
 
 /// A row only one of the two lists has, as they turn into each other: gone before the rest reach

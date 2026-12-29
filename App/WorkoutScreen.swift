@@ -162,6 +162,8 @@ struct WorkoutScreen: View {
     let page: LoggedPage?
     /// A finished workout turning into this one, or this one into it.
     @State var turn: PageTurn?
+    /// Through a turn from the workout just finished, whose bar had Done and no way back.
+    @State var leavesFinish = false
     @State var listScroll = PageScroll()
     @Environment(\.locale) var locale
     @Environment(\.weightUnit) var weightUnit
@@ -246,9 +248,9 @@ struct WorkoutScreen: View {
             }
             if !isFinished {
                 list
-                    .opacity(turn == nil ? 1 : 0)
-                    .allowsHitTesting(turn == nil)
-                    .accessibilityShown(turn == nil)
+                    .opacity(isListCovered ? 0 : 1)
+                    .allowsHitTesting(!isListCovered)
+                    .accessibilityShown(!isListCovered)
                     .transition(
                         turnsInPlace
                             ? .asymmetric(
@@ -262,6 +264,7 @@ struct WorkoutScreen: View {
         }
         // Only for the crossfade: an animation of nil would hold for the list's arrival too.
         .animation(.fade, value: !turnsInPlace && isFinished)
+        .animation(.fade, value: reduceMotion && session.logInPlace != nil)
         .primaryKeyBar(
             isPresented: showsKey,
             face: liveKey.role,
@@ -310,8 +313,11 @@ struct WorkoutScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         // A workout in progress pushed on the Workouts screen has no back button, and no back
         // swipe: nothing leaves it until it ends, by End once paused or by Finish workout, and
-        // then Done does. One opened from a finished workout in Log has a back of its own.
-        .navigationBarBackButtonHidden(isPushed && (barShowsWorkout || isFinished || page != nil))
+        // then Done does. One opened from a finished workout in Log has a back of its own, and so
+        // does a log opened from it.
+        .navigationBarBackButtonHidden(
+            isPushed && (barShowsWorkout || isFinished || showsOwnBack),
+        )
         .sheet(item: addExerciseOpening, content: picker)
         // By item, so the sheet keeps its content as it slides away; by opening, so each opening
         // starts from fresh state (`RowSheet.opening`).

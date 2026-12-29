@@ -3,8 +3,9 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// A finished workout, one page wherever it shows: on the workout screen from Finish until Done,
-/// and opened from Log (`LoggedWorkoutScreen`). Each exercise says what was done and how it moved
+/// A finished workout, one page wherever it shows: on the workout screen from Finish until Done
+/// and from its Logs until back, and opened from Log (`LoggedWorkoutScreen`). Each exercise says
+/// what was done and how it moved
 /// since the last time, and the day's menu turns the page into the workout itself, where its plan
 /// is changed; a workout since deleted leaves none to go to.
 ///
@@ -56,6 +57,7 @@ struct FinishedView: View {
     @Environment(\.locale) var locale
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(\.weightUnit) private var weightUnit
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// How long the workout is seen finished before Apple's sheet may cover it.
     private static let seenFor: Duration = .seconds(1)
@@ -67,7 +69,7 @@ struct FinishedView: View {
     /// Whether Apple's sheet may come up over it: not over one of its own.
     private var mayAsk: Bool {
         isJustFinished && !isLeaving && scenePhase == .active && session.showsFinishWithWatch
-            && opened == nil
+            && opened == nil && session.logInPlace == nil
     }
 
     var body: some View {
@@ -143,6 +145,7 @@ struct FinishedView: View {
         // Coming from a finish, the page's own head fades in, over rows already there.
         let isPlan = !isDone && (isLeaving || comesBack != nil)
         let showsName = if case .finish(_, showsName: true) = arrival { true } else { false }
+        let length = workoutSession.minutesText(locale: locale)
         return VStack(alignment: .leading, spacing: Spacing.md) {
             Text(isPlan ? planName ?? name : name)
                 .ppScreenTitleFont()
@@ -155,12 +158,11 @@ struct FinishedView: View {
                 .accessibilityIdentifier("finished.title")
                 .opacity(isDone || isPlan || showsName ? 1 : 0)
             FinishedHead(isPlan: isPlan) {
-                DayAndLength(
-                    length: workoutSession.minutesText(locale: locale),
-                    isGoing: isPlan,
-                ) {
+                DayAndLength(length: length, isGoing: isPlan) {
                     day(of: workoutSession, workout: workout, isPlan: isPlan)
                 }
+                // From one log to another.
+                .rollsCharacters(on: length, reduceMotion: reduceMotion)
             } plan: {
                 plan.map { plan in
                     VStack(alignment: .leading, spacing: Spacing.md) { plan }
@@ -189,9 +191,17 @@ struct FinishedView: View {
             next: workout.map { days.afterFinish(of: $0, locale: locale)?.next ?? .notScheduled },
             turnsTo: isPlan ? workout
                 .flatMap { days.screenLine(of: $0, locale: locale)?.next } : nil,
-        ) {
-            willEdit()
-            Task { await session.editWorkout(of: workoutSession, weightUnit: weightUnit) }
-        }
+            logs: workout.map {
+                session.logRows(of: $0, besides: workoutSession.id, locale: locale)
+            } ?? [],
+            openLog: { id in
+                // The same page, its day, its length, and its rows changing where they are.
+                withAnimation(reduceMotion ? .fade : FinishedMotion.turn) { session.openLog(id) }
+            },
+            action: {
+                willEdit()
+                Task { await session.editWorkout(of: workoutSession, weightUnit: weightUnit) }
+            },
+        )
     }
 }

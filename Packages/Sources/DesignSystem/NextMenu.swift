@@ -8,12 +8,13 @@ import SwiftUI
 /// (`color(of:)`), on a capsule
 /// with a small chevron, as a filter's button is drawn (`FilterLabel`), so it reads as opening
 /// something. A tap opens the system's menu
-/// with one item, `item`: Add to routine for a workout not in the routine's order, View routine
-/// for one in it. It takes touches `touchOutset` beyond its capsule, down toward what is
+/// with `item`, Add to routine for a workout not in the routine's order, View routine
+/// for one in it, and under it the workout's Logs (`LogsMenu`). It takes touches `touchOutset`
+/// beyond its capsule, down toward what is
 /// under it and up into the gap above, without taking that room from the layout, so nothing
 /// near it moves. VoiceOver reads `spoken`, as a pop-up button, so it hears that it opens a menu.
 public struct NextMenu: View {
-    /// The menu's one item.
+    /// The menu's first item.
     public enum Item: Equatable, Sendable {
         case addToRoutine
         case viewRoutine
@@ -36,6 +37,8 @@ public struct NextMenu: View {
     let next: WorkoutRow.Next
     let spoken: String
     let item: Item
+    let logs: [LogsMenu.Log]
+    let openLog: (LogsMenu.Log.ID) -> Void
     let action: () -> Void
 
     /// How far past its words the line takes touches: up only as far as the gap to the name, so
@@ -51,11 +54,15 @@ public struct NextMenu: View {
         _ next: WorkoutRow.Next,
         spoken: String,
         item: Item,
+        logs: [LogsMenu.Log] = [],
+        openLog: @escaping (LogsMenu.Log.ID) -> Void = { _ in },
         action: @escaping () -> Void,
     ) {
         self.next = next
         self.spoken = spoken
         self.item = item
+        self.logs = logs
+        self.openLog = openLog
         self.action = action
     }
 
@@ -78,6 +85,7 @@ public struct NextMenu: View {
         Menu {
             Button(item.title, systemImage: item.systemImage, action: action)
                 .accessibilityIdentifier("next.menu.item")
+            LogsMenu(logs, open: openLog)
         } label: {
             Self.capsule(next)
                 .padding(Self.touchOutset)

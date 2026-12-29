@@ -12,7 +12,7 @@ extension WorkoutScreen {
             // Always there, faded out rather than taken out: the bar drew its edge effect only
             // while the item had something showing, so the band under the bar came and went
             // with the title, on the frame, and a title taken out went on the frame too.
-            smallTitle(shownName)
+            smallTitle(logName ?? shownName)
                 .opacity(showsSmallTitle ? 1 : 0)
                 .allowsHitTesting(showsSmallTitle)
                 .accessibilityShown(showsSmallTitle)
@@ -28,9 +28,10 @@ extension WorkoutScreen {
                     MenuButton(session: session, drawsGlass: true)
                         .transition(.opacity)
                 }
-                if page != nil, !barIsLive, !isFinished {
+                if showsOwnBack, !barIsLive {
                     GlassBackButton(action: turnBack)
-                        .transition(.opacity)
+                        // Pushed, on the frame, where the system's was or will be.
+                        .transition(isPushed && page == nil ? .identity : .opacity)
                 }
                 if let timed {
                     LiveWorkoutHeartRate(
@@ -66,8 +67,10 @@ extension WorkoutScreen {
                 // End ••• fades in here while the time still holds the item, so it is whole when
                 // the glass shrinks. Taken out, a ••• going faded at the glass's top-left corner,
                 // where it sat before the glass grew. Only its picture stands in for it below, on
-                // the frame.
-                if turn == nil {
+                // the frame, and holds the item, unseen, on a log: alone there, the bar drew the
+                // menu whatever its fade.
+                let isPictured = turn != nil || !isFinished && session.logInPlace != nil
+                if !isPictured {
                     moreMenu
                         .fixedSize()
                         .opacity(barIsLive || isPage ? 0 : 1)
@@ -88,7 +91,7 @@ extension WorkoutScreen {
                 }
                 // •••'s picture, in glass of its own, while a finished workout and the workout turn
                 // into each other: the menu itself wouldn't fade.
-                if turn != nil {
+                if isPictured {
                     Button { } label: {
                         Image(systemName: "ellipsis").font(.ppBarGlyph)
                     }
@@ -102,7 +105,7 @@ extension WorkoutScreen {
                 // Kept until the turn is over: without it the item narrowed on the frame, and
                 // what faded slid. At its own width even so: on a small iPhone the item narrows to
                 // ••• as the turn starts, and squeezed it to a "D".
-                if isFinished || (turn != nil && page == nil) {
+                if isFinished || leavesFinish {
                     Button("Done", action: leaveFinished)
                         .font(.ppRowTitle)
                         .foregroundStyle(.pp(.textPrimary))
@@ -145,8 +148,13 @@ extension WorkoutScreen {
     private var showsSmallTitle: Bool {
         // Turning, the page's title comes to rest in sight.
         guard turn == nil else { return false }
-        return isFinished && finishedTitle != .arriving
+        return isPage && finishedTitle != .arriving
             ? finishedTitle == .underBar : isTitleUnderBar
+    }
+
+    /// What the workout was called at the time of the log in its place.
+    private var logName: String? {
+        session.logInPlace.flatMap(session.finishedWorkoutSession).map(LogScreen.name)
     }
 
     /// Whether the finished workout's title is under the bar, as its list says.
@@ -204,7 +212,7 @@ extension WorkoutScreen {
     private func smallTitle(_ shownName: String?) -> some View {
         Button {
             closeHeartRate()
-            if isFinished {
+            if isPage {
                 finishedToTop += 1
             }
             withAnimation(.snappy) {

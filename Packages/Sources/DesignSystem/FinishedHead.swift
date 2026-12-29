@@ -68,9 +68,8 @@ private struct FinishedHeadLayout: Layout {
                 spoken: "",
                 next: .coming("Thursday"),
                 turnsTo: isPlan ? .coming("Thursday") : nil,
-            ) {
-                withAnimation(FinishedMotion.turn) { isPlan.toggle() }
-            }
+                action: { withAnimation(FinishedMotion.turn) { isPlan.toggle() } },
+            )
         }
     } plan: {
         Tags(["Dumbbells", "Bench"])

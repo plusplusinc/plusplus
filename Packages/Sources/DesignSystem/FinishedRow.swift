@@ -68,6 +68,10 @@ public struct FinishedRow: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
+        // One log turning into another: its words change on the row, moving with it. Left to
+        // itself a new line came in where the row was going, ahead of its name.
+        .contentTransition(.opacity)
+        .geometryGroup()
     }
 }
 

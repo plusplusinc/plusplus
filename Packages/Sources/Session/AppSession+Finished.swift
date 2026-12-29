@@ -36,10 +36,45 @@ extension AppSession {
         listed.first { $0.id == workoutSession.workoutID }
     }
 
-    /// From a finished workout's next day: opens the workout it was a time through. Just finished,
-    /// the screen it was done on turns back into it; from Log, it is pushed onto the workout
-    /// session, where back returns.
+    /// How many of a workout's logs its menu lists: what fits without scrolling.
+    static let listedLogs = 8
+
+    /// The times through the saved workout `id`, the newest first, for its Logs: its own by the
+    /// workout they were started on, so whatever it was called then, and as many as the menu
+    /// lists. `shown`, the one on the page, is left out. None until the log is read.
+    public func logs(
+        of id: Workout.ID,
+        besides shown: WorkoutSession.ID? = nil,
+    ) -> [WorkoutSession] {
+        let times = (log?.workoutSessions ?? []).lazy
+            .filter { $0.workoutID == id && $0.id != shown }
+        return Array(times.prefix(Self.listedLogs))
+    }
+
+    /// Opens a finished workout where the app is, from Logs: in the place of the workout, or of the
+    /// page showing, so back goes where it did from there. Nothing leaves a workout in progress.
+    public func openLog(_ id: WorkoutSession.ID) {
+        guard workoutSession == nil, !isHeldStill else { return }
+        if case .workoutSession = screen {
+            openWorkoutSession(id)
+        } else {
+            logInPlace = id
+        }
+    }
+
+    /// Back from a log opened in the workout's place (`openLog(_:)`), to the workout.
+    public func closeLog() {
+        logInPlace = nil
+    }
+
+    /// From a finished workout's day: opens the workout it was a time through. Just finished, the
+    /// screen it was done on turns back into it, as one it was opened over does; from Log, it is
+    /// pushed onto the workout session, where back returns.
     public func editWorkout(of workoutSession: WorkoutSession, weightUnit: WeightUnit) async {
+        guard logInPlace == nil || screen == .finished else {
+            closeLog()
+            return
+        }
         await open(
             workoutSession.workoutID,
             weightUnit: weightUnit,
