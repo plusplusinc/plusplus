@@ -1,37 +1,47 @@
 import XCTest
 
-/// A workout across real taps and relaunches: Start growing the first exercise into the
-/// current one with the next in view, the heart rate opening its graph, tapping the key to log its
-/// sets until the next exercise
-/// is current, the key going back to it once scrolled away, pause and Continue's resume,
-/// edits staying on, the time, the next set, and a note held through a relaunch while paused, a
-/// measure switched at rest opening on "Start in", the drawer locked, Finish offered, and
-/// Discard. Elapsed time, the time counted while the app was closed,
-/// every saved field's round trip, the order of sets, the launch rule after Discard and Finish,
-/// and the schema upgrade are unit-tested in the package, and `TitleWrappingUITests` relaunches a
-/// running workout; this holds what only
-/// the running app shows, with one relaunch, paused after the edits. Its own test, since it
-/// launches with a workout's own setup.
+/// A workout across real taps and relaunches, in two tests, each launched into its own state.
+/// `testStartAndTheKeyLogSets`: Start growing the first exercise into the current one with the
+/// next in view, the heart rate opening its graph, tapping the key to log its sets until the next
+/// exercise is current, and the drawer locked. `testLiveWorkoutSurvivesRelaunch`: the key going
+/// back to the current exercise once scrolled away, pause and Continue's resume, edits staying
+/// on, the time, the next set, and a note held through a relaunch while paused, a measure
+/// switched at rest opening on "Start in", Finish offered, and Discard. Elapsed time, the time
+/// counted while the app was closed, every saved field's round trip, the order of sets, the
+/// launch rule after Discard and Finish, and the schema upgrade are unit-tested in the package,
+/// and `TitleWrappingUITests` relaunches a running workout; this holds what only the running app
+/// shows, with one relaunch, paused after the edits.
 ///
 /// `nonisolated` because XCTestCase's initializers are; the test drives the UI on the main actor.
 final nonisolated class LiveWorkoutUITests: XCTestCase {
+    /// Long enough to scroll the current exercise, Pull-up once grown, out of view
+    /// past the list's end: with eight rows, the end came up before it had.
+    private static let seeded = [
+        "barbell-bench-press", "pull-up", "goblet-squat", "band-pull-apart",
+        "balance-board-hold", "barbell-back-squat", "calf-raise", "step-up", "chin-up",
+        "inverted-row", "ring-dip",
+    ]
+    private static let heartRate = ["-heartRate", "124", "-seedHeartRate", "YES"]
+
     @MainActor
-    func testLiveWorkoutSurvivesRelaunch() throws {
+    func testStartAndTheKeyLogSets() {
         let app = XCUIApplication()
-        // Long enough to scroll the current exercise, Pull-up once grown, out of view
-        // past the list's end: with eight rows, the end came up before it had.
-        let seeded = [
-            "barbell-bench-press", "pull-up", "goblet-squat", "band-pull-apart",
-            "balance-board-hold", "barbell-back-squat", "calf-raise", "step-up", "chin-up",
-            "inverted-row", "ring-dip",
-        ]
-        let title = app.launchSeeding(seeded, arguments: [
-            "-fallbackNames", "YES", "-heartRate", "124", "-seedHeartRate", "YES",
-        ])
+        app.launchSeeding(Self.seeded, arguments: Self.heartRate)
         // Added through the picker, and Start pressed straight after, as the row still enters.
         app.pickExercise("Biceps curl, Dumbbells", searching: "biceps")
         startShowsTheCurrentExercise(in: app)
         tapsLogSets(in: app)
+    }
+
+    /// Opens where `testStartAndTheKeyLogSets` ends, on Pull-up with Barbell bench press's three
+    /// sets logged.
+    @MainActor
+    func testLiveWorkoutSurvivesRelaunch() throws {
+        let app = XCUIApplication()
+        let title = app.launchSeeding(
+            Self.seeded + ["biceps-curl"],
+            arguments: ["-fallbackNames", "YES", "-seedLiveWorkout", "3"] + Self.heartRate,
+        )
         theWayBackScrollsToIt(in: app)
         pauseAndResume(in: app)
         aSetChangesAlone(in: app)
@@ -97,74 +107,20 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
         }
     }
 
-    /// Three taps on the key on Barbell bench press: one moves it to its second set, the third
-    /// on to Pull-up, which lands under the bar, the key reading Log set throughout. Which set
-    /// comes next, and the key's words, are `WorkoutLoggingTests`'; this is the tap's wire from
-    /// the bar to the log and the row, and the landing after a move.
-    @MainActor
-    private func tapsLogSets(in app: XCUIApplication) {
-        XCTContext
-            .runActivity(named: "A tap on the key logs a set, and the last one moves on") { _ in
-                let rows = app.exerciseRows
-                let bench = rows.element(boundBy: 0)
-                theHeartRateOpensItsCard(in: app, over: bench)
-                XCTAssertTrue(
-                    reading(
-                        bench.label,
-                        until: { $0.hasPrefix("Barbell bench press, Set 2 of 3") },
-                        within: 3,
-                    )
-                    .hasPrefix("Barbell bench press, Set 2 of 3"),
-                    "A tap logged nothing: \(bench.label)",
-                )
-                XCTAssertEqual(app.workoutKey.label, "Log set", "The key changed on a log")
-                app.tapWorkoutKey(reading: "Log set")
-                XCTAssertTrue(
-                    reading(bench.label, until: { $0.contains("Set 3 of 3") }, within: 3)
-                        .contains("Set 3 of 3"),
-                    "The second tap logged nothing: \(bench.label)",
-                )
-                app.tapWorkoutKey(reading: "Log set")
-                let pullUp = rows.element(boundBy: 1)
-                XCTAssertTrue(
-                    reading(pullUp.label, until: { $0.hasPrefix("Pull-up, Set 1 of 3") }, within: 3)
-                        .hasPrefix("Pull-up, Set 1 of 3"),
-                    "The last set did not move on to Pull-up: \(pullUp.label)",
-                )
-                let landed = app.navigationBars.firstMatch.frame.maxY
-                    + XCUIApplication.currentLabelDrop
-                let top = reading(pullUp.frame.minY, until: { abs($0 - landed) < 30 }, within: 3)
-                XCTAssertLessThan(
-                    abs(top - landed),
-                    30,
-                    "Pull-up did not land under the bar: \(top)",
-                )
-                attach(named: "workout-moved-on")
-                // Pull-up's "Start in" shows no key (`LiveWorkoutKey.waitsToStart`), but Log set,
-                // leaving on the move, stays in the tree about 0.8 s after the tap, as the row
-                // lands: read then, it passed for Pull-up's key, and the next read found none.
-                XCTAssertTrue(
-                    app.workoutKey.disappears(within: 3),
-                    "The key stayed up through Pull-up's \"Start in\"",
-                )
-                // While "Start in" counts, which has to be waited out.
-                theDrawerIsLocked(in: app)
-                // For the scroll away, next, to close.
-                app.heartRate.tapAtCenter()
-                XCTAssertTrue(app.heartRateCard.appears(), "The heart rate opened no card")
-                XCTAssertTrue(
-                    app.workoutKey.appears(within: XCUIApplication.startInWait),
-                    "Pull-up's key never came up after its \"Start in\"",
-                )
-            }
-    }
-
-    /// Scrolled away from the current exercise, the key goes back to it, logging nothing, and
-    /// reads Log set again, which then logs.
+    /// Scrolled away from the current exercise, the heart rate's card closes, and the key goes
+    /// back to it, logging nothing, and reads Log set again, which then logs.
     @MainActor
     private func theWayBackScrollsToIt(in app: XCUIApplication) {
         XCTContext.runActivity(named: "Scrolled away, the key goes back to the current one") { _ in
             let key = app.workoutKey
+            // For the scroll to close.
+            XCTAssertTrue(app.heartRate.appears(), "No heart rate in the bar")
+            app.heartRate.tapAtCenter()
+            XCTAssertTrue(app.heartRateCard.appears(), "The heart rate opened no card")
+            XCTAssertTrue(
+                key.appears(within: XCUIApplication.startInWait),
+                "Pull-up's key never came up",
+            )
             let current = app.exerciseRows.element(boundBy: 1)
             let before = current.label
             let wayBack = "Go to current exercise, Pull-up"

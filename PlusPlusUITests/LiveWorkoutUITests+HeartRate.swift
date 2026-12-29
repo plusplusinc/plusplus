@@ -4,9 +4,8 @@ import XCTest
 extension LiveWorkoutUITests {
     /// The heart rate in the bar opens its card. A touch on the card leaves it; one anywhere else
     /// closes it and does its own work: the heart rate's own tap doesn't open it again, and one
-    /// tap on the key logs one set; `theWayBackScrollsToIt(in:)` scrolls with it open. What the
-    /// card draws and which readings it
-    /// keeps are the package's.
+    /// tap on the key logs one set; `theWayBackScrollsToIt(in:)`, in the other test, scrolls with
+    /// it open. What the card draws and which readings it keeps are the package's.
     func theHeartRateOpensItsCard(in app: XCUIApplication, over row: XCUIElement) {
         XCTContext.runActivity(named: "A touch outside the heart rate's card closes it") { _ in
             let (heartRate, card) = (app.heartRate, app.heartRateCard)

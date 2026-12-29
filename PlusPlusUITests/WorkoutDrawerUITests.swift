@@ -32,13 +32,31 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
         }
     }
 
-    /// From one saved workout, the drawer, a row's Customize…, a second workout made and both
-    /// opened from the Workouts screen, and both deleted.
+    /// Launches into one saved workout, named Chest. Seeded, since the add is
+    /// `WorkoutAutosaveUITests`'.
+    @MainActor
+    private func launchIntoChest(_ app: XCUIApplication) -> XCUIElement {
+        app.launchSeeding(["barbell-bench-press"], arguments: ["-fallbackNames", "YES"])
+    }
+
+    /// From one saved workout, its row's Customize…, a built-in's hold menu in Add exercise, and
+    /// a created exercise deleted there, which leaves the workout as it was.
+    @MainActor
+    func testCustomizeInTheSheetAndAddExercise() {
+        let app = XCUIApplication()
+        _ = launchIntoChest(app)
+        rowCustomizes(in: app)
+        customizedNameSurvivesLeaving(in: app)
+        builtInHoldMenuCustomizes(in: app)
+        customizeInPickerDeletes(in: app)
+    }
+
+    /// From one saved workout, the drawer, a second workout made and both opened from the
+    /// Workouts screen, and both deleted.
     @MainActor
     func testDrawerSwitchesWorkouts() {
         let app = XCUIApplication()
-        // Seeded, since the add is `WorkoutAutosaveUITests`'.
-        let title = app.launchSeeding(["barbell-bench-press"], arguments: ["-fallbackNames", "YES"])
+        let title = launchIntoChest(app)
         openPickerFromBelowRows(in: app)
         XCTContext.runActivity(named: "The drawer offers Workouts") { _ in
             XCTAssertEqual(title.value(becoming: "Chest"), "Chest")
@@ -56,10 +74,6 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
             XCTAssertTrue(app.drawerTitle.disappears(), "Tapping the title left the drawer open")
             XCTAssertEqual(title.value as? String, "Chest")
         }
-        rowCustomizes(in: app)
-        customizedNameSurvivesLeaving(in: app)
-        builtInHoldMenuCustomizes(in: app)
-        customizeInPickerDeletes(in: app)
         workoutsScreenDrillsIn(in: app, title: title)
         workoutsDeleteWorkouts(in: app, title: title)
     }

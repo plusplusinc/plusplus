@@ -27,8 +27,7 @@ let package = Package(
     platforms: [.iOS(.v27), .watchOS(.v27), .macOS(.v27)],
     products: [
         // `Session`, `Health`, `Reminders`, and `Calendars` ride in this product, so the app links
-        // them with
-        // no change to the project.
+        // them with no change to the project.
         .library(
             name: "WorkoutStore",
             targets: ["WorkoutStore", "Health", "Reminders", "Calendars", "Session"],

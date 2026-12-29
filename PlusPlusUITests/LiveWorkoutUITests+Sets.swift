@@ -2,6 +2,64 @@ import XCTest
 
 @MainActor
 extension LiveWorkoutUITests {
+    /// Three taps on the key on Barbell bench press: one moves it to its second set, the third
+    /// on to Pull-up, which lands under the bar, the key reading Log set throughout. Which set
+    /// comes next, and the key's words, are `WorkoutLoggingTests`'; this is the tap's wire from
+    /// the bar to the log and the row, and the landing after a move.
+    func tapsLogSets(in app: XCUIApplication) {
+        XCTContext
+            .runActivity(named: "A tap on the key logs a set, and the last one moves on") { _ in
+                let rows = app.exerciseRows
+                let bench = rows.element(boundBy: 0)
+                theHeartRateOpensItsCard(in: app, over: bench)
+                XCTAssertTrue(
+                    reading(
+                        bench.label,
+                        until: { $0.hasPrefix("Barbell bench press, Set 2 of 3") },
+                        within: 3,
+                    )
+                    .hasPrefix("Barbell bench press, Set 2 of 3"),
+                    "A tap logged nothing: \(bench.label)",
+                )
+                XCTAssertEqual(app.workoutKey.label, "Log set", "The key changed on a log")
+                app.tapWorkoutKey(reading: "Log set")
+                XCTAssertTrue(
+                    reading(bench.label, until: { $0.contains("Set 3 of 3") }, within: 3)
+                        .contains("Set 3 of 3"),
+                    "The second tap logged nothing: \(bench.label)",
+                )
+                app.tapWorkoutKey(reading: "Log set")
+                let pullUp = rows.element(boundBy: 1)
+                XCTAssertTrue(
+                    reading(pullUp.label, until: { $0.hasPrefix("Pull-up, Set 1 of 3") }, within: 3)
+                        .hasPrefix("Pull-up, Set 1 of 3"),
+                    "The last set did not move on to Pull-up: \(pullUp.label)",
+                )
+                let landed = app.navigationBars.firstMatch.frame.maxY
+                    + XCUIApplication.currentLabelDrop
+                let top = reading(pullUp.frame.minY, until: { abs($0 - landed) < 30 }, within: 3)
+                XCTAssertLessThan(
+                    abs(top - landed),
+                    30,
+                    "Pull-up did not land under the bar: \(top)",
+                )
+                attach(named: "workout-moved-on")
+                // Pull-up's "Start in" shows no key (`LiveWorkoutKey.waitsToStart`), but Log set,
+                // leaving on the move, stays in the tree about 0.8 s after the tap, as the row
+                // lands: read then, it passed for Pull-up's key, and the next read found none.
+                XCTAssertTrue(
+                    app.workoutKey.disappears(within: 3),
+                    "The key stayed up through Pull-up's \"Start in\"",
+                )
+                // While "Start in" counts, which has to be waited out.
+                theDrawerIsLocked(in: app)
+                XCTAssertTrue(
+                    app.workoutKey.appears(within: XCUIApplication.startInWait),
+                    "Pull-up's key never came up after its \"Start in\"",
+                )
+            }
+    }
+
     /// No ++, and no swipe from the edge, in a workout.
     func theDrawerIsLocked(in app: XCUIApplication) {
         XCTContext.runActivity(named: "The drawer is locked") { _ in
