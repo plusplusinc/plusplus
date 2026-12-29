@@ -185,7 +185,8 @@ no version, and the lead and `general-purpose` need one. Round 1 is the build, a
 fix round after a verifier is the next. A resumed agent's notification counts its earlier runs'
 tokens but only this run's tool uses and time (measured 2026-11-11), so `--after <their token
 total>` keeps only this run's tokens. `scripts/agent-record.py post <pr> <line>...` adds the lines
-as one comment; the lead adds them as `/onward` says.
+as one comment, or, given `none`, says no agent worked on the PR. `scripts/agent-record.py check`
+fails without either; the lead runs it before the merge, as `/pr` says.
 
 `scripts/agent-record.py tally <since>` reads the PRs merged since a date, once, and prints per
 role and model the runs, tokens and minutes per PR, the builder's fix rounds and failed pushes
