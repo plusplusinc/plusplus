@@ -60,6 +60,8 @@ extension AppSession {
 
     /// Takes `subroutine` out of the routine, its workouts staying in Workouts; the only one stays.
     public func removeSubroutine(_ subroutine: Subroutine.ID) {
+        // Before the first goes, as those events would then be taken for the next one's.
+        calendar.markWritten(first: routine.first.id)
         editRoutine { $0.remove(subroutine) }
     }
 

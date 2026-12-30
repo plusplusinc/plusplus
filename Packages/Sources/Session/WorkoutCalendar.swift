@@ -2,6 +2,7 @@ import Calendars
 import Foundation
 import Observation
 import OSLog
+import WorkoutStore
 
 /// Whether the workouts coming are kept in Calendar, as the screen shows it.
 public enum CalendarStatus: Sendable {
@@ -138,6 +139,16 @@ public final class WorkoutCalendar {
         guard plan != self.plan else { return }
         self.plan = plan
         write()
+    }
+
+    /// Records the events a build from before subroutines wrote as `first`'s, the subroutine made
+    /// first, as a write does (`WorkoutCalendarWriter`), for when none has been made since: access
+    /// may be refused.
+    func markWritten(first: Subroutine.ID) {
+        let marked = written.marked(first)
+        if marked != written {
+            written = marked
+        }
     }
 
     /// Returns once every change so far has reached the calendar.

@@ -132,6 +132,38 @@ struct AppSessionSameTimeTests: StoreFixture {
         #expect(phone.phone.withLock { $0.changes.last?.added.isEmpty } == true)
     }
 
+    @Test("Removed while Calendar is refused, it keeps its past done day from an older build")
+    func removedWhileRefused() async throws {
+        let session = await session(on: push)
+        session.setRoutine(Routine([lifting]))
+        await session.calendar.choose(true)
+        await session.landCalendar()
+        // The record as a build from before subroutines kept it: whose each event is, unsaid.
+        let record = try JSONDecoder().decode(
+            [PlacedEvent].self,
+            from: #require(defaults.data(forKey: WorkoutCalendar.writtenKey)),
+        )
+        #expect(record.count == 14)
+        try defaults.set(
+            JSONEncoder().encode(record.map { PlacedEvent(id: $0.id, event: $0.event) }),
+            forKey: WorkoutCalendar.writtenKey,
+        )
+        phone.access.withLock { $0 = .refused }
+        session.calendar.refresh()
+        session.setRoutine(Routine([lifting, running]))
+        session.start(on: push.id, at: Self.today(6))
+        session.finish(at: Self.today(7))
+        session.now = { Self.today(30) }
+        session.removeSubroutine(lifting.id)
+        await session.landCalendar()
+        #expect(phone.titles == Array(repeating: "Push", count: 14))
+
+        phone.access.withLock { $0 = .allowed }
+        session.calendar.refresh()
+        await session.landCalendar()
+        #expect(phone.titles == ["Push"] + Array(repeating: "Easy run", count: 14))
+    }
+
     @Test("A workout in neither takes both of today's reminders while it is in progress")
     func neither() async {
         let session = await session(on: stretch)
