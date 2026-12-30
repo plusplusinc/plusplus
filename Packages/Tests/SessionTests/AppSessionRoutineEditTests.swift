@@ -7,15 +7,15 @@ import Testing
 /// Routine's edits through the session against what is stored: Push, Pull, and Legs saved, and
 /// Push finished a day ago. A relaunch is a second store over the same container.
 @Suite("Session routine edits")
-struct AppSessionRoutineEditTests {
-    private let container: ModelContainer
+struct AppSessionRoutineEditTests: StoreFixture {
+    let container: ModelContainer
     private let push = Workout(name: "Push")
     private let pull = Workout(name: "Pull")
     private let legs = Workout(name: "Legs")
 
     init() async throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-        let store = Store(modelContainer: container)
+        container = try .inMemory()
+        let store = relaunch()
         for workout in [push, pull, legs] {
             try await store.save(workout, at: Date(timeIntervalSinceReferenceDate: 1))
         }
@@ -30,7 +30,7 @@ struct AppSessionRoutineEditTests {
     }
 
     private func session() -> AppSession {
-        AppSession(workout: push, store: Store(modelContainer: container), namer: .muscleGroupsOnly)
+        AppSession(workout: push, store: relaunch(), namer: .muscleGroupsOnly)
     }
 
     @Test("A Loop drop made before the log is read keeps the rows as dropped once it is")
@@ -78,7 +78,7 @@ struct AppSessionRoutineEditTests {
 
     @Test("With Shuffle, a workout deleted leaves the rest of the pass in order, stored so")
     func deleteKeepsShufflesPass() async throws {
-        let store = Store(modelContainer: container)
+        let store = relaunch()
         let workouts = (1 ... 5).compactMap { number in
             UUID(uuidString: "00000000-0000-0000-0000-00000000000\(number)")
                 .map { Workout(id: $0, name: "Workout \(number)") }

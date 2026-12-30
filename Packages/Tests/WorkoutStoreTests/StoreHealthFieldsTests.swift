@@ -6,20 +6,12 @@ import Testing
 /// What a finished workout keeps for Apple Health, read back by a relaunch: a second store over
 /// the same container.
 @Suite("Store Health fields")
-struct StoreHealthFieldsTests {
-    private let container: ModelContainer
+struct StoreHealthFieldsTests: StoreFixture {
+    let container: ModelContainer
     private let workout = Workout(name: "Upper")
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
-    }
-
-    private static func at(_ seconds: TimeInterval) -> Date {
-        Date(timeIntervalSinceReferenceDate: seconds)
+        container = try .inMemory()
     }
 
     /// A workout finished and saved, and its stored model in `context`.

@@ -5,15 +5,11 @@ import Testing
 
 /// Created exercises in the store. A relaunch is a second store over the same container.
 @Suite("Workout store, created exercises")
-struct StoreExerciseTests {
-    private let container: ModelContainer
+struct StoreExerciseTests: StoreFixture {
+    let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
+        container = try .inMemory()
     }
 
     private static let ringRow = CreatedExercise(
@@ -55,10 +51,6 @@ struct StoreExerciseTests {
         // Each may be saved again under its own name.
         #expect(CreatedExercise.canAdd(named: one.name, to: list, besides: one.id))
         #expect(CreatedExercise.canAdd(named: other.name, to: list, besides: other.id))
-    }
-
-    private static func at(_ seconds: TimeInterval) -> Date {
-        Date(timeIntervalSinceReferenceDate: seconds)
     }
 
     @Test("Saving an exercise again updates it rather than adding a second")

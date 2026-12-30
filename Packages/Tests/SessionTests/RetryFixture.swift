@@ -7,12 +7,16 @@ import SwiftData
 /// A session on Upper, with Lower saved beside it, over a store that refuses saves when asked, as
 /// with the phone's storage full. A relaunch is a second store, or session, over the same
 /// container and defaults: it has only what landed.
-struct RetryFixture {
+struct RetryFixture: StoreFixture {
     let health = FakeHealth(.on)
     let store: Store
     let upper: Workout
     let lower: Workout
     private let device: HealthFixture
+
+    var container: ModelContainer {
+        device.container
+    }
 
     init() async throws {
         device = try HealthFixture()
@@ -48,10 +52,6 @@ struct RetryFixture {
             health: HealthSaving(client: health.client, defaults: device.defaults),
             defaults: device.defaults,
         )
-    }
-
-    func relaunch() -> Store {
-        device.store()
     }
 
     /// Refuses every save, or those of the models named `model`.

@@ -12,10 +12,7 @@ struct AppSessionNewNamedTests {
     private let listFilter = WorkoutFilter(muscleGroups: [.legs])
 
     init() async throws {
-        store = try Store(modelContainer: WorkoutStoreContainer.make(
-            mode: .inMemory,
-            schema: Store.schema,
-        ))
+        store = try Store(modelContainer: .inMemory())
         try await store.save(saved, at: Date(timeIntervalSinceReferenceDate: 1))
     }
 

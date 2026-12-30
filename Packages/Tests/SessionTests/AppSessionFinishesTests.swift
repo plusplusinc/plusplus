@@ -23,10 +23,7 @@ struct AppSessionFinishesTests {
     /// one still in progress; and a plan over three of them, on some days, by Loop or Shuffle.
     private static func store(seed: UInt64) async throws -> (Store, Routine) {
         var random = Random(seed)
-        let store = try Store(modelContainer: WorkoutStoreContainer.make(
-            mode: .inMemory,
-            schema: Store.schema,
-        ))
+        let store = try Store(modelContainer: .inMemory())
         for workout in workouts {
             try await store.save(workout, at: now.addingTimeInterval(-30 * 86400))
         }

@@ -5,19 +5,11 @@ import Testing
 
 /// A set's own numbers through a relaunch: a second store over the same container.
 @Suite("Store a set's own numbers")
-struct StoreSetNumbersTests {
-    private let container: ModelContainer
+struct StoreSetNumbersTests: StoreFixture {
+    let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
-    }
-
-    private static func at(_ seconds: TimeInterval) -> Date {
-        Date(timeIntervalSinceReferenceDate: seconds)
+        container = try .inMemory()
     }
 
     /// Bench, 3 × 10 at 35 lb, saved, and started at 10.

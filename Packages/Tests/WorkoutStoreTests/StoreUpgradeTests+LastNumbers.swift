@@ -8,10 +8,7 @@ extension StoreUpgradeTests {
     /// Shuffle's pass carried, and a finished session with a set of them at 50 lb.
     private static func writeV27(at url: URL, workoutID: UUID, rowID: UUID) throws {
         let schema = Schema(versionedSchema: StoreSchemaV27.self)
-        let old = try ModelContainer(
-            for: schema,
-            configurations: ModelConfiguration(schema: schema, url: url),
-        )
+        let old = try StoreFile.open(schema, at: url)
         let context = ModelContext(old)
         let workout = StoreSchemaV26.StoredWorkout(id: workoutID)
         workout.name = "Legs"
@@ -59,11 +56,8 @@ extension StoreUpgradeTests {
 
     @Test("A V27 store opens under V28 as it was, no numbers last set, and keeps them once set")
     func upgradeBeforeLastNumbers() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let (workoutID, rowID) = (UUID(), UUID())
         try Self.writeV27(at: url, workoutID: workoutID, rowID: rowID)
 

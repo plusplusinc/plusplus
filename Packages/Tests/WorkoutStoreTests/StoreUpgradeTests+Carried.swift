@@ -18,10 +18,7 @@ extension StoreUpgradeTests {
     /// its first draw, turned on Nov 23 at 6. Its first workout has a row whose sets differ.
     private static func writeV26(at url: URL) throws {
         let schema = Schema(versionedSchema: StoreSchemaV26.self)
-        let old = try ModelContainer(
-            for: schema,
-            configurations: ModelConfiguration(schema: schema, url: url),
-        )
+        let old = try StoreFile.open(schema, at: url)
         let context = ModelContext(old)
         let row = StoreSchemaV26.StoredWorkoutExercise(
             id: UUID(),
@@ -56,11 +53,8 @@ extension StoreUpgradeTests {
 
     @Test("A V26 store's Shuffle opens under V27 carrying nothing, its schedule as before")
     func upgradeBeforeCarried() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         try Self.writeV26(at: url)
 
         let store = try Self.current(at: url)

@@ -12,9 +12,9 @@ struct RetiredExerciseTests {
 
     /// A store on disk, opened again for each use as a launch does.
     private static func inStore(_ body: (URL) async throws -> Void) async throws {
-        let folder = try StoreRenameFixture.folder()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        try await body(folder.appending(path: "PlusPlus.store"))
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
+        try await body(url)
     }
 
     /// A workout of the old lunge, 2 × 12 per side, as saved before.

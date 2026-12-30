@@ -8,20 +8,20 @@ import Testing
 /// (`AppSession.newRow(of:weightUnit:)`); how the two become a plan is `StartingPlanTests`'. A
 /// relaunch is a second session on a second store over the same container.
 @Suite("An added exercise's starting numbers")
-struct AppSessionLastNumbersTests {
-    private let container: ModelContainer
+struct AppSessionLastNumbersTests: StoreFixture {
+    let container: ModelContainer
     private let squat: Exercise
     /// 3 × 8 at 45 lb.
     private let set = ExercisePlan(sets: 3, target: .reps(8), weight: Weight(45, .pounds))
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
+        container = try .inMemory()
         squat = try #require(Exercise.builtIn(id: "goblet-squat"))
     }
 
     /// A session as a launch leaves it, on `workout`, with everything stored read.
     private func launch(on workout: Workout = Workout()) async throws -> AppSession {
-        let store = Store(modelContainer: container)
+        let store = relaunch()
         let session = try await AppSession(
             workout: workout,
             exercises: store.exercises(),
@@ -71,7 +71,7 @@ struct AppSessionLastNumbersTests {
         #expect(add(squat, to: session).plan == squat.defaultPlan(in: .pounds))
         #expect(start(session) == squat.defaultPlan(in: .pounds))
         await session.writesLanded()
-        #expect(try await Store(modelContainer: container).lastNumbers().isEmpty)
+        #expect(try await relaunch().lastNumbers().isEmpty)
     }
 
     @Test("Set in one workout, it starts so in another, before and after a relaunch")
@@ -120,7 +120,7 @@ struct AppSessionLastNumbersTests {
         edit(session, to: most)
         #expect(start(session) == most)
         await session.writesLanded()
-        let stored = try await Store(modelContainer: container)
+        let stored = try await relaunch()
             .workout(second.id, weightUnit: .pounds)
         #expect(stored?.exercises.map(\.plan) == second.exercises.map(\.plan))
     }
@@ -159,7 +159,7 @@ struct AppSessionLastNumbersTests {
         add(squat, to: session)
         edit(session, to: set)
         await session.writesLanded()
-        try await Store(modelContainer: container).deleteWorkout(session.current.id)
+        try await relaunch().deleteWorkout(session.current.id)
         #expect(try await start(launch()) == set)
     }
 
@@ -199,6 +199,6 @@ struct AppSessionLastNumbersTests {
         await session.deleteExercise(created.id, weightUnit: .pounds)
         add(squat, to: session)
         await session.writesLanded()
-        #expect(try await Store(modelContainer: container).lastNumbers().isEmpty)
+        #expect(try await relaunch().lastNumbers().isEmpty)
     }
 }

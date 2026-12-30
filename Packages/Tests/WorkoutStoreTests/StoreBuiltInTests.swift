@@ -6,15 +6,11 @@ import Testing
 /// A built-in customized and cleared after workouts use it. A relaunch is a second store over
 /// the same container: it sees only what was saved.
 @Suite("Workout store, customizing a built-in")
-struct StoreBuiltInTests {
-    private let container: ModelContainer
+struct StoreBuiltInTests: StoreFixture {
+    let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
+        container = try .inMemory()
     }
 
     private static let bench = Exercise.builtIn.first { $0.id == "barbell-bench-press" }

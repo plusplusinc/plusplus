@@ -5,7 +5,7 @@ import Testing
 
 /// A V13 store on disk: two finished workouts, one with paused time, and one in progress and
 /// paused now, each with one set.
-private struct V13Store {
+private enum V13Store {
     struct Logged {
         let id = UUID()
         let start: Double
@@ -18,23 +18,13 @@ private struct V13Store {
     static let paused = Logged(start: 100, pausedSeconds: 30, end: 400)
     static let inProgress = Logged(start: 1000, pausedAt: 1100, pausedSeconds: 20)
 
-    let folder = FileManager.default.temporaryDirectory
-        .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-    var url: URL {
-        folder.appending(path: "PlusPlus.store")
-    }
-
     static func at(_ seconds: Double) -> Date {
         Date(timeIntervalSinceReferenceDate: seconds)
     }
 
-    func write() throws {
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    static func write(at url: URL) throws {
         let schema = Schema(versionedSchema: RoutineSchemaV13.self)
-        let old = try ModelContainer(
-            for: schema,
-            configurations: ModelConfiguration(schema: schema, url: url),
-        )
+        let old = try StoreFile.open(schema, at: url)
         let context = ModelContext(old)
         let workout = RoutineSchemaV7.StoredRoutine(id: UUID())
         workout.name = "Upper"
@@ -72,11 +62,11 @@ private struct V13Store {
 extension StoreUpgradeTests {
     @Test("A V13 store opens with every workout intact and no pauses, type, or Health id kept")
     func upgradeBeforeHealth() async throws {
-        let old = V13Store()
-        defer { try? FileManager.default.removeItem(at: old.folder) }
-        try old.write()
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
+        try V13Store.write(at: url)
 
-        let store = try Self.current(at: old.url)
+        let store = try Self.current(at: url)
         let finished = try await store.finishedWorkoutSessions()
         #expect(finished.map(\.id) == [V13Store.paused.id, V13Store.neverPaused.id])
         #expect(finished.map(\.startedAt) == [V13Store.at(100), V13Store.at(10)])
@@ -94,11 +84,11 @@ extension StoreUpgradeTests {
 
     @Test("A workout paused across the update keeps each pause after it, and its type, on disk")
     func upgradeThenPauses() async throws {
-        let old = V13Store()
-        defer { try? FileManager.default.removeItem(at: old.folder) }
-        try old.write()
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
+        try V13Store.write(at: url)
 
-        let store = try Self.current(at: old.url)
+        let store = try Self.current(at: url)
         var running = try #require(try await store.launch(weightUnit: .pounds).workoutSession)
         running = running.resuming(at: V13Store.at(1150))
             .pausing(at: V13Store.at(1200))
@@ -108,7 +98,7 @@ extension StoreUpgradeTests {
         try await store.save(running)
 
         // A second container on the file: what a relaunch reads.
-        let reread = try await Self.current(at: old.url).finishedWorkoutSessions()
+        let reread = try await Self.current(at: url).finishedWorkoutSessions()
         #expect(reread.count == 3)
         let kept = try #require(reread.first { $0.id == V13Store.inProgress.id })
         // The pause under way at the update is kept from its start; the time paused before it
@@ -125,11 +115,8 @@ extension StoreUpgradeTests {
 
     @Test("Pause times read back from a file exactly, so they add up to the time paused")
     func pauseTimesExact() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: folder) }
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let workout = Workout(name: "Upper")
         try await Self.current(at: url).save(workout, at: V13Store.at(1))
         // Times with no short binary fraction, as a tap's are.

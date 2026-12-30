@@ -12,12 +12,7 @@ import Testing
 struct RailDragSnapshotTests {
     private static let screenWidth: CGFloat = 390
 
-    private struct Row: Identifiable {
-        let id = UUID()
-        let title: String
-        let detail: [String]
-        var focus: RowFocus?
-    }
+    private typealias Row = SnapshotRow
 
     private static let rows = [
         Row(title: "Goblet squat", detail: ["3 × 10 reps", "35 lb"]),
@@ -51,16 +46,14 @@ struct RailDragSnapshotTests {
             ),
             cardOffset: offset,
         ) { row in
-            RowLabel(title: row.title, detail: row.detail, focus: row.focus)
+            RowLabel(row)
                 // As the workout screen gives the current exercise (`currentTopSpace`).
                 .padding(.top, row.focus == nil ? 0 : Spacing.lg)
                 .railRow()
         } end: {
             FloatingButtonRoom()
         }
-        .padding(Spacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.pp(.background))
+        .onSnapshotScreen()
     }
 
     @Test("A held row lifts into a card over its own gap")

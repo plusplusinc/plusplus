@@ -6,16 +6,12 @@ import Testing
 /// Values a later version stored that this one can't read, through the saves the app makes: an
 /// edit to something else leaves each as it was stored, and a change to that very field wins.
 @Suite("Values a later version stored")
-struct StoreLaterValuesTests {
+struct StoreLaterValuesTests: StoreFixture {
     let container: ModelContainer
     static let benchID = "barbell-bench-press"
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    func relaunch() -> Store {
-        Store(modelContainer: container)
+        container = try .inMemory()
     }
 
     /// The one stored `Model`, read afresh, its fields first set by `edit` as a later version

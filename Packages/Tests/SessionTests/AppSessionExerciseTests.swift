@@ -7,15 +7,11 @@ import Testing
 /// The session's list of exercises, and the order it stores a created one in. A relaunch is a
 /// second store over the same container: it sees only what landed.
 @Suite("Workout session exercises")
-struct AppSessionExerciseTests {
-    private let container: ModelContainer
+struct AppSessionExerciseTests: StoreFixture {
+    let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
+        container = try .inMemory()
     }
 
     @Test("A created exercise is stored before the workout save that names it, and listed at once")

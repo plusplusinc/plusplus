@@ -8,15 +8,11 @@ import Testing
 /// open and listed, and leaving what is stored as it was. A relaunch is a second store over the
 /// same container.
 @Suite("Workout session weight units")
-struct AppSessionWeightUnitTests {
-    private let container: ModelContainer
+struct AppSessionWeightUnitTests: StoreFixture {
+    let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
+        container = try .inMemory()
     }
 
     /// Open, in pounds, on bench press at 135 lb and goblet squat at 45, saved as another

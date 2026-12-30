@@ -8,10 +8,7 @@ extension StoreUpgradeTests {
     /// their numbers last set.
     private static func writeV28(at url: URL, sandbag: Equipment, workoutID: UUID) throws {
         let schema = Schema(versionedSchema: StoreSchemaV28.self)
-        let old = try ModelContainer(
-            for: schema,
-            configurations: ModelConfiguration(schema: schema, url: url),
-        )
+        let old = try StoreFile.open(schema, at: url)
         let context = ModelContext(old)
         let piece = StoreSchemaV25.StoredEquipment(id: sandbag.rawValue)
         piece.name = "Sandbag"
@@ -45,11 +42,8 @@ extension StoreUpgradeTests {
 
     @Test("A V28 store opens under V29 as it was, every piece following the app, and keeps a unit")
     func upgradeBeforeWeightUnits() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let (sandbag, workoutID) = (Equipment.newID(), UUID())
         try Self.writeV28(at: url, sandbag: sandbag, workoutID: workoutID)
 

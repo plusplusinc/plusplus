@@ -14,35 +14,7 @@ import Testing
 struct WorkoutRailSnapshotTests {
     private static let width: CGFloat = 390
 
-    private struct Row: Identifiable {
-        let id = UUID()
-        let title: String
-        let detail: [String]
-        var focus: RowFocus?
-        var bars: SetProgress?
-    }
-
-    private func rail(
-        _ rows: [Row],
-        links: Set<UUID> = [],
-        done: Set<UUID> = [],
-        current: UUID? = nil,
-        isSetHeld: Bool = false,
-        @ViewBuilder end: () -> some View,
-    ) -> some View {
-        Rail(rows, links: links, current: current, done: done, isSetHeld: isSetHeld) { row in
-            RowLabel(title: row.title, detail: row.detail, focus: row.focus, bars: row.bars)
-                // As the workout screen gives the current exercise, shown with its focus
-                // (`currentTopSpace`).
-                .padding(.top, row.focus == nil ? 0 : Spacing.lg)
-                .railRow()
-        } end: {
-            end()
-        }
-        .padding(Spacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.pp(.background))
-    }
+    private typealias Row = SnapshotRow
 
     private static func bars(_ done: Int, of total: Int) -> SetProgress {
         SetProgress(done: done, total: total, spoken: "\(done) of \(total) sets done")
@@ -62,10 +34,7 @@ struct WorkoutRailSnapshotTests {
             Row(title: "Plank", detail: ["8 × 30s"], bars: Self.bars(2, of: 8)),
             Row(title: "Push-up", detail: ["3 × 10 reps"]),
         ]
-        let view = rail(rows, done: [finished.id]) {
-            FloatingButtonRoom()
-        }
-        assertThemedSnapshots(of: view, width: Self.width)
+        assertThemedSnapshots(of: snapshotRail(rows, done: [finished.id]), width: Self.width)
     }
 
     @Test("A set logged on the current row, not yet shown: its node small and gray, the rest not")
@@ -74,9 +43,7 @@ struct WorkoutRailSnapshotTests {
             Row(title: "Goblet squat", detail: ["3 × 10 reps", "35 lb"]),
             Row(title: "Pull-up", detail: ["3 × 6 reps"]),
         ]
-        let view = rail(rows, current: rows[0].id, isSetHeld: true) {
-            FloatingButtonRoom()
-        }
+        let view = snapshotRail(rows, current: rows[0].id, isSetHeld: true)
         assertThemedSnapshots(of: view, width: Self.width)
     }
 
@@ -101,9 +68,7 @@ struct WorkoutRailSnapshotTests {
             Row(title: "Dead hang", detail: ["3 × 30s"]),
             Row(title: "Goblet squat", detail: ["3 × 10 reps", "35 lb"]),
         ]
-        let view = rail(rows, links: [rows[0].id, rows[1].id], current: current.id) {
-            FloatingButtonRoom()
-        }
+        let view = snapshotRail(rows, links: [rows[0].id, rows[1].id], current: current.id)
         assertThemedSnapshots(of: view, width: Self.width)
     }
 }

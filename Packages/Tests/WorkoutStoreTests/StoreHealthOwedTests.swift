@@ -25,10 +25,7 @@ struct StoreHealthOwedTests {
 
     @Test("Owed is every finished workout with no Health id that Health can have, earliest first")
     func owedOrderAndRule() async throws {
-        let store = try Store(modelContainer: WorkoutStoreContainer.make(
-            mode: .inMemory,
-            schema: Store.schema,
-        ))
+        let store = try Store(modelContainer: .inMemory())
         let later = Self.finished(500, 600)
         let earlier = Self.finished(100, 200)
         let marked = Self.finished(300, 400)
@@ -50,10 +47,7 @@ struct StoreHealthOwedTests {
 
     @Test("Marking a workout that is gone does nothing")
     func markGone() async throws {
-        let store = try Store(modelContainer: WorkoutStoreContainer.make(
-            mode: .inMemory,
-            schema: Store.schema,
-        ))
+        let store = try Store(modelContainer: .inMemory())
         let kept = Self.finished(100, 200)
         try await store.save(kept)
         try await store.markInHealth(Self.finished(300, 400), as: UUID())
@@ -62,11 +56,8 @@ struct StoreHealthOwedTests {
 
     @Test("Health's id survives a relaunch, and a save from a copy read before it was kept")
     func markOnDisk() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreHealthOwed-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let finished = Self.finished(100, 200)
         let healthID = UUID()
         do {

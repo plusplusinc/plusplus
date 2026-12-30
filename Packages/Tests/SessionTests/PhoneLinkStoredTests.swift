@@ -96,10 +96,7 @@ struct PhoneLinkStoredTests {
 
     @Test("An end the Watch asked for before the log was read waits for the writes to land")
     func endAfterLogReadWaitsForWrites() async throws {
-        let store = try Store(modelContainer: WorkoutStoreContainer.make(
-            mode: .inMemory,
-            schema: Store.schema,
-        ))
+        let store = try Store(modelContainer: .inMemory())
         let session = AppSession(workout: Workout(), store: store, namer: .muscleGroupsOnly)
         let (events, watch) = AsyncStream.makeStream(of: MirrorEvent.self)
         let start = Date(timeIntervalSinceReferenceDate: 820_000_000)

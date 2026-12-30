@@ -6,15 +6,11 @@ import Testing
 /// The unit each piece of equipment weighs in, through the store, and what a change of unit
 /// leaves alone. A relaunch is a second store over the same container.
 @Suite("Workout store equipment units")
-struct StoreEquipmentUnitTests {
-    private let container: ModelContainer
+struct StoreEquipmentUnitTests: StoreFixture {
+    let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
+        container = try .inMemory()
     }
 
     private func rows() throws -> [StoredEquipment] {

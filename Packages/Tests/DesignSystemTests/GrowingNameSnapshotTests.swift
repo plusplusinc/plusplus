@@ -15,9 +15,7 @@ struct GrowingNameSnapshotTests {
                 GrowingName(title: title, growth: growth)
             }
         }
-        .padding(Spacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.pp(.background))
+        .onSnapshotScreen()
     }
 
     @Test("A long name halfway: one piece, on the lines the grown name breaks at (AX5)")

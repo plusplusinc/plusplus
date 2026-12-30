@@ -183,9 +183,7 @@ struct WorkoutsSnapshotTests {
                 onPreset: { _ in },
             )
             .padding(-Spacing.xs)
-            .padding(Spacing.md)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.pp(.background)),
+            .onSnapshotScreen(),
             width: 375,
         )
     }
