@@ -98,12 +98,12 @@ struct LogSnapshotTests {
             logTop(count: 5, done: [5, 12, 19, 24, 26])
             ForEach(
                 [
-                    ("Upper body", "Sat, Nov 21 · 51 min"),
+                    ("Upper body", ["Sat, Nov 21", "51 min"]),
                     (
                         "Legs, core, and a long finisher of carries and sled pushes",
-                        "Thu, Nov 19 · 44 min",
+                        ["Thu, Nov 19", "44 min"],
                     ),
-                    ("New workout", "Tue, Nov 17 · 22 min"),
+                    ("New workout", ["Tue, Nov 17", "22 min"]),
                 ],
                 id: \.0,
             ) { name, detail in
@@ -126,42 +126,6 @@ struct LogSnapshotTests {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, Spacing.xl)
-        }
-        assertThemedSnapshots(of: view, width: Self.screenWidth)
-    }
-
-    @Test("A workout opened: a gain in green, Same, First time, a drop, and a note")
-    func exercises() {
-        let view = screen {
-            LogRow(
-                "Dumbbell bench press",
-                tag: .gain("+5 lb"),
-                figures: "10 × 30 lb/side · 10 × 30 lb/side · 10 × 30 lb/side",
-                spoken: "Dumbbell bench press",
-            )
-            .overlay(alignment: .bottom) { RowLine() }
-            LogRow(
-                "Barbell back squat",
-                tag: .quiet("Same"),
-                figures: "5 × 185 lb · 5 × 185 lb",
-                spoken: "Barbell back squat",
-            )
-            .overlay(alignment: .bottom) { RowLine() }
-            LogRow(
-                "Chin-up",
-                tag: .quiet("First time"),
-                figures: "6 · 6",
-                spoken: "Chin-up",
-            )
-            .overlay(alignment: .bottom) { RowLine() }
-            LogRow(
-                "Side plank",
-                tag: .quiet("\u{2212}0:05"),
-                figures: "0:40/0:45 · 0:45/0:45",
-                detail: "Per side. Set 1 planned at 0:45.",
-                spoken: "Side plank",
-            )
-            .overlay(alignment: .bottom) { RowLine() }
         }
         assertThemedSnapshots(of: view, width: Self.screenWidth)
     }

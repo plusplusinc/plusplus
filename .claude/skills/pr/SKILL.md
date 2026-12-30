@@ -56,10 +56,10 @@ Once the PR is open, turn on Auto-fix for it: `mcp__ccd_pr__set_monitor` with it
 conflict, or a review comment; a subagent leaves it to its lead. Without that tool, use
 the command the push prints. "PR check" is the one that decides.
 
-Merge a branch's PR from its own worktree with no number (`gh pr merge --squash --auto` takes
-the branch's): a number written before `gh pr create` prints it is a guess, and a wrong one
-merges another PR. After the merge, `scripts/tidy.sh` moves the card it `finishes` to Done and
-removes the worktree: a session that removes its own loses its shell.
+Merge a branch's PR from its own worktree with `scripts/merge-line.py land` and no number, never
+`gh pr merge`, with Bash's `timeout: 600000`: it waits behind other sessions' armed PRs, then
+updates and arms it; exit 3 means run it again. After the merge, `scripts/tidy.sh` moves the card
+it `finishes` to Done and removes the worktree: a session that removes its own loses its shell.
 
 The body goes in on stdin, as above, for `gh pr edit` too, never from a file: the scratchpad is
 shared by the lead and every subagent, and another session can overwrite a body file there

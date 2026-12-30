@@ -44,7 +44,7 @@ extension LiveWorkoutUITests {
                     "Pull-up did not land under the bar: \(top)",
                 )
                 attach(named: "workout-moved-on")
-                // Pull-up's "Start in" shows no key (`WorkoutKey.waitsToStart`), but Log set,
+                // Pull-up's "Start in" shows no key (`LiveWorkoutKey.waitsToStart`), but Log set,
                 // leaving on the move, stays in the tree about 0.8 s after the tap, as the row
                 // lands: read then, it passed for Pull-up's key, and the next read found none.
                 XCTAssertTrue(
@@ -109,6 +109,8 @@ extension LiveWorkoutUITests {
                 let note = app.textViews["Note"]
                 app.buttons["Note"].tap()
                 XCTAssertTrue(app.keyboards.element.appears(), "A tap on the note wrote nothing")
+                let save = app.buttons["noteSheet.save"]
+                XCTAssertFalse(save.isEnabled, "The checkmark was on with nothing written")
                 note.typeText("Seat on 4\n")
                 XCTAssertEqual(note.value(becoming: "Seat on 4\n"), "Seat on 4\n")
                 XCTAssertTrue(app.keyboards.element.exists, "Return ended the writing")

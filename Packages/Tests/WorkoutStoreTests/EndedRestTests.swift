@@ -2,17 +2,17 @@ import Foundation
 import Testing
 @testable import WorkoutStore
 
-/// A rest over stays over through an edit to the plan (`WorkoutEvent.edited`): up on a set, or
+/// A rest over stays over through an edit to the plan (`LiveWorkoutEvent.edited`): up on a set, or
 /// coming up to one, an edit that would make the rest after the last set logged longer than the
 /// time since never brings it back, on the phone, the Watch, or the Lock Screen card. One made
 /// while the rest runs still changes it.
 @Suite("Ended rest")
 struct EndedRestTests {
-    static let start = WorkoutSituationTests.start
+    static let start = LiveWorkoutSituationTests.start
 
     /// `workout` landed at Start, its first set logged at clock 10.
     static func loggedFirst(_ workout: Workout) throws -> LiveWorkout {
-        let landed = try #require(WorkoutSituationTests.started(workout)
+        let landed = try #require(LiveWorkoutSituationTests.started(workout)
             .handling(.startLanded, at: start))
         let first = try #require(landed.currentSet)
         return try #require(landed.handling(.did(.log(first)), at: landed.at(clock: 10)))
@@ -98,7 +98,10 @@ struct EndedRestTests {
                     Issue.record("\(edit.name): the Watch rests")
                 }
                 #expect(after.activityState(at: moment)?.isResting == false, "\(edit.name)")
-                #expect(WorkoutPhase(resuming: after, at: moment).resting == nil, "\(edit.name)")
+                #expect(
+                    LiveWorkoutPhase(resuming: after, at: moment).resting == nil,
+                    "\(edit.name)",
+                )
             }
             #expect(after.currentSet == unkept.currentSet, "\(edit.name)")
         }

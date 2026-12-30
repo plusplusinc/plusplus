@@ -41,7 +41,7 @@ they count (`SetValues`). Every save stores every row's plan. A row's `supersetI
 joins it to adjacent rows sharing it; a workout is normalized as it loads
 (`normalizeSupersets()`). Writes save through `saveOrRollback(_:)`, which undoes a failed
 one; an actor's context never autosaves. An empty workout is deleted; a save
-marks it edited (`editedAt`) unless told it isn't an edit. Opening a workout (`openWorkout`) marks it opened (`openedAt`), never edited.
+marks it edited (`editedAt`). Opening a workout (`openWorkout`) marks it opened (`openedAt`), never edited.
 
 `WorkoutSession`, stored as `StoredWorkoutSession`, holds its workout's id, not a relationship, and
 the workout's name as it was, so renaming or deleting the workout leaves it. It has no status:
@@ -52,13 +52,13 @@ keep their row's id, exercise id and, since V9, name, round, side (`Side`'s raw 
 nil), and numbers as done beside the numbers planned, each measure and weight apart as a row's
 are, with a `position` for the order logged, (V11) its rest's start and change, (V12) the
 seconds +15 s added (`timeAdded`), and (V13) its rest's skip (`restSkippedAt`); `save(_ workoutSession:)` diffs them by id, as a workout's rows.
-Since V12 it keeps the count under way (`SetCount`); since V21, the current set's own numbers.
-Discard and Log's Delete delete it, its sets with it. Launch's order is `Store.launch`'s doc
+It keeps the count under way (`SetCount`, V12), the current set's own numbers (V21), and a jump (V32).
+Discard and Log's Delete delete it and its sets. Launch's order is `Store.launch`'s doc
 comment. `StoredWeekPlan` holds Routine's days, order, ordering, draw, (V27) the pass carried, and (V31) times;
-`WeekPlan` works out what is up.
+`Routine` works out what is up.
 
 A row's `exerciseID` resolves through `ExerciseList`, the customized built-ins (V10) and V8's `StoredExercise`s, each
 with a `note` (V22) that Clear keeps and a `kind` (V23); a row
 it can't resolve is left out, and kept by saves. `deleteExercise` removes its rows too.
 V28's `StoredLastNumbers` holds what an exercise was last set at, for its next add (`LastNumbers`).
-V24's `StoredEquipment`: the person's pieces, with (V25) a `property`, and (V29) any piece's own `weightUnit`.
+V24's `StoredEquipment`: the person's pieces, with (V25) a `property`, and (V29) any own `weightUnit`.

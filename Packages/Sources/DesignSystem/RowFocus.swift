@@ -45,10 +45,9 @@ public struct RowFocus: Equatable {
     public var isOnSet = true
 
     /// Whether its sets read as a labeled line, with what follows the set under the figures,
-    /// rather than the caption line: at the default sizes, on an exercise not done a side at a
-    /// time.
+    /// rather than the caption line: at the default sizes.
     func showsSetLine(_ bars: SetProgress?, size: DynamicTypeSize) -> Bool {
-        !sets.isEmpty && bars?.sidesDone == nil && bars != nil && !size.isAccessibilitySize
+        !sets.isEmpty && bars != nil && !size.isAccessibilitySize
     }
 
     public init(

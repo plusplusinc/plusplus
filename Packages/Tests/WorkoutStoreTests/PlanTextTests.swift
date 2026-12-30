@@ -23,22 +23,22 @@ struct PlanTextTests {
     }
 
     private static func detail(_ row: WorkoutExercise) -> String {
-        row.detailParts(locale: locale).joined(separator: " · ")
+        row.detailParts(locale: locale).joined(separator: "|")
             .replacingOccurrences(of: "\u{00A0}", with: " ")
     }
 
     @Test("The card's four lines")
     func cardLines() throws {
         #expect(try Self.detail(Self.row("Dumbbell row", weight: Weight(50, .pounds)))
-            == "3 × 10 reps per side · 50 lb")
+            == "3 × 10 reps per side|50 lb")
         #expect(try Self.detail(Self.row("Biceps curl", weight: Weight(25, .pounds)))
-            == "3 × 12 reps · 25 lb/side")
+            == "3 × 12 reps|25 lb/side")
         #expect(try Self.detail(Self.row(
             "Barbell bench press",
             sets: 5,
             weight: Weight(135, .pounds),
         ))
-            == "5 × 5 reps · 135 lb")
+            == "5 × 5 reps|135 lb")
         #expect(try Self.detail(Self.row("Side plank")) == "3 × 30s per side")
     }
 
@@ -52,7 +52,7 @@ struct PlanTextTests {
         )
         let exercise = Exercise(created: created)
         let row = WorkoutExercise(exercise: exercise, plan: exercise.defaultPlan(in: .pounds))
-        #expect(Self.detail(row) == "3 × 10 reps per side · 10 lb")
+        #expect(Self.detail(row) == "3 × 10 reps per side|10 lb")
     }
 
     @Test("Numbers and units are joined by a no-break space, the sets count bare")
@@ -66,13 +66,13 @@ struct PlanTextTests {
     func kinds() throws {
         #expect(try Self.detail(Self.row("Pigeon stretch")) == "1m per side")
         #expect(try Self.detail(Self.row("Turkish get-up"))
-            == "3 × 1 rep per side · 20 lb")
+            == "3 × 1 rep per side|20 lb")
         #expect(try Self.detail(Self.row("Goblet squat", weight: Weight(35, .pounds)))
-            == "3 × 10 reps · 35 lb")
+            == "3 × 10 reps|35 lb")
         #expect(try Self.detail(Self.row("Pull-up")) == "3 × 6 reps")
-        #expect(try Self.detail(Self.row("Goblet squat")) == "3 × 10 reps · 35 lb")
+        #expect(try Self.detail(Self.row("Goblet squat")) == "3 × 10 reps|35 lb")
         #expect(try Self.detail(Self.row("Farmer\u{2019}s carry", weight: Weight(50, .pounds)))
-            == "3 × 30s · 50 lb/side")
+            == "3 × 30s|50 lb/side")
         #expect(try Self.detail(Self.row("Push-up", weight: Weight(10, .pounds))) == "3 × 10 reps")
     }
 
@@ -97,11 +97,11 @@ struct PlanTextTests {
         let line = { (weight: Weight) in
             try Self.detail(Self.row("Goblet squat", sets: 1, target: .reps(10), weight: weight))
         }
-        #expect(try line(Weight(50, .pounds)) == "10 reps · 50 lb")
-        #expect(try line(Weight(142.5, .pounds)) == "10 reps · 142.5 lb")
-        #expect(try line(Weight(2.5, .kilograms)) == "10 reps · 2.5 kg")
-        #expect(try line(Weight(1.25, .kilograms)) == "10 reps · 1.25 kg")
-        #expect(try line(Weight(1000, .pounds)) == "10 reps · 1,000 lb")
+        #expect(try line(Weight(50, .pounds)) == "10 reps|50 lb")
+        #expect(try line(Weight(142.5, .pounds)) == "10 reps|142.5 lb")
+        #expect(try line(Weight(2.5, .kilograms)) == "10 reps|2.5 kg")
+        #expect(try line(Weight(1.25, .kilograms)) == "10 reps|1.25 kg")
+        #expect(try line(Weight(1000, .pounds)) == "10 reps|1,000 lb")
     }
 
     /// The system's mass format at the abbreviated width, in the weight's own unit: a pound

@@ -84,7 +84,7 @@ struct LiveHeartRateTests {
         #expect(line.runs.joined().count < 130)
     }
 
-    @Test("Low, average, and high from a minute of readings on, the average the finished one's")
+    @Test("Low, average, and high from a minute of readings on")
     func summary() throws {
         let readings = (0 ... 12).map { Self.reading(Double($0) * 5, 96 + Double($0 * $0) / 2.7) }
         #expect(line(Array(readings.dropLast()), at: 60).summary == nil)
@@ -94,14 +94,6 @@ struct LiveHeartRateTests {
         #expect(summary.figures() == ["low 96", "avg \(summary.average)", "high 149"])
         #expect(summary.spoken()
             == "Low 96, average \(summary.average), high 149 beats per minute")
-
-        var ended = Self.live.workoutSession
-        ended.endedAt = Self.start + 63
-        let finished = HeartRateReadings(readings, of: ended)
-        let after = try #require(finished.line)
-        #expect(finished.summary == summary)
-        // A steady number from the first minute on: the after-workout line keeps its own width.
-        #expect(after.runs.last?.last?.at == 60.0 / 63)
     }
 
     @Test("How long since the last reading: seconds under a minute, then whole minutes")
@@ -124,6 +116,25 @@ struct LiveHeartRateTests {
         let line = line([Self.reading(55), Self.reading(70, 60)], at: 200, in: live)
         #expect(line.now == 0.2)
         #expect(line.runs.map { $0.map(\.beats) } == [[100]])
+    }
+
+    @Test("Once resumed, the pause's readings are left out, and it picks up where it stopped")
+    func resumed() {
+        var live = Self.live
+        live.workoutSession = WorkoutSession(
+            workoutID: UUID(),
+            workoutName: "Bench",
+            startedAt: Self.start,
+            pausedSeconds: 120,
+            pauses: [DateInterval(start: Self.start + 100, duration: 120)],
+        )
+        let readings = stride(from: 0.0, through: 700, by: 5).map {
+            Self.reading($0, (101 ..< 220).contains($0) ? 60 : 120)
+        }
+        let line = line(readings, at: 700, in: live)
+        #expect(line.summary?.low == 120)
+        #expect(line.runs.count == 2)
+        #expect(line.runs[0].last?.at == line.runs[1].first?.at)
     }
 
     @Test("A set is on the line with its beats; on a gap, at its level, with none")
@@ -150,7 +161,8 @@ struct LiveHeartRateTests {
         )
         #expect(drawn.sets.map(\.beats) == [120, nil])
         #expect(drawn.sets.map { $0.lineBeats.rounded() } == [120, 130])
-        #expect(drawn.sets[0].detail().hasSuffix(" · 120 bpm"))
+        #expect(drawn.sets[0].detail().hasSuffix(", 120 bpm"))
+        #expect(drawn.sets[0].spoken().hasPrefix("Bench, set 1 of 2, 8 reps, 120 beats per minute"))
         #expect(drawn.sets[1].detail().hasPrefix("Set 2 of "))
         #expect(!drawn.sets[1].detail().contains("bpm"))
     }

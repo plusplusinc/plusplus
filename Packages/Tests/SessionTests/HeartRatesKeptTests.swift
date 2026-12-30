@@ -30,6 +30,21 @@ struct HeartRatesKeptTests {
         #expect(session.heartRate == reading(20))
     }
 
+    @Test("The Live Activity hears of each newest reading, the Watch's link and the store of none")
+    func tellsOnlyTheActivity() throws {
+        let (session, id) = try started()
+        var heard: [HeartRate?] = []
+        var changes = 0
+        session.followHeartRate { heard.append(session.heartRate) }
+        session.onWorkoutChange.append { _ in changes += 1 }
+        for second in [10.0, 20, 15] {
+            session.take(reading(second), for: id)
+        }
+        session.take(reading(30), for: UUID())
+        #expect(heard == [reading(10), reading(20)])
+        #expect(changes == 0)
+    }
+
     @Test("Finished or discarded, the readings go")
     func forgets() throws {
         for isDiscarded in [false, true] {
@@ -64,6 +79,10 @@ struct HeartRatesKeptTests {
         await session.fillHeartRates(at: start.addingTimeInterval(200))
         #expect(session.heartRates
             == [reading(40, 90), reading(100), reading(105), reading(160, 90)])
+        // A read that fails changes nothing.
+        health.heartRates.withLock { $0 = nil }
+        await session.fillHeartRates(at: start.addingTimeInterval(200))
+        #expect(session.heartRates.count == 4)
     }
 
     @Test("Never asks Apple Health for heart rate, nor reads it before the person was asked")
@@ -73,7 +92,6 @@ struct HeartRatesKeptTests {
         health.asksForHeartRate.withLock { $0 = true }
         health.heartRates.withLock { $0 = [reading(40)] }
         let session = fixture.launched(health, workout: workout)
-        session.health.noteWatchHeartRate()
         session.start(on: session.current.id, at: start)
         await session.fillHeartRates(at: start.addingTimeInterval(200))
         #expect(session.heartRates.isEmpty)

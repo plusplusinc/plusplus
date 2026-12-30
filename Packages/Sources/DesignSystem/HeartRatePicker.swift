@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What the two heart rate charts share, a finished workout's (`HeartRateChart`) and a running
-/// one's (`LiveHeartRateChart`): a heading over a plot whose sets a finger picks.
+/// A running workout's heart rate chart (`LiveHeartRateChart`) without its plot: a heading over one
+/// whose sets a finger picks.
 ///
 /// A finger on the plot picks the set nearest it as it comes down and as it moves sideways, with
 /// a tick from one to the next, and the set stays picked once it lifts. VoiceOver reads heading
@@ -18,10 +18,24 @@ struct HeartRatePicker<Plot: View>: View {
     let onTouch: (Bool) -> Void
     @ViewBuilder let plot: (HeartRatePickerDrawn) -> Plot
 
+    init(
+        heading: HeartRateHeading,
+        spoken: String,
+        restingValue: String,
+        onPick: @escaping (HeartRateTrace.Mark?) -> Void,
+        onTouch: @escaping (Bool) -> Void,
+        @ViewBuilder plot: @escaping (HeartRatePickerDrawn) -> Plot,
+    ) {
+        self.heading = heading
+        self.spoken = spoken
+        self.restingValue = restingValue
+        self.onPick = onPick
+        self.onTouch = onTouch
+        self.plot = plot
+    }
+
     @State private var isTouched = false
-    /// How wide three digits are, and how high one is with a little room.
-    @ScaledMetric(relativeTo: .caption) private var digits: CGFloat = 24
-    @ScaledMetric(relativeTo: .caption) private var digit: CGFloat = 12
+    private var room = HeartRateRoom()
 
     private var marks: [HeartRateTrace.Mark] { heading.marks }
     private var picked: HeartRateTrace.Mark? { heading.picked }
@@ -29,17 +43,21 @@ struct HeartRatePicker<Plot: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             heading
-            plot(HeartRatePickerDrawn(isTouched: isTouched, insets: insets, digit: digit))
-                .contentShape(.rect)
-                .modifier(HeartRateTouch(
-                    trailing: insets.trailing,
-                    pick: pick,
-                    lift: { touch(false) },
-                    forget: {
-                        onPick(nil)
-                        touch(false)
-                    },
-                ))
+            plot(HeartRatePickerDrawn(
+                isTouched: isTouched,
+                insets: room.insets,
+                digit: room.digit,
+            ))
+            .contentShape(.rect)
+            .modifier(HeartRateTouch(
+                trailing: room.insets.trailing,
+                pick: pick,
+                lift: { touch(false) },
+                forget: {
+                    onPick(nil)
+                    touch(false)
+                },
+            ))
         }
         .sensoryFeedback(.picked, trigger: picked?.id) { $1 != nil && isTouched }
         .accessibilityElement(children: .ignore)
@@ -47,12 +65,6 @@ struct HeartRatePicker<Plot: View>: View {
         .accessibilityValue(picked?.spoken ?? restingValue)
         .accessibilityHint(marks.isEmpty ? "" : "Swipe up or down to go through the sets.")
         .accessibilityAdjustableAction(step)
-    }
-
-    private var insets: EdgeInsets {
-        // For a number, or a dot, at the very top or bottom.
-        let room = max(Spacing.sm, digit / 2)
-        return EdgeInsets(top: room, leading: 0, bottom: room, trailing: digits + Spacing.sm)
     }
 
     private func pick(_ x: Double) {
@@ -70,12 +82,7 @@ struct HeartRatePicker<Plot: View>: View {
     }
 
     private func step(_ direction: AccessibilityAdjustmentDirection) {
-        let steps = switch direction {
-        case .increment: 1
-        case .decrement: -1
-        @unknown default: 0
-        }
-        if let mark = marks.step(steps, from: picked) {
+        if let mark = marks.step(direction, from: picked) {
             onPick(mark)
         }
     }

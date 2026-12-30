@@ -7,7 +7,7 @@ import XCTest
 /// exercises, so the end is out of view as the row goes in and the add scrolls; with two, it was
 /// in view and nothing scrolled. Only the running app's scroll view shows where the list rests;
 /// which set comes next and how long the rest is are `WorkoutLoggingTests`'. Its own test, since
-/// it launches into a workout under way with a rest between exercises (`-seedWorkout 1`,
+/// it launches into a workout under way with a rest between exercises (`-seedLiveWorkout 1`,
 /// `-seedRest 30`, which overrides the launch's 0, the later value winning). In that rest it then
 /// runs the count and its keys, the one UI check of a rest's countdown (`runRestKeys(in:)`).
 ///
@@ -19,7 +19,7 @@ final nonisolated class RestAfterAddUITests: XCTestCase {
         app.launchSeeding(
             ["biceps-curl", "goblet-squat", "dumbbell-row"],
             named: "Rest check",
-            arguments: ["-seedSets", "2", "-seedWorkout", "1", "-seedRest", "30"],
+            arguments: ["-seedSets", "2", "-seedLiveWorkout", "1", "-seedRest", "30"],
         )
         let rows = app.exerciseRows
         let (left, next) = (rows.element(boundBy: 0), rows.element(boundBy: 1))
@@ -70,7 +70,7 @@ final nonisolated class RestAfterAddUITests: XCTestCase {
     /// From the rest after the log, the count on the real clock and its keys' wire to it, which
     /// only the running app has: the countdown ticks, Skip rest's value follows it, +15 s puts
     /// 15 s back on it, and Skip rest ends it on the next exercise's Log set. Their rules are
-    /// `WorkoutRestTests`'.
+    /// `LiveWorkoutRestTests`'.
     @MainActor
     private static func runRestKeys(in app: XCUIApplication) {
         let count = app.otherElements["Rest"]
@@ -103,7 +103,7 @@ final nonisolated class RestAfterAddUITests: XCTestCase {
         XCTAssertTrue(count.disappears(), "The countdown stayed after Skip rest")
         // Goblet squat's "Start in" shows no key; Log set comes up after it.
         let logSet = app.buttons.matching(
-            NSPredicate(format: "identifier == 'workout.key' AND label == 'Log set'"),
+            NSPredicate(format: "identifier == 'liveWorkout.key' AND label == 'Log set'"),
         ).firstMatch
         XCTAssertTrue(
             logSet.appears(within: XCUIApplication.startInWait),

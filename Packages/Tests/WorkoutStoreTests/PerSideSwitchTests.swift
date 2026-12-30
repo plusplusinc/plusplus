@@ -75,6 +75,8 @@ struct PerSideSwitchTests {
         #expect(live.bars(of: row, upTo: live.currentSet)
             == [[.done, .done], [.done, .done], [.current, .toDo]])
         #expect(live.logText == "Log left")
+        #expect(live.line(of: row).map(\.set?.side) == [nil, nil, .left])
+        #expect(live.line(of: row).allSatisfy { $0.set != nil }, "Done whole, a set opens whole")
     }
 
     @Test("Turned off after both sides of 2 of 3 sets: on at set 3")
@@ -112,7 +114,6 @@ struct PerSideSwitchTests {
         let rounds = live.workoutSession.loggedExercises(in: .builtIn).flatMap(\.rounds)
         #expect(rounds.map(\.round) == [1, 2, 3])
         #expect(rounds[1].counted.numbers == plan, "Set 2 reads as done whole, not its left")
-        #expect(rounds[1].ways.isEmpty)
         #expect(live.workoutSession.setsDone == 3)
     }
 
@@ -160,6 +161,7 @@ struct PerSideSwitchTests {
         let set = PlannedSet(row: row.id, round: 1, side: nil)
         #expect(live.numbers(of: set)?.target == .reps(6))
         #expect(live.sheetParts(of: set).isEmpty, "Its two sides' numbers are not one set's")
+        #expect(live.setsToStep(in: set).map(\.side) == [.left, .right], "As it was logged")
     }
 
     @Test("""

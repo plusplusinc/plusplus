@@ -112,6 +112,15 @@ public struct WorkoutRow: View {
             }
         }
 
+        /// The day's words with its `time` after them, "Today, 6:00 PM".
+        public func adding(_ time: String) -> Self {
+            switch self {
+            case let .up(words): .up("\(words), \(time)")
+            case let .coming(words): .coming("\(words), \(time)")
+            case .notScheduled, .doneToday: self
+            }
+        }
+
         var color: ColorToken {
             switch self {
             case .up: .accentThin

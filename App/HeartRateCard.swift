@@ -53,7 +53,7 @@ struct HeartRateCard: View {
             picked = nil
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("workout.heartRateCard")
+        .accessibilityIdentifier("liveWorkout.heartRateCard")
         .accessibilityFocused($isFocused)
         .accessibilityAction(.escape, escape)
         .onAppear { isFocused = true }
@@ -195,7 +195,7 @@ private struct Drawing {
                     at: CGPoint(x: set.at, y: set.lineBeats),
                 )
             },
-            // With no line yet, the dot alone, red, as one may still come.
+            // With no line yet, the dot alone, at now, as a reading may still come.
             isLive: status.isLive || line.runs.isEmpty,
             rate: rate,
         )

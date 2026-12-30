@@ -33,7 +33,7 @@ public nonisolated struct LiveHeartRateTrace: Equatable, Sendable {
     let range: ClosedRange<Double>
     let lines: [Line]
     let marks: [HeartRateTrace.Mark]
-    /// Whether readings are coming, or still may: the dot is at now, red.
+    /// Whether readings are coming, or still may: the dot is at now.
     let isLive: Bool
     /// What the dot beats at.
     let rate: Int?
@@ -58,20 +58,27 @@ public nonisolated struct LiveHeartRateTrace: Equatable, Sendable {
         self.rate = rate
     }
 
+    /// Whether the dot is red: a reading has come, and more are coming. Gray before the first, as
+    /// the button's heart is (`HeartMark`), and where they stopped.
+    var isRed: Bool {
+        isLive && !runs.isEmpty
+    }
+
     /// How high the dot is: the newest reading, or the middle before there is one.
     var head: Double {
         runs.last?.last.map { Double($0.y) } ?? (range.lowerBound + range.upperBound) / 2
     }
 }
 
-/// A running workout's heart rate, low: the gray line and purple set dots of the after-workout
-/// chart (`HeartRateChart`), and a red dot at now, which the line runs level to and which beats
-/// softly, in brightness only. Before the first reading the dot is there alone. A reading eases
-/// the dot and the line's end to it, and one past the faint lines' range eases the range wider.
+/// A running workout's heart rate, low: a gray line with a purple dot on it where each set was
+/// logged, and a red dot at now, which the line runs level to and which beats
+/// softly, in brightness only. Before the first reading the dot is there alone, gray, pulsing
+/// slowly (`lookingPace`), and turns red as the reading comes. A reading eases the dot and the
+/// line's end to it, and one past the faint lines' range eases the range wider.
 /// Where readings stopped, a gray dot stays, with a dotted line on to now.
 ///
 /// The heading over it is its title and the workout's figures; a finger on the chart picks the
-/// set nearest it, which it then names, as in the after-workout chart (`HeartRatePicker`).
+/// set nearest it, which it then names (`HeartRatePicker`).
 public struct LiveHeartRateChart: View {
     private let trace: LiveHeartRateTrace
     private let title: String
@@ -116,9 +123,7 @@ public struct LiveHeartRateChart: View {
                 figures: figures,
                 room: Self.room,
                 marks: trace.marks,
-                exercises: [],
                 picked: picked,
-                lit: nil,
             ),
             spoken: title,
             restingValue: restingValue,
@@ -193,7 +198,6 @@ private struct LiveHeartRatePlot: View, Animatable {
             }
             HeartRatePlot(
                 trace: drawn,
-                lit: nil,
                 picked: picked,
                 isTouched: isTouched,
                 insets: insets,
@@ -202,7 +206,8 @@ private struct LiveHeartRatePlot: View, Animatable {
                 let room = CGRect(origin: .zero, size: proxy.size).inset(by: insets)
                 let size = 2 * HeartRateMetrics.newest
                 Circle()
-                    .fill(.pp(trace.isLive ? .heartRate : .textSecondary))
+                    .fill(.pp(trace.isRed ? .heartRate : .textSecondary))
+                    .animation(.fade, value: trace.isRed)
                     .frame(width: size, height: size)
                     .beats(at: trace.isLive ? trace.rate : nil)
                     .position(room.point(level(dot, head)))
@@ -240,7 +245,6 @@ private struct LiveHeartRatePlot: View, Animatable {
         return HeartRateTrace(
             runs: runs,
             lines: trace.lines.map { .init($0.number, at: level(0, $0.beats).y) },
-            figures: [],
             marks: trace.marks.map { mark in
                 .init(
                     id: mark.id,
@@ -251,8 +255,6 @@ private struct LiveHeartRatePlot: View, Animatable {
                     at: level(mark.place.x, mark.place.y),
                 )
             },
-            exercises: [],
-            spoken: "",
         )
     }
 }

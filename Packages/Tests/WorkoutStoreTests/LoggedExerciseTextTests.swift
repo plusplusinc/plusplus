@@ -3,7 +3,7 @@ import Testing
 @testable import WorkoutStore
 
 /// How an exercise reads in a finished workout's list: what was done, folded up where its sets
-/// are alike, and where it went off its plan.
+/// are alike.
 @Suite("An exercise done, in its workout's list")
 struct LoggedExerciseTextTests {
     private typealias Fixture = LogFixture
@@ -47,19 +47,19 @@ struct LoggedExerciseTextTests {
     @Test("Sets alike are counted; those that differ are listed, their weights too")
     func done() {
         func text(_ exercise: LoggedExercise) -> String? {
-            plain(exercise.doneText(locale: locale))
+            plain(exercise.doneParts(locale: locale).joined(separator: "|"))
         }
         #expect(text(sets("barbell-bench-press", [(5, 55), (5, 55), (5, 55)]))
-            == "3 × 5 reps · 55 lb")
+            == "3 × 5 reps|55 lb")
         #expect(text(sets("pull-up", [(6, nil), (5, nil), (4, nil)])) == "6, 5, 4 reps")
-        #expect(text(sets("goblet-squat", [(8, 65), (8, 65), (6, 65)])) == "8, 8, 6 reps · 65 lb")
+        #expect(text(sets("goblet-squat", [(8, 65), (8, 65), (6, 65)])) == "8, 8, 6 reps|65 lb")
         #expect(text(sets("goblet-squat", [(8, 55), (8, 60), (8, 65)]))
-            == "3 × 8 reps · 55, 60, 65 lb")
-        #expect(text(sets("barbell-bench-press", [(5, 55)])) == "5 reps · 55 lb")
+            == "3 × 8 reps|55, 60, 65 lb")
+        #expect(text(sets("barbell-bench-press", [(5, 55)])) == "5 reps|55 lb")
         // More than a line holds: their range, after the count.
         #expect(text(sets("pull-up", (0 ..< 7).map { (12 - $0, nil) })) == "7 × 6–12 reps")
         #expect(text(sets("dumbbell-bench-press", [(10, 25), (10, 25)]))
-            == "2 × 10 reps · 25 lb/side")
+            == "2 × 10 reps|25 lb/side")
         let sidePlank = exercise("side-plank", (1 ... 3).flatMap { round in
             [Side.left, .right].map {
                 Fixture.set("side-plank", round: round, .time(seconds: 45), side: $0)
@@ -74,57 +74,33 @@ struct LoggedExerciseTextTests {
             Fixture.set("plank", round: 1, .reps(10)),
             Fixture.set("plank", round: 2, .time(seconds: 45)),
         ])
-        #expect(plain(mixed.doneText(locale: locale)) == "10 · 0:45")
-        #expect(plain(sets("goblet-squat", [(8, 65), (8, nil)]).doneText(locale: locale))
-            == "8 × 65 lb · 8")
+        #expect(plain(mixed.doneParts(locale: locale).joined(separator: "|")) == "10 reps|45s")
+        #expect(plain(
+            sets("goblet-squat", [(8, 65), (8, nil)]).doneParts(locale: locale)
+                .joined(separator: "|"),
+        )
+            == "8 × 65 lb|8 reps")
     }
 
-    @Test("Off its plan, only what differed is told, with every way it went")
-    func offPlan() throws {
-        func off(_ exercise: LoggedExercise) -> OffPlan? {
-            exercise.offPlan(locale: locale)
-        }
-        let asPlanned = sets("pull-up", [(6, nil), (6, nil)])
-        #expect(off(asPlanned) == nil)
-
-        let heavier = try #require(off(
-            sets("barbell-bench-press", [(5, 55), (5, 55)], planned: (5, 45)),
-        ))
-        #expect(plain(heavier.text) == "Planned 45 lb")
-        #expect(heavier.isMore && !heavier.isLess)
-
-        let fewer = try #require(off(sets("pull-up", [(6, nil), (5, nil)], planned: (6, nil))))
-        #expect(plain(fewer.text) == "Planned 6 reps")
-        #expect(!fewer.isMore && fewer.isLess)
-
-        let both = try #require(off(
-            sets("barbell-bench-press", [(4, 55), (5, 45)], planned: (5, 45)),
-        ))
-        #expect(plain(both.text) == "Planned 5 reps · 45 lb")
-        #expect(both.isMore && both.isLess)
-    }
-
-    @Test("Its row in words: what was done, and the plan only where it is told")
+    @Test("Its row in words: its name, then what was done")
     func spoken() {
         let exercise = sets("barbell-bench-press", [(5, 55), (5, 55)], planned: (5, 45))
-        #expect(exercise.spoken(change: .first, showsPlan: false, locale: locale)
-            == "Name. First time. 2 sets of 5 reps, 55 pounds")
-        #expect(exercise.spoken(change: nil, showsPlan: true, locale: locale)
-            == "Name. 2 sets of 5 reps, 55 pounds. Planned 45 pounds, over plan")
+        #expect(exercise.spoken(locale: locale)
+            == "Name. 2 sets of 5 reps, 55 pounds")
     }
 
-    @Test("A set's sheet opens on its own numbers, but not a side's nor a deleted exercise's")
+    @Test("A set is put right at its own numbers, or its sides at theirs; a deleted one's, never")
     func rows() {
         let bench = sets("barbell-bench-press", [(5, 55)], planned: (5, 45)).sets(locale: locale)
-        #expect(bench[0].row?.plan.weight == Fixture.pounds(55))
-        #expect(bench[0].parts == [.target, .weight])
+        #expect(bench[0].editable.map(\.row.plan.weight) == [Fixture.pounds(55)])
+        #expect(bench[0].editable.map(\.parts) == [[.target, .weight]])
         let side = exercise("side-plank", [
             Fixture.set("side-plank", .time(seconds: 45), side: .left),
             Fixture.set("side-plank", .time(seconds: 45), side: .right),
         ])
-        #expect(side.sets(locale: locale).allSatisfy { $0.row == nil && $0.parts.isEmpty })
-        #expect(sets("gone", [(5, 55)]).sets(locale: locale)[0].row == nil)
+        #expect(side.sets(locale: locale)[0].editable.map(\.parts) == [[.target], [.target]])
+        #expect(sets("gone", [(5, 55)]).sets(locale: locale)[0].editable.isEmpty)
         // A weight the exercise no longer holds: its sheet couldn't put it back.
-        #expect(sets("push-up", [(5, 10)]).sets(locale: locale)[0].row == nil)
+        #expect(sets("push-up", [(5, 10)]).sets(locale: locale)[0].editable.isEmpty)
     }
 }

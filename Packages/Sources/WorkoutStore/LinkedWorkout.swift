@@ -48,6 +48,7 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
 
     public init() { }
 
+    #if DEBUG
     /// A workout the Watch runs alone, from Start, with no phone: the demo.
     public init(alone workout: Workout, startedAt date: Date) {
         let session = WorkoutSession(
@@ -60,6 +61,7 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
         let landed = live.handling(.startLanded, at: date)?.workoutSession ?? session
         base = LinkState(rev: 0, watchSeq: 0, plan: workout, session: landed)
     }
+    #endif
 
     /// The workout as it stands on the wrist: the phone's, with every pending action applied.
     /// Nil before the phone's first state with its plan, or once discarded or ended.
@@ -76,7 +78,7 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
     }
 
     /// The wrist did `action` at `date`: numbered, held, and shown at once.
-    public mutating func act(_ action: WorkoutAction, at date: Date) {
+    public mutating func act(_ action: LiveWorkoutAction, at date: Date) {
         var wanted = action
         if case let .log(set, nil) = action, let live, live.workoutSession.ownNumbers?.set == set,
            let numbers = live.numbers(of: set)

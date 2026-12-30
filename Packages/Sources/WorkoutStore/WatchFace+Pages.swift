@@ -25,7 +25,7 @@ public struct WatchListRow: Equatable, Sendable, Identifiable {
 
     public var id: WorkoutExercise.ID
     public var name: String
-    /// "3 × 12 · done", "2 of 3", "3 × 10 × 25 lb".
+    /// "3 × 12 done", "2 of 3", "3 × 10 × 25 lb".
     public var detail: String
     /// The detail as VoiceOver hears it: "Set 2 of 3" for "2 of 3", else as it shows.
     public var spokenDetail: String
@@ -54,7 +54,7 @@ extension LiveWorkout {
         return workout.exercises.map { row in
             let plan = row.compactPlan(locale: locale)
             if finished.contains(row.id) {
-                let detail = plan + " · " + String(localized: "done")
+                let detail = plan + " " + String(localized: "done")
                 return WatchListRow(
                     id: row.id,
                     name: row.exercise.name,

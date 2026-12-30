@@ -14,15 +14,16 @@ public struct LoggedRound: Equatable, Sendable {
         return whole.isEmpty ? sides : whole
     }
 
-    /// The set the round counts as: its lesser side, fewer reps, less time, or less far, since "per
-    /// side" claims both sides did it; a round with one side logged counts as that side.
-    public var counted: LoggedSet {
-        kept.min { $0.numbers.target.amount < $1.numbers.target.amount } ?? sides[0]
+    /// `kept`, left before right, whichever was logged first.
+    var ordered: [LoggedSet] {
+        kept.sorted { $0.side == .left && $1.side == .right }
     }
 
-    /// The round's top set.
-    public var topSet: TopSet {
-        TopSet(counted.numbers)
+    /// The set the round counts as: its lesser side, the lighter,
+    /// then the one with fewer reps, less time, or less far, since "per side" claims both sides
+    /// did it; a round with one side logged counts as that side.
+    public var counted: LoggedSet {
+        kept.min { $0.numbers.isBelow($1.numbers) } ?? sides[0]
     }
 }
 
@@ -38,11 +39,6 @@ public struct LoggedExercise: Identifiable, Equatable, Sendable {
     public let exercise: Exercise?
     public let rounds: [LoggedRound]
 
-    /// The heaviest round; among those at that weight, the most reps or the longest time.
-    public var topSet: TopSet {
-        rounds.map(\.topSet).max(by: TopSet.isBelow) ?? rounds[0].topSet
-    }
-
     /// Whether its rounds are done one side at a time.
     public var isPerSide: Bool {
         rounds.contains { $0.sides.contains { $0.side != nil } }
@@ -53,8 +49,8 @@ extension WorkoutSession {
     /// Its sets grouped by exercise, in the order each exercise was first logged, so a superset's
     /// A1 B1 A2 B2 reads A then B, and one exercise in two rows reads once. A round is a row's
     /// round: an exercise in two rows keeps both rows' rounds, in the order logged. Weights read in
-    /// the unit the exercise's do now, or the app's for one since deleted, so figures, gains, and
-    /// top sets across workouts share one; what is logged stays as it was.
+    /// the unit the exercise's do now, or the app's for one since deleted, so figures share
+    /// one; what is logged stays as it was.
     public func loggedExercises(in list: ExerciseList) -> [LoggedExercise] {
         var order: [String] = []
         var rounds: [String: [LoggedRound]] = [:]
@@ -97,19 +93,14 @@ extension WorkoutSession {
     }
 }
 
-extension LoggedSet {
-    /// The reps, seconds, or meters planned, a timed set's +15 s taps included.
-    var plannedLength: Int {
-        let planned = plannedNumbers.target
-        return planned.amount + (planned.isTime ? timeAdded : 0)
-    }
-
-    /// Whether it was done at numbers other than its plan's: more or fewer reps, more or less
-    /// time than planned with its +15 s taps, or another weight. The same mass in the other
-    /// unit is no difference.
-    public var differsFromPlan: Bool {
-        numbers.target.amount != plannedLength
-            || !numbers.hasSameWeight(as: plannedNumbers)
+extension SetNumbers {
+    /// Lighter than `other`, or at the same weight fewer reps, less time, or less far. No weight
+    /// is the lightest.
+    fileprivate func isBelow(_ other: Self) -> Bool {
+        let (own, others) = (weight?.kilograms ?? 0, other.weight?.kilograms ?? 0)
+        return abs(own - others) > Weight.sameMass
+            ? own < others
+            : target.amount < other.target.amount
     }
 }
 

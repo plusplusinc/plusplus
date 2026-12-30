@@ -7,17 +7,20 @@ extension LaunchOptions {
     /// now, covering every state Log draws: a gain in weight, reps, and time, a drop, an exercise
     /// the same in four workouts, a first time, a pair's weight, a timed set logged short and one
     /// with its sides apart, a group last worked 16 days ago and one never, a workout outside
-    /// every window, one under no name, and a set of an exercise nothing resolves.
+    /// every window, one under no name, and a set of an exercise nothing resolves. Those named as
+    /// `-seedName` names the seeded workout, "Upper body" or "Legs and core", are its own.
     static var seedsLog: Bool {
         UserDefaults.standard.bool(forKey: "seedLog")
     }
 
-    static func seedLog(_ store: Store) async throws {
+    static func seedLog(_ store: Store, of workout: Workout?) async throws {
         let log = LogSeed.workoutSessions(now: today ?? .now)
-        for workoutSession in log {
+        for var workoutSession in log {
+            if let workout, workoutSession.workoutName == workout.name {
+                workoutSession.workoutID = workout.id
+            }
             try await store.save(workoutSession)
         }
-        try await seedHealth(log)
     }
 }
 

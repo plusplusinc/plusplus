@@ -6,7 +6,7 @@ import WorkoutStore
 /// The workouts coming at their times (`upcoming`), what follows them, and a reminder's tap.
 extension AppSession {
     /// Works `upcoming` out, and again after a change to anything it was worked out from: the
-    /// week plan, the finishes, a workout's name, or the day (`newDay(weightUnit:)`, at midnight,
+    /// routine, the finishes, a workout's name, or the day (`newDay(weightUnit:)`, at midnight,
     /// a new time zone, and each return to the app). Observed rather than called for at each
     /// change, so none can be missed: it reads them all afresh, once the change is made, and
     /// several changes at once are one.
@@ -68,7 +68,7 @@ extension AppSession {
         guard let finishes = readFinishes else { return nil }
         let listed = saved.withOpen(current)
         var isNamed = true
-        let upcoming = weekPlan.upcoming(
+        let upcoming = routine.upcoming(
             finishes: finishes,
             now: now(),
             calendar: .current,
@@ -96,9 +96,10 @@ extension AppSession {
         }
     }
 
-    /// Opens the workout the week plan has next, up today or not, on the workout screen, as a
+    /// Opens the workout the routine has next, up today or not, on the workout screen, as a
     /// launch does (`Store.launch(weightUnit:now:calendar:)`), from wherever the app is. One
-    /// showing already stays as it is. A workout in progress keeps the screen, and so do a
+    /// showing already stays as it is, one of its logs over it closed. A workout in progress keeps
+    /// the screen, and so do a
     /// finish's hold and an open row's sheet or Add exercise: they are an edit under way.
     func openWorkoutUp() async {
         if readFinishes == nil {
@@ -115,6 +116,7 @@ extension AppSession {
             // As a launch's: untouched, it gives way at a new day.
             launchPick = (id, now())
         }
+        closeLog()
         closeDrawer()
     }
 }

@@ -11,8 +11,8 @@ extension WorkoutScreen {
     }
 
     /// The workout as the screen draws it: `live`, or as End took it from the store until the
-    /// list leaves it (`WorkoutPhase.drawnWorkoutSession`), less the sets logged and not yet shown
-    /// (`WorkoutPhase.hidden`). Everything drawn reads it.
+    /// list leaves it (`LiveWorkoutPhase.drawnWorkoutSession`), less the sets logged and not yet
+    /// shown (`LiveWorkoutPhase.hidden`). Everything drawn reads it.
     var shown: LiveWorkout? {
         let workoutSession = session.workoutSession ?? phase.drawnWorkoutSession
         return workoutSession
@@ -40,14 +40,14 @@ extension WorkoutScreen {
     /// its way, none until the pulse lands on its node, nor through a rest, whose dot is the
     /// green on the rail.
     var litID: WorkoutExercise.ID? {
-        phase.move.map(\.isLanded) == false
+        phase.isPulseOnItsWay
             || phase.drawnRest.map { !$0.isWithinExercise } == true
             ? nil : currentID
     }
 
     /// A set logged that stays on the current exercise, saved at once, but shown as still to do
     /// for a beat after the key's tap (`SetMotion.heldRoll`), when the line rolls on
-    /// (`WorkoutPhase.held`).
+    /// (`LiveWorkoutPhase.held`).
     var heldSet: PlannedSet? {
         phase.held
     }
@@ -65,8 +65,8 @@ extension WorkoutScreen {
         }
         // Out of a rest, the next exercise opens as the dot leaves, its parts coming in as at
         // Start, with no landing to wait for (`SetMotion.aroundRest(_:)`).
-        guard let move = phase.move, !move.isFromRest else { return nil }
-        return move.way
+        // That is no move from a log (`LiveWorkoutPhase.leavingRest`).
+        return phase.move?.way
     }
 
     /// The current exercise as it grows into `set`, `after` at its caption line's end:
@@ -161,6 +161,8 @@ extension WorkoutScreen {
             done: progress.done,
             total: progress.total,
             sidesDone: progress.sidesDone,
+            doneSets: progress.doneSets,
+            halfSets: progress.halfSets,
             spoken: spokenProgress(done: progress.done, total: progress.total, locale: locale),
         )
     }
@@ -175,15 +177,15 @@ extension WorkoutScreen {
     }
 
     /// Plays `step`, what logging `set` led to, the set already stored: the screen's one entry
-    /// for showing a log. It enters the screen's phase (`WorkoutPhase`), which draws the workout
-    /// without the set until its motion shows it.
+    /// for showing a log. It enters the screen's phase (`LiveWorkoutPhase`), which draws the
+    /// workout without the set until its motion shows it.
     ///
     /// Within one exercise the set is held from showing (`heldSet`), the current node small and
     /// gray, for `SetMotion.heldRoll`, when the progress line and the bars roll on
     /// (`rollHeldSet()`). A set moving on to another exercise, or into the rest before one, a
     /// superset member's or an exercise's last, is first marked done on its own row, still
     /// current, its bar and its label turning from green and gray to purple, as a rest after a
-    /// set turns them (`markedSet`, `WorkoutPhase.log`); what it leads to plays after
+    /// set turns them (`markedSet`, `LiveWorkoutPhase.log`); what it leads to plays after
     /// `SetMotion.heldRoll`. The workout's last set is not marked: its row closes from the log.
     /// Moving to another, one motion (`SetMotion`): the parts under the current exercise's name
     /// go together, and on one curve its row shrinks back to a resting row as the next row
@@ -362,11 +364,11 @@ extension WorkoutScreen {
     }
 
     /// Whether the key shows, Start or the workout's: with exercises, and not gone for Start's
-    /// grow or a workout's end (`WorkoutPhase.keyGone`), and not while the set waits on its
+    /// grow or a workout's end (`LiveWorkoutPhase.keyGone`), and not while the set waits on its
     /// "Start in" or its 0:00 hold, where its room stays (`keyKeepsRoom`) and the set's key comes
-    /// in as the set is up (decided 2026-11-24).
+    /// in as the set is up (decided 2026-11-24). A log has none.
     var showsKey: Bool {
-        !footShowsEmpty && phase.keyGone == nil && !liveKey.waitsToStart
+        !isPage && !footShowsEmpty && phase.keyGone == nil && !liveKey.waitsToStart
     }
 
     /// Whether the bar keeps the key's room with no key in it, so the list doesn't move.
@@ -382,7 +384,7 @@ extension SetMotion.Way {
     }
 }
 
-extension WorkoutPhase.Move {
+extension LiveWorkoutPhase.Move {
     /// Which way the move goes along the rail.
     var way: SetMotion.Way {
         SetMotion.Way(isBack: isBack)

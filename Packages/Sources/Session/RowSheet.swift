@@ -51,7 +51,7 @@ public struct SetOpening: Equatable, Sendable {
 
 extension AppSession {
     /// Changes `set` to `numbers`: a logged set's numbers as done, or what the set whose turn it
-    /// is will be logged at (`WorkoutAction.change`). The row's plan stays.
+    /// is will be logged at (`LiveWorkoutAction.change`). The row's plan stays.
     public func change(_ set: PlannedSet, to numbers: SetNumbers, at now: Date = .now) {
         send(.did(.change(set, to: numbers)), at: now)
     }
@@ -71,12 +71,12 @@ extension AppSession {
     /// hold's end, before where the app is is compared, so a change it makes counts.
     func holdEnd(after hold: Duration, reading read: () -> Void = { }) async -> HoldEnd {
         let screen = screen
-        let workout = opened.id
+        let workout = current.id
         // A sleep that had already ended when it was cancelled resumes without throwing.
         guard await (try? Task.sleep(for: hold, tolerance: .zero)) != nil, !Task.isCancelled
         else { return .cancelled }
         read()
-        return self.screen == screen && opened.id == workout ? .stayed : .left
+        return self.screen == screen && current.id == workout ? .stayed : .left
     }
 
     enum HoldEnd {

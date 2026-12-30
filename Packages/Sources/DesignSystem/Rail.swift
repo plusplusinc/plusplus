@@ -117,6 +117,9 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
     /// (`listResizes(_:)`): a stretch of loop changes length faster than a head grows over it,
     /// so its heads ease to their new places (`GroupLoop`).
     @Environment(\.isListResizing) private var isResizing
+    /// Whether the rows change as a finished workout and the workout turn into each other
+    /// (`RowTurn`).
+    @Environment(\.isRailTurning) private var isTurning
     @ScaledLoopPen var pen
 
     /// A rail whose rows a hold lifts and a drag moves, when `onMove` is given: it is called
@@ -255,13 +258,6 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
                 }
                 .entry(RailEntry.space(reduceMotion: reduceMotion), value: isArriving)
                 .offset(y: shifts.rows[item.id] ?? 0)
-                // A row's swipe closes when its action runs, so a deleted row slid back to rest
-                // as it went. It fades out first instead, while the rows below close the gap.
-                // An arriving row draws nothing until its entry, so its fade shows nothing.
-                .transition(.asymmetric(
-                    insertion: .opacity,
-                    removal: .opacity.animation(.quickChange),
-                ))
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
                     heights.byID[item.id] = height
                     if isHeld {
@@ -277,6 +273,10 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
                 )
                 .reportingNode(of: item.id)
                 .reportingRestStop(of: item.id)
+                // Last: the modifiers above drop it. A row's swipe closes when its action runs,
+                // so a deleted row fades as it slides back, while the rows below close the gap.
+                // An arriving row draws nothing until its entry, so its fade shows nothing.
+                .transition(isTurning ? AnyTransition(RowTurn()) : .opacity)
             }
             // Between the last row and the end view, as the design has it.
             end.padding(.top, data.isEmpty ? 0 : Spacing.xxs)

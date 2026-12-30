@@ -40,7 +40,7 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
         let app = XCUIApplication()
         let title = app.launchSeeding(
             Self.seeded + ["biceps-curl"],
-            arguments: ["-fallbackNames", "YES", "-seedWorkout", "3"] + Self.heartRate,
+            arguments: ["-fallbackNames", "YES", "-seedLiveWorkout", "3"] + Self.heartRate,
         )
         theWayBackScrollsToIt(in: app)
         pauseAndResume(in: app)

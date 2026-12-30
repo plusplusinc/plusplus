@@ -9,13 +9,13 @@ extension EndedRestTests {
         push.setRest(30)
         let live = try Self.loggedFirst(Workout(exercises: [push]))
         let first = try #require(live.workoutSession.sets.last?.planned)
-        let rest = WorkoutPhase.Resting(
+        let rest = LiveWorkoutPhase.Resting(
             set: first,
             isBack: false,
             isWithinExercise: true,
             beat: .settled,
         )
-        let phase = WorkoutPhase.resting(rest)
+        let phase = LiveWorkoutPhase.resting(rest)
 
         var raised = live.workout
         raised.exercises[0].setRest(120)

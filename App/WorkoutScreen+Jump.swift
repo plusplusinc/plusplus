@@ -1,0 +1,29 @@
+import SwiftUI
+import WorkoutStore
+
+/// Going to another exercise, and taking a logged set back. Neither is a log, whose motion runs
+/// from a set just drawn done. Each is stored in the tap and the screen settled on it at once,
+/// under the sheet it was asked for in as that closes, so nothing can come in between: a log
+/// tapped next is of the exercise jumped to.
+extension WorkoutScreen {
+    func jump(to row: WorkoutExercise.ID) {
+        go { session.jump(to: row) }
+    }
+
+    func unlog(_ set: PlannedSet) {
+        go { session.unlog(set) }
+    }
+
+    /// Changes the workout by `storing`, then lands the list on where it now is, the set or a
+    /// rest still running, from wherever it was scrolled, as a relaunch opens on it. The rows are
+    /// new ones, in the same update: a rest still closing went on closing in the old, so the list
+    /// landed low and followed its row up. The new row's first report of its place lands it.
+    private func go(_ storing: () -> Void) {
+        withTransaction(\.disablesAnimations, true) {
+            storing()
+            settleAtOnce()
+            opensOnCurrent = true
+            listChanges += 1
+        }
+    }
+}

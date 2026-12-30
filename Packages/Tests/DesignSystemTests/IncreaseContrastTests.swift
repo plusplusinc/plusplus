@@ -1,5 +1,6 @@
 import SwiftUI
 import Testing
+@testable import ColorTokens
 @testable import DesignSystem
 
 /// With Increase Contrast on, every color that carries words reads at WCAG 2's 4.5:1 on each
@@ -23,7 +24,6 @@ nonisolated struct IncreaseContrastTests {
         (.textTertiary, [.background, .surface, .well]),
         (.accentThin, [.background, .surface, .well, .pill]),
         (.done, [.background, .well, .pill]),
-        (.less, [.background, .well]),
         (.onPrimaryKey, [.primaryKey, .done]),
         (.onAccent, [.accent]),
         (.background, [.textPrimary, .done]),

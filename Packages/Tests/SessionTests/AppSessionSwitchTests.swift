@@ -139,7 +139,7 @@ struct AppSessionSwitchTests {
         "New leaves an unnamed workout of only exercises this build can't read, and opens another",
         arguments: [false, true],
     )
-    func newLeavesUnreadable(inWeek: Bool) async throws {
+    func newLeavesUnreadable(inRoutine: Bool) async throws {
         let store = relaunch()
         let later = CreatedExercise(name: "Sled push", muscleGroups: [.back])
         try await store.save(later)
@@ -155,8 +155,8 @@ struct AppSessionSwitchTests {
         #expect(opened.exercises.isEmpty)
         let session = AppSession(workout: opened, store: relaunch(), namer: .muscleGroupsOnly)
         await session.refreshRecent(weightUnit: .pounds)
-        if inWeek {
-            await session.startNewInWeek()
+        if inRoutine {
+            await session.startNewInRoutine()
         } else {
             await session.startNew()
         }

@@ -7,18 +7,37 @@ public struct SetProgress: Equatable {
     public var done: Int
     public var total: Int
     public var sidesDone: Int?
+    /// Which sets are done, from 0: the first `done`, but where an earlier one was taken back.
+    public var doneSets: Set<Int>
+    /// Which have their left side alone done.
+    public var halfSets: Set<Int>
     public var spoken: String
 
-    public init(done: Int, total: Int, sidesDone: Int? = nil, spoken: String) {
+    public init(
+        done: Int,
+        total: Int,
+        sidesDone: Int? = nil,
+        doneSets: Set<Int>? = nil,
+        halfSets: Set<Int>? = nil,
+        spoken: String,
+    ) {
         self.done = done
         self.total = total
         self.sidesDone = sidesDone
+        self.doneSets = doneSets ?? Set(0 ..< max(done, 0))
+        self.halfSets = halfSets ?? []
         self.spoken = spoken
+    }
+
+    /// The first set not done, the one it is on while its exercise is current.
+    var firstLeft: Int? {
+        (0 ..< max(total, 0)).first { !doneSets.contains($0) }
     }
 
     /// Whether the side at `side`, 0 the left and 1 the right, of the set at `index` is done.
     func isDone(set index: Int, side: Int) -> Bool {
-        index < done || index == done && side < sidesDone ?? 0
+        doneSets.contains(index) || side == 0 && halfSets.contains(index)
+            || index == firstLeft && side < sidesDone ?? 0
     }
 }
 
@@ -43,7 +62,7 @@ public struct SetBars: View {
         HStack(spacing: gap) {
             ForEach(0 ..< max(progress.total, 0), id: \.self) { index in
                 if progress.sidesDone == nil {
-                    bar(isDone: index < progress.done, width: width)
+                    bar(isDone: progress.doneSets.contains(index), width: width)
                 } else {
                     HStack(spacing: pairGap) {
                         ForEach(0 ..< 2, id: \.self) { side in
@@ -90,7 +109,9 @@ struct SetSegments: View {
 
     /// Between the two sides of a set, and between two sets done a side at a time.
     @ScaledMetric(relativeTo: .subheadline) private var pairGap: CGFloat = 1.5
-    @ScaledMetric(relativeTo: .subheadline) private var pairsGap: CGFloat = 6
+    @ScaledMetric(relativeTo: .subheadline) private var pairsGap = Self.pairsGap
+
+    static let pairsGap: CGFloat = 6
 
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiates
 
@@ -124,7 +145,7 @@ struct SetSegments: View {
         if progress.isDone(set: index, side: side) {
             return .done
         }
-        let isCurrent = index == progress.done && side == progress.sidesDone ?? 0
+        let isCurrent = index == progress.firstLeft && side == progress.sidesDone ?? 0
         return isOnSet && isCurrent ? .accent : .rail
     }
 }

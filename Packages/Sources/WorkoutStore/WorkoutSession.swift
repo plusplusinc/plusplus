@@ -29,6 +29,13 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     /// until it is logged (`LiveWorkout.numbers(of:)`); nil for none. Stored since V21, and sent
     /// on the link.
     public var ownNumbers: SetOwnNumbers?
+    /// The set the person last jumped to, or was kept on as another was un-logged: what comes
+    /// next starts from it (`Workout.setsLeft`). Nil for none, and once a set outside its superset
+    /// is logged with nothing left in it (`LiveWorkout.logging`); an edit that gives it more
+    /// before then moves the jump to the set up (`LiveWorkout.stayingPut(for:)`). Kept at Finish,
+    /// so what the Watch did before it, heard after, joins the workout where it was. Stored since
+    /// V32, and sent on the link.
+    public var jump: PlannedSet?
     /// When the person last chose to keep going with it left open (`LeftOpen`); nil for never.
     /// Not in the store: the phone keeps it beside it (`LeftOpenMemory`), and sends it on the link.
     public var keptGoingAt: Date?
@@ -346,7 +353,7 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
         isInProgress ? correcting(set, to: numbers) : self
     }
 
-    /// The same, finished or not: a set put right on the screen after the workout.
+    /// The same, finished or not: a set put right on its page.
     public func correcting(_ set: PlannedSet, to numbers: SetNumbers) -> Self {
         guard let index = sets.firstIndex(where: { $0.planned == set }),
               numbers.fits(sets[index].plannedNumbers)

@@ -189,7 +189,7 @@ struct ExerciseForm: View {
                         name: \.name,
                     )
                 } label: {
-                    LabeledContent("Muscle groups", value: stored.muscleGroups.line ?? "None")
+                    FormValueRow("Muscle groups", stored.muscleGroups.line ?? "None")
                 }
                 NavigationLink {
                     EquipmentChecklist(
@@ -198,9 +198,9 @@ struct ExerciseForm: View {
                         editing: afterSaves(equipmentEditing),
                     )
                 } label: {
-                    LabeledContent(
+                    FormValueRow(
                         "Equipment",
-                        value: exercises.equipment.line(of: stored.equipment) ?? "Bodyweight",
+                        exercises.equipment.line(of: stored.equipment) ?? "Bodyweight",
                     )
                 }
             }
@@ -219,6 +219,7 @@ struct ExerciseForm: View {
             }
         }
         .scrollContentBackground(.hidden)
+        .headerGround()
         .background(Color.pp(.background))
         .navigationTitle("Customize")
         .navigationBarTitleDisplayMode(.inline)
@@ -250,12 +251,12 @@ struct ExerciseForm: View {
     private var usedInSection: some View {
         Section {
             if usedIn.isEmpty {
-                LabeledContent("Used in", value: "No workouts")
+                FormValueRow("Used in", "No workouts")
             } else {
                 NavigationLink {
                     UsedInList(names: usedIn)
                 } label: {
-                    LabeledContent("Used in", value: Self.workoutCount(usedIn.count))
+                    FormValueRow("Used in", Self.workoutCount(usedIn.count))
                 }
             }
         }
@@ -354,6 +355,7 @@ struct UsedInList: View {
             .listRowBackground(Color.pp(.surface))
         }
         .scrollContentBackground(.hidden)
+        .headerGround()
         .background(Color.pp(.background))
         .navigationTitle("Used in")
         .navigationBarTitleDisplayMode(.inline)

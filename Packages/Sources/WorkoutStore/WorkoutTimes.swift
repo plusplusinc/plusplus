@@ -1,6 +1,6 @@
 import Foundation
 
-/// When in the day a week plan's workouts start: one time for every training day, or one for each
+/// When in the day a routine's workouts start: one time for every training day, or one for each
 /// (`Choice`), 6:00 AM until set. Times are minutes after midnight on the clock wherever the
 /// person is, so 6:00 PM stays 6:00 PM in another time zone and through a clock change.
 ///

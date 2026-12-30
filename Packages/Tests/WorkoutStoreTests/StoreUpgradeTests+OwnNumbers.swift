@@ -16,7 +16,7 @@ extension StoreUpgradeTests {
         Date(timeIntervalSinceReferenceDate: seconds)
     }
 
-    /// A store in V20's shape: a workout of bench, 3 × 10 at 35 lb, in a week plan; a finished
+    /// A store in V20's shape: a workout of bench, 3 × 10 at 35 lb, in a routine; a finished
     /// session; and one in progress with a count on set 3 and sets 1 and 2 logged, the first at
     /// 8 reps.
     private static func writeV20(at url: URL) throws -> V20Store {
@@ -98,7 +98,7 @@ extension StoreUpgradeTests {
         #expect(session.ownNumbers == nil)
         #expect(launch.workout?.exercises.map(\.plan.target) == [.reps(10)])
         #expect(try await store.finishedWorkoutSessions().map(\.id) == [ids.finishedID])
-        #expect(try await store.weekPlan().order == [ids.workoutID])
+        #expect(try await store.routine().order == [ids.workoutID])
 
         // And it keeps a set's own numbers once saved, through a second open.
         var held = session

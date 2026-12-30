@@ -36,20 +36,6 @@ extension LaunchOptions {
         let lows = [nil] + tops.map { $0 + 1 }
         return zip(lows, tops + [nil]).map { HeartRateRange(low: $0, high: $1) }
     }
-
-    /// `-seedHealthHeartRate YES`, with `-seedLog YES -seedHealth live`: puts a heart rate in the
-    /// simulator's Health for every other workout of the log, asking to write it first.
-    /// `-seedWatchHeartRate YES`: as if the Watch app had sent this phone a heart rate before.
-    static func seedHealth(_ log: [WorkoutSession]) async throws {
-        if UserDefaults.standard.bool(forKey: "seedWatchHeartRate") {
-            UserDefaults.standard.set(true, forKey: HealthSaving.watchHeartRateKey)
-        }
-        guard UserDefaults.standard.bool(forKey: "seedHealthHeartRate") else { return }
-        try await HealthClient.seed(
-            log.enumerated().filter { $0.offset.isMultiple(of: 2) }
-                .flatMap { heartRates(of: $0.element) },
-        )
-    }
 }
 
 /// A Health that answers as seeded and removes and saves nothing, handing back a new id for each
@@ -72,9 +58,11 @@ private final class FakeHealth: Sendable {
                 }
             },
             remove: { _ in },
-            save: { _ in UUID() },
+            save: { _, _ in HealthSaved(id: UUID(), heartRateEnd: nil) },
             asksForHeartRate: { false },
             askForHeartRate: { },
+            asksToAttachHeartRate: { false },
+            attachesHeartRate: { false },
             heartRates: { _ in [] },
             heartRateZones: { LaunchOptions.heartRateZones },
         )

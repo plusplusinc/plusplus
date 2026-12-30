@@ -157,8 +157,8 @@ struct AppSessionHeldSaveTests {
         session.holdSaves(false)
     }
 
-    @Test("Leaving the front lands a moving edit's held step and the week plan's change")
-    func leavingLandsHeldAndWeek() async throws {
+    @Test("Leaving the front lands a moving edit's held step and the routine's change")
+    func leavingLandsHeldAndRoutine() async throws {
         let (session, workout) = try await benchSession()
         session.holdSaves(true)
         for weight in [60.0, 60.5, 61] {
@@ -167,7 +167,7 @@ struct AppSessionHeldSaveTests {
         session.toggleTrainingDay(2)
         await session.landWritesForLeaving()
         #expect(try await storedWeight(workout.id) == 61)
-        #expect(try await relaunch().weekPlan().trainingDays == [2])
+        #expect(try await relaunch().routine().trainingDays == [2])
         session.holdSaves(false)
     }
 
@@ -219,32 +219,6 @@ struct AppSessionHeldSaveTests {
         session.holdSaves(false)
         await session.writesLanded()
         #expect(try await stored(workout.id) == nil)
-    }
-
-    @Test("A save that isn't an edit, over one that is and isn't stored yet, stays that edit")
-    func editOvertaken() async throws {
-        let (session, workout) = try await benchSession()
-        func save(_ weight: Double, isEdit: Bool, at: Date) -> AppSession.WorkoutSave {
-            AppSession.WorkoutSave(
-                workout: Self.weighing(workout, weight),
-                lastNumbers: [:],
-                keepsEmpty: false,
-                isEdit: isEdit,
-                at: at,
-            )
-        }
-        let edited = Date(timeIntervalSinceReferenceDate: 800_000_000)
-        let chosen = save(60, isEdit: false, at: edited + 60)
-        let over = chosen.over(save(55, isEdit: true, at: edited))
-        #expect(over.isEdit)
-        #expect(over.at == edited)
-        #expect(over.workout == chosen.workout)
-        #expect(!chosen.over(nil).isEdit)
-
-        session.holdSaves(true)
-        session.queueSave(save(55, isEdit: true, at: edited))
-        session.queueSave(chosen)
-        #expect(session.heldSave?.isEdit == true)
     }
 
     @Test("A change made with nothing moving saves at once")

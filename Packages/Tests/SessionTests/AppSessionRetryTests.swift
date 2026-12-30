@@ -183,18 +183,18 @@ struct AppSessionRetryTests {
     }
 
     @Test("Routine's change lands, and keeps the place of a workout not yet stored")
-    func weekPlan() async throws {
+    func routine() async throws {
         let session = try await fixture.launched()
         await fixture.refuse()
-        await session.startNewInWeek()
+        await session.startNewInRoutine()
         let made = session.current.id
-        session.save(session.current.named("Made on Week"))
+        session.save(session.current.named("Made on Routine"))
         await session.open(fixture.lower.id, weightUnit: .pounds)
         session.toggleTrainingDay(2)
         await session.writesTried()
         await fixture.allow()
         await session.landWritesForLeaving()
-        let plan = try await fixture.relaunch().weekPlan()
+        let plan = try await fixture.relaunch().routine()
         #expect(plan.trainingDays == [2])
         #expect(plan.order == [made])
     }

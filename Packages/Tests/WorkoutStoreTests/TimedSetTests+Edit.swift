@@ -3,7 +3,7 @@ import Testing
 @testable import WorkoutStore
 
 /// An edit while the screen rests, or at rest after the last set: the phase settles where the
-/// workout now puts it (`WorkoutPhase.settleEdit(on:from:at:)`), the rule a relaunch opens on.
+/// workout now puts it (`LiveWorkoutPhase.settleEdit(on:from:at:)`), the rule a relaunch opens on.
 extension TimedSetTests {
     /// The plank, one set of 30 s resting 60 s after it, then push-ups: its log at 22 on the
     /// clock rests to 82.
@@ -15,9 +15,9 @@ extension TimedSetTests {
     }
 
     /// `workout`'s first set logged at 22, and the phase a screen settled after it stands in.
-    static func resting(_ workout: Workout) throws -> (LiveWorkout, WorkoutPhase) {
+    static func resting(_ workout: Workout) throws -> (LiveWorkout, LiveWorkoutPhase) {
         let live = try logged(started(workout), at: 22)
-        return (live, WorkoutPhase(resuming: live, at: at(30)))
+        return (live, LiveWorkoutPhase(resuming: live, at: at(30)))
     }
 
     /// `live` with `edit` made to its workout at 30 on the clock.
@@ -32,10 +32,10 @@ extension TimedSetTests {
     /// `phase` settled after an edit that left `live`, the screen up on `set` before it, at 30
     /// on the clock: nil where it stays.
     static func settled(
-        _ phase: WorkoutPhase,
+        _ phase: LiveWorkoutPhase,
         on live: LiveWorkout,
         upOn set: PlannedSet? = nil,
-    ) -> WorkoutPhase? {
+    ) -> LiveWorkoutPhase? {
         var settled = phase
         return settled.settleEdit(on: live, upOn: set, from: nil, at: at(30)) ? settled : nil
     }
@@ -79,7 +79,7 @@ extension TimedSetTests {
         let moved = try Self.edited(live) { $0.exercises.reverse() }
         let settled = try #require(Self.settled(resting, on: moved))
         #expect(settled.resting?.isBack == true)
-        #expect(WorkoutPhase(resuming: moved, at: Self.at(30)) == settled)
+        #expect(LiveWorkoutPhase(resuming: moved, at: Self.at(30)) == settled)
     }
 
     /// Unsettled, Log set swapped for Skip rest under a rest already rested, and its end tapped

@@ -4,6 +4,7 @@
 import SwiftUI
 import Testing
 import UIKit
+@testable import ColorTokens
 @testable import DesignSystem
 
 /// Void chosen recolors what is already on screen: `Color.pp` resolves from the

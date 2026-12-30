@@ -91,7 +91,7 @@ extension SituationWalkTests {
         case allLogged
         case nothingToDo
 
-        init(_ situation: WorkoutSituation) {
+        init(_ situation: LiveWorkoutSituation) {
             self = switch situation {
             case .notStarted: .notStarted
             case .comingUp: .comingUp
@@ -119,7 +119,7 @@ extension SituationWalkTests {
         var now: Date
         var isEdited: Bool
         /// The extend applied last, which is not followed by itself again: it adds without end.
-        var lastExtend: WorkoutAction?
+        var lastExtend: LiveWorkoutAction?
     }
 
     struct Walk {
@@ -197,12 +197,13 @@ extension SituationWalkTests {
             )
         }
 
-        /// The 19 events: Start, the arrivals, time passing, every tap, a log at numbers of its
-        /// own and a change to a logged set's among them, and, once on a path, three edits.
+        /// The 23 events: Start, the arrivals, time passing, every tap, a log at numbers of its
+        /// own, a change to a logged set's, a jump to either end, and the oldest and the newest set
+        /// taken back among them, and, once on a path, three edits.
         /// Each with the extend it is, if one.
-        func events(for state: State, at now: Date) -> [(WorkoutEvent, WorkoutAction?)] {
+        func events(for state: State, at now: Date) -> [(LiveWorkoutEvent, LiveWorkoutAction?)] {
             let live = state.live
-            var actions: [WorkoutAction] = [
+            var actions: [LiveWorkoutAction] = [
                 .skipRest, .pause, .resume, .finish, .discard,
             ]
             if let current = live.currentSet {
@@ -226,7 +227,11 @@ extension SituationWalkTests {
                 actions.append(.log(logged.planned))
                 actions.append(.change(logged.planned, to: Self.more(logged.numbers)))
             }
-            var events: [(WorkoutEvent, WorkoutAction?)] = [
+            actions += [live.workout.exercises.first, live.workout.exercises.last]
+                .compactMap { $0.map { .jump(to: $0.id) } }
+            actions += [live.workoutSession.sets.first, live.workoutSession.sets.last]
+                .compactMap { $0.map { .unlog($0.planned) } }
+            var events: [(LiveWorkoutEvent, LiveWorkoutAction?)] = [
                 (.start(live.workout.id), nil), (.arrived, nil), (.startLanded, nil),
                 (.timePassed, nil),
                 (.did(.extendRest(by: 15)), .extendRest(by: 15)),
@@ -289,7 +294,7 @@ extension SituationWalkTests {
         mutating func check(
             _ state: State,
             _ before: Kind,
-            _ event: WorkoutEvent,
+            _ event: LiveWorkoutEvent,
             at now: Date,
         ) -> (LiveWorkout, Kind)? {
             let live = state.live
@@ -318,7 +323,7 @@ extension SituationWalkTests {
             guard let after, let situation else { return nil }
             // 3. A screen opening agrees.
             let shown = after.workoutSession.isInProgress ? after : nil
-            let opened = WorkoutPhase(resuming: shown, at: now)
+            let opened = LiveWorkoutPhase(resuming: shown, at: now)
             if !Self.opens(opened, on: shown == nil ? .notStarted : situation) {
                 fail("a screen opens on \(opened)")
             }
@@ -355,8 +360,8 @@ extension SituationWalkTests {
         let before: LiveWorkout
         let after: LiveWorkout
         /// `after`'s situation at `now`.
-        let situation: WorkoutSituation
-        let event: WorkoutEvent
+        let situation: LiveWorkoutSituation
+        let event: LiveWorkoutEvent
         let now: Date
         /// Whether an edit came earlier on the path.
         let isEdited: Bool

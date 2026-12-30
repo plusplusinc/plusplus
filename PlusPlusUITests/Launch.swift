@@ -8,6 +8,18 @@ extension XCUIApplication {
         textViews["Workout name"]
     }
 
+    /// Goes to the workout from a finished one's `day`, by the one item in its menu.
+    func viewWorkout(from day: XCUIElement) {
+        day.tap()
+        // "Workout, Next: Thursday": the system drops a menu row's identifier under a divider.
+        let item = buttons
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Workout, "))
+            .firstMatch
+        XCTAssertTrue(item.appears(), "The day opened no menu to the workout")
+        XCTAssertTrue(item.settles(), "The menu kept moving")
+        item.tap()
+    }
+
     /// The ++ drawer's title, a button that closes it, there only while the drawer shows.
     var drawerTitle: XCUIElement {
         buttons["PlusPlus"]
@@ -135,7 +147,7 @@ extension XCUIApplication {
 extension XCUIApplication {
     /// The workout's time key, labeled Pause or Resume, its value the time in words.
     var workoutTime: XCUIElement {
-        buttons["workout.time"]
+        buttons["liveWorkout.time"]
     }
 
     /// The key at the bottom while a workout runs, labeled by its role: Log set, Log last set,
@@ -143,7 +155,7 @@ extension XCUIApplication {
     /// never by the label
     /// Finish workout, which End's dialog also offers.
     var workoutKey: XCUIElement {
-        buttons["workout.key"]
+        buttons["liveWorkout.key"]
     }
 
     /// How long a set's key can take to come up: through Start's grow or a move, then the set's

@@ -4,7 +4,7 @@ import SwiftData
 
 /// A store in V26's shape holding one of everything the app stores, all of it made up: two
 /// pieces of equipment, two created exercises, a built-in renamed and one with a note, two
-/// workouts, a week plan on Shuffle, two finished sessions, and one in progress.
+/// workouts, a routine on Shuffle, two finished sessions, and one in progress.
 struct StoreWholeFixture {
     /// A workout's row, with its exercise's id and the name a set of it was logged under.
     struct Row {

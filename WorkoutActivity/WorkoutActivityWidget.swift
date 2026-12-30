@@ -1,4 +1,6 @@
 import ActivityKit
+import ColorTokens
+import LiveActivity
 import SwiftUI
 import WidgetKit
 
@@ -20,14 +22,12 @@ struct WorkoutActivityWidget: Widget {
             let state = context.state.drawn(isStale: context.isStale)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    PlusPlusMark()
+                    IslandLeading(state: state)
                         .padding(.leading, 6)
                         .dynamicTypeSize(...Self.largestIslandText)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    WorkoutTime(state: state, isShort: true)
-                        .font(.footnote)
-                        .fontDesign(.monospaced)
+                    IslandTrailing(state: state)
                         .padding(.trailing, 6)
                         .dynamicTypeSize(...Self.largestIslandText)
                 }
@@ -36,7 +36,7 @@ struct WorkoutActivityWidget: Widget {
                         .dynamicTypeSize(...Self.largestIslandText)
                 }
             } compactLeading: {
-                PlusPlusMark()
+                CompactLeading(state: state)
             } compactTrailing: {
                 CompactFigure(state: state)
             } minimal: {
@@ -61,8 +61,8 @@ private struct FamilyCard: View {
                 .activitySystemActionForegroundColor(.white)
         default:
             LockScreenCard(state: state)
-                .activityBackgroundTint(Ink.background)
-                .activitySystemActionForegroundColor(Ink.primary)
+                .activityBackgroundTint(Color.pp(.background))
+                .activitySystemActionForegroundColor(Color.pp(.textPrimary))
         }
     }
 }
@@ -73,8 +73,65 @@ struct PlusPlusMark: View {
         Text(verbatim: "++")
             .fontWeight(.bold)
             .fontDesign(.monospaced)
-            .foregroundStyle(Ink.accent)
+            .foregroundStyle(Color.pp(.accent))
             .accessibilityLabel(Text(verbatim: "PlusPlus"))
+    }
+}
+
+/// The long-pressed island left of the camera: "++", then a fresh heart rate at the size of the
+/// workout's time across from it. Where the two don't fit there, as they may not at the largest
+/// text sizes, "++" alone.
+private struct IslandLeading: View {
+    let state: WorkoutActivityState
+
+    var body: some View {
+        if let beats = state.heartRate {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    PlusPlusMark()
+                    HeartRateText(beats: beats)
+                        .font(.footnote)
+                }
+                PlusPlusMark()
+            }
+        } else {
+            PlusPlusMark()
+        }
+    }
+}
+
+/// The long-pressed island right of the camera: the workout's time, on the baseline of "++" and
+/// the heart rate across from it, whose larger "++" sets it lower.
+private struct IslandTrailing: View {
+    let state: WorkoutActivityState
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            PlusPlusMark()
+                .fixedSize()
+                .frame(width: 0)
+                .hidden()
+            WorkoutTime(state: state, isShort: true)
+                .font(.footnote)
+                .fontDesign(.monospaced)
+        }
+    }
+}
+
+/// The compact island's leading side: a fresh heart rate in place of "++", at the size of the
+/// reps across from it. Three digits widen the island about 10 pt on that side, and the clock
+/// and the battery stay. "++" with none, and limited in width,
+/// where a heart and a number don't fit a 28 pt circle.
+private struct CompactLeading: View {
+    let state: WorkoutActivityState
+    @Environment(\.isDynamicIslandLimitedInWidth) private var isLimited
+
+    var body: some View {
+        if let beats = state.heartRate, !isLimited {
+            HeartRateText(beats: beats)
+        } else {
+            PlusPlusMark()
+        }
     }
 }
 
@@ -90,11 +147,11 @@ private struct CompactFigure: View {
                 CountText(count: count)
                     .fontWeight(.semibold)
                     .fontDesign(.monospaced)
-                    .foregroundStyle(Ink.primary)
+                    .foregroundStyle(Color.pp(.textPrimary))
             }
         } else if state.isFinishing {
             if !isLimited {
-                Text("done").foregroundStyle(Ink.secondary)
+                Text("done").foregroundStyle(Color.pp(.textSecondary))
             }
         } else if let reps = state.figures.first {
             // The reps alone: each side of the camera has about 52 pt before the island
@@ -103,11 +160,11 @@ private struct CompactFigure: View {
                 Text(reps.number)
                     .fontWeight(.semibold)
                     .fontDesign(.monospaced)
-                    .foregroundStyle(Ink.primary)
+                    .foregroundStyle(Color.pp(.textPrimary))
                 if !isLimited {
                     Text(reps.unit)
                         .font(.footnote.weight(.medium))
-                        .foregroundStyle(Ink.secondary)
+                        .foregroundStyle(Color.pp(.textSecondary))
                 }
             }
             .lineLimit(1)
@@ -127,7 +184,7 @@ private struct MinimalFigure: View {
             CountText(count: count)
                 .font(.caption.weight(.semibold))
                 .fontDesign(.monospaced)
-                .foregroundStyle(Ink.primary)
+                .foregroundStyle(Color.pp(.textPrimary))
         } else {
             PlusPlusMark()
                 .font(.caption)

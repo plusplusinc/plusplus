@@ -69,11 +69,6 @@ struct EditableTitleContent: View {
             accessibilityHint: String(localized: accessibilityHint),
             accessibilityPlaceholder: placeholder,
         )
-        // A UIKit view gives SwiftUI no baseline of its own: the first line's, which the
-        // workout's length sits on (`NameAndLength`). The field has no inset above its text.
-        .alignmentGuide(.firstTextBaseline) { _ in
-            ScreenTitle.uiFont(ofSize: fontSize).ascender
-        }
         #else
         Text(verbatim: draft.isEmpty ? shownPlaceholder : draft)
             .ppScreenTitleFont()

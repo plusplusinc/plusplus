@@ -37,9 +37,9 @@ extension LiveWorkoutUITests {
 
 @MainActor
 extension XCUIApplication {
-    var heartRate: XCUIElement { buttons["workout.heartRate"] }
+    var heartRate: XCUIElement { buttons["liveWorkout.heartRate"] }
 
     var heartRateCard: XCUIElement {
-        descendants(matching: .any)["workout.heartRateCard"].firstMatch
+        descendants(matching: .any)["liveWorkout.heartRateCard"].firstMatch
     }
 }

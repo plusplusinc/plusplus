@@ -4,7 +4,10 @@ import Foundation
 public struct ClockTime: Equatable, Sendable {
     /// "6:00 PM", or "18:00". Its space is a whole one, not the system's narrow one, which all but
     /// closes beside SF Mono's digits.
-    let whole: String
+    public let whole: String
+    /// "6 PM" on the hour, else `whole`; "18:00" on a 24-hour clock, whose hour alone reads as a
+    /// number.
+    public let short: String
     /// Without its period: "6:00".
     let time: String
     /// "6".
@@ -20,8 +23,8 @@ public struct ClockTime: Equatable, Sendable {
     public init(minutes: Int, locale: Locale) {
         // A day in GMT, which no clock change shortens.
         let style = Date.FormatStyle(locale: locale, timeZone: .gmt).hour().minute()
-        let text = style.attributed
-            .format(Date(timeIntervalSinceReferenceDate: Double(minutes * 60)))
+        let date = Date(timeIntervalSinceReferenceDate: Double(minutes * 60))
+        let text = style.attributed.format(date)
         let runs = text.runs.map { (field: $0.dateField, text: String(text[$0.range].characters)) }
         func part(
             _ field: AttributeScopes.FoundationAttributes.DateFieldAttribute
@@ -36,5 +39,9 @@ public struct ClockTime: Equatable, Sendable {
         minute = part(.minute) ?? ""
         period = part(.amPM)
         isPeriodFirst = runs.first?.field == .amPM
+        short = period == nil || !minutes.isMultiple(of: 60)
+            ? whole
+            : date.formatted(Date.FormatStyle(locale: locale, timeZone: .gmt).hour())
+            .replacing("\u{202F}", with: "\u{A0}")
     }
 }

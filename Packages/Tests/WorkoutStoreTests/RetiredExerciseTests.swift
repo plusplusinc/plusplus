@@ -152,16 +152,4 @@ struct RetiredExerciseTests {
             }
         }
     }
-
-    @Test("Log compares each with its own: no gain for the one offered over 10 per side")
-    func noFalseGain() {
-        let before = LogFixture.workoutSession(daysAgo: 2, Side.allCases.map {
-            LogFixture.set(Self.retiredID, .reps(10), LogFixture.pounds(20), side: $0)
-        })
-        let now = LogFixture.workoutSession(daysAgo: 0, [
-            LogFixture.set(Self.offeredID, .reps(20), LogFixture.pounds(20)),
-        ])
-        let log = WorkoutLog(workoutSessions: [before, now])
-        #expect(log.exercises(of: now, in: .builtIn).map(\.change) == [.first])
-    }
 }

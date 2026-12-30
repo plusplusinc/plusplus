@@ -31,24 +31,6 @@ public nonisolated enum Appearance: String, CaseIterable, Sendable {
     }
 }
 
-nonisolated extension EnvironmentValues {
-    /// Whether Void is on: `Color.pp` draws Void's colors rather than PlusPlus's
-    /// wherever the color scheme is dark (`drawsVoid`), and PlusPlus's light ones where it
-    /// is light.
-    @Entry public var isVoid = false
-
-    /// Void on, and drawn dark.
-    var drawsVoid: Bool {
-        isVoid && colorScheme == .dark
-    }
-}
-
-nonisolated extension EnvironmentValues {
-    /// Whether what draws is on a sheet (`sheetGround()`), where Void draws a step up
-    /// from the screen.
-    @Entry var isOnSheet = false
-}
-
 extension View {
     /// A sheet's content drawn on a sheet (`isOnSheet`), so Void lifts the sheet a step
     /// off the black screen, with a hairline edge; `filled`, under the screen's own color

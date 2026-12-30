@@ -136,20 +136,20 @@ extension AppSessionRetryTests {
         #expect(finished.first?.workoutName == "Upper")
     }
 
-    @Test("Closed with a workout's delete refused, the week opens without it")
-    func deleteRelaunchedInWeek() async throws {
+    @Test("Closed with a workout's delete refused, the routine opens without it")
+    func deleteRelaunchedInRoutine() async throws {
         let session = try await closing()
-        await session.startNewInWeek()
+        await session.startNewInRoutine()
         let made = session.current.id
-        session.save(session.current.named("Made on Week"))
+        session.save(session.current.named("Made on Routine"))
         await session.open(fixture.lower.id, weightUnit: .pounds)
         await session.writesTried()
-        #expect(session.weekPlan.order == [made])
+        #expect(session.routine.order == [made])
         await fixture.refuse()
         await session.delete(made)
         await session.writesTried()
         await fixture.allow()
-        #expect(try await fixture.opened().weekPlan.order.isEmpty)
+        #expect(try await fixture.opened().routine.order.isEmpty)
     }
 
     @Test(

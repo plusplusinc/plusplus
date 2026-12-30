@@ -76,7 +76,7 @@ public struct LinkAction: Codable, Equatable, Sendable {
     public var at: Date
     public var action: WireAction
 
-    public init(seq: Int, at: Date, action: WorkoutAction) {
+    public init(seq: Int, at: Date, action: LiveWorkoutAction) {
         self.seq = seq
         self.at = at
         self.action = WireAction(action)

@@ -109,7 +109,7 @@ struct FocusCaptionFitTests {
         }
     }
 
-    @Test("Set 1 of 3 · Right: one line beside next rest, as before done")
+    @Test("Set 1 of 3, Right: one line beside next rest, as before done")
     func sided() {
         let current = Self.focus(word: "Set", isDone: false, side: "Right")
         let lineHeight = Self.size(ProgressLine(focus: current)).height

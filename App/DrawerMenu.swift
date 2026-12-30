@@ -3,7 +3,7 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// What ++ opens: the app's title, then Workouts, Week, and Log, each showing in place of the
+/// What ++ opens: the app's title, then Workouts, Routine, and Log, each showing in place of the
 /// screen showing. The place showing is marked; while a workout shows, Workouts is, since an open
 /// workout is one of them, so a drawer never opens with no place marked.
 ///
@@ -52,16 +52,16 @@ struct DrawerMenu: View {
                 .accessibilityFocused($isTitleFocused)
                 .padding(.horizontal, Spacing.sm)
                 VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Button("Workouts", systemImage: "checklist") {
+                    Button("Workouts", systemImage: PlaceSymbol.workout.rawValue) {
                         go(to: .workouts, from: showing)
                     }
                     // An open workout is one of the Workouts, so it marks their row too.
                     .buttonStyle(.drawer(isSelected: marksWorkouts(showing)))
-                    Button("Routine", systemImage: "calendar") {
-                        go(to: .week, from: showing)
+                    Button("Routine", systemImage: PlaceSymbol.routine.rawValue) {
+                        go(to: .routine, from: showing)
                     }
-                    .buttonStyle(.drawer(isSelected: showing == .week))
-                    Button("Log", systemImage: "book.closed") {
+                    .buttonStyle(.drawer(isSelected: showing == .routine))
+                    Button("Log", systemImage: PlaceSymbol.log.rawValue) {
                         go(to: .log, from: showing)
                     }
                     .buttonStyle(.drawer(isSelected: showing == .log))
@@ -99,11 +99,11 @@ struct DrawerMenu: View {
         .task { isTitleFocused = true }
     }
 
-    /// An open workout and the screen after one mark Workouts, so there is always a mark.
+    /// An open workout marks Workouts, so there is always a mark.
     private func marksWorkouts(_ showing: AppSession.Showing) -> Bool {
         switch showing {
-        case .workouts, .workout, .finished: true
-        case .week, .log: false
+        case .workouts, .workout: true
+        case .routine, .log: false
         }
     }
 
@@ -115,9 +115,9 @@ struct DrawerMenu: View {
             // wait for: the list shows under the closing drawer at once.
             switch place {
             case .workouts: session.showWorkouts()
-            case .week: session.showWeek()
+            case .routine: session.showRoutine()
             case .log: session.showLog()
-            case .workout, .finished: session.closeDrawer()
+            case .workout: session.closeDrawer()
             }
         } else {
             session.showThroughDrawer(place, reduceMotion: reduceMotion)

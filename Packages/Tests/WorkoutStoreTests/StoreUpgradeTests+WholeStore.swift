@@ -93,13 +93,13 @@ extension StoreUpgradeTests {
         let finished = try await store.finishedWorkoutSessions()
         #expect(finished == [sessions[0], sessions[1]])
         #expect(try await store.owedToHealth().map(\.id) == [ids.earlierID])
-        let week = try await store.weekPlan()
-        #expect(week == WeekPlan(
+        let week = try await store.routine()
+        #expect(week == Routine(
             trainingDays: [2, 4, 6],
             order: [ids.garageID, ids.shortID],
             ordering: .shuffle,
             seed: 11,
-            shuffle: WeekPlan.Shuffle(seed: 11, round: 2, roundStart: StoreWholeFixture.at(41)),
+            shuffle: Routine.Shuffle(seed: 11, round: 2, roundStart: StoreWholeFixture.at(41)),
         ))
         #expect(try await store.finishes().map(\.workoutID) == [ids.garageID, ids.goneID])
         #expect(try await store.lastNumbers().isEmpty)
@@ -112,7 +112,7 @@ extension StoreUpgradeTests {
         #expect(try await reopened.exercises() == exercises)
         #expect(try await reopened.workoutsByRecency(weightUnit: .pounds) == workouts)
         #expect(try await reopened.finishedWorkoutSessions() == finished)
-        #expect(try await reopened.weekPlan() == week)
+        #expect(try await reopened.routine() == week)
         #expect(try await reopened.launch(weightUnit: .pounds) == launch)
     }
 }
