@@ -5,7 +5,7 @@ import WorkoutStore
 /// In `RoutineFixture`'s week: training Monday, Tuesday, Thursday, Friday, and Saturday; Push,
 /// Pull, Legs; Monday is Nov 23, 2026 ("Nov 31" is Dec 1).
 @Suite("What the routine puts on each coming day")
-struct RoutineQueueTests {
+struct SubroutineQueueTests {
     typealias Week = RoutineFixture
 
     /// The listed days, as November's day numbers, each with its workout.
@@ -14,7 +14,7 @@ struct RoutineQueueTests {
     }
 
     private func coming(
-        _ plan: Routine,
+        _ plan: Subroutine,
         _ finishes: [WorkoutFinish],
         on day: Int,
         hour: Int = 9,
@@ -93,7 +93,7 @@ struct RoutineQueueTests {
 
     @Test("With one workout, every day you train takes it")
     func oneWorkout() {
-        let plan = Routine(trainingDays: [2, 5], order: [Week.push])
+        let plan = Subroutine(trainingDays: [2, 5], order: [Week.push])
         #expect(Array(coming(plan, [Week.done(Week.push, 23)], on: 24).prefix(3)) == [
             Entry(26, Week.push), Entry(30, Week.push), Entry(33, Week.push),
         ])
@@ -102,13 +102,13 @@ struct RoutineQueueTests {
     @Test("Four are listed, however far off the fourth")
     func fourListed() {
         #expect(coming([Week.done(Week.push, 23)], on: 24).count == 4)
-        let mondays = Routine(trainingDays: [2], order: Week.plan.order)
+        let mondays = Subroutine(trainingDays: [2], order: Week.plan.order)
         #expect(coming(mondays, [Week.done(Week.push, 23)], on: 24).map(\.day) == [30, 37, 44, 51])
     }
 
     /// The first `count` days of `plan`'s schedule from Nov `day`, as November's day numbers.
     private func schedule(
-        _ plan: Routine,
+        _ plan: Subroutine,
         _ finishes: [WorkoutFinish],
         on day: Int,
         count: Int,
@@ -123,9 +123,9 @@ struct RoutineQueueTests {
 
     @Test(
         "A day of the schedule reads the same however far it is asked for, Loop or Shuffle",
-        arguments: [Routine.Ordering.loop, .shuffle],
+        arguments: [Subroutine.Ordering.loop, .shuffle],
     )
-    func scheduleWindows(ordering: Routine.Ordering) {
+    func scheduleWindows(ordering: Subroutine.Ordering) {
         let finishes = [Week.done(Week.push, 23)]
         let plan = Week.plan.choosing(ordering, finishes: finishes, now: Week.nov(24, 7))
         let far = schedule(plan, finishes, on: 24, count: 100)
@@ -145,13 +145,13 @@ struct RoutineQueueTests {
 
     @Test(
         "Every workout in the order has a day, however far out, Loop or Shuffle",
-        arguments: [Routine.Ordering.loop, .shuffle],
+        arguments: [Subroutine.Ordering.loop, .shuffle],
     )
-    func everyOneHasADay(ordering: Routine.Ordering) {
+    func everyOneHasADay(ordering: Subroutine.Ordering) {
         // Thursdays only, five workouts: the fifth is five Thursdays out, past four weeks.
         let five = (0 ..< 5).map { _ in UUID() }
         let finishes = [Week.done(five[1], 23)]
-        let plan = Routine(trainingDays: [5], order: five, seed: 3)
+        let plan = Subroutine(trainingDays: [5], order: five, seed: 3)
             .choosing(ordering, finishes: finishes, now: Week.nov(24, 7))
         let days = plan.outlook(finishes: finishes, now: Week.nov(24), calendar: Week.calendar).days
         #expect(Set(days.keys) == Set(five))
@@ -185,8 +185,8 @@ struct RoutineQueueTests {
 
     @Test("With no days chosen or no workouts, nothing is listed")
     func nothing() {
-        let noDays = Routine(trainingDays: [], order: [Week.push])
-        let noWorkouts = Routine(trainingDays: [2, 3], order: [])
+        let noDays = Subroutine(trainingDays: [], order: [Week.push])
+        let noWorkouts = Subroutine(trainingDays: [2, 3], order: [])
         #expect(coming(noDays, [], on: 24).isEmpty)
         #expect(coming(noWorkouts, [], on: 24).isEmpty)
     }

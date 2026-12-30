@@ -26,8 +26,13 @@ struct TimeSheet: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// The routine's one subroutine, whose times these are.
+    private var subroutine: Subroutine {
+        session.routine.first
+    }
+
     private var times: WorkoutTimes {
-        session.routine.times
+        subroutine.times
     }
 
     var body: some View {
@@ -70,7 +75,7 @@ struct TimeSheet: View {
             withAnimation(reduceMotion ? nil : .tapChange) {
                 var new = times
                 new.choice = choice
-                session.setTimes(new)
+                session.setTimes(new, in: subroutine.id)
             }
         }
     }
@@ -78,7 +83,7 @@ struct TimeSheet: View {
     /// The training days, each with its own time to set; none but while Variable.
     private var days: [DayToggles.Day] {
         guard times.choice == .variable else { return [] }
-        let chosen = session.routine.trainingDays
+        let chosen = subroutine.trainingDays
         return DayToggles.week(in: calendar).filter { chosen.contains($0.weekday) }
     }
 
@@ -110,7 +115,7 @@ struct TimeSheet: View {
         } else {
             new.setUsual(time)
         }
-        session.setTimes(new)
+        session.setTimes(new, in: subroutine.id)
     }
 
     // MARK: The reminder

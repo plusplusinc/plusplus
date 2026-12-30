@@ -48,7 +48,7 @@ struct AppSessionUpcomingTests: StoreFixture {
             calendar: calendar,
             defaults: defaults,
         )
-        session.setRoutine(Routine(
+        session.setRoutine(Subroutine(
             trainingDays: days,
             order: [push.id, pull.id],
             times: WorkoutTimes(.constant, usual: 1439),
@@ -204,7 +204,7 @@ struct AppSessionUpcomingTests: StoreFixture {
         let times = WorkoutTimes(.variable, usual: 1080, byDay: [7: 540])
         session.setTimes(times)
         await session.routineLanded()
-        let stored = try await relaunch().routine()
+        let stored = try await relaunch().routine().first
         #expect(stored.times == times)
     }
 

@@ -2,307 +2,178 @@ import Foundation
 import Testing
 import WorkoutStore
 
-/// The week of the drawings: training Monday, Tuesday, Thursday, Friday, and Saturday; Push,
-/// Pull, Legs in that order; Monday is Nov 23, 2026.
-enum RoutineFixture {
-    static let push = UUID()
-    static let pull = UUID()
-    static let legs = UUID()
-    static let calendar: Calendar = {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "America/New_York") ?? .gmt
-        calendar.locale = Locale(identifier: "en_US")
-        return calendar
-    }()
-
-    static let locale = Locale(identifier: "en_US")
-
-    static let plan = Routine(trainingDays: [2, 3, 5, 6, 7], order: [push, pull, legs], seed: 1)
-
-    /// Nov `day`, 2026, at `hour` and `minute`.
-    static func nov(_ day: Int, _ hour: Int = 9, _ minute: Int = 0) -> Date {
-        calendar.date(from: DateComponents(
-            year: 2026,
-            month: 11,
-            day: day,
-            hour: hour,
-            minute: minute,
-        )) ?? .now
-    }
-
-    /// Finished on Nov `day` at `hour`, begun an hour before.
-    static func done(_ id: UUID, _ day: Int, _ hour: Int = 18) -> WorkoutFinish {
-        WorkoutFinish(workoutID: id, startedAt: nov(day, hour - 1), endedAt: nov(day, hour))
-    }
-
-    static func upNext(_ finishes: [WorkoutFinish], on day: Int) -> UpNext? {
-        upNext(plan, finishes, on: day)
-    }
-
-    static func line(_ finishes: [WorkoutFinish], on day: Int) -> String? {
-        line(plan, finishes, on: day)
-    }
-
-    static func upNext(_ plan: Routine, _ finishes: [WorkoutFinish], on day: Int) -> UpNext? {
-        plan.upNext(finishes: finishes, now: nov(day), calendar: calendar)
-    }
-
-    static func line(_ plan: Routine, _ finishes: [WorkoutFinish], on day: Int) -> String? {
-        upNext(plan, finishes, on: day)?.line(
-            now: nov(day),
-            calendar: calendar,
-            locale: Locale(identifier: "en_US"),
-        )
-    }
-}
-
-@Suite("What the routine has up")
+/// Which comes first of several subroutines, in `RoutineFixture`'s week: evenings, Push, Pull,
+/// and Legs at 6:00 PM on Monday, Tuesday, Thursday, Friday, and Saturday; mornings, a run on
+/// every weekday at 7:00 AM. Monday is Nov 23, 2026.
+@Suite("A routine of several subroutines")
 struct RoutineTests {
     typealias Week = RoutineFixture
 
-    @Test("Done on its day, the next in the order is up on the next day you train")
-    func onTime() throws {
-        let finishes = [Week.done(Week.push, 23)]
-        let upNext = try #require(Week.upNext(finishes, on: 24))
-        #expect(upNext.workoutID == Week.pull)
-        #expect(upNext.isUp)
-        #expect(upNext.upFrom == Week.calendar.startOfDay(for: Week.nov(24)))
-        #expect(Week.line(finishes, on: 24) == "Up today")
+    static let run = UUID()
+    static let evening = subroutine(Week.plan.order, at: 18, on: Week.plan.trainingDays)
+    static let morning = subroutine([run], at: 7, on: Set(2 ... 6))
+    /// The evenings made first, so the time decides, not the order made.
+    static let both = Routine([evening, morning])
+
+    static func subroutine(_ order: [UUID], at hour: Int, on days: Set<Int>) -> Subroutine {
+        Subroutine(
+            trainingDays: days,
+            order: order,
+            seed: 1,
+            times: WorkoutTimes(.constant, usual: hour * 60),
+        )
     }
 
-    @Test("A workout that ends after midnight is the day it began's: the next day's is still up")
-    func endsAfterMidnight() throws {
-        // Push, from 11:30 p.m. Monday to 12:20 a.m. Tuesday.
-        let finishes = [WorkoutFinish(
-            workoutID: Week.push,
-            startedAt: Week.nov(23, 23, 30),
-            endedAt: Week.nov(24, 0, 20),
-        )]
-        let upNext = try #require(Week.upNext(finishes, on: 24))
-        #expect(upNext.workoutID == Week.pull)
-        #expect(upNext.isUp)
-        #expect(Week.line(finishes, on: 24) == "Up today")
-        let tuesday = Week.plan.outlook(
+    private func next(
+        _ routine: Routine,
+        _ finishes: [WorkoutFinish] = [],
+        on day: Int,
+    ) -> UpNext? {
+        routine.next(finishes: finishes, now: Week.nov(day), calendar: Week.calendar)
+    }
+
+    private func upcoming(
+        _ routine: Routine,
+        _ finishes: [WorkoutFinish] = [],
+        on day: Int = 24,
+    ) -> [UpcomingWorkout] {
+        routine.upcoming(
             finishes: finishes,
-            now: Week.nov(24),
+            now: Week.nov(day),
             calendar: Week.calendar,
+            minutes: { _ in 0 },
+            name: { _ in "" },
         )
-        #expect(tuesday.doneToday.isEmpty)
-        let monday = Week.plan.outlook(
-            finishes: finishes,
-            now: Week.nov(23, 23, 59),
-            calendar: Week.calendar,
-        )
-        #expect(monday.doneToday == [Week.push])
     }
 
-    @Test("A missed workout waits out a rest day, then is up the next day you train")
-    func missed() throws {
+    @Test("A routine of one gives its next and the workouts coming as its own")
+    func one() {
         let finishes = [Week.done(Week.push, 23)]
-        let restDay = try #require(Week.upNext(finishes, on: 25))
-        #expect(restDay.workoutID == Week.pull)
-        #expect(!restDay.isUp)
-        #expect(restDay.upFrom == Week.calendar.startOfDay(for: Week.nov(26)))
-        #expect(Week.line(finishes, on: 25) == "Up Thursday")
-        #expect(Week.upNext(finishes, on: 26)?.workoutID == Week.pull)
-        #expect(Week.line(finishes, on: 26) == "Up next, since Tuesday")
-        #expect(Week.line(finishes, on: 30) == "Up next, since Tuesday")
-        // A week or more on, the day reads as a date: "Nov 31" is Dec 1.
-        #expect(Week.line(finishes, on: 31) == "Up next, since Nov 24")
-    }
-
-    /// A day's words from `today`, both in November 2026 ("Nov 31" is Dec 1), in a week
-    /// starting on `firstWeekday`.
-    private func words(_ day: Int, from today: Int, firstWeekday: Int = 1) -> String {
-        var calendar = Week.calendar
-        calendar.firstWeekday = firstWeekday
-        return UpNext.dayWords(
-            on: Week.nov(day, 6),
-            now: Week.nov(today),
-            calendar: calendar,
-            locale: Week.locale,
-        )
-    }
-
-    @Test("A row's day reads Today, then the weekday up to six days ahead")
-    func dayWordsThisWeek() {
-        // Tuesday Nov 24, in a week from Sunday Nov 22.
-        #expect(words(24, from: 24) == "Today")
-        #expect(words(26, from: 24) == "Thursday")
-        // Next week's Monday, six days ahead, is still just Monday.
-        #expect(words(30, from: 24) == "Monday")
-        #expect(UpNext.coming(
-            on: Week.nov(26),
-            now: Week.nov(24),
-            calendar: Week.calendar,
-            locale: Week.locale,
-        ) == "Up Thursday")
-    }
-
-    @Test("A day a week or more ahead reads Next and its weekday while in the next week")
-    func dayWordsNextWeek() {
-        // From Tuesday Nov 24: next week runs Sunday Nov 29 to Saturday Dec 5.
-        #expect(words(31, from: 24) == "Next Tuesday")
-        #expect(words(35, from: 24) == "Next Saturday")
-        // From Saturday Nov 28, a week on is Saturday Dec 5, the next week's last day.
-        #expect(words(35, from: 28) == "Next Saturday")
-        #expect(UpNext.coming(
-            on: Week.nov(31),
-            now: Week.nov(24),
-            calendar: Week.calendar,
-            locale: Week.locale,
-        ) == "Up next Tuesday")
-    }
-
-    @Test("A day past the next week reads its weekday, month, and day")
-    func dayWordsLater() {
-        #expect(words(36, from: 24) == "Sunday, Dec 6")
-        #expect(words(36, from: 28) == "Sunday, Dec 6")
-        #expect(UpNext.coming(
-            on: Week.nov(36),
-            now: Week.nov(24),
-            calendar: Week.calendar,
-            locale: Week.locale,
-        ) == "Up Sunday, Dec 6")
-    }
-
-    @Test("In a week starting Monday, next week ends a day later, on Sunday")
-    func dayWordsMondayWeek() {
-        // From Tuesday Nov 24, next week runs Monday Nov 30 to Sunday Dec 6.
-        #expect(words(30, from: 24, firstWeekday: 2) == "Monday")
-        #expect(words(36, from: 24, firstWeekday: 2) == "Next Sunday")
-        #expect(words(37, from: 24, firstWeekday: 2) == "Monday, Dec 7")
-        // From Sunday Nov 29, the week's last day: a week on, Sunday Dec 6, is next week's.
-        #expect(words(36, from: 29, firstWeekday: 2) == "Next Sunday")
-        #expect(words(37, from: 29, firstWeekday: 2) == "Monday, Dec 7")
-    }
-
-    @Test("A later day is counted in days, by the calendar rather than the hour; today isn't")
-    func daysAhead() {
-        func ahead(_ day: Int, inSentence: Bool = false) -> String? {
-            UpNext.daysAhead(
-                to: Week.nov(day, 6),
-                now: Week.nov(24, 23),
+        let shuffled = Self.evening.choosing(.shuffle, finishes: finishes, now: Week.nov(24, 7))
+        for plan in [Self.evening, shuffled] {
+            for day in 24 ... 30 {
+                #expect(next(Routine([plan]), finishes, on: day)
+                    == Week.upNext(plan, finishes, on: day))
+            }
+            #expect(upcoming(Routine([plan]), finishes) == plan.upcoming(
+                finishes: finishes,
+                now: Week.nov(24),
                 calendar: Week.calendar,
-                locale: Week.locale,
-                inSentence: inSentence,
-            )
+                minutes: { _ in 0 },
+                name: { _ in "" },
+            ))
         }
-        #expect(ahead(23) == nil)
-        #expect(ahead(24) == nil)
-        #expect(ahead(25) == "Tomorrow")
-        #expect(ahead(26) == "In 2 days")
-        #expect(ahead(31) == "In 7 days")
-        #expect(ahead(40) == "In 16 days")
-        #expect(ahead(25, inSentence: true) == "tomorrow")
-        #expect(ahead(26, inSentence: true) == "in 2 days")
     }
 
-    @Test("Done on a rest day, the order moves on, and the next is up from the next day you train")
-    func doneOnRestDay() throws {
-        let finishes = [Week.done(Week.push, 23), Week.done(Week.pull, 25)]
-        let later = try #require(Week.upNext(finishes, on: 25))
-        #expect(later.workoutID == Week.legs)
-        #expect(!later.isUp)
-        #expect(Week.line(finishes, on: 25) == "Up Thursday")
-        #expect(Week.line(finishes, on: 26) == "Up today")
+    @Test("Of two up today, the earlier is next, made second or first")
+    func earlier() {
+        for routine in [Self.both, Routine([Self.morning, Self.evening])] {
+            #expect(next(routine, on: 24)?.workoutID == Self.run)
+        }
     }
 
-    @Test("Done out of order, the order goes on from the one done")
-    func outOfOrder() {
-        let finishes = [Week.done(Week.push, 23), Week.done(Week.legs, 24)]
-        #expect(Week.upNext(finishes, on: 26)?.workoutID == Week.push)
-        #expect(Week.line(finishes, on: 26) == "Up today")
+    @Test("Of two at one time, the one made first is next")
+    func sameTime() {
+        let run = Self.subroutine([Self.run], at: 18, on: Set(2 ... 6))
+        #expect(next(Routine([Self.evening, run]), on: 24)?.workoutID == Week.push)
+        #expect(next(Routine([run, Self.evening]), on: 24)?.workoutID == Self.run)
     }
 
-    @Test("Two done in one day move the order on twice, the next up from the next day you train")
-    func twoInADay() {
-        let finishes = [Week.done(Week.push, 23, 8), Week.done(Week.pull, 23, 19)]
-        #expect(Week.upNext(finishes, on: 23)?.workoutID == Week.legs)
-        #expect(Week.upNext(finishes, on: 23)?.isUp == false)
-        #expect(Week.line(finishes, on: 24) == "Up today")
-    }
-
-    @Test("A workout not in the order changes nothing")
-    func notInOrder() {
-        let finishes = [Week.done(Week.push, 23), Week.done(UUID(), 24)]
-        #expect(Week.upNext(finishes, on: 26)?.workoutID == Week.pull)
-        #expect(Week.line(finishes, on: 26) == "Up next, since Tuesday")
-    }
-
-    @Test("Removing the one up closes the order, the next one up from the same day")
-    func removed() {
-        var plan = Week.plan
-        plan.remove(Week.pull)
+    @Test("A day's own time decides on that day alone")
+    func ownTime() {
+        var evening = Self.evening
+        evening.times = WorkoutTimes(.variable, usual: 1080, byDay: [3: 300])
+        let routine = Routine([Self.morning, evening])
         let finishes = [Week.done(Week.push, 23)]
-        #expect(Week.upNext(plan, finishes, on: 26)?.workoutID == Week.legs)
-        #expect(Week.line(plan, finishes, on: 26) == "Up next, since Tuesday")
+        #expect(next(routine, finishes, on: 24)?.workoutID == Week.pull)
+        #expect(next(routine, finishes, on: 26)?.workoutID == Self.run)
     }
 
-    @Test("A deleted workout drops out of the order, and its finishes count no more")
-    func deleted() {
-        let plan = Week.plan.keeping([Week.pull, Week.legs])
-        #expect(plan.order == [Week.pull, Week.legs])
-        let finishes = [Week.done(Week.push, 23)]
-        #expect(Week.upNext(plan, finishes, on: 24)?.workoutID == Week.pull)
+    @Test("One done today drops out, whichever goes first, and the other stays up")
+    func doneToday() {
+        let ran = Week.done(Self.run, 24, 8)
+        let lifted = Week.done(Week.push, 24, 8)
+        #expect(next(Self.both, [ran], on: 24)?.workoutID == Week.push)
+        #expect(next(Self.both, [ran], on: 24)?.isUp == true)
+        #expect(next(Self.both, [lifted], on: 24)?.workoutID == Self.run)
+        #expect(next(Self.both, [lifted], on: 24)?.isUp == true)
+        // Both done: Wednesday's run, before Thursday's Pull.
+        let after = next(Self.both, [ran, lifted], on: 24)
+        #expect(after?.workoutID == Self.run)
+        #expect(after?.upFrom == Week.calendar.startOfDay(for: Week.nov(25)))
     }
 
-    @Test("With no days chosen nothing is ever up, though the order still has a next")
-    func noDays() throws {
-        let plan = Routine(order: Week.plan.order)
-        let upNext = try #require(Week.upNext(plan, [Week.done(Week.push, 23)], on: 24))
-        #expect(upNext.workoutID == Week.pull)
-        #expect(!upNext.isUp)
-        #expect(upNext.upFrom == nil)
-        #expect(Week.line(plan, [], on: 24) == nil)
+    @Test("With none up today, the soonest day is next, though a later one is earlier in its day")
+    func soonest() {
+        let late = Self.subroutine([Week.push], at: 21, on: [5])
+        let early = Self.subroutine([Self.run], at: 7, on: [6])
+        #expect(next(Routine([early, late]), on: 25)?.workoutID == Week.push)
     }
 
-    @Test("With no workout in the order there is no next")
-    func noOrder() {
-        #expect(Week.upNext(Routine(trainingDays: [2, 3]), [], on: 23) == nil)
+    @Test("One missed is today's, at today's time, beside another's of today")
+    func missed() {
+        // Up since Monday, on Tuesday: a miss is no sooner than the morning's run.
+        let finishes = [Week.done(Self.run, 23, 8), Week.done(Week.legs, 21)]
+        let up = next(Self.both, finishes, on: 24)
+        #expect(up?.workoutID == Self.run)
+        #expect(Week.upNext(Self.evening, finishes, on: 24)?.upFrom
+            == Week.calendar.startOfDay(for: Week.nov(23)))
     }
 
-    @Test("With none done, the first is up on a day you train, and from the next on a rest day")
-    func noneDone() {
-        #expect(Week.line([], on: 23) == "Up today")
-        #expect(Week.upNext([], on: 25)?.workoutID == Week.push)
-        #expect(Week.line([], on: 25) == "Up Thursday")
+    @Test("A run skipped is up the next day, one and not two, and moves no evening")
+    func skipped() {
+        // Two runs, Monday's done, Tuesday's skipped with Tuesday's Pull done.
+        let easy = UUID()
+        var morning = Self.morning
+        morning.add(easy)
+        let finishes = [
+            Week.done(Self.run, 23, 8),
+            Week.done(Week.push, 23),
+            Week.done(Week.pull, 24),
+        ]
+        let coming = upcoming(Routine([Self.evening, morning]), finishes, on: 25)
+        #expect(coming.prefix(3).map(\.startsAt)
+            == [Week.nov(25, 7), Week.nov(26, 7), Week.nov(26, 18)])
+        #expect(coming.prefix(3).map(\.workoutID) == [easy, Self.run, Week.legs])
     }
 
-    @Test("A drag puts the order in its new order, and an add never repeats one")
-    func reorder() {
-        var plan = Week.plan
-        plan.reorder([Week.legs, Week.push, Week.pull])
-        #expect(plan.order == [Week.legs, Week.push, Week.pull])
-        // A workout the list didn't show keeps its turn after the rest; one not in it is left.
-        plan.reorder([Week.pull, UUID(), Week.legs])
-        #expect(plan.order == [Week.pull, Week.legs, Week.push])
-        plan.add(Week.push)
-        #expect(plan.order == [Week.pull, Week.legs, Week.push])
+    @Test("With no day chosen, or no workout, in any of them, nothing is next or set")
+    func nothing() {
+        let noDays = Subroutine(order: [Week.push])
+        let noWorkouts = Subroutine(trainingDays: [2, 3])
+        let routine = Routine([noDays, noWorkouts])
+        #expect(!routine.isSet)
+        #expect(next(routine, on: 24) == nil)
+        #expect(upcoming(routine).isEmpty)
+        #expect(Routine([noDays, Self.morning]).isSet)
+        #expect(next(Routine([noDays, Self.morning]), on: 24)?.workoutID == Self.run)
     }
 
-    @Test("Never done, the first is up today on a day you train, else the next, never behind")
-    func neverDone() {
-        #expect(Week.line([], on: 23) == "Up today")
-        #expect(Week.line([], on: 25) == "Up Thursday")
-        #expect(Week.upNext([], on: 25)?.workoutID == Week.push)
-        #expect(Week.line([], on: 27) == "Up today")
+    @Test("The workouts coming are each subroutine's own, by when they start")
+    func merged() {
+        let coming = upcoming(Self.both)
+        #expect(coming.prefix(4).map(\.startsAt)
+            == [Week.nov(24, 7), Week.nov(24, 18), Week.nov(25, 7), Week.nov(26, 7)])
+        #expect(coming.filter { $0.workoutID == Self.run } == upcoming(Routine([Self.morning])))
+        #expect(coming.filter { $0.workoutID != Self.run } == upcoming(Routine([Self.evening])))
     }
 
-    @Test("Every finish of a workout in the order counts, however long before")
-    func everyFinishCounts() {
-        let finishes = [Week.done(Week.push, 2)]
-        #expect(Week.upNext(finishes, on: 26)?.workoutID == Week.pull)
-        // Done this morning, it is not up again today.
-        let morning = [Week.done(Week.push, 26, 8)]
-        #expect(Week.upNext(morning, on: 26)?.workoutID == Week.pull)
-        #expect(Week.upNext(morning, on: 26)?.isUp == false)
+    @Test("A change to one leaves the others, and a deleted workout leaves each")
+    func edits() {
+        var routine = Self.both
+        routine.edit(Self.morning.id) { $0.trainingDays = [1] }
+        #expect(routine[Self.morning.id]?.trainingDays == [1])
+        #expect(routine[Self.evening.id] == Self.evening)
+        routine.edit(UUID()) { $0.trainingDays = [] }
+        #expect(routine[Self.morning.id]?.trainingDays == [1])
+        routine.edit(Self.morning.id) { $0.add(Week.pull) }
+        let kept = routine.keeping([Self.run, Week.push, Week.legs])
+        #expect(kept.subroutines.map(\.order) == [[Week.push, Week.legs], [Self.run]])
     }
 
-    @Test("A plan that has a Shuffle seed keeps it when given another")
-    func seedGivenOnce() {
-        var plan = Week.plan
-        plan.giveSeed(99)
-        #expect(plan.seed == Week.plan.seed)
+    @Test("A routine of none has one, new and empty")
+    func neverNone() {
+        #expect(Routine([]).subroutines.count == 1)
+        #expect(Routine([]).first.order.isEmpty)
     }
 }

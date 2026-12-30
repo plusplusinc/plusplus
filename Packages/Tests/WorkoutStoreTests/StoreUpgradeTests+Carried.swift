@@ -58,14 +58,19 @@ extension StoreUpgradeTests {
         try Self.writeV26(at: url)
 
         let store = try Self.current(at: url)
-        let plan = try await store.routine()
+        let plan = try await store.routine().first
         let ids = Self.carriedIDs
-        #expect(plan == Routine(
+        #expect(plan == Subroutine(
+            id: plan.id,
             trainingDays: Set(1 ... 7),
             order: Array(ids.prefix(5)),
             ordering: .shuffle,
             seed: 7,
-            shuffle: Routine.Shuffle(seed: 7, round: 1, roundStart: RoutineFixture.nov(23, 6)),
+            shuffle: Subroutine.Shuffle(
+                seed: 7,
+                round: 1,
+                roundStart: RoutineFixture.nov(23, 6),
+            ),
         ))
         let first = try await store.workout(ids[0], weightUnit: .pounds)
         #expect(first?.exercises.first?.plan.repsBySet == SetValues(
@@ -86,6 +91,6 @@ extension StoreUpgradeTests {
         added.add(ids[5], finishes: Self.carriedFinishes, now: RoutineFixture.nov(27, 7))
         #expect(added.shuffle?.carried != nil)
         try await store.save(added)
-        #expect(try await Self.current(at: url).routine() == added)
+        #expect(try await Self.current(at: url).routine().first == added)
     }
 }

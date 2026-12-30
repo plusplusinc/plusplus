@@ -8,7 +8,7 @@ extension RoutineScreen {
     func add(_ id: Workout.ID) {
         let added = ContinuousClock.now
         arrival.wait(for: id)
-        session.addToRoutine(id)
+        session.addToRoutine(id, in: subroutine.id)
         isAdding = false
         // The light impact at the tap, not as the row lands (Dave, 2026-12-03).
         landings += 1
@@ -25,8 +25,8 @@ extension RoutineScreen {
     /// if any; its row waits to enter until the pop brings Routine back (`onScreenArrival`).
     func create(named name: String) {
         isAdding = false
-        arrival.wait { [session] in
-            await session.startNewInRoutine(named: name)
+        arrival.wait { [session, id = subroutine.id] in
+            await session.startNewInRoutine(named: name, in: id)
             return session.screen == .routineWorkout ? session.current.id : nil
         }
     }
@@ -54,7 +54,9 @@ extension RoutineScreen {
             // it; only the row fades in (`ReorderStack`).
             on: reduceMotion ? nil : .scroll,
             for: .seconds(Motion.scroll),
-            isListed: { [session] in session.routine.order.contains($0) },
+            isListed: { [session, id = subroutine.id] in
+                session.routine[id]?.order.contains($0) == true
+            },
             scroll: scrollToArrival,
             landed: {
                 if landsWithImpact {

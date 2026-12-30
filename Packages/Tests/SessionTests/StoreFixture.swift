@@ -22,6 +22,13 @@ extension StoreFixture {
     }
 }
 
+extension Store {
+    /// Saves a routine of `subroutine` alone.
+    func save(_ subroutine: Subroutine) throws {
+        try save(Routine([subroutine]))
+    }
+}
+
 extension ModelContainer {
     /// An empty store in today's shape, in memory.
     static func inMemory() throws -> ModelContainer {

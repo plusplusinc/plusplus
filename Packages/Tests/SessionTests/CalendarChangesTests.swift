@@ -35,7 +35,7 @@ struct CalendarChangesTests {
             WorkoutFinish(workoutID: id, startedAt: nov(day, 18), endedAt: nov(day, 19))
         }
         return CalendarPlan(
-            upcoming: Routine(
+            upcoming: Subroutine(
                 trainingDays: days, order: [push, pull, legs], seed: 1, times: times,
             ).upcoming(
                 finishes: finishes,

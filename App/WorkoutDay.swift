@@ -74,7 +74,8 @@ struct WorkoutDay: View {
             showing: shown.map { .log($0.id) } ?? .workout,
             next: next,
             logs: session.logRows(of: workout, showing: shown?.id, locale: locale),
-            addToRoutine: session.routine.order.contains(workout) ? nil : { addToRoutine(workout) },
+            addToRoutine: session.routine.first.order.contains(workout) ? nil
+                : { addToRoutine(workout) },
             openWorkout: { shown.map(openWorkout) },
             openRoutine: {
                 session.goToRoutine(voiceOver: voiceOver, reduceMotion: reduceMotion)
@@ -91,7 +92,7 @@ struct WorkoutDay: View {
         Task {
             try? await Task.sleep(for: WorkoutScreen.menuGone, tolerance: .zero)
             withAnimation(reduceMotion ? .fade : .roll) {
-                session.addToRoutine(id)
+                session.addToRoutine(id, in: session.routine.first.id)
             }
         }
     }

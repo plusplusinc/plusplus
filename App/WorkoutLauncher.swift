@@ -147,7 +147,7 @@ struct WorkoutLauncher: View {
                     // With a plan, the finishes are read before the first frame, so the line
                     // under the workout up shows with it rather than after; the whole log, its
                     // sets with it, only after.
-                    if !session.routine.order.isEmpty, !session.routine.trainingDays.isEmpty {
+                    if session.routine.isSet {
                         await session.refreshFinishes()
                     }
                     // A timed set that ran out while the app was away is logged, before the

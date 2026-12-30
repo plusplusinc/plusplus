@@ -92,7 +92,7 @@ extension StoreUpgradeTests {
         #expect(session.ownNumbers == nil)
         #expect(launch.workout?.exercises.map(\.plan.target) == [.reps(10)])
         #expect(try await store.finishedWorkoutSessions().map(\.id) == [ids.finishedID])
-        #expect(try await store.routine().order == [ids.workoutID])
+        #expect(try await store.routine().first.order == [ids.workoutID])
 
         // And it keeps a set's own numbers once saved, through a second open.
         var held = session

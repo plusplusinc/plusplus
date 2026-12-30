@@ -169,9 +169,9 @@ struct StoreLaterValuesTests: StoreFixture {
 
     @Test("A change of training days leaves the ordering as stored; choosing Shuffle wins")
     func routineOrdering() async throws {
-        try await relaunch().save(Routine(trainingDays: [2]))
+        try await relaunch().save(Subroutine(trainingDays: [2]))
         try stored(StoredWeekPlan.self) { $0.ordering = "by-weekday" }
-        var plan = try await relaunch().routine()
+        var plan = try await relaunch().routine().first
         plan.trainingDays = [2, 4]
         try await relaunch().save(plan)
         let kept = try stored(StoredWeekPlan.self)
@@ -182,18 +182,40 @@ struct StoreLaterValuesTests: StoreFixture {
         #expect(try stored(StoredWeekPlan.self).ordering == "shuffle")
     }
 
+    @Test("A change to one subroutine leaves what another holds as stored")
+    func routineOtherSubroutine() async throws {
+        try await relaunch().save(Subroutine(trainingDays: [2]))
+        try stored(StoredWeekPlan.self) {
+            $0.ordering = "by-weekday"
+            $0.timeChoice = "by-workout"
+            $0.dayTimes = "2:540,9:60"
+        }
+        var routine = try await relaunch().routine()
+        let added = Subroutine(trainingDays: [3])
+        routine = Routine(routine.subroutines + [added])
+        try await relaunch().save(routine)
+        routine.edit(added.id) { $0.trainingDays = [3, 5] }
+        try await relaunch().save(routine)
+        let rows = try ModelContext(container).fetch(FetchDescriptor<StoredWeekPlan>())
+        #expect(rows.first { $0.id == added.id }?.trainingDays == "3,5")
+        let kept = try #require(rows.first { $0.id != added.id })
+        #expect(kept.ordering == "by-weekday")
+        #expect(kept.timeChoice == "by-workout")
+        #expect(kept.dayTimes == "2:540,9:60")
+    }
+
     /// "none" is from before there was always a time.
     @Test(
         "A choice of times this one can't read is Constant at the time kept, stored until changed",
         arguments: ["none", "by-workout"],
     )
     func routineTimeChoice(choice: String) async throws {
-        try await relaunch().save(Routine(trainingDays: [2]))
+        try await relaunch().save(Subroutine(trainingDays: [2]))
         try stored(StoredWeekPlan.self) {
             $0.usualTime = 1080
             $0.timeChoice = choice
         }
-        var plan = try await relaunch().routine()
+        var plan = try await relaunch().routine().first
         #expect(plan.times == WorkoutTimes(.constant, usual: 1080))
         plan.trainingDays = [2, 4]
         try await relaunch().save(plan)
@@ -207,11 +229,11 @@ struct StoreLaterValuesTests: StoreFixture {
 
     @Test("A plan with no time stored reads as 6:00 AM every day, stored only once one is set")
     func routineTimeDefaults() async throws {
-        try await relaunch().save(Routine(trainingDays: [2]))
+        try await relaunch().save(Subroutine(trainingDays: [2]))
         let new = try stored(StoredWeekPlan.self)
         #expect(new.timeChoice == "none")
         #expect(new.usualTime == nil)
-        var plan = try await relaunch().routine()
+        var plan = try await relaunch().routine().first
         #expect(plan.times == WorkoutTimes(.constant, usual: 360))
         plan.trainingDays = [2, 4]
         try await relaunch().save(plan)
@@ -219,18 +241,18 @@ struct StoreLaterValuesTests: StoreFixture {
         plan.times.setUsual(420)
         try await relaunch().save(plan)
         #expect(try stored(StoredWeekPlan.self).usualTime == 420)
-        #expect(try await relaunch().routine().times == plan.times)
+        #expect(try await relaunch().routine().first.times == plan.times)
     }
 
     @Test("A time out of range isn't read, and stays as stored until that time is changed")
     func routineTimes() async throws {
-        try await relaunch().save(Routine(trainingDays: [2]))
+        try await relaunch().save(Subroutine(trainingDays: [2]))
         try stored(StoredWeekPlan.self) {
             $0.usualTime = 5000
             $0.dayTimes = "2:540,3:-1,4,9:60"
             $0.timeChoice = "variable"
         }
-        var plan = try await relaunch().routine()
+        var plan = try await relaunch().routine().first
         #expect(plan.times == WorkoutTimes(.variable, byDay: [2: 540]))
         plan.trainingDays = [2, 4]
         try await relaunch().save(plan)

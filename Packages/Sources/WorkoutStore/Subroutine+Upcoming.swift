@@ -1,6 +1,6 @@
 import Foundation
 
-extension Routine {
+extension Subroutine {
     /// The workouts coming in the `days` days from `now`'s, today's included, each at its day's
     /// time (`times`). `minutes` and `name` give each workout's.
     ///
@@ -24,23 +24,21 @@ extension Routine {
         return queue(finishes: finishes, now: now, calendar: calendar, count: days)
             .enumerated()
             .filter { $0.element.day < end }
-            .compactMap { index, queued in
-                start(on: queued.day, calendar: calendar).map {
-                    UpcomingWorkout(
-                        startsAt: $0,
-                        workoutID: queued.workoutID,
-                        isNext: index == 0,
-                        name: name(queued.workoutID),
-                        minutes: minutes(queued.workoutID),
-                    )
-                }
+            .map { index, queued in
+                UpcomingWorkout(
+                    startsAt: start(on: queued.day, calendar: calendar),
+                    workoutID: queued.workoutID,
+                    isNext: index == 0,
+                    name: name(queued.workoutID),
+                    minutes: minutes(queued.workoutID),
+                )
             }
     }
 
-    /// The time on `day`, which starts then; nil only where the calendar finds no such moment. A
-    /// time the clocks skip that day is the first moment after the skip, and one they pass twice
-    /// is the first.
-    private func start(on day: Date, calendar: Calendar) -> Date? {
+    /// When the workout on `day`, a day's start, starts. A time the clocks skip that day is the
+    /// first moment after the skip, and one they pass twice is the first; `day` itself only where
+    /// the calendar finds no such moment.
+    func start(on day: Date, calendar: Calendar) -> Date {
         let time = times.time(on: calendar.component(.weekday, from: day))
         return calendar.date(
             bySettingHour: time / 60,
@@ -49,6 +47,6 @@ extension Routine {
             of: day,
             matchingPolicy: .nextTime,
             repeatedTimePolicy: .first,
-        )
+        ) ?? day
     }
 }
