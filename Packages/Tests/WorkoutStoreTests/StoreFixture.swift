@@ -59,13 +59,4 @@ enum StoreFile {
             configurations: ModelConfiguration(schema: schema, url: url),
         )
     }
-
-    /// The store at `url` migrated to today's shape.
-    static func openCurrent(at url: URL) throws -> ModelContainer {
-        try ModelContainer(
-            for: Store.schema,
-            migrationPlan: StoreMigrationPlan.self,
-            configurations: ModelConfiguration(schema: Store.schema, url: url),
-        )
-    }
 }

@@ -18,7 +18,7 @@ extension StoreUpgradeTests {
         let runID = UUID()
         try Self.writeNewestFields(run: runID, ownNumbersOn: ids, at: url)
 
-        let store = try Self.current(at: url)
+        let store = try Store.open(at: url)
         try await Self.expectGarage(store.workout(ids.garageID, weightUnit: .pounds), ids)
         let run = try #require(try await store.workout(runID, weightUnit: .pounds))
         var plan = ExercisePlan(sets: 2, target: .distance(Distance(3.1, .miles)))
@@ -67,7 +67,7 @@ extension StoreUpgradeTests {
             try context.save()
         }
 
-        let store = try Self.current(at: url)
+        let store = try Store.open(at: url)
         var running = try #require(try await store.launch(weightUnit: .pounds).workoutSession)
         #expect(running.pausedAt == at(1100))
         #expect(running.pausedSeconds == 20)
@@ -78,7 +78,7 @@ extension StoreUpgradeTests {
 
         running = running.resuming(at: at(1150)).pausing(at: at(1200)).finishing(at: at(1210))
         try await store.save(running)
-        let kept = try #require(try await Self.current(at: url).finishedWorkoutSessions().first)
+        let kept = try #require(try await Store.open(at: url).finishedWorkoutSessions().first)
         #expect(kept == running)
         #expect(kept.id == id)
         #expect(kept.pauses.first == DateInterval(start: at(1100), end: at(1150)))

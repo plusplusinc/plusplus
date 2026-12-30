@@ -17,7 +17,7 @@ extension StoreUpgradeTests {
         let rowID = try Self.writeV32(ordering, carrying: ids.shortID, at: url)
         let written = Self.written(ordering, id: rowID, ids)
 
-        let store = try Self.current(at: url)
+        let store = try Store.open(at: url)
         let routine = try await store.routine()
         #expect(routine.subroutines == [written])
         #expect(try await store.finishedWorkoutSessions() == [sessions[0], sessions[1]])
@@ -30,7 +30,7 @@ extension StoreUpgradeTests {
         named.name = "Strength, evenings"
         let second = Subroutine(trainingDays: [2, 3], order: [ids.garageID], seed: 5)
         try await store.save(Routine([named, second]))
-        #expect(try await Self.current(at: url).routine() == Routine([named, second]))
+        #expect(try await Store.open(at: url).routine() == Routine([named, second]))
     }
 
     /// The routine `writeV32(_:carrying:at:)` leaves, as the build before read it.

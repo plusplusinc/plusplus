@@ -97,34 +97,57 @@ mkdir -p "$STAGING"
 # those versions with the same model is refused, before building, unless PLUSPLUS_OLDER_SCHEMA=1,
 # for when that work was dropped. Versions older than the build's oldest are left out: they were
 # removed once no phone held them, and the newest, the one the phone's store is in, still has to
-# match. A record with no hashes, written before they were kept, is checked by its version alone.
+# match. A removed version whose models a newer one still borrows stays as an enum that declares no
+# version; the record's second line has a hash of each, and one this build declares too must match.
+# They have a line of their own because a branch from before it reads only the first, and would
+# refuse an entry it doesn't declare. A record with no hashes, written before they were kept, is
+# checked by its version alone.
 SCHEMA_RECORD="$MAIN/.build/phone-schema"
 
 # Every Schema.Version the store declares, oldest first, each with a hash of its model, as
-# "1.0.0=hash,2.0.0=hash". A version's model is its file's top-level `enum`, up to its closing
-# brace, without comments or blank lines, so an edit to a comment or to the file's extensions
-# changes nothing. A version borrows its predecessors' models, so a changed one shows in theirs.
+# "1.0.0=hash,2.0.0=hash". A version borrows its predecessors' models, so a changed one shows in
+# theirs, or in `borrowed` once their version is removed.
 schema() {
     local version file
     grep -Ho 'Schema\.Version([0-9, ]*)' "$PACKAGE"/Sources/WorkoutStore/*.swift |
         sed -E 's/^(.*):Schema\.Version\(([0-9]+), *([0-9]+), *([0-9]+)\)$/\2.\3.\4	\1/' |
         sort -V | while IFS=$'\t' read -r version file; do
-        echo "$version=$(awk '/^enum /{on=1} on && !/^[[:space:]]*(\/\/.*)?$/{print}
-            on && /^}/{exit}' "$file" | shasum -a 256 | cut -c1-16)"
+        echo "$version=$(model_hash "$file")"
     done | paste -sd , -
+}
+
+# Every enum that only holds models a newer version borrows, as "StoreSchemaV1=hash,...".
+borrowed() {
+    local file
+    for file in "$PACKAGE"/Sources/WorkoutStore/StoreSchemaV*.swift; do
+        if grep -q '^enum ' "$file" && ! grep -q 'Schema\.Version(' "$file"; then
+            echo "$(basename "$file" .swift)=$(model_hash "$file")"
+        fi
+    done | paste -sd , -
+}
+
+# A hash of a file's top-level `enum`, up to its closing brace, without comments or blank lines,
+# so an edit to a comment or to the file's extensions changes nothing.
+model_hash() {
+    awk '/^enum /{on=1} on && !/^[[:space:]]*(\/\/.*)?$/{print}
+        on && /^}/{exit}' "$1" | shasum -a 256 | cut -c1-16
 }
 
 # Read before the build, so the record names what was built even if a file changes meanwhile.
 read_schema() {
     SCHEMA=$(schema)
+    BORROWED=$(borrowed)
     NEWEST=${SCHEMA##*,}
     NEWEST=${NEWEST%%=*}
 }
 
 schema_guard() {
     [ -f "$SCHEMA_RECORD" ] && [ "${PLUSPLUS_OLDER_SCHEMA:-}" != 1 ] || return 0
-    local theirs branch models model version oldest=${SCHEMA%%=*} missing=""
-    IFS=$'\t' read -r theirs branch models < "$SCHEMA_RECORD"
+    local theirs branch models held="" model version oldest=${SCHEMA%%=*} missing=""
+    {
+        IFS=$'\t' read -r theirs branch models
+        read -r held || true
+    } < "$SCHEMA_RECORD"
     if [ -n "$models" ]; then
         for model in ${models//,/ }; do
             version=${model%%=*}
@@ -138,6 +161,11 @@ schema_guard() {
     elif [ "$(printf '%s\n%s\n' "$NEWEST" "$theirs" | sort -V | tail -n 1)" != "$NEWEST" ]; then
         missing=$theirs
     fi
+    for model in ${held//,/ }; do
+        if [[ ",$BORROWED," == *",${model%%=*}="* && ",$BORROWED," != *",$model,"* ]]; then
+            missing=${missing:-${model%%=*}}
+        fi
+    done
     [ -z "$missing" ] && return 0
     echo "refusing: the phone's store has schema $theirs from $branch, and this build lacks" \
         "its $missing or declares another model under that number, so it can't read that store" \
@@ -152,7 +180,7 @@ record_schema() {
     branch=$(git -C "$ROOT" branch --show-current)
     [ -n "$branch" ] || branch="commit $(git -C "$ROOT" rev-parse --short HEAD)"
     mkdir -p "$(dirname "$SCHEMA_RECORD")"
-    printf '%s\t%s\t%s\n' "$NEWEST" "$branch" "$SCHEMA" > "$SCHEMA_RECORD"
+    printf '%s\t%s\t%s\n%s\n' "$NEWEST" "$branch" "$SCHEMA" "$BORROWED" > "$SCHEMA_RECORD"
 }
 
 # A branch cut before a fix merged puts the bug that fix removed back on the phone, where it gets
@@ -497,7 +525,7 @@ case "${1:-}" in
         exit
         ;;
     --schema)
-        schema | tr , '\n'
+        { schema && borrowed; } | tr , '\n'
         exit
         ;;
     *)

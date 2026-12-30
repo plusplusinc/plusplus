@@ -75,7 +75,7 @@ extension StoreUpgradeTests {
         let sessions = ids.sessions()
         try ids.write(sessions, at: url)
 
-        let store = try Self.current(at: url)
+        let store = try Store.open(at: url)
         let exercises = try await store.exercises()
         Self.expectExercises(exercises, ids)
         let workouts = try await store.workoutsByRecency(weightUnit: .pounds)
@@ -106,7 +106,7 @@ extension StoreUpgradeTests {
         #expect(launch.workoutSession == sessions[2])
 
         // A second open reads the same.
-        let reopened = try Self.current(at: url)
+        let reopened = try Store.open(at: url)
         #expect(try await reopened.exercises() == exercises)
         #expect(try await reopened.workoutsByRecency(weightUnit: .pounds) == workouts)
         #expect(try await reopened.finishedWorkoutSessions() == finished)

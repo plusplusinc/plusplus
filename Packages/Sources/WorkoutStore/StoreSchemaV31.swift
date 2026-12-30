@@ -13,16 +13,16 @@ enum StoreSchemaV31 {
         /// The workouts' ids in their order, joined by commas.
         var workoutOrder = ""
         var editedAt = Date.distantPast
-        /// `WeekPlan.Ordering`'s raw value; unknown reads as Loop.
-        var ordering = WeekPlan.Ordering.loop.rawValue
-        /// As V20's (`StoredWeekPlan.weekPlan`).
+        /// `Subroutine.Ordering`'s raw value; unknown reads as Loop.
+        var ordering = Subroutine.Ordering.loop.rawValue
+        /// The draw's seed (`StoredWeekPlan.subroutine`).
         var shuffleSeed: Int?
         var shuffleRound = 0
         var shuffleRoundStart: Date?
-        /// `WeekPlan.Shuffle.carried`, the ids joined by commas, empty for none left; nil for a
+        /// `Subroutine.Shuffle.carried`, the ids joined by commas, empty for none left; nil for a
         /// draw that carries nothing, as every draw before V27.
         var shuffleCarried: String?
-        // `WeekPlan.times`, in minutes after midnight; one outside the day reads as not stored,
+        // `Subroutine.times`, in minutes after midnight; one outside the day reads as not stored,
         // and a save leaves it as it is until that field changes.
         // Both are kept whatever `timeChoice` is.
         /// Nil reads as 6:00 AM (`WorkoutTimes.start`).
