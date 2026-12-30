@@ -214,13 +214,13 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
         rearrangedFrom.map { tops(inOrder: $0.order) } ?? settledTops.byID
     }
 
-    /// Where the lines between the rows were before a rearrangement: under each row's place
-    /// where it started (`starts`), but the last.
+    /// Where the lines under the rows were before a rearrangement: under each row's place where it
+    /// started (`starts`).
     private func settledLines(of rows: [Data.Element], from starts: [RowID: CGFloat]) -> [CGFloat] {
-        let bottoms = rows.compactMap { item in
+        rows.compactMap { item in
             starts[item.id].map { $0 + (heights.byID[item.id] ?? 0) }
         }
-        return Array(bottoms.sorted().dropLast())
+        .sorted()
     }
 
     private func candidates(lifting lifted: RowID) -> [RailDrag.Candidate<RowID>] {

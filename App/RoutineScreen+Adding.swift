@@ -32,17 +32,14 @@ extension RoutineScreen {
     }
 
     /// Lets the arriving row enter (`RowArrival`), plainly: as soon as its place, waiting unseen,
-    /// is laid out, the list scrolls the least that brings the whole row's room there into sight,
-    /// as far as the list reaches yet, and the page where it scrolls, which shows above a medium
-    /// sheet as it goes; at the order's end, as with Loop, that is the list's end. Then, once the
-    /// scroll has landed and what covered the place (`covered` after `added`) has gone, the place
-    /// opens and the row fades in, in one move on `.scroll`, as slow as the list's own scroll
-    /// (`.railChange` read too fast, 2026-12-03), the place held in sight as the list grows
-    /// (`keepArrivalInView(on:in:with:)`), so the whole row ends in sight, and, with
-    /// `landsWithImpact`, a light impact as it lands. One no longer in the order, a created
-    /// workout left empty, has nothing to enter. With Reduce Motion the list jumps, the place is
-    /// there at once, nothing below it sliding, the card growing at once too, and the row fades
-    /// in (`ReorderStack`).
+    /// is laid out, the page scrolls the least that brings the whole row's room there into sight,
+    /// as far as the page reaches yet. Then, once the scroll has landed and what covered the place
+    /// (`covered` after `added`) has gone, the place opens and the row fades in, in one move on
+    /// `.scroll`, as slow as the page's own scroll (`.railChange` read too fast, 2026-12-03), the
+    /// place held in sight as the page grows (`keepArrivalInView(on:)`), so the whole row ends in
+    /// sight, and, with `landsWithImpact`, a light impact as it lands. One no longer in the order,
+    /// a created workout left empty, has nothing to enter. With Reduce Motion the page jumps, the
+    /// place is there at once, the card growing with it, and the row fades in (`ReorderStack`).
     func enterArriving(
         added: ContinuousClock.Instant,
         waitingFor covered: Duration,
@@ -64,60 +61,33 @@ extension RoutineScreen {
         )
     }
 
-    /// The scroll before an entry, to the arriving row's `place` once it is laid out
-    /// (`enterArriving(added:waitingFor:)`): the list and the page each the least that shows the
-    /// row's room whole, as far as each reaches now. Returns when it lands; nil when neither
-    /// has to move, or they jump.
-    func scrollToArrival(_ place: ArrivalPlace) -> ContinuousClock.Instant? {
-        let list = listExtent.map { ($0, $0.scrolledY(showing: place.inList)) }
-        let page = pageExtent.map { ($0, $0.scrolledY(showing: place.onPage)) }
-        let moves = [list, page].contains { $0.map { abs($1 - $0.scrolledY) > 1 } ?? false }
-        guard moves else { return nil }
-        withAnimation(reduceMotion ? nil : .scroll) {
-            list.map { scrollPosition.scrollTo(y: $1) }
-            page.map { pagePosition.scrollTo(y: $1) }
-        }
+    /// The scroll before an entry, to the arriving row's `place` on the page once it is laid out
+    /// (`enterArriving(added:waitingFor:)`): the least that shows the row's room whole, as far as
+    /// the page reaches now. Returns when it lands; nil when it has nowhere to go, or jumps.
+    func scrollToArrival(_ place: ClosedRange<CGFloat>) -> ContinuousClock.Instant? {
+        guard let pageExtent else { return nil }
+        let wanted = pageExtent.scrolledY(showing: place)
+        guard abs(wanted - pageExtent.scrolledY) > 1 else { return nil }
+        withAnimation(reduceMotion ? nil : .scroll) { pagePosition.scrollTo(y: wanted) }
         return reduceMotion ? nil : .now + .seconds(Motion.scroll)
     }
 
-    /// While an added row's place opens, scrolls `position` with it, a frame at a time, the
-    /// least that keeps the row's room whole in sight as the content grows, and as the card
-    /// grows to its cap and the rows begin to overflow it. It follows every change, not only
-    /// growths, since a growth is reported before the scroll view has taken it (as the workout
-    /// screen's `keepEndInView`). At the order's end this holds the list's end in sight.
-    func keepArrivalInView(
-        on extent: ScrollExtent,
-        in space: KeyPath<ArrivalPlace, ClosedRange<CGFloat>>,
-        with position: Binding<ScrollPosition>,
-    ) {
+    /// While an added row's place opens, scrolls the page with it, a frame at a time, the least
+    /// that keeps the row's room whole in sight as the page grows. It follows every change, not
+    /// only growths, since a growth is reported before the scroll view has taken it (as the
+    /// workout screen's `keepEndInView`).
+    func keepArrivalInView(on extent: ScrollExtent) {
         guard let place = arrival.opening else { return }
-        let wanted = extent.scrolledY(showing: place[keyPath: space])
+        let wanted = extent.scrolledY(showing: place)
         guard abs(wanted - extent.scrolledY) > 0.5 else { return }
         withTransaction(\.disablesAnimations, true) {
-            position.wrappedValue.scrollTo(y: wanted)
+            pagePosition.scrollTo(y: wanted)
         }
     }
 
-    /// The list's content, where a row's place is measured for the list's scroll.
-    /// Nonisolated, as both are read in `ArrivalPlace`, from a Sendable geometry closure.
-    nonisolated static let listSpace = "routine.list"
-    /// The page's content, where it is measured for the page's scroll.
+    /// The page's content, where an arriving row's place is measured for the page's scroll.
+    /// Nonisolated, as it is read in a Sendable geometry closure.
     nonisolated static let pageSpace = "routine.page"
-}
-
-/// Where the arriving row's place is: the room the whole row takes once it has entered, from its
-/// top, in the list's content and in the page's.
-nonisolated struct ArrivalPlace: Equatable, Sendable {
-    let inList: ClosedRange<CGFloat>
-    let onPage: ClosedRange<CGFloat>
-
-    /// The place of the row `proxy` lays out.
-    init(_ proxy: GeometryProxy) {
-        let list = proxy.frame(in: .named(RoutineScreen.listSpace))
-        let page = proxy.frame(in: .named(RoutineScreen.pageSpace))
-        inList = list.minY ... list.maxY
-        onPage = page.minY ... page.maxY
-    }
 }
 
 extension ScrollExtent {

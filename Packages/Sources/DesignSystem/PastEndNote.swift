@@ -1,23 +1,17 @@
 import SwiftUI
 
-/// A few quiet words past one end of a list, seen only as the list is pulled past that end, as
-/// Routine's workouts: the words centered in a block as tall as the row beside it, in the row
-/// detail font and a finished exercise's gray, with a row line between the block and that row
-/// (`RowLine`,
-/// at the block's foot past the top end, at its head past the bottom end). It sits outside the
-/// list's content (`pastEnd(_:words:height:)`), so it adds no scrollable extent, moves with the
-/// rows as they rubber-band, and the scroll view's edge hides it at rest. Decorative: VoiceOver
-/// and automation never reach it.
+/// A few quiet words past the end of a page, seen only as the page is pulled past it, as
+/// Routine's: centered, in the row detail font and a finished exercise's gray. They sit outside
+/// the page's content (`pastEnd(words:below:)`), so they add no scrollable extent, move with it as
+/// it rubber-bands, and are off the screen at rest. Decorative: VoiceOver and automation never
+/// reach them.
 public struct PastEndNote: View {
     static let ink = ColorToken.textQuiet
 
     private let words: String
-    private let edge: VerticalEdge
 
-    /// `words` past the list's `edge`.
-    public init(_ words: String, past edge: VerticalEdge) {
+    public init(_ words: String) {
         self.words = words
-        self.edge = edge
     }
 
     public var body: some View {
@@ -25,9 +19,8 @@ public struct PastEndNote: View {
             .font(.ppRowDetail)
             .foregroundStyle(.pp(Self.ink))
             .multilineTextAlignment(.center)
-            .padding(.horizontal, Spacing.md)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay(alignment: edge == .top ? .bottom : .top) { RowLine() }
+            .frame(maxWidth: .infinity)
+            .padding(Spacing.md)
             .allowsHitTesting(false)
             .accessibilityShown(false)
     }
@@ -44,28 +37,26 @@ public struct PastEndNote: View {
 }
 
 extension View {
-    /// `words` in a `PastEndNote` `height` tall, just past this view's `edge`, outside its frame:
-    /// on a scroll view's content, past the content's end, where only a pull past it shows it.
-    /// Nothing with no words or no height.
-    public func pastEnd(_ edge: VerticalEdge, words: String?, height: CGFloat) -> some View {
-        overlay(alignment: edge == .top ? .top : .bottom) {
-            words.flatMap { height > 0 ? $0 : nil }.map {
-                PastEndNote($0, past: edge)
-                    .frame(height: height)
-                    .offset(y: edge == .top ? -height : height)
+    /// `words` in a `PastEndNote` past this view's bottom edge, outside its frame: on a page's
+    /// content, where only a pull past its end shows them. `inset` is the room the page shows
+    /// under its content's end, over the home indicator, which they start below.
+    public func pastEnd(words: String?, below inset: CGFloat) -> some View {
+        overlay(alignment: .bottom) {
+            words.map {
+                PastEndNote($0)
+                    .padding(.top, inset)
+                    .alignmentGuide(.bottom) { $0[.top] }
             }
         }
     }
 }
 
 #Preview {
-    VStack(spacing: 0) {
-        PastEndNote("the before-times", past: .top)
-            .frame(height: 100)
-        OrderRow(place: 1, title: "Throwing my kids up in the air", hasLine: false)
-        PastEndNote("onwards and upwards", past: .bottom)
-            .frame(height: 100)
+    Card {
+        SubroutineRow("Throwing my kids up in the air", length: "20 min")
     }
-    .padding(.horizontal, Spacing.md)
-    .background(Color.pp(.well))
+    .pastEnd(words: "onwards and upwards", below: 0)
+    .padding(Spacing.md)
+    .padding(.bottom, Spacing.xl)
+    .background(Color.pp(.background))
 }

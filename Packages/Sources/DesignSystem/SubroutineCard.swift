@@ -60,11 +60,13 @@ public struct SubroutineCard<Rows: View>: View {
                 if !times.isEmpty {
                     DayTimes(days: days, times: times, open: open)
                         .transition(.opacity)
+                        .accessibilityIdentifier("routine.time")
                 }
             }
             .padding(.bottom, times.isEmpty ? Spacing.md : Spacing.sm)
             .overlay(alignment: .bottom) { RowLine() }
-            rows
+            // Over the last line, which a held row's card can reach.
+            rows.zIndex(1)
             SubroutineLastLine(shuffle: shuffle, addWorkout: addWorkout)
         }
     }
@@ -110,12 +112,14 @@ struct SubroutineLastLine: View {
                 PlusLabel("Add workout", gap: Spacing.sm)
             }
             .buttonStyle(.snugPill)
+            .accessibilityIdentifier("routine.add")
             shuffle.map { isOn in
                 Toggle(isOn: isOn) {
                     Text("Shuffle")
                         .font(.ppWorkoutName)
                         .foregroundStyle(.pp(.textPrimary))
                 }
+                .accessibilityIdentifier("routine.shuffle")
                 // The system draws its switch this far past the toggle's own edge: in line with
                 // the rows' lines and minutes.
                 .padding(.trailing, Spacing.xxs)

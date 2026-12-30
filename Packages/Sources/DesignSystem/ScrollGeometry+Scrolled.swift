@@ -54,16 +54,6 @@ public struct ScrollExtent: Equatable, Sendable {
         contentHeight > containerHeight + Self.slack
     }
 
-    /// How much of the content is above what shows, never less than none.
-    public var contentAbove: CGFloat {
-        max(0, scrolledY)
-    }
-
-    /// How much of the content is below what shows, never less than none.
-    public var contentBelow: CGFloat {
-        max(0, contentHeight - containerHeight - scrolledY)
-    }
-
     /// Whether the content's end is in sight.
     public var isAtEnd: Bool {
         contentHeight - containerHeight - scrolledY <= Self.slack
@@ -76,13 +66,8 @@ public struct ScrollExtent: Equatable, Sendable {
         return min(max(nearest, 0), endY)
     }
 
-    /// Whether the content is pulled down past its top, overflowing or not: Routine's list
-    /// bounces either way.
-    public var isPulledPastTop: Bool {
-        scrolledY < -Self.slack
-    }
-
-    /// Whether the content is pulled up past its end, overflowing or not.
+    /// Whether the content is pulled up past its end, overflowing or not: Routine's page bounces
+    /// either way.
     public var isPulledPastEnd: Bool {
         scrolledY - endY > Self.slack
     }
