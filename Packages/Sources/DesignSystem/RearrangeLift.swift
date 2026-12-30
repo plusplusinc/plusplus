@@ -61,11 +61,21 @@ struct PlainArrival: ViewModifier {
                     }
                 }
         }
+        // To its place as far as it has opened, or the last row's words draw over what is under
+        // the stack; and to its card's edges, or a row swiped aside runs on over the page.
+        .clipShape(RowPlace())
         .transaction(value: isArriving) { transaction in
             if reduceMotion {
                 transaction.animation = nil
             }
         }
+    }
+}
+
+/// A row's place in its card (`Card`): its own height, and across to the card's edges.
+private nonisolated struct RowPlace: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path(rect.insetBy(dx: -Spacing.md, dy: 0))
     }
 }
 

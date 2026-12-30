@@ -127,6 +127,9 @@ struct SubroutineLastLine: View {
             }
         }
         .padding(.vertical, Spacing.sm + Spacing.xs)
+        // Moved as one: Shuffle, fading out as a row goes, stayed where it was while the line
+        // rose with the card's foot.
+        .geometryGroup()
     }
 }
 

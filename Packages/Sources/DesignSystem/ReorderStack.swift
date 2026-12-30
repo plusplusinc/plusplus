@@ -318,7 +318,9 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
     private func card(_ drag: RailDragState<RowID>, at y: CGFloat) -> some View {
         if let item = data.first(where: { $0.id == drag.lifted }) {
             row(item)
-                .environment(\.onCard, true)
+                // Let go, it takes back its line and fill as the card lowers, or they would
+                // appear in one frame as the row takes the card's place.
+                .environment(\.onCard, !drag.isReleased)
                 // As tall as in the rows, not as tall as the stack it is over.
                 .fixedSize(horizontal: false, vertical: true)
                 .modifier(PlainCardLook(
