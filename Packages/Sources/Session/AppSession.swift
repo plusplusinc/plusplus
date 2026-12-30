@@ -117,9 +117,9 @@ public final class AppSession {
     /// The workout screen showing the open workout (`attach(_:)`).
     @ObservationIgnored var shownScreen: ShownScreen?
 
-    /// The days and workouts planned on Routine (`AppSession+Routine.swift`), and its saves, each
-    /// after the last.
-    public internal(set) var routine = Subroutine()
+    /// The subroutines planned on Routine (`AppSession+Routine.swift`), and its saves, each after
+    /// the last.
+    public internal(set) var routine = Routine()
     @ObservationIgnored var routineSave: Task<Void, Never>?
     /// The workouts coming in the next 14 days, each at its day's time, by day; nil until they are
     /// known. Changes only where they differ, whatever changed (`followUpcoming()`).

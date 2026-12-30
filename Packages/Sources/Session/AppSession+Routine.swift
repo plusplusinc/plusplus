@@ -44,109 +44,105 @@ extension AppSession {
             && rowSheet == nil && logInPlace == nil
     }
 
-    /// Chooses `day`, a calendar weekday number, as a day you train, or clears it if chosen.
-    /// What it does is fixed at the tap, so made again to a plan read later it does the same.
-    public func toggleTrainingDay(_ day: Int) {
-        let chooses = !routine.trainingDays.contains(day)
-        editRoutine { plan in
-            if chooses {
-                plan.trainingDays.insert(day)
-            } else {
-                plan.trainingDays.remove(day)
-            }
-        }
+    /// Chooses `day`, a calendar weekday number, as a day you train in `subroutine`, or clears it
+    /// if chosen.
+    public func toggleTrainingDay(_ day: Int, in subroutine: Subroutine.ID) {
+        edit(subroutine) { $0.trainingDays.formSymmetricDifference([day]) }
     }
 
-    /// Sets when workouts start.
-    public func setTimes(_ times: WorkoutTimes) {
-        editRoutine { $0.times = times }
+    /// Sets when `subroutine`'s workouts start.
+    public func setTimes(_ times: WorkoutTimes, in subroutine: Subroutine.ID) {
+        edit(subroutine) { $0.times = times }
     }
 
-    /// Puts the order in the order of `ids`, the rows as dropped on Routine, the top one next
-    /// even where they are the order as stored (`Subroutine.reorder(_:finishes:)`).
-    public func reorderRoutine(_ ids: [Workout.ID]) {
-        editRoutine { [finishes = logFinishes, now = now()] in
+    /// Puts `subroutine`'s order in the order of `ids`, the rows as dropped on Routine, the top
+    /// one next even where they are the order as stored (`Subroutine.reorder(_:finishes:now:)`).
+    public func reorderRoutine(_ ids: [Workout.ID], in subroutine: Subroutine.ID) {
+        edit(subroutine) { [finishes = logFinishes, now = now()] in
             $0.reorder(ids, finishes: finishes, now: now)
         }
     }
 
-    /// Takes `workout` out of the order, as Routine's Remove does: with Loop, the rest stay as
-    /// they showed, and with Shuffle, the rest of the pass keeps its order
+    /// Takes `workout` out of `subroutine`'s order, as Routine's Remove does: with Loop, the rest
+    /// stay as they showed, and with Shuffle, the rest of the pass keeps its order
     /// (`Subroutine.remove(_:finishes:now:)`).
-    public func removeFromRoutine(_ workout: Workout.ID) {
-        editRoutine { [finishes = readFinishes, now = now()] in
+    public func removeFromRoutine(_ workout: Workout.ID, in subroutine: Subroutine.ID) {
+        edit(subroutine) { [finishes = readFinishes, now = now()] in
             $0.remove(workout, finishes: finishes, now: now)
         }
     }
 
-    /// Takes a workout just deleted out of the order, as the store has, and stores the rest of
+    /// Takes a workout just deleted out of every order, as the store has, and stores the rest of
     /// Shuffle's pass as it stood, which the store's own drop doesn't know
     /// (`Subroutine.delete(_:finishes:now:)`).
     func dropFromRoutine(_ workout: Workout.ID) {
         editRoutine { [finishes = readFinishes, now = now()] in
-            $0.delete(workout, finishes: finishes, now: now)
+            $0.editEach { $0.delete(workout, finishes: finishes, now: now) }
         }
     }
 
-    /// Makes `edit` to the routine, first giving a plan the store never gave a seed, as one
-    /// with no store, one kept from then on, so a hold or a draw the edit makes is stored.
-    private func editRoutine(_ edit: (inout Subroutine) -> Void) {
-        var plan = routine
-        plan.giveSeed(.random(in: .min ... .max))
-        edit(&plan)
-        setRoutine(plan)
+    /// Makes `change` to `subroutine` alone.
+    private func edit(_ subroutine: Subroutine.ID, _ change: (inout Subroutine) -> Void) {
+        editRoutine { $0.edit(subroutine, change) }
     }
 
-    /// Sets the routine, started now if this gives it its first day and workout, shown at
-    /// once and saved after any save before it. Stored with the open workout kept in its order
-    /// even before the workout itself is stored, so one made on Routine and then built is in the
-    /// order after a relaunch, whichever save lands first; the store reads only saved workouts
-    /// back. A plan with no seed keeps the one before it, or gets one.
-    func setRoutine(_ plan: Subroutine) {
-        var plan = plan
-        plan.giveSeed(routine.seed ?? .random(in: .min ... .max))
-        guard plan != routine else { return }
-        routine = plan
+    /// Makes `change` to the routine, first giving a subroutine the store never gave a seed, as
+    /// one with no store, one kept from then on, so a hold or a draw the change makes is stored.
+    private func editRoutine(_ change: (inout Routine) -> Void) {
+        var routine = routine
+        routine.editEach { $0.giveSeed(.random(in: .min ... .max)) }
+        change(&routine)
+        setRoutine(routine)
+    }
+
+    /// Sets the routine, shown at once and saved after any save before it. Stored with the open
+    /// workout kept in its orders even before the workout itself is stored, so one made on
+    /// Routine and then built is in its order after a relaunch, whichever save lands first; the
+    /// store reads only saved workouts back. A subroutine with no seed gets one.
+    func setRoutine(_ changed: Routine) {
+        var changed = changed
+        changed.editEach { $0.giveSeed(.random(in: .min ... .max)) }
+        guard changed != routine else { return }
+        routine = changed
         let previous = routineSave
         let open = current.id
-        routineSave = Task { [writes] in
+        routineSave = Task { [writes, changed] in
             await previous?.value
             let kept = writes.unstoredWorkouts.union([open])
-            await writes.land(.save(.weekPlan) {
-                try await $0.save(Routine([plan]), keeping: kept)
-            })
+            await writes.land(.save(.weekPlan) { try await $0.save(changed, keeping: kept) })
         }
     }
 
-    /// Chooses Loop or Shuffle for the routine's order: Shuffle draws afresh each time it is turned
-    /// on, and Loop goes on from the last finish (`Subroutine.choose(_:finishes:now:calendar:)`).
-    /// A plan with no seed yet is given one first, so the draw is the one stored.
-    public func chooseOrdering(_ ordering: Subroutine.Ordering) {
-        editRoutine { [finishes = logFinishes, now = now()] in
+    /// Chooses Loop or Shuffle for `subroutine`'s order: Shuffle draws afresh each time it is
+    /// turned on, and Loop goes on from the last finish
+    /// (`Subroutine.choose(_:finishes:now:calendar:)`).
+    public func chooseOrdering(_ ordering: Subroutine.Ordering, in subroutine: Subroutine.ID) {
+        edit(subroutine) { [finishes = logFinishes, now = now()] in
             $0.choose(ordering, finishes: finishes, now: now)
         }
     }
 
-    /// The plan as Routine and the rows' day lines read it now
-    /// (`Subroutine.outlook(finishes:now:calendar:)`): the schedule, drawn from the plan's stored
+    /// `subroutine` as Routine and the rows' day lines read it now
+    /// (`Subroutine.outlook(finishes:now:calendar:)`): the schedule, drawn from its stored
     /// seed, reads the same launch after launch. Until the finishes are read, the rows are as
     /// with nothing finished, and nothing is up, scheduled, or done today.
-    public func routineOutlook() -> Subroutine.Outlook {
+    public func outlook(of subroutine: Subroutine) -> Subroutine.Outlook {
         guard let finishes = readFinishes else {
-            return Subroutine.Outlook(rows: routine.rows(
+            return Subroutine.Outlook(rows: subroutine.rows(
                 finishes: [],
                 now: now(),
                 calendar: .current,
             ))
         }
-        return routine.outlook(finishes: finishes, now: now(), calendar: .current)
+        return subroutine.outlook(finishes: finishes, now: now(), calendar: .current)
     }
 
-    /// The workout next in the routine's order, and whether it is up today, from the finished
-    /// workouts; nil until the finishes are read, and with no workout in the order.
+    /// The workout the routine has next, and whether it is up today, from the finished workouts
+    /// (`Routine.next(finishes:now:calendar:)`); nil until the finishes are read, and with
+    /// nothing scheduled.
     public var upNext: UpNext? {
         guard let finishes = readFinishes else { return nil }
-        return routine.upNext(finishes: finishes, now: now(), calendar: .current)
+        return routine.next(finishes: finishes, now: now(), calendar: .current)
     }
 
     /// The finishes, from the log, or read alone before it (`refreshFinishes()`); nil until
@@ -161,18 +157,17 @@ extension AppSession {
         readFinishes ?? []
     }
 
-    /// Puts `workout` at the end of the order, as Routine's Add workout and the workout screen's
-    /// Add to routine do: with Loop, the rest stay as they showed, and with Shuffle, it takes a
-    /// random place in the rest of the pass (`Subroutine.add(_:finishes:now:)`). One in the order
-    /// already stays where it is.
-    public func addToRoutine(_ workout: Workout.ID) {
-        guard !routine.order.contains(workout) else { return }
-        editRoutine { [finishes = readFinishes, now = now()] in
+    /// Puts `workout` at the end of `subroutine`'s order, as Routine's Add workout and the workout
+    /// screen's Add to routine do: with Loop, the rest stay as they showed, and with Shuffle, it
+    /// takes a random place in the rest of the pass (`Subroutine.add(_:finishes:now:)`). One in
+    /// the order already stays where it is.
+    public func addToRoutine(_ workout: Workout.ID, in subroutine: Subroutine.ID) {
+        edit(subroutine) { [finishes = readFinishes, now = now()] in
             $0.add(workout, finishes: finishes, now: now)
         }
     }
 
-    /// Takes a workout no longer saved, deleted or cleared to nothing, out of the order, as the
+    /// Takes a workout no longer saved, deleted or cleared to nothing, out of every order, as the
     /// store has. Called only with `saved` just read, so a list that never loaded empties
     /// nothing. The workout open from Routine stays, empty or not, until it is left
     /// (`leaveRoutineIfEmpty()`): one just made there is empty until built.
@@ -184,22 +179,29 @@ extension AppSession {
         }
     }
 
-    /// Makes a new, empty workout from Routine's Add workout, puts it at the end of the order, and
-    /// pushes it onto Routine, where back returns; an empty one open already is the one added. As
-    /// `startNew()`, nothing is saved for it until it changes, and Add exercise starts with no
-    /// filter. Left empty, it leaves the order as it is left (`popWorkout()`), so the order never
-    /// holds a workout that is not stored. Made with a `name`, typed in the sheet's search, it is
-    /// saved at once and stays.
-    public func startNewInRoutine(named name: String = "") async {
+    /// Makes a new, empty workout from Routine's Add workout, puts it at the end of `subroutine`'s
+    /// order, and pushes it onto Routine, where back returns; an empty one open already is the one
+    /// added. As `startNew()`, nothing is saved for it until it changes, and Add exercise starts
+    /// with no filter. Left empty, it leaves the order as it is left (`popWorkout()`), so the order
+    /// never holds a workout that is not stored. Made with a `name`, typed in the sheet's search,
+    /// it is saved at once and stays.
+    public func startNewInRoutine(
+        named name: String = "",
+        in subroutine: Subroutine.ID,
+    ) async {
         guard await startNew(named: name, pushing: .routineWorkout) else { return }
-        addToRoutine(current.id)
+        addToRoutine(current.id, in: subroutine)
     }
 
-    /// Takes the open workout out of the order if it is empty, as it is left from Routine: never
-    /// stored, it has no row to show there.
+    /// Takes the open workout out of every order if it is empty, as it is left from Routine:
+    /// never stored, it has no row to show there.
     func leaveRoutineIfEmpty() {
-        guard current.holdsNothing, routine.order.contains(current.id) else { return }
-        removeFromRoutine(current.id)
+        guard current.holdsNothing,
+              routine.subroutines.contains(where: { $0.order.contains(current.id) })
+        else { return }
+        editRoutine { [id = current.id, finishes = readFinishes, now = now()] in
+            $0.editEach { $0.remove(id, finishes: finishes, now: now) }
+        }
     }
 
     /// Returns once every routine change so far has been stored.

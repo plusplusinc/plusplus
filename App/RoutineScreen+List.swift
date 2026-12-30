@@ -63,11 +63,11 @@ extension RoutineScreen {
             "keep at it",
             "once more into the fray",
             "\u{1F4C8}",
-        ] + (session.routine.ordering == .shuffle ? ["I don't know. Let's find out."] : [])
+        ] + (subroutine.ordering == .shuffle ? ["I don't know. Let's find out."] : [])
     }
 
     func reorder(_ ids: [Workout.ID]) {
-        session.reorderRoutine(ids)
+        session.reorderRoutine(ids, in: subroutine.id)
     }
 
     /// Moves the workout at `place` in `movable`, the order's workouts, one place with

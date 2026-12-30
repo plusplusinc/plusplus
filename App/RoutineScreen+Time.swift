@@ -5,7 +5,7 @@ import WorkoutStore
 extension RoutineScreen {
     /// When each training day's workout starts, under its toggle; a tap opens the times' sheet.
     var dayTimes: some View {
-        let plan = session.routine
+        let plan = subroutine
         return DayTimes(
             days: DayToggles.week(in: calendar),
             times: plan.trainingDays.reduce(into: [:]) { times, day in

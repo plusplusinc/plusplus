@@ -50,7 +50,7 @@ struct AppSessionRoutineTests: StoreFixture {
             try? await store.save(before)
         }
         session.routineSave = late
-        var changed = session.routine
+        var changed = session.routine.first
         changed.trainingDays.insert(4)
         changed.add(pull.id)
         changed.reorder([pull.id, push.id])
@@ -68,7 +68,7 @@ struct AppSessionRoutineTests: StoreFixture {
         session.setRoutine(Subroutine(trainingDays: [2], order: [push.id, pull.id]))
         await session.routineLanded()
         await session.delete(pull.id)
-        #expect(session.routine.order == [push.id])
+        #expect(session.routine.first.order == [push.id])
         #expect(try await relaunch().routine().first.order == [push.id])
     }
 
@@ -80,7 +80,7 @@ struct AppSessionRoutineTests: StoreFixture {
         session.setRoutine(Subroutine(trainingDays: [2], order: [push.id, pull.id, legs.id]))
         await session.routineLanded()
         await session.delete(pull.id)
-        #expect(session.routine.order == [push.id, legs.id])
+        #expect(session.routine.first.order == [push.id, legs.id])
         #expect(try await relaunch().routine().first.order == [push.id, legs.id])
     }
 
@@ -90,7 +90,7 @@ struct AppSessionRoutineTests: StoreFixture {
         let session = AppSession(workout: cleared, store: relaunch(), namer: .muscleGroupsOnly)
         session.setRoutine(Subroutine(trainingDays: [2], order: [cleared.id, push.id]))
         await session.refreshRecent(weightUnit: .pounds)
-        #expect(session.routine.order == [push.id])
+        #expect(session.routine.first.order == [push.id])
     }
 
     @Test("A workout opened from Routine pushes onto Routine, and back returns to Routine")
@@ -113,13 +113,13 @@ struct AppSessionRoutineTests: StoreFixture {
         let made = session.current
         #expect(session.screen == .routineWorkout)
         #expect(made.isEmpty)
-        #expect(session.routine.order == [push.id, made.id])
+        #expect(session.routine.first.order == [push.id, made.id])
         // A read of the list while it is open keeps it, empty as it is.
         await session.refreshRecent(weightUnit: .pounds)
-        #expect(session.routine.order == [push.id, made.id])
+        #expect(session.routine.first.order == [push.id, made.id])
         session.popWorkout()
         #expect(session.screen == .routine)
-        #expect(session.routine.order == [push.id])
+        #expect(session.routine.first.order == [push.id])
         await session.writesLanded()
         await session.routineLanded()
         #expect(try await relaunch().routine().first.order == [push.id])
@@ -138,7 +138,7 @@ struct AppSessionRoutineTests: StoreFixture {
         built.exercises = [WorkoutExercise(exercise: pushUp, weightUnit: .pounds)]
         session.save(built)
         session.popWorkout()
-        #expect(session.routine.order == [push.id, built.id])
+        #expect(session.routine.first.order == [push.id, built.id])
         await session.writesLanded()
         await session.routineLanded()
         #expect(try await relaunch().routine().first.order == [push.id, built.id])
@@ -166,7 +166,7 @@ struct AppSessionRoutineTests: StoreFixture {
         let session = AppSession(
             launch: launch,
             today: wednesday,
-            routine: plan,
+            routine: Routine([plan]),
             store: relaunch(),
             namer: .muscleGroupsOnly,
             health: HealthSaving(client: .unavailable),
@@ -270,7 +270,7 @@ struct AppSessionRoutineTests: StoreFixture {
         session.setRoutine(Subroutine(trainingDays: [2], order: [pull.id]))
         let screen = session.screen
         session.addToRoutine(push.id)
-        #expect(session.routine.order == [pull.id, push.id])
+        #expect(session.routine.first.order == [pull.id, push.id])
         #expect(session.screen == screen)
         await session.routineLanded()
         #expect(try await relaunch().routine().first.order == [pull.id, push.id])
@@ -281,6 +281,6 @@ struct AppSessionRoutineTests: StoreFixture {
         let session = session()
         session.setRoutine(Subroutine(trainingDays: [2], order: [push.id, pull.id]))
         session.addToRoutine(push.id)
-        #expect(session.routine.order == [push.id, pull.id])
+        #expect(session.routine.first.order == [push.id, pull.id])
     }
 }

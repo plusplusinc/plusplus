@@ -18,7 +18,12 @@ extension RoutineScreen {
             to: ordering,
             gripsGoFirst: ordering == .shuffle,
             reduceMotion: reduceMotion,
-            choose: session.chooseOrdering,
+            choose: take,
         )
+    }
+
+    /// Stores the `ordering` chosen, as its turn makes the change, or ends unplayed.
+    func take(_ ordering: Subroutine.Ordering) {
+        session.chooseOrdering(ordering, in: subroutine.id)
     }
 }

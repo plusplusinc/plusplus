@@ -54,8 +54,8 @@ final class AppSessionOpeningTests {
         try execute("ALTER TABLE HIDDEN RENAME TO ZSTOREDWEEKPLAN")
 
         let session = try await open()
-        #expect(session.routine.trainingDays == [2, 4])
-        #expect(session.routine.order == [push.id])
+        #expect(session.routine.first.trainingDays == [2, 4])
+        #expect(session.routine.first.order == [push.id])
         #expect(session.workoutSession?.id == running.id)
     }
 

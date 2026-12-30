@@ -100,17 +100,23 @@ struct RoutineScreen: View {
     /// The room above the day toggles, from the title, and below them, to the first card.
     static let daysGap = Spacing.lg
 
+    /// The routine's one subroutine, which the screen shows.
+    var subroutine: Subroutine {
+        session.routine.first
+    }
+
     var body: some View {
         let byID = Dictionary(
             session.listed(heldWhilePushed: held).map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first },
         )
-        let outlook = session.routineOutlook()
+        let subroutine = subroutine
+        let outlook = session.outlook(of: subroutine)
         let ordered = outlook.rows.compactMap { byID[$0] }
         let ids = ordered.map(\.id)
         let places = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { $1 })
         let arriving = arrival.arriving
-        let isMovable = !shuffleTurn.isPlaying && session.routine.ordering == .loop
+        let isMovable = !shuffleTurn.isPlaying && subroutine.ordering == .loop
         let next = WorkoutNext(outlook, of: session, calendar: calendar)
         let summaries = Dictionary(
             ordered.compactMap { workout in workout.summary.map { (workout.id, $0) } },
@@ -138,13 +144,13 @@ struct RoutineScreen: View {
                             .padding(.top, Self.daysGap)
                         DayToggles(
                             days: DayToggles.week(in: calendar),
-                            chosen: session.routine.trainingDays,
+                            chosen: subroutine.trainingDays,
                             today: calendar.component(.weekday, from: session.now()),
                         ) { day in
                             // The rows' day lines change, and their room opens or closes, as
                             // quickly as the circle fills.
                             withAnimation(reduceMotion ? nil : .quickChange) {
-                                session.toggleTrainingDay(day)
+                                session.toggleTrainingDay(day, in: subroutine.id)
                             }
                         }
                         .padding(.bottom, Spacing.sm)
@@ -210,7 +216,7 @@ struct RoutineScreen: View {
                                         }
                                     },
                                 )
-                                .id(reduceMotion ? session.routine.ordering : .loop)
+                                .id(reduceMotion ? subroutine.ordering : .loop)
                                 .transition(.opacity)
                             }
                         }
@@ -224,7 +230,7 @@ struct RoutineScreen: View {
                     // day line or takes it away: its room opens or closes as it fades.
                     .animation(
                         reduceMotion ? nil : .quickChange,
-                        value: session.routine.trainingDays.isEmpty,
+                        value: subroutine.trainingDays.isEmpty,
                     )
                     .coordinateSpace(.named(Self.pageSpace))
                 }
@@ -281,7 +287,7 @@ struct RoutineScreen: View {
             }
             .sheet(isPresented: $isAdding) {
                 AddWorkoutSheet(
-                    workouts: session.listed.filter { !session.routine.order.contains($0.id) },
+                    workouts: session.listed.filter { !subroutine.order.contains($0.id) },
                     namer: namer,
                     equipment: session.exercises.equipment,
                     onAdd: add,
@@ -299,7 +305,7 @@ struct RoutineScreen: View {
         // Routine left, which a push over it isn't: a created workout's row still waits then.
         .onDisappear {
             arrival.stop()
-            shuffleTurn.finish(choosing: session.chooseOrdering)
+            shuffleTurn.finish(choosing: take)
         }
         .task {
             await session.refreshRecent(weightUnit: weightUnit)
@@ -309,7 +315,7 @@ struct RoutineScreen: View {
 
     private var orderingSwitch: some View {
         OrderingSwitch(chosen: Binding(
-            get: { shuffleTurn.shown ?? session.routine.ordering },
+            get: { shuffleTurn.shown ?? subroutine.ordering },
             set: { choose($0) },
         ))
     }
@@ -345,7 +351,7 @@ struct RoutineScreen: View {
             // is laid out, and held, at its content's width.
             .padding(.trailing, Self.swipeRoom)
             .rowSwipe("Remove", value: id, tint: .pp(.rail)) { id in
-                withAnimation(.snappy) { session.removeFromRoutine(id) }
+                withAnimation(.snappy) { session.removeFromRoutine(id, in: subroutine.id) }
             }
             .padding(.trailing, -Self.swipeRoom)
     }

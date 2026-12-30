@@ -28,7 +28,7 @@ extension AppSession {
             saveHeld()
             launchPick = nil
             var started = WorkoutSession(workoutID: id, workoutName: shownName, startedAt: now)
-            started.subroutineID = Routine([routine]).subroutine(
+            started.subroutineID = routine.subroutine(
                 counting: id,
                 finishes: logFinishes,
                 now: now,

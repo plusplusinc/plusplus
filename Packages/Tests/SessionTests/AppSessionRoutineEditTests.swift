@@ -109,7 +109,7 @@ struct AppSessionRoutineEditTests: StoreFixture {
                 session.routineOutlook().rows == next.filter { $0 != pass[4] },
                 "seed \(seed)",
             )
-            #expect(try await store.routine().first == session.routine, "seed \(seed)")
+            #expect(try await store.routine() == session.routine, "seed \(seed)")
         }
     }
 }

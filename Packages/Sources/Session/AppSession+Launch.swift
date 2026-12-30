@@ -12,7 +12,7 @@ extension AppSession {
     public convenience init(
         launch: Store.Launch,
         today: Date = .now,
-        routine: Subroutine = Subroutine(),
+        routine: Routine = Routine(),
         exercises: ExerciseList = .builtIn,
         store: Store?,
         namer: WorkoutNamer,
@@ -62,7 +62,7 @@ extension AppSession {
         let ends = StoreWrites(store: store, ends: UnsavedEnds(defaults: defaults))
         try await Self.landUnsavedEnds(ends, in: store, weightUnit: weightUnit, namer: namer)
         let exercises = try await ends.over(store.exercises(weightUnit: weightUnit))
-        let routine = try await store.routine().first
+        let routine = try await store.routine()
         let launch = try await store.launch(weightUnit: weightUnit, now: now)
         let hasEnded = launch.workoutSession.map { ends.isWaiting(.workoutSession($0.id)) }
             ?? launch.workout.map { ends.isWaiting(.workout($0.id)) } ?? false
