@@ -30,14 +30,6 @@ struct AppSessionSameTimeTests: StoreFixture {
         }
     }
 
-    private static func workout(_ name: String) -> Workout {
-        Workout(
-            name: name,
-            exercises: Exercise.builtIn(id: "push-up")
-                .map { [WorkoutExercise(exercise: $0, weightUnit: .pounds)] } ?? [],
-        )
-    }
-
     /// Tuesday, Nov 24, 2026, at `hour`.
     private static func today(_ hour: Int) -> Date {
         Calendar.current.date(
@@ -138,5 +130,21 @@ struct AppSessionSameTimeTests: StoreFixture {
         #expect(await eventually { session.current.id == run.id })
         fake.tap(UUID())
         #expect(await eventually { session.current.id == push.id })
+    }
+
+    @Test("What a tap opened stays at a new day, from either side of the new day's read")
+    func tapAtNewDay() async {
+        let session = await session(on: stretch)
+        await session.openWorkoutUp(in: running.id)
+        session.now = { Self.today(30) }
+        await session.openWorkoutUp(in: running.id)
+        await session.newDay(weightUnit: .pounds)
+        #expect(session.current.id == run.id)
+        session.now = { Self.today(54) }
+        let newDay = Task { await session.newDay(weightUnit: .pounds) }
+        await Task.yield()
+        await session.openWorkoutUp(in: running.id)
+        await newDay.value
+        #expect(session.current.id == run.id)
     }
 }
