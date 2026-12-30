@@ -22,7 +22,8 @@ import WorkoutStore
 /// first day chosen or the last cleared opens or closes the lines' room, and the times', as they
 /// fade, on the same.
 ///
-/// While Shuffle is off, each row has a grip, the sign that it moves (`SubroutineRow`).
+/// While Shuffle is off, each of two or more rows has a grip, the sign that it moves
+/// (`SubroutineRow`); a workout alone has none, and a hold does nothing.
 ///
 /// A row tapped pushes its workout on the workout screen, back returning here, as a Workouts row
 /// does there. A row held anywhere lifts and drags to a new place in its card as an exercise does
@@ -94,7 +95,10 @@ struct RoutineCard: View {
         next: WorkoutNext,
         arriving: Workout.ID?,
     ) -> some View {
+        // One alone has nowhere to go. A row waiting to enter counts only as it enters, so the
+        // first's grip comes with it.
         let isMovable = !shuffleTurn.isPlaying && subroutine.inEffect == .loop
+            && ordered.count { $0.id != arriving } > 1
         let places = Dictionary(
             ordered.enumerated().map { ($1.id, $0) },
             uniquingKeysWith: { $1 },
