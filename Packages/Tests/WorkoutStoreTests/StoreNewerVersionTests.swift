@@ -55,9 +55,8 @@ struct StoreNewerVersionTests {
 
     @Test("An older build is told a newer version saved the store, and the newer one reads it all")
     func savedByNewerVersion() async throws {
-        let folder = try StoreRenameFixture.folder()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let workout = Workout(name: "Push")
         let started = WorkoutSession(
             workoutID: workout.id,
@@ -81,14 +80,9 @@ struct StoreNewerVersionTests {
 
     @Test("A store of this build's version in a shape it doesn't know is not called newer")
     func sameVersionNotNewer() throws {
-        let folder = try StoreRenameFixture.folder()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
-        let edited = Schema(versionedSchema: EditedSchema.self)
-        _ = try ModelContainer(
-            for: edited,
-            configurations: ModelConfiguration(schema: edited, url: url),
-        )
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
+        _ = try StoreFile.open(Schema(versionedSchema: EditedSchema.self), at: url)
 
         let error = #expect(throws: (any Error).self) { try Store.open(at: url) }
         #expect(!(error is Store.SavedByNewerVersion))

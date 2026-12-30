@@ -35,9 +35,7 @@ struct ProgressLineSnapshotTests {
             Self.line(2, isDone: true, side: "Right")
             Self.line(1, word: "Round")
         }
-        .padding(Spacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.pp(.background))
+        .onSnapshotScreen()
         assertThemedSnapshots(of: view, width: 390)
     }
 }

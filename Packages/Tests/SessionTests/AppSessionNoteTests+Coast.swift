@@ -39,7 +39,7 @@ extension AppSessionNoteTests {
     @Test("A step made as an exercise change saves the step before it is kept on screen")
     func stepDuringLandingKept() async throws {
         let workout = try Self.workout()
-        let store = Store(modelContainer: container)
+        let store = relaunch()
         try await store.save(workout, at: Date(timeIntervalSinceReferenceDate: 0))
         let session = AppSession(workout: workout, store: store, namer: .muscleGroupsOnly)
         session.beatClock = StepClock()

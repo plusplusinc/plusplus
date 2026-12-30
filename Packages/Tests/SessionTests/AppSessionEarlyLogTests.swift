@@ -31,7 +31,7 @@ struct AppSessionEarlyLogTests {
 
     @Test("The set is stored at the tap's time", arguments: Interruption.allCases)
     func kept(through interruption: Interruption) async throws {
-        let container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
+        let container = try ModelContainer.inMemory()
         let exercise = try #require(Exercise.builtIn(id: "plank"))
         var plank = WorkoutExercise(exercise: exercise, weightUnit: .pounds)
         plank.plan.sets = 3

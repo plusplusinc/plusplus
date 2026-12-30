@@ -7,19 +7,11 @@ import Testing
 /// sessions stay. Deleting a finished workout session takes its sets and leaves its workout. A
 /// relaunch is a second store over the same container.
 @Suite("Workout store delete")
-struct StoreDeleteTests {
-    private let container: ModelContainer
+struct StoreDeleteTests: StoreFixture {
+    let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
-    }
-
-    private static func at(_ seconds: TimeInterval) -> Date {
-        Date(timeIntervalSinceReferenceDate: seconds)
+        container = try .inMemory()
     }
 
     @Test("A deleted workout is gone after a relaunch, its rows with it, the others kept")

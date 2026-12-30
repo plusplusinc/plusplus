@@ -25,7 +25,7 @@ struct AppSessionEndAskTests {
     }()
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
+        container = try .inMemory()
         session = AppSession(
             workout: Self.workout,
             store: Store(modelContainer: container),

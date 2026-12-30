@@ -7,23 +7,15 @@ import Testing
 /// progress, the workout last opened or edited, and the Workouts list after a finish. A relaunch
 /// is a second store over the same container; dates are explicit.
 @Suite("Store launch")
-struct StoreLaunchTests {
-    private let container: ModelContainer
+struct StoreLaunchTests: StoreFixture {
+    let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
+        container = try .inMemory()
     }
 
     private func launch() async throws -> Store.Launch {
         try await relaunch().launch(weightUnit: .pounds)
-    }
-
-    private static func at(_ seconds: TimeInterval) -> Date {
-        Date(timeIntervalSinceReferenceDate: seconds)
     }
 
     private static func finished(

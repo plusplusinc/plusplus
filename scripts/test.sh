@@ -139,6 +139,11 @@ case "$MODE" in
                 echo "\"$identifier\" has a space: pass each filter as its own argument (zsh doesn't split an unquoted \$VAR; use \${=VAR} or an array)" >&2
                 exit 64
             fi
+            # Passed on as it is, it names no test, and the run says so only after its build.
+            if [[ "$identifier" == -* ]]; then
+                echo "\"$identifier\" is a flag: pass the identifier alone, as in PlusPlusUITests/RenameUITests" >&2
+                exit 64
+            fi
         done
         only=()
         for identifier in ${ONLY[@]+"${ONLY[@]}"}; do

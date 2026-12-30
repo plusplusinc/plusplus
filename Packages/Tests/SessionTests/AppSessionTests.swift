@@ -7,23 +7,15 @@ import Testing
 /// The order the session sends its writes in. A relaunch is a second store over the same
 /// container: it sees only what landed.
 @Suite("Workout session")
-struct AppSessionTests {
-    private let container: ModelContainer
+struct AppSessionTests: StoreFixture {
+    let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
+        container = try .inMemory()
     }
 
     private func session(_ workout: Workout = Workout()) -> AppSession {
         AppSession(workout: workout, store: relaunch(), namer: .muscleGroupsOnly)
-    }
-
-    private static func at(_ seconds: Double) -> Date {
-        Date(timeIntervalSinceReferenceDate: seconds)
     }
 
     private static func upper() throws -> Workout {

@@ -17,11 +17,8 @@ private enum PlanToV29: SchemaMigrationPlan {
 extension StoreUpgradeTests {
     @Test("A V29 store holding one of everything opens as it was, then keeps a distance")
     func upgradeBeforeDistances() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let ids = StoreWholeFixture()
         let sessions = ids.sessions()
         try ids.write(sessions, at: url)

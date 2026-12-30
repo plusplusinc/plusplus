@@ -8,13 +8,13 @@ import Testing
 /// as the store's history transactions; one held while a ruler moves is
 /// `AppSessionHeldSaveTests`', and the order of edits and switches `AppSessionTests`'.
 @Suite("Workout session, edits")
-struct AppSessionEditTests {
-    private let container: ModelContainer
+struct AppSessionEditTests: StoreFixture {
+    let container: ModelContainer
     /// Two rows in a superset, then a plain one.
     private let workout: Workout
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
+        container = try .inMemory()
         let rows = try ["barbell-bench-press", "push-up", "plank"].map { id in
             try WorkoutExercise(
                 exercise: #require(Exercise.builtIn(id: id)),
@@ -24,10 +24,6 @@ struct AppSessionEditTests {
         var workout = Workout(name: "Upper", exercises: rows)
         workout.join(rows[0].id, .below)
         self.workout = workout
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
     }
 
     /// How many saves have landed in the store.

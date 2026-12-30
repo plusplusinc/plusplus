@@ -46,12 +46,9 @@ struct DrawerSnapshotTests {
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
-    private struct Row: Identifiable {
-        let id = UUID()
-        let name: String
+    private static let rows = ["Goblet squat", "Romanian deadlift"].map {
+        SnapshotRow(title: $0, detail: ["3 × 10 reps", "35 lb"])
     }
-
-    private static let rows = [Row(name: "Goblet squat"), Row(name: "Romanian deadlift")]
 
     /// A workout screen behind, slid aside to its sliver.
     private var workout: some View {
@@ -64,8 +61,7 @@ struct DrawerSnapshotTests {
                 accessibilityHint: "Renames the workout.",
             )
             Rail(Self.rows) { row in
-                RowLabel(title: row.name, detail: ["3 × 10 reps", "35 lb"])
-                    .railRow()
+                RowLabel(row).railRow()
             } end: {
                 FloatingButtonRoom()
             }

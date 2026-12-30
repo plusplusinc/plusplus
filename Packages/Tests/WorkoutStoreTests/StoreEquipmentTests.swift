@@ -6,15 +6,11 @@ import Testing
 /// Pieces of equipment someone created, through the store: saved, renamed, and deleted off
 /// every exercise that uses them. A relaunch is a second store over the same container.
 @Suite("Workout store equipment")
-struct StoreEquipmentTests {
-    private let container: ModelContainer
+struct StoreEquipmentTests: StoreFixture {
+    let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
+        container = try .inMemory()
     }
 
     private static let benchID = "barbell-bench-press"

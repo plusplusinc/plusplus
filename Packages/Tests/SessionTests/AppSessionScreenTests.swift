@@ -1,5 +1,4 @@
 import Foundation
-import SwiftData
 import Testing
 @testable import Session
 @testable import WorkoutStore
@@ -12,11 +11,7 @@ struct AppSessionScreenTests {
     private let saved = Workout(name: "Lower")
 
     init() async throws {
-        let container = try WorkoutStoreContainer.make(
-            mode: .inMemory,
-            schema: Store.schema,
-        )
-        store = Store(modelContainer: container)
+        store = try Store(modelContainer: .inMemory())
         try await store.save(saved, at: Date(timeIntervalSinceReferenceDate: 1))
     }
 

@@ -8,10 +8,7 @@ extension StoreUpgradeTests {
     /// dumbbells and a bench.
     private static func writeV23(at url: URL, createdID: String) throws {
         let schema = Schema(versionedSchema: StoreSchemaV23.self)
-        let old = try ModelContainer(
-            for: schema,
-            configurations: ModelConfiguration(schema: schema, url: url),
-        )
+        let old = try StoreFile.open(schema, at: url)
         let context = ModelContext(old)
         let created = StoreSchemaV23.StoredExercise(id: createdID)
         created.name = "Hip flexor stretch on blocks"
@@ -29,11 +26,8 @@ extension StoreUpgradeTests {
 
     @Test("A V23 store opens under V24 with no pieces of its own, and keeps one saved then")
     func upgradeBeforeEquipment() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let createdID = CreatedExercise.newID()
         try Self.writeV23(at: url, createdID: createdID)
 
@@ -56,19 +50,13 @@ extension StoreUpgradeTests {
 
     @Test("A V24 store opens under V25 with its pieces kept, holding nothing, and keeps a weight")
     func upgradeBeforeProperties() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let sandbag = Equipment.newID()
         let createdID = CreatedExercise.newID()
         do {
             let schema = Schema(versionedSchema: StoreSchemaV24.self)
-            let old = try ModelContainer(
-                for: schema,
-                configurations: ModelConfiguration(schema: schema, url: url),
-            )
+            let old = try StoreFile.open(schema, at: url)
             let context = ModelContext(old)
             let piece = StoreSchemaV24.StoredEquipment(id: sandbag.rawValue)
             piece.name = "Sandbag"

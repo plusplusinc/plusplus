@@ -12,7 +12,7 @@ struct AppSessionShownScreenTests {
     private let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
+        container = try .inMemory()
     }
 
     /// Ten minutes ago, on a whole second: an edit is stored at the clock's now, and a workout

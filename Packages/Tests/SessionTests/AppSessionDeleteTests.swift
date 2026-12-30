@@ -8,17 +8,13 @@ import Testing
 /// the session on a new workout with the Workouts screen showing, and a relaunch never brings
 /// either back. A relaunch is a second store over the same container.
 @Suite("Workout session delete")
-struct AppSessionDeleteTests {
-    private let container: ModelContainer
+struct AppSessionDeleteTests: StoreFixture {
+    let container: ModelContainer
     private let lower = Workout(name: "Lower")
 
     init() async throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
+        container = try .inMemory()
         try await relaunch().save(lower, at: Date(timeIntervalSinceReferenceDate: 1))
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
     }
 
     private func session(_ workout: Workout) -> AppSession {

@@ -5,18 +5,14 @@ import Testing
 
 /// A relaunch is a second store over the same container: it sees only what was saved.
 @Suite("Workout store supersets")
-struct StoreSupersetTests {
-    private let container: ModelContainer
+struct StoreSupersetTests: StoreFixture {
+    let container: ModelContainer
     private let rows: [WorkoutExercise]
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
+        container = try .inMemory()
         rows = try ["Push-up", "Plank", "Pull-up", "Goblet squat", "Dumbbell row", "Pull-up"]
             .map { try .builtIn($0) }
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
     }
 
     /// Plank alone, then a pair, then a triple.

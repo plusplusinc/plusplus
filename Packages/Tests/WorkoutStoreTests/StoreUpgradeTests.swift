@@ -7,11 +7,8 @@ import Testing
 struct StoreUpgradeTests {
     @Test("A store written before plans opens, each row with its exercise's defaults")
     func upgradeOnDisk() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let workoutID = UUID()
         let rowIDs = [UUID(), UUID()]
 
@@ -20,10 +17,7 @@ struct StoreUpgradeTests {
                 RoutineSchemaV1.StoredRoutine.self,
                 RoutineSchemaV1.StoredRoutineExercise.self,
             ])
-            let old = try ModelContainer(
-                for: schema,
-                configurations: ModelConfiguration(schema: schema, url: url),
-            )
+            let old = try StoreFile.open(schema, at: url)
             let context = ModelContext(old)
             let workout = RoutineSchemaV1.StoredRoutine(id: workoutID)
             workout.name = "Upper"
@@ -43,12 +37,7 @@ struct StoreUpgradeTests {
             try context.save()
         }
 
-        let current = try ModelContainer(
-            for: Store.schema,
-            migrationPlan: StoreMigrationPlan.self,
-            configurations: ModelConfiguration(schema: Store.schema, url: url),
-        )
-        let workout = try #require(try await Store(modelContainer: current)
+        let workout = try #require(try await Self.current(at: url)
             .launch(weightUnit: .pounds).workout)
         let expected = try Exercise.builtIn(named: ["Dumbbell row", "Pigeon stretch"])
         #expect(workout.id == workoutID)
@@ -59,11 +48,8 @@ struct StoreUpgradeTests {
 
     @Test("A store written before supersets opens with every row plain, plans kept")
     func upgradeBeforeSupersets() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let rowIDs = [UUID(), UUID()]
 
         do {
@@ -71,10 +57,7 @@ struct StoreUpgradeTests {
                 RoutineSchemaV2.StoredRoutine.self,
                 RoutineSchemaV2.StoredRoutineExercise.self,
             ])
-            let old = try ModelContainer(
-                for: schema,
-                configurations: ModelConfiguration(schema: schema, url: url),
-            )
+            let old = try StoreFile.open(schema, at: url)
             let context = ModelContext(old)
             let workout = RoutineSchemaV2.StoredRoutine(id: UUID())
             workout.editedAt = .now
@@ -93,12 +76,7 @@ struct StoreUpgradeTests {
             try context.save()
         }
 
-        let current = try ModelContainer(
-            for: Store.schema,
-            migrationPlan: StoreMigrationPlan.self,
-            configurations: ModelConfiguration(schema: Store.schema, url: url),
-        )
-        let workout = try #require(try await Store(modelContainer: current)
+        let workout = try #require(try await Self.current(at: url)
             .launch(weightUnit: .pounds).workout)
         #expect(workout.exercises.map(\.id) == rowIDs)
         #expect(workout.exercises.allSatisfy { $0.supersetID == nil })
@@ -108,21 +86,15 @@ struct StoreUpgradeTests {
 
     @Test("A store written before workouts were opened opens in edited order")
     func upgradeBeforeOpening() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
 
         do {
             let schema = Schema([
                 RoutineSchemaV3.StoredRoutine.self,
                 RoutineSchemaV3.StoredRoutineExercise.self,
             ])
-            let old = try ModelContainer(
-                for: schema,
-                configurations: ModelConfiguration(schema: schema, url: url),
-            )
+            let old = try StoreFile.open(schema, at: url)
             let context = ModelContext(old)
             for (name, seconds) in [("Older", 1.0), ("Newer", 2.0)] {
                 let workout = RoutineSchemaV3.StoredRoutine(id: UUID())
@@ -133,12 +105,7 @@ struct StoreUpgradeTests {
             try context.save()
         }
 
-        let current = try ModelContainer(
-            for: Store.schema,
-            migrationPlan: StoreMigrationPlan.self,
-            configurations: ModelConfiguration(schema: Store.schema, url: url),
-        )
-        let store = Store(modelContainer: current)
+        let store = try Self.current(at: url)
         #expect(try await store.launch(weightUnit: .pounds).workout?.name == "Newer")
         #expect(try await store.workoutsByRecency(weightUnit: .pounds).map(\.name)
             == ["Newer", "Older"])
@@ -148,22 +115,11 @@ struct StoreUpgradeTests {
         "A store written before workout sessions opens with every workout, then keeps one",
     )
     func upgradeBeforeWorkoutSessions() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         try Self.writeBeforeWorkoutSessions(to: url)
 
-        func open() throws -> Store {
-            try Store(modelContainer: ModelContainer(
-                for: Store.schema,
-                migrationPlan: StoreMigrationPlan.self,
-                configurations: ModelConfiguration(schema: Store.schema, url: url),
-            ))
-        }
-
-        let store = try open()
+        let store = try Self.current(at: url)
         let workouts = try await store.workoutsByRecency(weightUnit: .pounds)
         #expect(workouts.map(\.name) == ["Older", "Newer"])
         for workout in workouts {
@@ -179,26 +135,20 @@ struct StoreUpgradeTests {
         )
         try await store.save(workoutSession)
 
-        let launch = try await open().launch(weightUnit: .pounds)
+        let launch = try await Self.current(at: url).launch(weightUnit: .pounds)
         #expect(launch.workoutSession == workoutSession)
         #expect(launch.workout?.name == "Older")
     }
 
     @Test("A store written before logged sets opens with its workout in progress, no sets")
     func upgradeBeforeSets() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         try Self.writeBeforeWorkoutSessions(to: url)
         let workoutSessionID = UUID()
         do {
             let schema = Schema(versionedSchema: RoutineSchemaV5.self)
-            let old = try ModelContainer(
-                for: schema,
-                configurations: ModelConfiguration(schema: schema, url: url),
-            )
+            let old = try StoreFile.open(schema, at: url)
             let context = ModelContext(old)
             let workout = try #require(try context
                 .fetch(FetchDescriptor<RoutineSchemaV4.StoredRoutine>())
@@ -211,15 +161,15 @@ struct StoreUpgradeTests {
             try context.save()
         }
 
-        let current = try ModelContainer(
-            for: Store.schema,
-            migrationPlan: StoreMigrationPlan.self,
-            configurations: ModelConfiguration(schema: Store.schema, url: url),
-        )
-        let launch = try await Store(modelContainer: current).launch(weightUnit: .pounds)
+        let launch = try await Self.current(at: url).launch(weightUnit: .pounds)
         #expect(launch.workoutSession?.id == workoutSessionID)
         #expect(launch.workoutSession?.sets == [])
         #expect(launch.workout?.name == "Older")
+    }
+
+    /// A launch's store: today's shape on a new container over the file.
+    static func current(at url: URL) throws -> Store {
+        try Store(modelContainer: StoreFile.openCurrent(at: url))
     }
 
     /// Today's workouts as #91 stored them: two, each with a superset of two rows with plans,
@@ -229,10 +179,7 @@ struct StoreUpgradeTests {
             RoutineSchemaV4.StoredRoutine.self,
             RoutineSchemaV4.StoredRoutineExercise.self,
         ])
-        let old = try ModelContainer(
-            for: schema,
-            configurations: ModelConfiguration(schema: schema, url: url),
-        )
+        let old = try StoreFile.open(schema, at: url)
         let context = ModelContext(old)
         for (name, edited, opened) in [("Older", 1.0, 3.0), ("Newer", 2.0, 0.0)] {
             let workout = RoutineSchemaV4.StoredRoutine(id: UUID())

@@ -8,15 +8,11 @@ import Testing
 /// session and its store: the edit's send stores the workout session with the plan, and a
 /// relaunch, a second store over the same container, opens on the set.
 @Suite("Workout session, an ended rest")
-struct AppSessionEndedRestTests {
-    private let container: ModelContainer
+struct AppSessionEndedRestTests: StoreFixture {
+    let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
+        container = try .inMemory()
     }
 
     private static let start = Date(timeIntervalSinceReferenceDate: 1000)

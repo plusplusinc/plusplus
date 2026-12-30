@@ -6,20 +6,16 @@ import Testing
 /// The routine as stored, and launch with it: the week of `RoutineFixture`, a relaunch a second
 /// store over the same container.
 @Suite("Store routine")
-struct StoreRoutineTests {
+struct StoreRoutineTests: StoreFixture {
     typealias Week = RoutineFixture
 
-    private let container: ModelContainer
+    let container: ModelContainer
     let push = Workout(id: Week.push, name: "Push")
     let pull = Workout(id: Week.pull, name: "Pull")
     let legs = Workout(id: Week.legs, name: "Legs")
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    func relaunch() -> Store {
-        Store(modelContainer: container)
+        container = try .inMemory()
     }
 
     /// The three workouts, edited the week before, and the plan.
