@@ -1,32 +1,43 @@
 #!/bin/bash
-# Lists the declarations and imports nothing uses, SwiftLint's analyzer_rules (.swiftlint.yml), one
-# a line, into the file given, which stays unwritten when the analyzer fails. It needs every file's
-# compiler call, so it first builds the app for the simulator from nothing. Too slow for a PR's
-# checks, so the night starts it (scripts/nightly-tooling.py tally) and the digest lists what it found.
+# Lists the declarations and imports nothing uses, SwiftLint's analyzer_rules (.swiftlint.yml), in
+# .build/unused.txt: the commit it read, then a finding a line. A run that fails leaves the last
+# list, and one with no Swift changed since only touches it. It builds the app from nothing, for
+# every file's compiler call, then reads the files one at a time, about 40 minutes in all, so no
+# PR waits on it: the night starts it (scripts/nightly-tooling.py tally) and the digest has the list.
 #
-#   scripts/analyze.sh <file>
+#   scripts/analyze.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
-
-out="${1:?usage: scripts/analyze.sh <file>}"
-swiftlint=$("$ROOT/scripts/lint-tools.sh" path swiftlint)
 cd "$ROOT"
 
-# A folder of its own, so the build from nothing leaves the checkout's warm one alone.
+out=.build/unused.txt
+head=$(git rev-parse HEAD)
+exec 9> .build/unused.lock
+lockf -s -t 0 9 || { echo "another run has not finished" >&2; exit 1; }
+if [ -f "$out" ] && git diff --quiet "$(head -1 "$out")" "$head" -- '*.swift' .swiftlint.yml 2> /dev/null; then
+    touch "$out"
+    exit
+fi
+
+swiftlint=$(scripts/lint-tools.sh path swiftlint)
+# A folder of its own, so building from nothing leaves the checkout's warm one alone. SwiftLint
+# reads the modules in it, so it goes only at the end.
 DERIVED_DATA="$ROOT/.build/analyze"
 rm -rf "$DERIVED_DATA"
 trap 'rm -rf "$DERIVED_DATA"' EXIT
 SIMULATOR_NAME=$(shared_simulators any)
 run_xcodebuild analyze build -configuration Debug
 
-found="$RESULTS/analyze.txt"
+# SwiftLint takes a file's first call. The package builds for the iPhone and the Watch, and read as
+# the Watch's, code under `#if os(iOS)` uses nothing.
+calls="$RESULTS/analyze-calls.log" err="$RESULTS/analyze.err"
+grep -E -- '-target [a-z0-9_]+-apple-ios' "$RESULTS/analyze.log" > "$calls"
+grep -E -- '-target [a-z0-9_]+-apple-watchos' "$RESULTS/analyze.log" >> "$calls"
 status=0
-"$swiftlint" analyze --compiler-log-path "$RESULTS/analyze.log" > "$found" 2> "$RESULTS/analyze.err" || status=$?
-# It exits 2 on findings, and 0 having read no file, as when it can't follow the build's log.
-if [ "$status" -ne 0 ] && [ "$status" -ne 2 ] ||
-    ! grep -qE 'Done analyzing! .* in [1-9][0-9]* files?\.' "$RESULTS/analyze.err"; then
-    echo "swiftlint analyze failed (exit $status): $(tail -1 "$RESULTS/analyze.err")" >&2
+{ echo "$head" && "$swiftlint" analyze --compiler-log-path "$calls"; } > "$out.part" 2> "$err" || status=$?
+# It exits 2 on findings, and 0 when it could read no file or not follow one's imports.
+if [ "$status" -ne 0 ] && [ "$status" -ne 2 ] || grep 'no such module' "$err" ||
+    ! grep -qE 'Done analyzing! .* in [1-9][0-9]* files?\.' "$err"; then
+    echo "swiftlint analyze failed (exit $status): $(tail -1 "$err")" >&2
     exit 1
 fi
-grep -E '\((unused_declaration|unused_import)\)$' "$found" | sed "s#^$ROOT/##" > "$out.part" || true
 mv "$out.part" "$out"
-echo "analyzer: $(grep -c '' "$out" || true) unused"

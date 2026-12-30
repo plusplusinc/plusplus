@@ -80,6 +80,15 @@ if $whole_tree; then
         grep -nE '^\s*[A-Z_]+ = .*;$' "$pbxproj" >&2
         status=1
     fi
+
+    # The @State vars .swiftlint.yml's baseline lets stay not private: writing it again can't let
+    # in a new one. Lower the number with the list.
+    SHARED_STATE=103
+    listed=$(grep -o '"ruleIdentifier"' .swiftlint-baseline.json | grep -c '' || true)
+    if [ "$listed" -gt "$SHARED_STATE" ]; then
+        echo ".swiftlint-baseline.json lists $listed findings, over its $SHARED_STATE: make the new @State private, or move what another file needs into a type of its own that the view holds." >&2
+        status=1
+    fi
 fi
 
 # Each agent's model matches docs/agent-tooling.md's "Models by task": on the whole tree, and on a

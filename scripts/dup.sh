@@ -1,7 +1,7 @@
 #!/bin/bash
 # Fails when the app or the tests hold more lines of copied Swift than the number below, naming
-# the copies origin/main doesn't have. "PR check" runs it on GitHub's runner; it isn't part of
-# scripts/lint.sh because it needs Node, which Xcode Cloud doesn't have.
+# the copies origin/main doesn't have. GitHub's "Script tests" job runs it on every PR; it isn't
+# part of scripts/lint.sh because it needs Node, which Xcode Cloud doesn't have.
 #
 #   scripts/dup.sh
 #

@@ -1,9 +1,9 @@
 # The one required check on every pull request to main, "PR check" (docs/pr-check.md). A PR whose
 # changed files all match the base branch's .github/no-code-paths gets scripts/lint.sh on those
 # files and passes; any other waits for Xcode Cloud's result on the same commit and passes or
-# fails with it. Either way, it first fails a PR whose scripts fail their own tests, whose diff
-# undoes a recent commit on main, or whose body lacks the Card, Verified, and Friction lines the
-# nightly retro reads; and one that isn't docs-only for the code it copies (scripts/dup.sh).
+# fails with it. Either way, it first fails a PR whose scripts fail their own tests, that copies
+# code (scripts/dup.sh), whose diff undoes a recent commit on main, or whose body lacks the Card,
+# Verified, and Friction lines the nightly retro reads.
 # The main ruleset (.github/rulesets/main.json) names only "PR check"; renaming it means updating
 # the ruleset.
 name: PR check
@@ -78,6 +78,9 @@ jobs:
           scripts/test.sh scripts
         env:
           PR_CHECK_BASE: origin/main
+      # Here, beside the token that only reads, since it runs an npm package.
+      - name: Copied code
+        run: scripts/dup.sh
 
   pr-check:
     name: PR check
@@ -103,7 +106,7 @@ jobs:
       - name: Script tests
         run: |
           if [ "$SCRIPTS" != success ]; then
-            echo "::error title=PR check::Script tests: $SCRIPTS; that job's log says why"
+            echo "::error title=PR check::Script tests and copied code: $SCRIPTS; that job's log says why"
             exit 1
           fi
 
@@ -140,15 +143,6 @@ jobs:
             cp scripts/pr-check.sh "$check"
           fi
           printf '%s\n' "$BODY" | bash "$check" body
-
-      # The PR's own script, whose numbers a clean-up lowers. No token, since it runs an npm package.
-      - name: Copied code
-        if: ${{ env.ROUTE != 'docs' }}
-        run: |
-          if ! scripts/dup.sh; then
-            echo "::error title=PR check::Copied code; the lines above name the copies"
-            exit 1
-          fi
 
       # The base's script, as in Route. The PR's checkout is only linted, on the docs-only path,
       # by a scripts/lint.sh that path cannot have changed.

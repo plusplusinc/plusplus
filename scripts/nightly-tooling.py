@@ -252,8 +252,9 @@ SCRIPT = "scripts/nightly-tooling.py"  # this script, in the main checkout, whic
 WEEKLY_STOP = 97  # percent of a weekly window at which the night skips the retro
 USAGE = "usage.json"  # what the app's usage tool returned, which the night saves
 OUTCOME = "outcome.txt"  # "ran" or "failed: <step>, <why>", which `outcome` writes
-UNUSED = "unused.txt"  # what scripts/analyze.sh found, there only once it has finished
-UNUSED_LOG = "unused.log"  # what it said on the way
+# Kept in the main checkout's .build/ from night to night, not in the night's folder.
+UNUSED = "unused.txt"  # the last list scripts/analyze.sh finished
+UNUSED_LOG = "unused.log"  # what its last run said
 # In the session's own folder: the lead's last line for `decide` or `review-end`, which the lead
 # Writes there, since a line given on the command line may hold what the guard won't pass.
 LAST_LINE = ".build/last-line.txt"
@@ -289,40 +290,45 @@ def release_note(folder):
 
 
 def start_analyzer(folder, main):
-    """Starts scripts/analyze.sh in the main checkout, on its own: it takes longer than a Bash call
-    may, and the digest reads what it left by the night's end. Only for a night's own folder, so a
-    tally tried on another one builds nothing. It never stops the night."""
-    folder, script = Path(folder).resolve(), main / "scripts/analyze.sh"
-    if folder.parent != (main / ".build/retro").resolve():
+    """Starts scripts/analyze.sh in the main checkout, on its own, since it takes longer than a Bash
+    call may. Only for a night's own folder, so a tally tried on another one builds nothing. It
+    never stops the night."""
+    if Path(folder).resolve().parent != (main / ".build/retro").resolve():
         return
-    (folder / UNUSED).unlink(missing_ok=True)
+    log = main / ".build" / UNUSED_LOG
     try:
-        with open(folder / UNUSED_LOG, "w") as log:
-            subprocess.Popen([str(script), str(folder / UNUSED)], cwd=main, stdin=subprocess.DEVNULL,
-                             stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        with open(log, "w") as out:
+            subprocess.Popen([str(main / "scripts/analyze.sh")], cwd=main, stdin=subprocess.DEVNULL,
+                             stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
     except OSError as error:
-        (folder / UNUSED_LOG).write_text(f"{error}\n")
+        log.write_text(f"{error}\n")
 
 
 def unused_code(folder):
-    """The digest's last lines: the declarations and imports scripts/analyze.sh found nothing uses,
-    a line a file, or that it found none, or that it left no answer. Nothing when it never started."""
-    found, log = Path(folder) / UNUSED, Path(folder) / UNUSED_LOG
+    """The digest's last lines: the declarations and imports nothing uses, a line a file, from the
+    last list scripts/analyze.sh finished, with the commit it read, or that it found none. First,
+    why, when tonight's run failed or was still going, which leaves that list older than its log."""
+    build = Path(folder).resolve().parent.parent
+    found, log = build / UNUSED, build / UNUSED_LOG
+    lines = []
     try:
-        rows = [re.match(r"(.+?):(\d+):\d+: .*\(unused_(\w+)\)$", line) for line in found.read_text().splitlines()]
-    except OSError:
-        if not log.exists():
-            return []
-        said = log.read_text(errors="replace").strip().splitlines()
-        return [f"Not checked: unused code, since its analyzer failed or hadn't finished: "
-                f"{said[-1] if said else 'it said nothing'} ({log})"]
+        if log.exists() and not (found.exists() and found.stat().st_mtime >= log.stat().st_mtime):
+            said = log.read_text(errors="replace").strip().splitlines()
+            lines.append("Not checked: unused code, since tonight's analyzer failed or hadn't finished: "
+                         f"{said[-1] if said else 'nothing in its log yet'}")
+        if not found.exists():
+            return lines
+        commit, *rows = found.read_text(errors="replace").splitlines()
+    except (OSError, ValueError) as error:
+        return [f"Not checked: unused code ({error})"]
     files = {}
-    for path, line, kind in (row.groups() for row in rows if row):
-        files.setdefault((path, kind), []).append(line)
-    if not files:
-        return ["Unused code: none found"]
-    return [f"Unused code: {sum(map(len, files.values()))} found"] + [
-        f"- {path}: {kind} at line {', '.join(lines)}" for (path, kind), lines in sorted(files.items())]
+    for row in rows:
+        if match := re.match(rf"(?:{re.escape(str(build.parent))}/)?(.+?):(\d+):\d+: .*\(unused_(\w+)\)$", row):
+            path, line, kind = match.groups()
+            files.setdefault((path, kind), []).append(line)
+    count = sum(map(len, files.values()))
+    return lines + [f"Unused code at {commit[:7]}: {count or 'none'} found"] + [
+        f"- {path}: {kind} at line {', '.join(at)}" for (path, kind), at in sorted(files.items())]
 
 
 def start_count(folder):
@@ -2427,8 +2433,8 @@ def night_digest(folder):
     """The night's digest, from its files alone: its outcome first, then merges that skipped the
     gates, a main checkout the night couldn't bring up to date, what went unchecked, the open PRs
     gone stale, and the cards an open PR held back, so a day session finishes or closes those PRs
-    first; then its usage, its retro PR, its cards, the setup review, and why no more cards
-    started."""
+    first; then its usage, its retro PR, its cards, the setup review, why no more cards started, and
+    the code nothing uses, which the main checkout's .build/ holds."""
     folder = Path(folder)
     try:
         outcome = (folder / OUTCOME).read_text().strip()

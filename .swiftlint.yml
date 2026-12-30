@@ -56,9 +56,10 @@ opt_in_rules:
   - period_spacing
 
 # The @State vars that weren't private when shared_state came on, most in views cut into
-# `Type+Part.swift` files. The list may only get shorter. After making some private, or renaming a
-# file it names, write it again and check that its length (`jq length`) didn't grow:
-#   "$(scripts/lint-tools.sh path swiftlint)" lint --quiet --write-baseline .swiftlint-baseline.json
+# `Type+Part.swift` files. scripts/lint.sh holds its length, which may only go down. After making
+# some private, or renaming a file it names, write it again:
+#   "$(scripts/lint-tools.sh path swiftlint)" lint --quiet --only-rule shared_state \
+#       --write-baseline .swiftlint-baseline.json
 baseline: .swiftlint-baseline.json
 
 analyzer_rules:
