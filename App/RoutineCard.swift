@@ -22,6 +22,8 @@ import WorkoutStore
 /// first day chosen or the last cleared opens or closes the lines' room, and the times', as they
 /// fade, on the same.
 ///
+/// While Shuffle is off, each row has a grip, the sign that it moves (`SubroutineRow`).
+///
 /// A row tapped pushes its workout on the workout screen, back returning here, as a Workouts row
 /// does there. A row held anywhere lifts and drags to a new place in its card as an exercise does
 /// on the workout screen (`ReorderStack`), the page scrolling under it at the screen's edges, and
@@ -209,7 +211,9 @@ extension RoutineCard {
         AccessibilityNotification.Announcement(movedPast(passed, wentUp: wentUp)).post()
     }
 
-    /// Turns Shuffle on or off (`OrderTurn`). The rows go straight to their new places in one move
+    /// Turns Shuffle on or off in two moves (`OrderTurn`): on, the grips go first, then the rows
+    /// move; off, the rows move first, then the grips come back. The rows go straight to their new
+    /// places in one move
     /// on `.rearrange`, each that moves rising onto a held card's shadow as it leaves and settling
     /// as it arrives (`ReorderStack`'s `isRearranging`), as plain blocks: the lines under them
     /// fade where they are as the move starts and back once the rows land, and a day line's old
@@ -219,7 +223,7 @@ extension RoutineCard {
     private func choose(_ ordering: Subroutine.Ordering) {
         shuffleTurn.play(
             to: ordering,
-            gripsGoFirst: false,
+            gripsGoFirst: ordering == .shuffle,
             reduceMotion: reduceMotion,
             choose: take,
         )

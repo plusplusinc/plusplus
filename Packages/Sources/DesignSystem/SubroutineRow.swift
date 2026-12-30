@@ -4,6 +4,11 @@ import SwiftUI
 /// its length trailing (`NameAndLength`), and close under it, given one, when it is `next`
 /// (`NextLine`). At the accessibility sizes, one column: the name, wrapping, the length, the day.
 ///
+/// With a `place`, a six-dot grip (`DotGrip`) at its leading edge is the sign that it moves, as on
+/// an `OrderRow`. Without one (Shuffle on), the grip fades as its room closes, and back, on
+/// `.railChange` (`GripRoom`), the length staying at the trailing edge; with Reduce Motion, at
+/// once.
+///
 /// A hold can move it (`ReorderStack`), so it draws as such a row does: the line under it is left
 /// off its held card, and off every row while a new order moves them, back on `.fade` once they
 /// have landed; it sits on the card's own fill, so a row swiped aside covers what its swipe draws
@@ -21,6 +26,7 @@ public struct SubroutineRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.onCard) private var onCard
     @Environment(\.isRearranging) private var isRearranging
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// `place` is its number in an order a hold rearranges, nil where the order does nothing.
     /// `spokenLength` and `spokenNext` are what VoiceOver reads in place of `length` and `next`.
@@ -41,18 +47,12 @@ public struct SubroutineRow: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.xxs) {
-            if dynamicTypeSize.isAccessibilitySize {
-                name
-                length.map { LengthText($0) }
-            } else {
-                NameAndLength(length: length) { name.lineLimit(1) }
-            }
-            // Fades as the row's room for it opens or closes, on the change's own animation.
-            next.map { NextLine($0).transition(.opacity) }
+        GripRoom(shown: place == nil ? 0 : 1) {
+            GripPlace { DotGrip() }
+                .opacity(place == nil ? 0 : 1)
+            words
         }
-        .padding(.vertical, Spacing.sm + Spacing.xs)
-        .frame(minHeight: Touch.minimum)
+        .animation(reduceMotion ? nil : .railChange, value: place == nil)
         .overlay(alignment: .bottom) {
             RowLine()
                 .opacity(isRearranging || onCard ? 0 : 1)
@@ -65,6 +65,21 @@ public struct SubroutineRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(place.map { "\($0), \(title)" } ?? title)
         .accessibilityValue(spoken)
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: Spacing.xxs) {
+            if dynamicTypeSize.isAccessibilitySize {
+                name
+                length.map { LengthText($0) }
+            } else {
+                NameAndLength(length: length) { name.lineLimit(1) }
+            }
+            // Fades as the row's room for it opens or closes, on the change's own animation.
+            next.map { NextLine($0).transition(.opacity) }
+        }
+        .padding(.vertical, Spacing.sm + Spacing.xs)
+        .frame(minHeight: Touch.minimum)
     }
 
     private var name: some View {
@@ -83,8 +98,8 @@ public struct SubroutineRow: View {
 
 #Preview {
     Card {
-        SubroutineRow("Easy run", length: "30 min", next: .up("Today"))
-        SubroutineRow("Intervals", length: "20 min", next: .coming("Thursday"))
+        SubroutineRow("Easy run", place: 1, length: "30 min", next: .up("Today"))
+        SubroutineRow("Intervals", place: 2, length: "20 min", next: .coming("Thursday"))
         SubroutineRow("Foundation builder", length: "5 min")
         SubroutineRow("New workout")
     }
