@@ -14,21 +14,22 @@ extension Routine {
     /// one its time gives, which changes with it. Empty with no such one.
     public func name(of id: Subroutine.ID) -> String {
         guard let subroutine = self[id] else { return "" }
-        return subroutine.name.isEmpty ? timeName(of: subroutine) : subroutine.name
+        return subroutine.name.isEmpty ? timeName(of: id) : subroutine.name
     }
 
     /// Names the subroutine `id` as typed; cleared, or typed as the name its time gives, it has
     /// that one again, and changes with it.
     public mutating func rename(_ id: Subroutine.ID, to typed: String) {
-        guard let subroutine = self[id] else { return }
         let name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        let follows = name == timeName(of: subroutine)
+        let follows = name == timeName(of: id)
         edit(id) { $0.name = follows ? "" : name }
     }
 
-    /// The name `subroutine`'s time gives it: its part of the day's, numbered from the second made
-    /// with that one, "Morning 2", past any typed for another.
-    private func timeName(of subroutine: Subroutine) -> String {
+    /// The name the time of the subroutine `id` gives it, whatever is typed for it: its part of
+    /// the day's, numbered from the second made with that one, "Morning 2", past any typed for
+    /// another. Empty with no such one.
+    public func timeName(of id: Subroutine.ID) -> String {
+        guard let subroutine = self[id] else { return "" }
         let part = subroutine.dayPart
         let typed = subroutines.filter { $0.id != subroutine.id }.map(\.name)
         let before = subroutines.prefix { $0.id != subroutine.id }

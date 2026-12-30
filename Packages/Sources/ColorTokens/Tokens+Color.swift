@@ -84,7 +84,7 @@ public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     case textQuiet = "ppTextQuiet"
     /// Placeholder text: the default title while it is being edited.
     case textSecondary = "ppTextSecondary"
-    /// Small marks and labels: a set's caption, "next".
+    /// Small marks and labels: a set's caption, "next", a grip's dots.
     /// 3.4:1 on `background` in light.
     case textTertiary = "ppTextTertiary"
     /// A region sunk into the screen, flat, with no shadow: the rows of a superset while a drag

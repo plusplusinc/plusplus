@@ -5,8 +5,8 @@ import WorkoutStore
 
 /// A subroutine's name and times, opened from its card on Routine by the name or the times, and
 /// about it alone. The Name field reads what the card does: a name typed there, or while none is,
-/// the one its time gives, which changes with it; cleared, it goes back to that. Kept as the field
-/// ends editing, the sheet closes, or the app leaves the front.
+/// the one its time gives, which changes with it; cleared, it shows that one, in gray, and goes
+/// back to it. Kept as the field ends editing, the sheet closes, or the app leaves the front.
 ///
 /// Its times are one for every training day, or one for each, picked on its tile, set on a clock's
 /// wheel in five-minute steps (`TimeCard`). A time is saved as the wheel settles, or, still
@@ -45,6 +45,7 @@ struct SubroutineSheet: View {
                         name: name,
                         selection: $nameSelection,
                         isFocused: $isNameFocused,
+                        placeholder: session.routine.timeName(of: id),
                         identifier: "subroutine.name",
                     )
                     .foregroundStyle(.pp(.textPrimary))

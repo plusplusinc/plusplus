@@ -50,6 +50,7 @@ struct RoutineCardsTests {
         routine.rename(id, to: " Before the kids are up\n")
         routine.edit(id) { $0.times.setUsual(18 * 60) }
         #expect(routine.name(of: id) == "Before the kids are up")
+        #expect(routine.timeName(of: id) == "Evening")
         for cleared in ["", "  ", "Evening"] {
             var follows = routine
             follows.rename(id, to: cleared)

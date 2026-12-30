@@ -1,7 +1,8 @@
 import DesignSystem
 import SwiftUI
 
-/// Customize's Name row (`ExerciseForm`), and New equipment's (`EquipmentEditor`): the label
+/// Customize's Name row (`ExerciseForm`, `SubroutineSheet`), and New equipment's
+/// (`EquipmentEditor`): the label
 /// and the name on one line, the name trailing, while the name fits beside it. A longer name, or
 /// any at the accessibility sizes, goes under the label, leading, and wraps, measured from a
 /// hidden copy of the name. One field either way, so typing across the line keeps the keyboard
@@ -10,6 +11,8 @@ struct ExerciseNameRow: View {
     @Binding var name: String
     @Binding var selection: TextSelection?
     var isFocused: FocusState<Bool>.Binding
+    /// What the emptied field shows.
+    var placeholder = "Name"
     var identifier = "customize.name"
     var onReturn: () -> Void = { }
 
@@ -38,7 +41,7 @@ struct ExerciseNameRow: View {
         .background(alignment: .leading) {
             HStack(spacing: Spacing.md) {
                 Text("Name")
-                Text(name.isEmpty ? "Name" : name)
+                Text(name.isEmpty ? placeholder : name)
             }
             .fixedSize()
             .hidden()
@@ -60,7 +63,7 @@ struct ExerciseNameRow: View {
                 name = typed
             }
         }
-        return TextField("Name", text: oneLine, selection: $selection, axis: .vertical)
+        return TextField(placeholder, text: oneLine, selection: $selection, axis: .vertical)
             .multilineTextAlignment(wraps ? .leading : .trailing)
             .submitLabel(.done)
             // The caret in the text's color, as every field's.
