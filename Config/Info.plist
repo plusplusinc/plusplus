@@ -5,6 +5,7 @@
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>x-apple-health</string>
+		<string>calshow</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict>

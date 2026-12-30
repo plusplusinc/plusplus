@@ -20,7 +20,7 @@ struct ExerciseListSnapshotTests {
     private func bar(isOpen: Bool, @ViewBuilder leading: () -> some View) -> some View {
         BarSearchField(
             text: .constant(""),
-            isOpen: .constant(isOpen),
+            phase: .constant(isOpen ? .open : .closed),
             prompt: "Search",
             width: Self.screenWidth - 2 * Spacing.md,
             leading: leading,
@@ -104,15 +104,37 @@ struct ExerciseListSnapshotTests {
         )
     }
 
-    @Test("New equipment's Properties: a heading, then Weight with its switch on, no line under")
+    private static func properties(hasWeight: Binding<Bool>?, unit: String?) -> some View {
+        Form {
+            EquipmentProperties(
+                hasWeight: hasWeight,
+                unit: .constant(unit),
+                appUnit: "Pounds",
+                of: ["Pounds", "Kilograms"],
+            ) { $0 }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Color.pp(.background))
+        .frame(height: 400)
+    }
+
+    @Test("New equipment's Properties: Weight with its switch on, then Weight unit, as the app's")
     func equipmentProperties() {
         assertThemedSnapshots(
-            of: Form { EquipmentProperties(hasWeight: .constant(true)) }
-                .scrollContentBackground(.hidden)
-                .background(Color.pp(.background))
-                .frame(height: 260),
+            of: Self.properties(hasWeight: .constant(true), unit: nil),
             width: Self.screenWidth,
             includingLight: true,
+        )
+    }
+
+    @Test("With Weight off there is no unit to choose; a built-in has only its unit")
+    func equipmentPropertiesAlone() {
+        assertThemedSnapshots(
+            of: HStack(spacing: 0) {
+                Self.properties(hasWeight: .constant(false), unit: "Kilograms")
+                Self.properties(hasWeight: nil, unit: "Kilograms")
+            },
+            width: Self.screenWidth * 2,
         )
     }
 

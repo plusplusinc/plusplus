@@ -42,8 +42,6 @@ struct EditableTitleTextSizeTests {
             host = UIHostingController(rootView: AnyView(
                 EditableTitleContent(
                     draft: .constant(draft),
-                    // Held as the field is focused below, so nothing asks it to give up focus.
-                    isFocused: .constant(isEditing),
                     placeholder: "New workout",
                     shownPlaceholder: "New workout",
                     isEditing: isEditing,
@@ -59,8 +57,7 @@ struct EditableTitleTextSizeTests {
             window = .sceneless(hosting: host, at: category)
             window.layoutIfNeeded()
             // As a tap on the text does, so the text system lays it out as it does while
-            // editing. The binding alone would focus it only once this test's turn on the main
-            // queue has ended (`TitleTextView.Coordinator.followFocus(of:)`).
+            // editing.
             if isEditing {
                 _ = field?.becomeFirstResponder()
             }

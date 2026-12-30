@@ -3,12 +3,14 @@
 #
 #   scripts/run.sh                    # screenshot to .build/screenshots/app.png
 #   scripts/run.sh set-logging        # ...to .build/screenshots/set-logging.png
+#   scripts/run.sh seeded -resetStore YES -seedExercises plank  # a name, then launch arguments
 #   scripts/run.sh --stress [name]    # into the stress workout below; ...stress.png by default
 #   scripts/run.sh --stress-started [name]  # the same workout started, on its first exercise
+#   scripts/run.sh --soon ...         # any of these, giving up after 30 s with no simulator free
 #   PLUSPLUS_SIMULATOR="iPhone 17 Pro" scripts/run.sh
 #
-# In a worktree the boot waits while too many worktree simulators are booted (see boot_simulator
-# in scripts/common.sh), and the simulator stays booted until `scripts/sim.sh shutdown`.
+# It borrows a shared simulator, waiting while all are in use, and holds it until
+# `scripts/sim.sh shutdown` (see scripts/shared-simulators.py).
 # The screenshot path is printed last so an agent can Read it. Once the app is up,
 # scripts/sim.sh drives it (appearance, Dynamic Type, more screenshots, log) without rebuilding.
 # The stress workout leaves the simulator's text size at XXL; `scripts/sim.sh reset` puts it back.
@@ -27,13 +29,16 @@ STRESS=(
     # 2. Bulgarian split squat: one side at a time, in the superset (numbers that jump between
     #    the sides).
     # 3. Romanian deadlift: three sets with a two-minute rest after each.
-    # 4. Side plank: timed, three sets, one side at a time.
+    # 4. Side plank: timed, three sets, one side at a time, for 18m 20s (a time past ten minutes,
+    #    too long for a control that fit 30s and 1m), which makes its automatic rest 10m.
     -seedExercises dumbbell-bench-press,bulgarian-split-squat,romanian-deadlift,side-plank
     -seedSuperset 0,1
+    -seedTime 1100
 )
-# Above the default, where names wrap. The simulator's own setting, not a launch argument, so
-# `scripts/sim.sh shots`, `content-size`, and `relaunch` still change or keep it.
-STRESS_TEXT_SIZE=extra-extra-large
+# One step above the default, where looks are also checked. The simulator's own setting, not a
+# launch argument, so `scripts/sim.sh shots`, `content-size`, and `relaunch` still change or keep
+# it.
+STRESS_TEXT_SIZE=extra-large
 
 usage() {
     sed -n '2,/^[^#]/{/^#/p;}' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
@@ -42,6 +47,12 @@ usage() {
 
 ARGS=()
 TEXT_SIZE=
+# A flag, since an agent's allowed commands match by how they start, which a variable set in front
+# of the command would change.
+if [ "${1:-}" = --soon ]; then
+    export PLUSPLUS_SIM_WAIT_SECONDS=30
+    shift
+fi
 case "${1:-}" in
     --stress | --stress-started)
         [ $# -le 2 ] && [[ "${2:-}" != -* ]] || usage
@@ -49,14 +60,21 @@ case "${1:-}" in
         TEXT_SIZE=$STRESS_TEXT_SIZE
         NAME="${2:-${1#--}}"
         # Started with no set logged: it opens on the first exercise as current.
-        [ "$1" = --stress ] || ARGS+=(-seedWorkout 0)
+        [ "$1" = --stress ] || ARGS+=(-seedLiveWorkout 0)
         ;;
     -*)
         usage
         ;;
     *)
-        [ $# -le 1 ] || usage
         NAME="${1:-app}"
+        [ $# -eq 0 ] || shift
+        # What follows the name goes to the app as its launch arguments (App/LaunchOptions.swift),
+        # which start with one dash. Two dashes is a flag of this script's in the wrong place.
+        [ $# -eq 0 ] || [[ "$1" == -[!-]* ]] || usage
+        for argument in "$@"; do
+            [[ "$argument" != --* ]] || usage
+        done
+        ARGS=("$@")
         ;;
 esac
 
@@ -69,9 +87,9 @@ boot_simulator
 if [ -n "$TEXT_SIZE" ]; then
     "$ROOT/scripts/sim.sh" content-size "$TEXT_SIZE"
 fi
-xcrun simctl install "$SIMULATOR_NAME" "$APP"
-xcrun simctl terminate "$SIMULATOR_NAME" "$BUNDLE_ID" 2> /dev/null || true
-xcrun simctl launch "$SIMULATOR_NAME" "$BUNDLE_ID" ${ARGS[@]+"${ARGS[@]}"} > /dev/null
+xcrun simctl install "$SIMULATOR_UDID" "$APP"
+xcrun simctl terminate "$SIMULATOR_UDID" "$BUNDLE_ID" 2> /dev/null || true
+xcrun simctl launch "$SIMULATOR_UDID" "$BUNDLE_ID" ${ARGS[@]+"${ARGS[@]}"} > /dev/null
 
 # Give the first frame a moment to settle before capturing.
 sleep 2

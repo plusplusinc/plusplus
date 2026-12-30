@@ -40,6 +40,17 @@ enum LaunchOptions {
         }
     }
 
+    /// `-heartRate <bpm>`: a workout's bar shows this heart rate, always fresh, as a simulator
+    /// has no Watch reading one. For one that comes and changes, `-heartRateFeed`.
+    static var heartRate: HeartRate? {
+        UserDefaults.standard.object(forKey: "heartRate").flatMap { _ in
+            HeartRate(
+                beatsPerMinute: UserDefaults.standard.double(forKey: "heartRate"),
+                at: .distantFuture,
+            )
+        }
+    }
+
     /// With `resetsStore`, a workout to launch into in place of a new one: `-seedExercises`
     /// lists built-in exercise ids, comma-separated, and `-seedName` names it. A test that needs
     /// rows but doesn't check adding them starts with them, rather than spending seconds an add
@@ -47,7 +58,7 @@ enum LaunchOptions {
     /// `-seedSuperset` joins the seeded rows from one index to another, from 0, into a
     /// superset ("1,2"), for a workout to step through one.
     /// `-seedSets` gives every seeded row that many sets, for a test that needs fewer logs to
-    /// reach a workout's end. `-seedWorkout <n>` also starts the seeded workout, with its
+    /// reach a workout's end. `-seedLiveWorkout <n>` also starts the seeded workout, with its
     /// first `n` sets logged as taps would, so the app opens mid-workout through the relaunch
     /// path, on the next set: none of them starts a rest.
     static var seededWorkout: SeededWorkout? {
@@ -61,9 +72,10 @@ enum LaunchOptions {
             superset: ends.count == 2 && ends[0] < ends[1] ? ends[0] ... ends[1] : nil,
             // At least a set per row, and no fewer than none logged.
             sets: defaults.string(forKey: "seedSets").flatMap { Int($0) }.map { max($0, 1) },
-            loggedSets: defaults.string(forKey: "seedWorkout").flatMap { Int($0) }
+            loggedSets: defaults.string(forKey: "seedLiveWorkout").flatMap { Int($0) }
                 .map { max($0, 0) },
             time: defaults.string(forKey: "seedTime").flatMap { Int($0) }.map { max($0, 1) },
+            varies: defaults.bool(forKey: "seedVaried"),
         )
     }
 
@@ -75,28 +87,38 @@ enum LaunchOptions {
         namer: WorkoutNamer,
     ) async throws {
         try await store.deleteAll()
+        let seed = seededWorkout
+        let workout = seed?.workout(weightUnit: weightUnit)
         if seedsLog {
-            try await seedLog(store)
+            try await seedLog(store, of: workout)
         }
         if seedsWorkouts {
             try await seedWorkouts(store, weightUnit: weightUnit)
         }
-        if seedsWeek {
-            try await seedWeek(store, weightUnit: weightUnit)
+        if seedsRoutine {
+            try await seedRoutine(store, weightUnit: weightUnit)
         }
-        guard let seed = seededWorkout else { return }
-        let workout = seed.workout(weightUnit: weightUnit)
+        guard let seed, let workout else { return }
         try await store.save(workout)
         guard let logged = seed.loggedSets else { return }
+        // `-seedAgo <seconds>`: its last set logged that long ago, as one left open.
+        let last = Date.now.addingTimeInterval(-UserDefaults.standard.double(forKey: "seedAgo"))
         var workoutSession = WorkoutSession(
             workoutID: workout.id,
             workoutName: namer.shownName(of: workout) ?? "",
-            startedAt: .now,
+            startedAt: last.addingTimeInterval(-Double(seededMinutes * 60)),
         )
-        for set in workout.setOrder.prefix(logged) {
-            if let row = workout.exercises.first(where: { $0.id == set.row }) {
-                workoutSession = workoutSession.logging(set, of: row, at: .now)
-            }
+        let sets = Array(workout.setOrder.prefix(logged))
+        for (index, set) in sets.enumerated() {
+            guard let row = workout.exercises.first(where: { $0.id == set.row }) else { continue }
+            // Evenly through the time so far, the last one at its end.
+            let left = 1 - Double(index + 1) / Double(sets.count)
+            workoutSession = workoutSession.logging(
+                set,
+                of: row,
+                done: offPlan(set, of: row, in: workout),
+                at: last.addingTimeInterval(-Double(seededMinutes * 60) * left),
+            )
         }
         // Logged with no time kept, as before a rest's was: the workout opens on its next set,
         // not in the rest after the last one seeded.
@@ -108,7 +130,7 @@ enum LaunchOptions {
 }
 
 /// The workout, and the workout session on it, that `-seedExercises`, `-seedName`,
-/// `-seedSuperset`, `-seedSets`, and `-seedWorkout` ask for.
+/// `-seedSuperset`, `-seedSets`, `-seedVaried`, and `-seedLiveWorkout` ask for.
 struct SeededWorkout {
     let name: String
     let exercises: [Exercise]
@@ -118,8 +140,29 @@ struct SeededWorkout {
     let sets: Int?
     /// With a workout in progress, how many of its sets are logged.
     let loggedSets: Int?
-    /// `-seedTime <seconds>`: every timed row's time, so a timed set runs out in seconds.
+    /// `-seedTime <seconds>`: every timed row's time. Few, and a timed set runs out while a test
+    /// waits; many, and a long time shows where it might not fit.
     let time: Int?
+    /// `-seedVaried YES`: every row's reps or time, and its weight, Variable, each set stepped
+    /// away from the row's own number, reps down and time and weight up: 10 reps at 35 lb over
+    /// three sets is 12, 10, 8 at 30, 35, 40 lb.
+    let varies: Bool
+
+    /// `row` with each set at its own numbers.
+    private static func varied(_ row: WorkoutExercise) -> WorkoutExercise {
+        var row = row
+        for part in [PlanPart.target, .weight] {
+            row.setVariable(true, part)
+            let isReps = part == .target && row.plan.target.measure == .reps
+            for round in row.rounds {
+                let steps = isReps ? (2 - round) * 2 : round - 2
+                for _ in 0 ..< abs(steps) {
+                    row.step(part, round: round, by: steps > 0 ? .up : .down)
+                }
+            }
+        }
+        return row
+    }
 
     func workout(weightUnit: WeightUnit) -> Workout {
         var workout = Workout(
@@ -132,7 +175,7 @@ struct SeededWorkout {
                 if let time, case .time = row.plan.target {
                     row.plan.target = .time(seconds: time)
                 }
-                return row
+                return varies ? Self.varied(row) : row
             },
         )
         if let superset {

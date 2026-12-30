@@ -28,7 +28,7 @@ struct HeartRateTests {
         let shown = { (now: Date) in
             HeartRate.shown(reading, startedAt: start, at: now, locale: Self.locale)
         }
-        #expect(shown(Self.read + 5) == .reading("124"))
+        #expect(shown(Self.read + 5) == .reading("124", beats: 124))
         #expect(shown(Self.read + 31) == .noReading)
     }
 
@@ -45,8 +45,40 @@ struct HeartRateTests {
         let first = HeartRate(beatsPerMinute: 124, at: start + 5)
         #expect(
             HeartRate.shown(first, startedAt: start, at: start + 6, locale: Self.locale)
-                == .reading("124"),
+                == .reading("124", beats: 124),
         )
+    }
+
+    @Test("The wait runs from Start, through the first \"Start in\", not from when the time starts")
+    func waitsFromStart() {
+        let start = WatchFixture.start
+        // In "Start in", on the first set, and with it logged: the same moment, Start's.
+        for (sets, then) in [(0, 2.0), (0, 8), (1, 1)] {
+            let (live, now) = WatchFixture.run(WatchFixture.benchWorkout, sets: sets, then: then)
+            #expect(live.heartRateStart == start)
+            let shown = { HeartRate.shown($0, startedAt: live.heartRateStart, at: $1) }
+            #expect(shown(nil, start + 14) == .waiting)
+            #expect(shown(nil, start + 15) == .noReading)
+            // One read during "Start in" is this workout's.
+            #expect(shown(HeartRate(beatsPerMinute: 99, at: start + 3), now) == .reading(
+                "99",
+                beats: 99,
+            ))
+        }
+    }
+
+    @Test("A \"Start in\" begun with the time already running waits from the time's start")
+    func waitsFromTimeRunning() {
+        var live = LiveWorkout(
+            workout: WatchFixture.benchWorkout,
+            workoutSession: WorkoutSession(
+                workoutID: WatchFixture.benchWorkout.id,
+                workoutName: "",
+                startedAt: Self.read,
+            ),
+        )
+        live.workoutSession = live.landingStart(at: Self.read + 5)
+        #expect(live.heartRateStart == Self.read)
     }
 
     @Test("No reading after the limit shows none")
@@ -59,10 +91,10 @@ struct HeartRateTests {
     func setsDone() {
         let (live, now) = WatchFixture.chestDay.live
         let page = live.watchTimePage(at: now, locale: Self.locale)
-        // Its dumbbell row counts a set a side.
-        #expect(page.doneShare == 4.0 / 18)
-        #expect(page.count == "4 of 18 sets")
-        #expect(page.progress == "4 of 18 sets done")
+        // Its dumbbell row's left and right count as one set.
+        #expect(page.doneShare == 4.0 / 15)
+        #expect(page.count == "4 of 15 sets")
+        #expect(page.progress == "4 of 15 sets done")
     }
 
     @Test("Before any set, the bar is empty")

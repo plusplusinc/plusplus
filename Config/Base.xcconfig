@@ -50,6 +50,14 @@ SWIFT_EMIT_LOC_STRINGS = YES
 SWIFT_APPROACHABLE_CONCURRENCY = YES
 SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor
 
+// A warning fails the build, as the package's `strict` makes it do there: the scripts print
+// only a failed build's diagnostics, so a warning that passes is never read. Deprecations stay
+// warnings, so a new SDK deprecating an API doesn't stop every build; any other warning a new
+// Xcode brings stops Release archives too, until it is cleared. Flags, not
+// SWIFT_TREAT_WARNINGS_AS_ERRORS: the compiler applies them in order, the last that names a
+// warning winning, and Xcode puts that setting's flag after SWIFT_WARNINGS_AS_WARNINGS_GROUPS'.
+OTHER_SWIFT_FLAGS = $(inherited) -warnings-as-errors -Wwarning DeprecatedDeclaration
+
 // MARK: - Signing
 //
 // The team ID is not a secret (it is in every shipped bundle's signature), and Xcode Cloud
@@ -77,18 +85,22 @@ ASSETCATALOG_COMPILER_APPICON_NAME = $(APP_ICON_$(TARGET_NAME:c99extidentifier))
 APP_ICON_PlusPlus = AppIcon
 APP_ICON_PlusPlusWatch_Watch_App = AppIcon
 INFOPLIST_KEY_CFBundleDisplayName = PlusPlus
-// The launch screen is black whatever the phone's appearance, as the app opens on Dark by
-// default and a launch screen cannot read the stored choice. Its color is the app's
+// The launch screen is black whatever the phone's appearance: it cannot read the stored choice,
+// and a white one would flash at anyone who holds Dark on a light phone. Its color is the app's
 // LaunchBackground colorset, named in a key the generated Info.plist has no setting for.
 INFOPLIST_FILE = $(INFOPLIST_FILE_$(TARGET_NAME))
 INFOPLIST_FILE_PlusPlus = Config/Info.plist
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES
 INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait
 // Apple's sheet shows this when the app asks to save workouts.
-INFOPLIST_KEY_NSHealthUpdateUsageDescription = PlusPlus syncs each workout you finish to Apple Health, with its type and how long it took.
-// Nothing is read from Health and the app never asks to, so no sheet shows this. App Store
-// Connect refuses an upload without it (ITMS-90683) once the app has the HealthKit entitlement.
-INFOPLIST_KEY_NSHealthShareUsageDescription = PlusPlus does not read from Apple Health. It only syncs the workouts you finish.
+INFOPLIST_KEY_NSHealthUpdateUsageDescription = PlusPlus syncs each workout you finish to Apple Health, with its type, how long it took, and your heart rate from your Watch.
+// And this when it asks to read heart rate: a running workout's, and the
+// zones a ride's target is picked from. The app keeps none of it; what Health has over a finished
+// workout is attached to the workout there. One wording for it all, since the ask comes once.
+INFOPLIST_KEY_NSHealthShareUsageDescription = PlusPlus shows your heart rate during a workout, and uses your heart rate zones to set targets for rides.
+// And this when it asks for calendars. Full access: with less, an app can't change or delete even
+// the events it made.
+INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = PlusPlus keeps your upcoming workouts in a calendar of its own. It never changes your other calendars.
 // Declared here so App Store Connect stops asking on every upload. Revisit if the app ever
 // ships its own cryptography beyond standard HTTPS.
 INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO

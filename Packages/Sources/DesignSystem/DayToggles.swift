@@ -35,7 +35,12 @@ public struct DayToggles: View {
     let today: Int
     let toggle: (Int) -> Void
 
-    @ScaledMetric(relativeTo: .body) private var side = 44.0
+    /// The letter of a day that is off, on the circle's gray.
+    static let offInk = ColorToken.textSecondary
+
+    /// A circle's width at the default text size.
+    static let side = 44.0
+    @ScaledMetric(relativeTo: .body) private var side = Self.side
     /// Today's green ring, outside the circle's edge, and the strip of ground inside it.
     private static let ring: CGFloat = 2.5
     private static let ringGap: CGFloat = 2
@@ -79,7 +84,7 @@ public struct DayToggles: View {
                                 .font(.ppButton)
                                 .minimumScaleFactor(0.5)
                                 .lineLimit(1)
-                                .foregroundStyle(.pp(isOn ? .background : .textSecondary))
+                                .foregroundStyle(.pp(isOn ? .background : Self.offInk))
                                 .padding(Spacing.xxs)
                         }
                         // The ground's strip just inside the circle's edge, and the green ring
@@ -103,7 +108,7 @@ public struct DayToggles: View {
                 .accessibilityLabel(day.name)
                 .accessibilityValue(day.weekday == today ? "Today" : "")
                 .accessibilityAddTraits(isOn ? .isSelected : [])
-                .accessibilityIdentifier("week.day.\(day.weekday)")
+                .accessibilityIdentifier("routine.day.\(day.weekday)")
             }
         }
         .sensoryFeedback(.switched, trigger: chosen)
@@ -122,10 +127,12 @@ private struct DayPress: ButtonStyle {
 /// One row of circles, the first and last flush with the row's ends and equal gaps between:
 /// each circle `side` across, or smaller where the row is too narrow for them `minGap` apart.
 /// A view gets its circle's width and a gap's, half a gap to each side, so the whole row takes
-/// taps, and draws its circle centered in it.
-private struct DayRow: Layout {
+/// taps, and draws its circle centered in it. Not `isRound`, it sets what goes under the circles,
+/// each view centered under its own and the row as tall as the tallest.
+struct DayRow: Layout {
     let side: CGFloat
     let minGap: CGFloat
+    var isRound = true
 
     private func diameter(in width: CGFloat, count: Int) -> CGFloat {
         guard count > 0 else { return 0 }
@@ -140,7 +147,20 @@ private struct DayRow: Layout {
         let count = CGFloat(subviews.count)
         let natural = side * count + minGap * max(0, count - 1)
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? natural
-        return CGSize(width: width, height: diameter(in: width, count: subviews.count))
+        let diameter = diameter(in: width, count: subviews.count)
+        guard !isRound else { return CGSize(width: width, height: diameter) }
+        let share = ProposedViewSize(
+            width: diameter + gap(in: width, count: subviews.count),
+            height: nil,
+        )
+        return CGSize(
+            width: width,
+            height: subviews.map { $0.sizeThatFits(share).height }.max() ?? 0,
+        )
+    }
+
+    private func gap(in width: CGFloat, count: Int) -> CGFloat {
+        (width - diameter(in: width, count: count) * CGFloat(count)) / CGFloat(max(1, count - 1))
     }
 
     func placeSubviews(
@@ -150,15 +170,17 @@ private struct DayRow: Layout {
         cache _: inout (),
     ) {
         let diameter = diameter(in: bounds.width, count: subviews.count)
-        let gaps = CGFloat(max(1, subviews.count - 1))
-        let gap = (bounds.width - diameter * CGFloat(subviews.count)) / gaps
+        let gap = gap(in: bounds.width, count: subviews.count)
         for (index, subview) in subviews.enumerated() {
             subview.place(
                 at: CGPoint(
                     x: bounds.minX + CGFloat(index) * (diameter + gap) - gap / 2,
                     y: bounds.minY,
                 ),
-                proposal: ProposedViewSize(width: diameter + gap, height: diameter),
+                proposal: ProposedViewSize(
+                    width: diameter + gap,
+                    height: isRound ? diameter : bounds.height,
+                ),
             )
         }
     }

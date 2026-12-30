@@ -6,30 +6,32 @@ import XCTest
 /// is `StoreLaunchTests`'; what Log reads from the store and how each row reads are the
 /// package's (`StoreWorkoutSessionTests`, `WorkoutLogTextTests`);
 /// this is what a relaunch brings back to Log, the system push and back of an opened
-/// workout, the segmented control's wire from each tab to what it shows, and a row's swipe to
-/// Delete, which ends it on an empty History.
+/// workout, the calendar's days read as words, and a row's swipe to Delete, which ends it on an
+/// empty
+/// Log.
 @MainActor
 extension WorkoutFinishUITests {
-    /// When each beat comes is `AppSessionDrawerWayTests`', and Log's leaving the workout out
-    /// until it comes in is `LogPeriodTests`'; this is the key's wire through the session to
+    /// When each beat comes is `AppSessionDrawerTripTests`', and Log's leaving the workout out
+    /// until it comes in is `LogWeeksTests`'; this is the key's wire through the session to
     /// the drawer and Log, which only the running app composes.
     func keyFinishGoesToLog(named name: String, in app: XCUIApplication) {
-        XCTContext.runActivity(named: "Finish workout goes to Log by the drawer, no dialog") { _ in
-            app.tapWorkoutKey(reading: "Finish workout")
-            XCTAssertFalse(app.buttons["Discard workout"].exists, "Finish workout asked first")
-            // The "++" and the rest after it, then the drawer, with no tap.
-            XCTAssertTrue(app.drawerTitle.appears(within: 4), "The drawer never opened")
-            XCTAssertTrue(app.drawerTitle.disappears(within: 4), "The drawer never closed")
-            let tabs = app.segmentedControls.firstMatch.buttons
-            XCTAssertTrue(tabs["History"].isSelected, "Log is not on History")
-            XCTAssertTrue(app.buttons["Menu"].exists, "Log shows no ++, as if pushed")
-            // The first workout ever: History's one row takes the empty line's place.
-            let logged = app.buttons.matching(identifier: "log.workout").firstMatch
-            XCTAssertTrue(logged.appears(), "The finished workout never came into History")
-            XCTAssertTrue(logged.label.hasPrefix(name), "History's row reads \(logged.label)")
-            XCTAssertFalse(app.buttons["log.goToWorkouts"].exists, "Go to Workouts stayed")
-            XCTAssertFalse(app.endKey.exists, "End stayed after Finish workout")
-        }
+        XCTContext
+            .runActivity(named: "Finish workout goes to Log, no dialog") { _ in
+                // Twice, as a finger can: the second must not reach the drawer or Log.
+                XCTAssertEqual(app.workoutKey.label, "Finish workout")
+                XCTAssertTrue(app.workoutKey.settles(), "The key kept moving")
+                app.workoutKey.doubleTap()
+                XCTAssertFalse(app.buttons["Discard workout"].exists, "Finish workout asked first")
+                XCTAssertTrue(app.drawerTitle.appears(within: 4), "The drawer never opened")
+                XCTAssertTrue(app.drawerTitle.disappears(within: 4), "The drawer never closed")
+                XCTAssertTrue(app.buttons["Menu"].exists, "Log shows no ++, as if pushed")
+                // The first workout ever: Log's one row takes the empty line's place.
+                let logged = app.buttons.matching(identifier: "log.workout").firstMatch
+                XCTAssertTrue(logged.appears(), "The finished workout never came into Log")
+                XCTAssertTrue(logged.label.hasPrefix(name), "Log's row reads \(logged.label)")
+                XCTAssertFalse(app.buttons["log.goToWorkouts"].exists, "Go to Workouts stayed")
+                XCTAssertFalse(app.endKey.exists, "End stayed after Finish workout")
+            }
         // When the prompt shows, and that its × is for good, are `HealthOfferTests`'; its look and
         // the note's are `PromptRowSnapshotTests`'. This is Log drawing them from the session,
         // and the × and OK's wires to it.
@@ -45,10 +47,11 @@ extension WorkoutFinishUITests {
                 dismiss.tap()
                 let ok = app.buttons["OK"]
                 XCTAssertTrue(ok.appears(), "The × left no note in the prompt's place")
-                XCTAssertTrue(dismiss.disappears(), "The × left the prompt on Log")
-                // At once, not after `settles()`: the note ends itself 5.4 s after it shows.
+                // At once, not after `settles()` or another check: the note ends itself 5.4 s
+                // after it shows.
                 ok.tap()
                 XCTAssertTrue(ok.disappears(), "OK left the note on Log")
+                XCTAssertTrue(dismiss.disappears(), "The × left the prompt on Log")
             }
     }
 
@@ -65,91 +68,142 @@ extension WorkoutFinishUITests {
             XCTAssertTrue(logged.appears(), "Log lists no finished workout")
             XCTAssertTrue(logged.label.hasPrefix(name), "Log's row reads \(logged.label)")
             logged.tap()
-            // A row is one element, read as its sentence, which starts with its name.
-            let plank = app.descendants(matching: .any)
-                .matching(NSPredicate(format: "label BEGINSWITH %@", "Plank"))
-                .firstMatch
-            XCTAssertTrue(plank.appears(), "The opened workout shows no Plank")
+            let plank = app.descendants(matching: .any)["finished.exercise"].firstMatch
+            XCTAssertTrue(plank.appears(), "The opened workout shows no exercise")
+            fixesItsSet(of: plank, in: app)
+            turnsIntoTheWorkout(in: app)
             app.tapBack()
-            XCTAssertTrue(logged.appears(), "Back did not return to History")
+            XCTAssertTrue(logged.appears(), "Back did not return to Log")
+            // The month over the calendar reads as the days shown, in words.
+            let range = app.staticTexts
+                .matching(NSPredicate(format: "label MATCHES %@", #"\w+ \d+ to \w+ \d+.*"#))
+            XCTAssertEqual(range.count, 1, "Log reads no range of days, or more than one")
+            // Log slides back in under the popped workout.
+            XCTAssertTrue(logged.settles(), "Log kept moving")
         }
-        // The system's segmented control is composed in the app, and only there does a tab
-        // reach what the store holds: `WorkoutDiffTests` and `WorkoutBalanceTests` hold what each
-        // tab works out, `LogSnapshotTests` how its rows look, and `LogPeriodTests` the period.
-        XCTContext
-            .runActivity(named: "History, Diff, Balance: each tab shows the one workout") { _ in
-                let tabs = app.segmentedControls.firstMatch.buttons
-                XCTAssertEqual(
-                    tabs.allElementsBoundByIndex.map(\.label),
-                    ["History", "Diff", "Balance"],
-                )
-                XCTAssertTrue(tabs["History"].isSelected, "Log is not on History")
-                // The period shows once, in the bar, read as words.
-                let period = app.navigationBars.staticTexts
-                    .matching(NSPredicate(format: "label CONTAINS %@", " to "))
-                XCTAssertEqual(period.count, 1, "The bar reads no period, or more than one")
-                // Log slides back in under the popped workout.
-                XCTAssertTrue(tabs["Diff"].settles(), "Diff kept moving")
-                tabs["Diff"].tap()
-                // One workout is no change yet: Diff is its one line.
-                let line = app
-                    .staticTexts["An exercise shows here once it has been done in two workouts."]
-                XCTAssertTrue(line.appears(), "Diff shows no line about two workouts")
-                XCTAssertFalse(
-                    app.buttons["log.workout"].exists,
-                    "Diff still lists History's workouts",
-                )
-                tabs["Balance"].tap()
-                // The plank's one set is the only one: Core has it, the other five have none.
-                let groups = app.descendants(matching: .any)
-                    .matching(NSPredicate(
-                        format: "label ENDSWITH %@ OR label ENDSWITH %@",
-                        " sets",
-                        " set",
-                    ))
-                XCTAssertTrue(groups["Core, 1 set"].appears(), "Balance counts no set for Core")
-                XCTAssertEqual(groups.count, 6, "Balance shows \(groups.count) muscle groups")
-                XCTAssertFalse(line.exists, "Balance still shows Diff's line")
-            }
-        deleteFromHistory(named: name, in: app)
+        deleteFromLog(named: name, in: app)
         dialogFinishGoesToLog(named: name, in: app)
     }
 
-    /// The system's swipe actions and alert, composed on History's scroll view, show only in the
+    /// The day's menu turns the page into the workout where it is, and back turns it into the
+    /// page again, by the bar's button, which the app draws there itself. Where each leads is
+    /// `AppSessionFinishedTests`', and what the list ends as `FinishedListTests`'.
+    private func turnsIntoTheWorkout(in app: XCUIApplication) {
+        let day = app.buttons["finished.day"]
+        XCTAssertTrue(day.settles(), "The day kept moving")
+        app.viewWorkout(from: day)
+        let start = app.buttons["Start"]
+        XCTAssertTrue(start.appears(), "The day's menu brought no Start")
+        XCTAssertTrue(app.buttons["workout.next"].appears(), "The page never became the workout")
+        XCTAssertFalse(day.exists, "The page stayed over the workout")
+        opensItsLog(day: day, start: start, in: app)
+        app.tapBack()
+        XCTAssertTrue(day.appears(), "Back did not return to what was done")
+        XCTAssertTrue(start.disappears(), "Start stayed on what was done")
+        XCTAssertTrue(app.buttons["workout.next"].disappears(), "The workout stayed under it")
+        // The page in Log has the system's back button again once the turn is over.
+        XCTAssertEqual(app.buttons["BackButton"].label(becoming: "Log"), "Log")
+    }
+
+    /// The system's submenu in the workout's own menu turns it into the log chosen, and back turns
+    /// that into the workout. Which logs it lists, and where back leads, are
+    /// `AppSessionLogsTests`'.
+    private func opensItsLog(day: XCUIElement, start: XCUIElement, in app: XCUIApplication) {
+        let next = app.buttons["workout.next"]
+        XCTAssertTrue(next.settles(), "The workout's day kept moving")
+        next.tap()
+        let logs = app.buttons["Logs"].firstMatch
+        XCTAssertTrue(logs.appears(), "The workout's menu has no Logs")
+        XCTAssertTrue(logs.settles(), "The menu kept moving")
+        logs.tap()
+        // By its words, "Mon, Dec 28, 42 min": the system drops a submenu row's identifier.
+        let log = app.buttons
+            .matching(NSPredicate(format: "label MATCHES %@", "[A-Z][a-z]{2}, .+, .+"))
+            .firstMatch
+        XCTAssertTrue(log.appears(), "Logs lists no workout")
+        XCTAssertTrue(log.settles(), "The submenu kept moving")
+        log.tap()
+        XCTAssertTrue(day.appears(), "The workout never became its log")
+        XCTAssertTrue(start.disappears(), "Start stayed on the log")
+        XCTAssertTrue(day.settles(), "The log kept moving")
+        // The whole day opens its menu, its end too, where the workout has •••: there it once took
+        // no taps on a log the workout had turned into.
+        day.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.1)).tap()
+        XCTAssertTrue(logs.appears(), "The log's day opened no menu")
+        XCTAssertTrue(logs.settles(), "The log's menu kept moving")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        XCTAssertTrue(logs.disappears(), "The log's menu stayed open")
+        XCTAssertTrue(day.settles(), "The log's menu did not close")
+        app.tapBack()
+        XCTAssertTrue(start.appears(), "Back did not return to the workout")
+        XCTAssertTrue(day.disappears(), "The log stayed over the workout")
+        XCTAssertTrue(next.settles(), "The workout kept moving")
+    }
+
+    /// In the opened workout, a tap on its exercise, of one set, opens a sheet that changes it:
+    /// dropped by the ×, and kept by the checkmark. What a fix stores is
+    /// `AppSessionFinishedTests`'.
+    private func fixesItsSet(of exercise: XCUIElement, in app: XCUIApplication) {
+        let before = exercise.label
+        XCTAssertTrue(exercise.settles(), "The exercise kept moving")
+        let more = app.buttons["Increase"].firstMatch
+        func raise() {
+            exercise.tap()
+            XCTAssertTrue(more.appears(), "The exercise opened no numbers")
+            XCTAssertTrue(more.settles(), "The numbers kept moving")
+            more.tap()
+        }
+        raise()
+        app.buttons["Close"].tap()
+        XCTAssertTrue(more.disappears(), "The × left the sheet up")
+        XCTAssertEqual(exercise.label, before, "The × kept the change")
+        XCTAssertTrue(exercise.settles(), "The exercise kept moving")
+        raise()
+        confirmSheet(in: app)
+        XCTAssertNotEqual(exercise.label, before, "The exercise reads as it did")
+    }
+
+    private func confirmSheet(in app: XCUIApplication) {
+        let save = app.buttons["fittingSheet.save"]
+        XCTAssertTrue(save.settles(), "The sheet kept moving")
+        save.tap()
+        XCTAssertTrue(save.disappears(), "The sheet stayed up")
+    }
+
+    /// The system's swipe actions and alert, composed on Log's scroll view, show only in the
     /// running app; what the delete stores and what the log reads after it are
     /// `AppSessionLogDeleteTests`' and `StoreDeleteTests`'.
-    private func deleteFromHistory(named name: String, in app: XCUIApplication) {
+    private func deleteFromLog(named name: String, in app: XCUIApplication) {
         XCTContext
-            .runActivity(named: "A History row's swipe asks first, and Delete takes it out") { _ in
-                app.segmentedControls.firstMatch.buttons["History"].tap()
+            .runActivity(named: "A Log row's swipe asks first, and Delete takes it out") { _ in
                 let logged = app.buttons.matching(identifier: "log.workout").firstMatch
-                XCTAssertTrue(logged.appears(), "History lists no finished workout")
+                XCTAssertTrue(logged.appears(), "Log lists no finished workout")
                 logged.swipeOpen()
                 let delete = app.buttons["Delete"]
                 XCTAssertTrue(delete.appears(), "A swipe did not open the row")
                 delete.tap()
                 let message = app.answerAlert("Delete from Log?", with: "Delete")
                 XCTAssertTrue(message.hasPrefix("\(name), "), "The alert's line reads \(message)")
-                XCTAssertTrue(logged.disappears(), "Delete left the row in History")
+                XCTAssertTrue(logged.disappears(), "Delete left the row in Log")
                 XCTAssertTrue(
                     app.buttons["log.goToWorkouts"].appears(),
-                    "History without its one workout shows no Go to Workouts",
+                    "Log without its one workout shows no Go to Workouts",
                 )
             }
     }
 
     /// Run last, on a launch into the workout under way with its one set logged
-    /// (`-seedWorkout 1`), so the dialog offers Finish at once. That a finish goes to Log by the
-    /// drawer, from a workout pushed from the list too, and what interrupts it at each step, are
-    /// `AppSessionDrawerWayTests`' and `DrawerTripFinishTests`'; Log's Go to Workouts is
-    /// `TitleWrappingUITests`'. This is the wire from the system dialog's Finish workout, which
-    /// only the running app composes, to the same finish as the key's.
+    /// (`-seedLiveWorkout 1`), so the dialog offers Finish at once. That a finish goes to Log by
+    /// the drawer, from a workout pushed from the list too, and what interrupts it at each step,
+    /// are `AppSessionDrawerTripTests`'; Log's Go to Workouts is `TitleWrappingUITests`'. This is
+    /// the wire from the system dialog's Finish workout, which only the running app composes, to
+    /// the same finish as the key's.
     func dialogFinishGoesToLog(named name: String, in app: XCUIApplication) {
         XCTContext.runActivity(named: "End's Finish goes to Log") { _ in
             app.launchSeeding(
                 ["plank"],
                 named: name,
-                arguments: ["-seedSets", "1", "-seedWorkout", "1"],
+                arguments: ["-seedSets", "1", "-seedLiveWorkout", "1"],
             )
             XCTAssertTrue(app.workoutKey.appears(), "The workout's key never came up")
             XCTAssertEqual(
@@ -162,17 +216,16 @@ extension WorkoutFinishUITests {
                 .matching(NSPredicate(
                     format: "label == %@ AND identifier != %@",
                     "Finish workout",
-                    "workout.key",
+                    "liveWorkout.key",
                 ))
                 .firstMatch
             XCTAssertTrue(finish.settles(), "The dialog kept moving")
             finish.tap()
-            // The "++" and the rest after it, then the drawer, with no tap.
             XCTAssertTrue(app.drawerTitle.appears(within: 4), "The drawer never opened")
             XCTAssertTrue(app.drawerTitle.disappears(within: 4), "The drawer never closed")
             let logged = app.buttons.matching(identifier: "log.workout").firstMatch
-            XCTAssertTrue(logged.appears(), "The finished workout never came into History")
-            XCTAssertTrue(logged.label.hasPrefix(name), "History's row reads \(logged.label)")
+            XCTAssertTrue(logged.appears(), "The finished workout never came into Log")
+            XCTAssertTrue(logged.label.hasPrefix(name), "Log's row reads \(logged.label)")
             XCTAssertTrue(app.buttons["Menu"].exists, "Log shows no ++")
         }
     }

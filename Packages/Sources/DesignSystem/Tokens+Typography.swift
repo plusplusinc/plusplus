@@ -36,7 +36,7 @@ extension Font {
     public static let ppRowTitleNumber = Font.system(.body, design: .monospaced, weight: .semibold)
     /// The current exercise's name, grown from `ppRowTitle`.
     public static let ppCurrentTitle = Font.system(.title, weight: .semibold)
-    /// The current exercise's caption line, "Set 1 of 3" and "then rest 1:00": SF Mono, as
+    /// The current exercise's caption line, "Set 1 of 3" and "next rest 1:00": SF Mono, as
     /// numbers are, a step under the row's name.
     public static let ppCurrentProgress = Font.system(
         .subheadline,
@@ -53,7 +53,8 @@ extension Font {
         design: .monospaced,
         weight: .semibold,
     )
-    /// A workout's time on its key in the bar: SF Mono, so the digits hold still as they tick.
+    /// A workout's time and heart rate on their buttons in the bar: SF Mono, so the digits hold
+    /// still as they tick.
     public static let ppWorkoutTime = ppRowTitleNumber
     /// A place in the drawer, Workouts or a workout under it: one font for all, so none reads as
     /// a heading over the others.
@@ -81,14 +82,33 @@ extension Font {
 
 extension View {
     /// The screen title: SF Mono, 24pt bold, so a title that can be edited reads as typed text.
+    ///
+    /// It wraps as the title's text view does, so a name keeps its lines where one takes the
+    /// other's place. A `Text` otherwise sends a word down to keep its last line from being
+    /// short, and typesetting as Japanese is the one public way to stop it; line heights stay.
     public func ppScreenTitleFont() -> some View {
         modifier(ScreenTitleFont(design: .monospaced))
+            .typesettingLanguage(.init(languageCode: .japanese))
     }
 
     /// A title that can't be edited, such as the drawer's or the Workouts screen's: the screen
     /// title's size and weight in SF Pro, as it is a name, not typed text.
     public func ppFixedTitleFont() -> some View {
         modifier(ScreenTitleFont(design: .default))
+    }
+
+    /// The "++" over a `NoticeScreen`'s title: SF Mono bold, 44 pt at the default size, well over
+    /// the title, between `largeTitle` and the next step and scaling as `largeTitle` does.
+    func ppNoticeMarkFont() -> some View {
+        modifier(NoticeMarkFont())
+    }
+}
+
+private struct NoticeMarkFont: ViewModifier {
+    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 44
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: .bold, design: .monospaced))
     }
 }
 

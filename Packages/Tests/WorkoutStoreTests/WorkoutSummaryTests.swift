@@ -75,8 +75,9 @@ struct WorkoutSummaryTests {
             switch row.plan.target {
             case let .reps(reps): expected += reps * Self.rep
             case let .time(seconds): expected += seconds
+            case .distance: Issue.record("No row here is planned by distance")
             }
-            expected += workout.startIn(before: set)
+            expected += Workout.startIn(before: set, after: index > 0 ? order[index - 1] : nil)
             expected += workout.rest(
                 after: set,
                 before: order.indices

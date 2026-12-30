@@ -22,8 +22,11 @@ nonisolated extension LoopPen {
         level: CGFloat? = nil,
     ) -> [(middle: CGFloat, size: CGFloat)] {
         allHeadMiddles(from: top, to: bottom, level: level ?? headLevel(span: bottom - top))
-            .filter { $0.size > 0.01 }
+            .filter { $0.size > Self.leastSize }
     }
+
+    /// The size, against its full one, at which a head is too small to see and is left out.
+    static let leastSize: CGFloat = 0.01
 
     /// How many heads a stretch `span` long holds, one at least, less what the newest has yet to
     /// grow in: 2.5 is two whole heads and a third at half its size. It runs on evenly through
@@ -62,7 +65,8 @@ nonisolated extension LoopPen {
     }
 }
 
-/// A row's stretch of loop (`LoopPen.stretch`), its heads at `level`, which animates.
+/// A row's stretch of loop (`LoopPen.stretch`), its heads at `level` and `presence`, which
+/// animate.
 nonisolated struct LoopStretch: Shape {
     struct Run {
         let node: CGPoint
@@ -75,10 +79,12 @@ nonisolated struct LoopStretch: Shape {
     let run: Run?
     let pen: LoopPen
     var level: CGFloat
+    /// How far the heads are in, all of them together: 0 on a group done once, a line with none.
+    var presence: CGFloat
 
-    var animatableData: CGFloat {
-        get { level }
-        set { level = newValue }
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(level, presence) }
+        set { (level, presence) = (newValue.first, newValue.second) }
     }
 
     func path(in _: CGRect) -> Path {
@@ -90,6 +96,7 @@ nonisolated struct LoopStretch: Shape {
             starts: run.starts,
             ends: run.ends,
             level: level,
+            presence: presence,
         )
     }
 }

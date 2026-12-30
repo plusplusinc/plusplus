@@ -122,7 +122,7 @@ extension WorkoutFocus {
         case .group(.legs): "legs"
         case .push, .pull, .upperBody: "upper body"
         case .fullBody: "full body"
-        default: nil
+        case .mobility, .group, .pair, .upperBodyAndCore: nil
         }
     }
 
@@ -142,7 +142,10 @@ extension WorkoutFocus {
         case (_, .legs):
             plain.append("Upper and lower")
             character = work.isAllLoaded ? ["Heavy day"] : []
-        default: character = ["Top half"]
+        case (.chest, _), (.back, _), (.shoulders, _), (.arms, _), (.core, _):
+            character = ["Top half"]
+        // Legs come after every group but core, which pairs with them above.
+        case (.legs, _): break
         }
         return (plain, character)
     }

@@ -159,9 +159,10 @@ struct Ink {
             )
             if run.points.upperBound - run.points.lowerBound > 8 {
                 lines.append(run)
-            } else if cursor == nil {
-                // The first: the strip's foot can cut the top off the next view's ink, such as
-                // the line under the name, and that comes after the `_`.
+            } else if cursor == nil, !lines.isEmpty {
+                // The first under a line: the strip's foot can cut the top off the next view's
+                // ink, such as the line under the name, and that comes after the `_`; its top can
+                // reach the foot of the bar's button, over every line.
                 cursor = run
             }
         }

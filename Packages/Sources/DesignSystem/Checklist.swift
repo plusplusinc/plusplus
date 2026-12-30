@@ -12,11 +12,12 @@ import SwiftUI
 /// tap plays the system's selection tick. No note under the list: the
 /// screen's title says what it is.
 ///
-/// Given `create`, the list ends in a row that makes a new item: a thin green + and the row's
+/// Given `create`, the list ends in a row that makes a new item: a green + and the row's
 /// words in the rows' own color and weight ("Create equipment", or Create "Blocks"), under a line
 /// that starts where the rows' words do, at the +, not past it. Given `menu`, holding an item that
 /// has one opens the system's context
-/// menu: Edit… and, in red, Delete. Muscle groups have neither, and draw as before. Given a
+/// menu: Edit… and, where it can go, in red, Delete. Muscle groups have neither, and draw as
+/// before. Given a
 /// `revealed` item, the list scrolls it to the middle, or as near as its ends allow, once it is in
 /// the list: an item just created, which would otherwise sit below the fold as search closes and
 /// the list fills back in from its top.
@@ -59,6 +60,7 @@ public struct Checklist<Item: Hashable>: View {
                 create.map(createRow)
             }
             .listStyle(.plain)
+            .headerGround()
             // Once the item is in the list: a created item can reach `items` an update after
             // it is revealed, and a scroll to an id the list lacks does nothing.
             .onChange(of: revealed.flatMap { items.contains($0) ? $0 : nil }) { _, item in
@@ -77,8 +79,8 @@ public struct Checklist<Item: Hashable>: View {
         Button(action: create.action) {
             HStack(spacing: Spacing.md) {
                 Image(systemName: "plus")
-                    .fontWeight(.light)
-                    .foregroundStyle(Color.pp(.accent))
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Color.pp(.accentThin))
                     .accessibilityHidden(true)
                 Text(create.title)
                     .foregroundStyle(Color.pp(.textPrimary))
@@ -111,9 +113,8 @@ public struct Checklist<Item: Hashable>: View {
                     Image(systemName: "circle")
                         .foregroundStyle(Color.pp(.textSecondary))
                         .opacity(isChecked ? 0 : 1)
-                    // The check is cut out of the fill, so the row shows through.
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(Color.pp(.accent))
+                        .checkOnAccent()
                         .opacity(isChecked ? 1 : 0)
                 }
                 .font(.ppCheckMark)
@@ -136,12 +137,12 @@ public struct ChecklistCreate {
     }
 }
 
-/// What holding a checklist's item offers: Edit… and Delete.
+/// What holding a checklist's item offers: Edit… and, for one that can go, Delete.
 public struct ChecklistMenu {
     let onEdit: () -> Void
-    let onDelete: () -> Void
+    let onDelete: (() -> Void)?
 
-    public init(onEdit: @escaping () -> Void, onDelete: @escaping () -> Void) {
+    public init(onEdit: @escaping () -> Void, onDelete: (() -> Void)?) {
         self.onEdit = onEdit
         self.onDelete = onDelete
     }
@@ -156,12 +157,14 @@ private struct ChecklistHold: ViewModifier {
             content.contextMenu {
                 Group {
                     Button("Edit…", systemImage: "pencil", action: menu.onEdit)
-                    Button(
-                        "Delete",
-                        systemImage: "trash",
-                        role: .destructive,
-                        action: menu.onDelete,
-                    )
+                    if let onDelete = menu.onDelete {
+                        Button(
+                            "Delete",
+                            systemImage: "trash",
+                            role: .destructive,
+                            action: onDelete,
+                        )
+                    }
                 }
                 // The system's colors, not the list's green, as Add exercise's hold menu.
                 .tint(nil)

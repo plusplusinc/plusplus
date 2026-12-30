@@ -36,19 +36,50 @@ extension StoredCustomization {
         )
     }
 
-    /// Sets only the fields that changed, so an unchanged customization stays clean. A kind
-    /// this build can't read stays as a newer version stored it until a kind is chosen here.
+    /// Whether it changes nothing and has no note, so nothing is left to keep it for.
+    var holdsNothing: Bool {
+        changed.isEmpty && note.trimmedNote.isEmpty
+    }
+
+    /// Sets only the fields that changed, so an unchanged customization stays clean. A kind, a
+    /// measure, or muscle groups this build can't read stay as a newer version stored them, and
+    /// marked changed, until that setting is changed here; a group it can't read stays beside
+    /// those chosen here, unless none is.
     func write(_ customization: Customization, at date: Date) {
         let settings = customization.settings
-        let keepsKind = ExerciseKind(rawValue: kind) == nil && !customization.changed
-            .contains(.kind)
+        let marked = Set<Customization.Setting>(stored: changed)
+        // Compared as they show: a setting this build can't read shows as shipped.
+        let shipped = Exercise.builtIn(id: exerciseID)?.settings ?? settings
+        let (old, new) = (
+            self.customization.applied(to: shipped),
+            customization.applied(to: shipped),
+        )
+        var kept = Set<Customization.Setting>()
+        if marked.contains(.kind), ExerciseKind(rawValue: kind) == nil, old.kind == new.kind {
+            kept.insert(.kind)
+        }
+        if marked.contains(.measure), Measure(rawValue: measure) == nil,
+           old.measure == new.measure
+        {
+            kept.insert(.measure)
+        }
+        var groups = settings.muscleGroups.stored
+        if marked.contains(.muscleGroups), !Set<MuscleGroup>.unread(in: muscleGroups).isEmpty {
+            if old.muscleGroups == new.muscleGroups {
+                groups = muscleGroups
+                kept.insert(.muscleGroups)
+            } else if !new.muscleGroups.isEmpty {
+                groups = new.muscleGroups.stored(over: muscleGroups)
+                kept.insert(.muscleGroups)
+            }
+        }
         let writes = [
-            update(\.changed, to: customization.changed.stored),
+            update(\.changed, to: customization.changed.union(kept).stored(over: changed)),
             update(\.name, to: settings.name),
-            update(\.muscleGroups, to: settings.muscleGroups.stored),
+            update(\.muscleGroups, to: groups),
             update(\.equipment, to: settings.equipment.stored),
-            !keepsKind && update(\.kind, to: settings.kind.rawValue),
-            update(\.measure, to: settings.measure.rawValue),
+            !kept.contains(.kind) && update(\.kind, to: settings.kind.rawValue),
+            !kept.contains(.measure) && update(\.measure, to: settings.measure.rawValue),
             update(\.isPerSide, to: settings.isPerSide),
         ]
         if writes.contains(true) {

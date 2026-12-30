@@ -41,6 +41,28 @@ final class FakeHealth: Sendable {
     private let heldRead: AsyncStream<Void>.Continuation
     /// Whether saves hand back no id, as Health does with the phone locked.
     let returnsNoID = Mutex(false)
+    /// Whether reading heart rate was never asked for; an ask clears it.
+    let asksForHeartRate = Mutex(false)
+    /// What it holds, or nil to throw at a read.
+    let heartRates = Mutex<[HeartRate]?>([])
+    /// Whether asking to attach heart rate would bring Apple's sheet up.
+    let asksToAttachHeartRate = Mutex(false)
+    /// How many times Apple's sheet for heart rate came up.
+    let heartRateAsks = Mutex(0)
+    /// Whether that sheet is answered with Allow; if not, it stays unanswered.
+    let allowsHeartRate = Mutex(true)
+    /// Whether the person lets heart rate be attached.
+    let attachesHeartRate = Mutex(true)
+    /// Whether a save with heart rate to attach throws, leaving the workout behind.
+    let refusesHeartRate = Mutex(false)
+    /// When each reading attached was, for each workout saved.
+    let attached = Mutex<[[Date]]>([])
+    /// How many workouts Health holds for each workout session.
+    let copies = Mutex<[WorkoutSession.ID: Int]>([:])
+    /// The stretch of each read.
+    let heartRateReads = Mutex<[DateInterval]>([])
+    /// The person's zones, or nil to throw at a read.
+    let heartRateZones = Mutex<[HeartRateRange]?>([])
     /// Whether the next save waits for `release()`.
     let holdsNext = Mutex(false)
     private let held = Mutex<CheckedContinuation<Void, Never>?>(nil)
@@ -147,8 +169,13 @@ final class FakeHealth: Sendable {
                 }
                 self.removals.withLock { $0.append(ids) }
                 self.inHealth.withLock { $0.subtract(ids) }
+                self.copies.withLock { copies in
+                    for id in ids {
+                        copies[id] = nil
+                    }
+                }
             },
-            save: { workout in
+            save: { workout, attachingHeartRate in
                 try self.allowed()
                 self.attempts.withLock { $0.append(workout.id) }
                 if self.takesHold() {
@@ -160,10 +187,44 @@ final class FakeHealth: Sendable {
                 if self.fails.withLock({ $0.contains(workout.id) }) {
                     throw SaveFailed()
                 }
+                let window = DateInterval(start: workout.start, end: workout.end)
+                // One it can't read, as with the phone locked, saves without.
+                let attached = attachingHeartRate
+                    ? self.heartRates.withLock { $0 ?? [] }.filter { window.contains($0.at) } : []
+                if !attached.isEmpty, self.refusesHeartRate.withLock({ $0 }) {
+                    // It may leave the workout behind: the worst case for a second save.
+                    self.copies.withLock { $0[workout.id, default: 0] += 1 }
+                    throw HeartRateRefused()
+                }
+                self.copies.withLock { $0[workout.id, default: 0] += 1 }
+                self.attached.withLock { $0.append(attached.map(\.at)) }
                 let stored = try await self.store?.finishedWorkoutSessions() ?? []
                 self.saves.withLock { $0.append((workout, stored.map(\.id))) }
                 self.inHealth.withLock { _ = $0.insert(workout.id) }
-                return self.returnsNoID.withLock { $0 } ? nil : UUID()
+                return HealthSaved(
+                    id: self.returnsNoID.withLock { $0 } ? nil : UUID(),
+                    heartRateEnd: attached.last?.at,
+                )
+            },
+            asksForHeartRate: { self.asksForHeartRate.withLock { $0 } },
+            askForHeartRate: {
+                self.heartRateAsks.withLock { $0 += 1 }
+                self.asksForHeartRate.withLock { $0 = false }
+                if self.allowsHeartRate.withLock({ $0 }) {
+                    self.asksToAttachHeartRate.withLock { $0 = false }
+                    self.attachesHeartRate.withLock { $0 = true }
+                }
+            },
+            asksToAttachHeartRate: { self.asksToAttachHeartRate.withLock { $0 } },
+            attachesHeartRate: { self.attachesHeartRate.withLock { $0 } },
+            heartRates: { window in
+                self.heartRateReads.withLock { $0.append(window) }
+                guard let heartRates = self.heartRates.withLock({ $0 }) else { throw SaveFailed() }
+                return heartRates
+            },
+            heartRateZones: {
+                guard let zones = self.heartRateZones.withLock({ $0 }) else { throw SaveFailed() }
+                return zones
             },
         )
     }
@@ -204,6 +265,7 @@ struct HealthFixture {
             store: hasStore ? store() : nil,
             namer: .muscleGroupsOnly,
             health: HealthSaving(client: health.client, defaults: defaults),
+            defaults: defaults,
         )
     }
 

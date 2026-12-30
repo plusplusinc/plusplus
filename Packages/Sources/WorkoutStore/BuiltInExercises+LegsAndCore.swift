@@ -205,24 +205,14 @@ extension Exercise {
             tags: .init(nil, [.abs, .obliques, .frontDelts], [.glutes, .quads]),
         ),
         Self(
-            id: "farmers-carry",
-            name: "Farmer\u{2019}s carry",
-            muscleGroups: [.core],
-            equipment: [.dumbbells],
-            plan: .init(sets: 3, target: .time(seconds: 30)),
-            load: .pair,
-            startsAt: StartingWeight(pounds: 25, kilograms: 12),
-            tags: .init(.carry, [.forearms, .upperBack], [.abs, .obliques]),
-        ),
-        Self(
-            id: "walking-lunge",
+            id: "walking-lunge-alternating",
             name: "Walking lunge",
             muscleGroups: [.legs],
             equipment: [.dumbbells],
-            plan: .init(sets: 3, target: .reps(10)),
+            plan: .init(sets: 3, target: .reps(20)),
             load: .pair,
             startsAt: StartingWeight(pounds: 20, kilograms: 8),
-            perSide: true,
+            // Not per side: its sides alternate within a set, 20 in all.
             tags: .init(.lunge, [.quads, .glutes], [.hamstrings]),
         ),
         Self(
@@ -245,6 +235,49 @@ extension Exercise {
             muscleGroups: [.legs],
             plan: .init(sets: 1, target: .time(seconds: 60)),
             tags: .init(nil, [.calves, .quads], [.sideDelts], .conditioning),
+        ),
+        Self(
+            id: "jump-rope",
+            name: "Jump rope",
+            muscleGroups: [.legs],
+            equipment: [.jumpRope],
+            plan: .init(sets: 3, target: .time(seconds: 60)),
+            tags: .init(nil, [.calves, .quads], [.forearms], .conditioning),
+        ),
+        Self(
+            // Its rest is set: Auto would rest as long as the ride, 10 minutes, before the next
+            // exercise.
+            id: "stationary-bike-ride",
+            name: "Stationary bike ride",
+            muscleGroups: [.legs],
+            equipment: [.exerciseBike],
+            plan: .init(sets: 1, target: .time(seconds: 600), rest: .byHand(seconds: 60)),
+            tags: .init(nil, [.quads, .glutes], [.hamstrings, .calves], .conditioning),
+        ),
+        Self(
+            // Its rest is set, as the stationary bike's is, and so are the next two's.
+            id: runningID,
+            name: "Running",
+            muscleGroups: [.legs],
+            plan: .coveringGround(rest: .byHand(seconds: 60)),
+            tags: .init(nil, [.quads, .hamstrings, .calves], [.glutes], .conditioning),
+        ),
+        Self(
+            id: "cycling",
+            name: "Cycling",
+            muscleGroups: [.legs],
+            equipment: [.bicycle],
+            plan: .coveringGround(rest: .byHand(seconds: 60)),
+            tags: .init(nil, [.quads, .glutes], [.hamstrings, .calves], .conditioning),
+        ),
+        Self(
+            // The legs drive most of each stroke; the back and arms finish it.
+            id: "rowing",
+            name: "Rowing",
+            muscleGroups: [.legs],
+            equipment: [.rowingMachine],
+            plan: .coveringGround(rest: .byHand(seconds: 60)),
+            tags: .init(nil, [.quads, .glutes], [.hamstrings, .lats], .conditioning),
         ),
         Self(
             id: "burpee",

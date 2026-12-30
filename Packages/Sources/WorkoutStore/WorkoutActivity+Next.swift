@@ -39,10 +39,15 @@ extension LiveWorkout {
             return .named(String(localized: "rest \(clock)"))
         case nil:
             let done = Set(workoutSession.sets.map(\.planned)).union(earlier).union([last])
-            guard let following = workout.nextSet(notIn: done), let item = row(of: following)
+            guard let following = workout.nextSet(notIn: done, jump: workoutSession.jump),
+                  let item = row(of: following)
             else { return nil }
             guard following.row == last.row else { return .named(item.exercise.name) }
-            let figures = activityFigures(of: item, side: following.side, locale: locale)
+            let figures = activityFigures(
+                of: item.at(following, in: self),
+                side: following.side,
+                locale: locale,
+            )
             return .named(WorkoutActivityState.text(of: figures))
         }
     }

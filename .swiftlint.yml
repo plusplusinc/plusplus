@@ -104,9 +104,9 @@ custom_rules:
     severity: error
   workout_store_imports:
     name: "WorkoutStore imports"
-    included: "Packages/Sources/WorkoutStore/.*"
+    included: "Packages/Sources/(WorkoutStore|LiveActivity)/.*"
     regex: '^import (SwiftUI|UIKit)\b'
-    message: "WorkoutStore has no UI dependencies"
+    message: "WorkoutStore and LiveActivity have no UI dependencies"
     severity: error
   session_imports:
     name: "Session imports"
@@ -122,6 +122,18 @@ custom_rules:
     regex: '^import HealthKit\b'
     message: "Only the Health target talks to HealthKit; everything above it uses HealthClient"
     severity: error
+  user_notifications_imports:
+    name: "UserNotifications imports"
+    excluded: "Packages/Sources/Reminders/.*"
+    regex: '^import UserNotifications\b'
+    message: "Only the Reminders target talks to UserNotifications; everything above it uses ReminderClient"
+    severity: error
+  event_kit_imports:
+    name: "EventKit imports"
+    excluded: "Packages/Sources/Calendars/.*"
+    regex: '^import EventKit\b'
+    message: "Only the Calendars target talks to EventKit; everything above it uses CalendarClient"
+    severity: error
   design_system_imports:
     name: "DesignSystem imports"
     included: "Packages/Sources/DesignSystem/.*"
@@ -133,6 +145,13 @@ custom_rules:
     included: "(App|PlusPlusWatch Watch App)/.*"
     regex: '\.font\(\.system\(size:'
     message: "Use a Font.pp* token so Dynamic Type works"
+    severity: error
+  region_weight_unit:
+    name: "Region's weight unit"
+    included: "App/.*"
+    excluded: "App/AppWeightUnit\\.swift"
+    regex: 'WeightUnit\(region:'
+    message: "Read @Environment(\\.weightUnit), which holds the unit chosen in Settings"
     severity: error
   literal_color:
     name: "Literal color"
@@ -155,6 +174,13 @@ custom_rules:
     regex: '\.impact\(|\bSensoryFeedback\.\w|sensoryFeedback\(\s*\.(selection|success|warning|error|increase|decrease|start|stop|alignment|levelChange|pathComplete)\b'
     excluded_match_kinds: [comment, doccomment, string]
     message: "Use a haptic token from Tokens+Motion.swift"
+    severity: error
+  dot_separator:
+    name: "Dot separator"
+    # Three bullets are the More button's glyph.
+    regex: '(?<!•)[·•‧∙⋅・](?!•)|\\u\{0*(B7|2022|2027|2219|22C5|30FB)\}'
+    match_kinds: string
+    message: "Never separate with a dot (Dave, 2026-12-29): SpacedParts on a line, a comma in one string, a second line in a menu"
     severity: error
   escaped_file_path:
     name: "Escaped file path"

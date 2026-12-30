@@ -90,9 +90,9 @@ extension View {
 
 extension WorkoutExercise {
     /// The row grown into the current exercise, on `set`.
-    func focus(on set: PlannedSet, inSuperset: Bool, locale: Locale) -> RowFocus {
+    func focus(on set: PlannedSet, inRounds: Bool, locale: Locale) -> RowFocus {
         var focus = RowFocus(
-            place: place(set: set.round, inSuperset: inSuperset, locale: locale),
+            place: place(set: set.round, inRounds: inRounds, locale: locale),
             side: set.side?.text,
             figures: shownFigures(side: set.side, locale: locale)
                 .map { .init(number: $0.number, unit: $0.unit) },
@@ -103,9 +103,9 @@ extension WorkoutExercise {
     }
 
     /// Which set or round of its plan `set` is, "Set 1 of 3", as its caption line shows it.
-    func place(set: Int, inSuperset: Bool, locale: Locale) -> SetPlace {
+    func place(set: Int, inRounds: Bool, locale: Locale) -> SetPlace {
         SetPlace(
-            word: Self.progressWord(inSuperset: inSuperset),
+            word: Self.progressWord(inRounds: inRounds),
             number: set,
             total: plan.sets,
             locale: locale,

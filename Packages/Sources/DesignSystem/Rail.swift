@@ -30,6 +30,9 @@ import SwiftUI
 /// thumb covers its loop; with `railAutoscroll`, the list scrolls to make room for it where the
 /// rail has none above, the rail and the card staying still on the screen.
 ///
+/// A group whose rows are all in `doneOnce` goes round once, so its loop has no heads: a line that
+/// only joins them (`GroupLoop`), at rest, as it stretches, and held alike.
+///
 /// Given `regroup`, a hold on a row's node starts a drag that draws a group instead, the rows
 /// staying put: the rows from the held one to the one under the finger sit in one well, and the
 /// loops show what a drop would make, all in their own colors. A drop commits it, and the new
@@ -58,6 +61,8 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
     private let isMoving: Bool
     let onMove: ((RowID, RailSlot<RowID>) -> Void)?
     let links: Set<RowID>
+    /// The rows with one set, and those in a group with one round.
+    let doneOnce: Set<RowID>
     let regroup: RailRegroup<RowID>?
     let row: (Data.Element) -> Row
     private let end: End
@@ -107,10 +112,14 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
     /// The scroll view's edges, when it scrolls for a held row (`railAutoscroll`).
     @Environment(\.railEdges) var edges
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     /// Whether the rows are resizing on an animation, as at a workout's Start and End
     /// (`listResizes(_:)`): a stretch of loop changes length faster than a head grows over it,
     /// so its heads ease to their new places (`GroupLoop`).
     @Environment(\.isListResizing) private var isResizing
+    /// Whether the rows change as a finished workout and the workout turn into each other
+    /// (`RowTurn`).
+    @Environment(\.isRailTurning) private var isTurning
     @ScaledLoopPen var pen
 
     /// A rail whose rows a hold lifts and a drag moves, when `onMove` is given: it is called
@@ -118,6 +127,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
     public init(
         _ data: Data,
         links: Set<Data.Element.ID> = [],
+        doneOnce: Set<Data.Element.ID> = [],
         arriving: Data.Element.ID? = nil,
         current: Data.Element.ID? = nil,
         done: Set<Data.Element.ID> = [],
@@ -133,6 +143,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
         self.init(
             data,
             links: links,
+            doneOnce: doneOnce,
             arriving: arriving,
             current: current,
             done: done,
@@ -152,6 +163,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
     init(
         _ data: Data,
         links: Set<RowID> = [],
+        doneOnce: Set<RowID> = [],
         arriving: RowID? = nil,
         current: RowID? = nil,
         done: Set<RowID> = [],
@@ -169,6 +181,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
     ) {
         self.data = data
         self.links = links
+        self.doneOnce = doneOnce
         self.arriving = arriving
         self.current = current
         self.done = done
@@ -199,6 +212,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
         let lastOnLine = shown.last { $0.id != arriving }?.id
         let ids = shown.map(\.id)
         let shownLinks = RailLink.links(ids, joined: shownJoined)
+        let once = shownDoneOnce(ids)
         // The row below each: its node, and whether the group ends at it.
         let below = Dictionary(uniqueKeysWithValues: zip(ids, ids.dropFirst()).map { id, next in
             (id, (node: nodeInsets[next], ends: shownLinks[next] == .last))
@@ -224,6 +238,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
                     drawsOwnLine: !drawsOnce,
                     easesHeads: isResizing && !drawsOnce,
                     link: shownLinks[item.id] ?? .solo,
+                    repeats: !once.contains(item.id),
                     flashes: flashes[item.id] ?? 0,
                     isLoopHidden: hiddenLoops.contains(item.id),
                     look: RailNodeLook(
@@ -243,13 +258,6 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
                 }
                 .entry(RailEntry.space(reduceMotion: reduceMotion), value: isArriving)
                 .offset(y: shifts.rows[item.id] ?? 0)
-                // A row's swipe closes when its action runs, so a deleted row slid back to rest
-                // as it went. It fades out first instead, while the rows below close the gap.
-                // An arriving row draws nothing until its entry, so its fade shows nothing.
-                .transition(.asymmetric(
-                    insertion: .opacity,
-                    removal: .opacity.animation(.quickChange),
-                ))
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
                     heights.byID[item.id] = height
                     if isHeld {
@@ -265,6 +273,10 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
                 )
                 .reportingNode(of: item.id)
                 .reportingRestStop(of: item.id)
+                // Last: the modifiers above drop it. A row's swipe closes when its action runs,
+                // so a deleted row fades as it slides back, while the rows below close the gap.
+                // An arriving row draws nothing until its entry, so its fade shows nothing.
+                .transition(isTurning ? AnyTransition(RowTurn()) : .opacity)
             }
             // Between the last row and the end view, as the design has it.
             end.padding(.top, data.isEmpty ? 0 : Spacing.xxs)
@@ -341,6 +353,9 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
         .onChange(of: room) { _, new in edges?.aim(room: new, animated: !reduceMotion) }
         // A row deleted while swiped open, or after its loop flashed, reports nothing more.
         .onChange(of: data.map(\.id)) { _, ids in forget(rowsNotIn: Set(ids)) }
+        // The app leaving the front may never end the hold's touch, so it goes back now.
+        .onChange(of: scenePhase) { if $1 != .active { letGo(goingBack: true) } }
+        .preference(key: RailHolding.self, value: isHolding)
         .sensoryFeedback(.rowPlaced, trigger: lifts)
         .sensoryFeedback(.slotPassed, trigger: ticks)
         .sensoryFeedback(.made, trigger: pairs)

@@ -38,6 +38,7 @@ extension WorkoutScreen {
             },
             change: (workout.exercises.filter { $0.id == id } + workout.partners(of: id))
                 .restChange,
+            repeats: workout.goesInRounds(id),
         )
     }
 
@@ -50,8 +51,9 @@ extension WorkoutScreen {
     /// Moves a row one place with VoiceOver's Move up or Move down, and says which row it
     /// passed.
     func step(_ id: WorkoutExercise.ID, to slot: WorkoutSlot, wentUp: Bool) {
+        closeHeartRate()
         withAnimation(.railChange) {
-            workout.move(id, to: slot)
+            _ = workout.move(id, to: slot)
         }
         if let announcement = workout.moveAnnouncement(for: id, wentUp: wentUp) {
             AccessibilityNotification.Announcement(announcement).post()
@@ -61,6 +63,7 @@ extension WorkoutScreen {
     /// Removes a row. The last one takes Start down and the + with it after `footDelay`: at once
     /// from a swipe, and from the exercise sheet's Remove once the sheet has gone.
     func delete(_ id: WorkoutExercise.ID, footDelay: Duration = .zero) {
+        closeHeartRate()
         withAnimation(.railChange) {
             workout.remove(id)
         }
@@ -81,6 +84,7 @@ extension WorkoutScreen {
                 partners: workout.partnerNames(of: id),
                 parts: workout.sheetParts(of: id),
                 rounds: roundSteps(of: id),
+                heartRateZones: session.health.heartRateZones,
                 customize: {
                     let exercise = item.wrappedValue.exercise.id
                     CustomizeScreen(
@@ -93,6 +97,8 @@ extension WorkoutScreen {
                     )
                 },
                 onDelete: { delete(id, footDelay: Self.exerciseSheetGone) },
+                onJump: live?.offersJump(to: id) == true ? { jump(to: id) } : nil,
+                sets: { sheetSets(of: item.wrappedValue) },
                 onRulerMotion: { motion in
                     switch motion {
                     case .dragging: session.holdSaves(true)
@@ -110,12 +116,17 @@ extension WorkoutScreen {
                         await session.setNote(
                             note,
                             of: exercise,
-                            weightUnit: WeightUnit(region: locale),
+                            weightUnit: weightUnit,
                         )
                     }
                 },
                 opensEditingNote: opened.editsNote,
             )
+            .task {
+                if item.wrappedValue.plan.heartRateTarget != nil {
+                    await session.health.refreshHeartRateZones()
+                }
+            }
         }
     }
 
@@ -162,7 +173,7 @@ extension WorkoutScreen {
         )
         .id(opening.id)
         // Search in a pushed Customize's Equipment list, as Add exercise's own search.
-        .environment(\.expandSheet) { pickerDetent = .large }
+        .environment(\.expandSheet, SheetExpansion { pickerDetent = .large })
         // A fixed set: one worked out from `pickerDetent` was read from the opening before.
         .presentationDetents([.medium, .large], selection: $pickerDetent)
         .sheetGround(filled: false)
@@ -199,7 +210,7 @@ extension WorkoutScreen {
     /// a step; after a Create (`created`), the landed row is held for its sheet (`showCreated()`).
     func add(_ exercise: Exercise, created: AddArrival.Created? = nil) {
         let added = ContinuousClock.now
-        let row = WorkoutExercise(exercise: exercise, weightUnit: WeightUnit(region: locale))
+        let row = session.newRow(of: exercise, weightUnit: weightUnit)
         let arrival = session.beginAdd(of: row.id, created: created)
         arriving = row.id
         entering = row.id

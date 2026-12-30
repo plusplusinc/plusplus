@@ -132,6 +132,25 @@ struct RailGroupDragTests {
         #expect(RailDrag.joined(ids, joined: ["b"], moving: "b", to: .end).isEmpty)
     }
 
+    /// As the drop leaves the sets: a superset's rounds win over the row joining it, and a new
+    /// pair takes the larger count of its two (`Workout.move(_:to:)`).
+    @Test("A held row's group is done once as the drop would leave it")
+    func doneOnceWhileHeld() {
+        let once: Set = ["b", "c", "e"]
+        let held = { (id: String, groups: [String: Int]) in
+            RailDrag.doneOnce(once, holding: id, groups: groups)
+        }
+        // On no group, everything as at rest.
+        #expect(held("d", ["b": 1, "c": 1]) == once)
+        // d, of more sets, into b-c, of one round, and e, of one set, into a group of more.
+        #expect(held("d", ["b": 1, "c": 1, "d": 1]) == ["b", "c", "d", "e"])
+        #expect(held("e", ["a": 0, "d": 0, "e": 0]) == ["b", "c"])
+        // Pairs: one set each stay once; either with more goes round.
+        #expect(held("e", ["b": -1, "e": -1]) == once)
+        #expect(held("d", ["e": -1, "d": -1]) == ["b", "c"])
+        #expect(held("e", ["d": -1, "e": -1]) == ["b", "c"])
+    }
+
     @Test("The row under the finger, clamped, with a dead band at its edges")
     func reach() {
         let band = RailDrag.deadBand

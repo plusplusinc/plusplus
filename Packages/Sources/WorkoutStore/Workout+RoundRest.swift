@@ -17,13 +17,15 @@ extension Rest {
 }
 
 extension Workout {
-    /// The parts `id`'s sheet steps, in order: a plain row's plan, then its rest; a superset
-    /// member's plan, then its superset's rest after each round, its own rest kept, unread, for
-    /// when it leaves. Every row has a rest, a one-set row's and a one-round superset's too.
+    /// The parts `id`'s sheet steps, in order: a plain row's plan, a ride's heart rate, then its
+    /// rest; a superset member's the same, but its superset's rest after each round, its own rest
+    /// kept, unread, for when it leaves. Every row has a rest, a one-set row's and a one-round
+    /// superset's too.
     public func sheetParts(of id: WorkoutExercise.ID) -> [SheetPart] {
         guard let row = exercises.first(where: { $0.id == id }) else { return [] }
         let plan = row.exercise.planParts.map(SheetPart.plan)
-        return plan + [row.supersetID == nil ? .plan(.rest) : .restAfterRound]
+        let heartRate: [SheetPart] = row.plan.heartRateTarget == nil ? [] : [.heartRate]
+        return plan + heartRate + [row.supersetID == nil ? .plan(.rest) : .restAfterRound]
     }
 
     /// A superset's rest for `id`'s superset, in seconds: the value set on its members, else the

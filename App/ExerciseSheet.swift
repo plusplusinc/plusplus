@@ -3,16 +3,18 @@ import SwiftUI
 import WorkoutStore
 
 /// A workout row's values, a `ValueRow` for each part its exercise has, under the exercise's
-/// equipment and its note (`NoteCard`). A tap on the note opens it for writing in its own sheet
+/// equipment, in a workout its sets once one is logged (`SheetSets`), and its note (`NoteCard`). A
+/// tap on the note opens it for writing in its own sheet
 /// over this one (`NoteSheet`), whose checkmark saves it, trimmed, and whose × throws the
 /// changes away.
 /// A row's stepper opens one at a time. Changes apply as they're made, a ruler's drag at the
 /// lift and as it comes to rest, not on every tick. The More menu
-/// holds Customize…, which pushes the exercise's Customize form inside the sheet (its back
+/// holds Jump to here, in a workout with somewhere to go (`onJump`); Customize…, which pushes the
+/// exercise's Customize form inside the sheet (its back
 /// chevron returns to the sheet, the change showing), and Remove. Each opening starts afresh,
 /// on the row's values, even one asked for as the last sheet goes down; after Create, the new
 /// row's sheet opens with that form already pushed.
-struct ExerciseSheet<Customize: View>: View {
+struct ExerciseSheet<Customize: View, Sets: View>: View {
     @Binding var item: WorkoutExercise
     /// The names of the equipment the exercise uses, in display order.
     let equipment: [String]
@@ -22,9 +24,16 @@ struct ExerciseSheet<Customize: View>: View {
     let parts: [SheetPart]
     /// Its superset's rest; nil for a plain row.
     var rounds: RoundSteps?
+    /// The person's heart rate zones, which a ride's target may name.
+    var heartRateZones: [HeartRateRange] = []
     /// The exercise's Customize form, pushed inside the sheet.
     @ViewBuilder let customize: () -> Customize
     let onDelete: () -> Void
+    /// Makes this exercise the current one, the sheet gone; nil where that does nothing: with no
+    /// workout running, on the current exercise, or with its sets all logged.
+    var onJump: (() -> Void)?
+    /// Its sets, some logged, in a workout (`SheetSets`); nothing otherwise.
+    @ViewBuilder let sets: () -> Sets
     /// Told as a ruler starts moving, as the finger lifts, and as it comes to rest, once the
     /// value is written, so the lift saves at once.
     let onRulerMotion: (RulerMotion) -> Void
@@ -49,17 +58,20 @@ struct ExerciseSheet<Customize: View>: View {
     /// fault.
     @State private var changed: Shown?
     @State private var open: SheetPart?
-    /// The height the sheet grew to, to fit a row as it opened; a detent from then on, so the
-    /// sheet stays there while it's open.
-    @State private var fitted: CGFloat?
-    /// A row is opening below the large height: the sheet grows to fit once its content has the
-    /// row's open height, or not at all once the row has opened, so a later change in height
+    /// The height the sheet grew to, to fit a row, and the one it grew from; detents from then
+    /// on, so the sheet stays there while it's open. Without the one it grew from, a sheet that
+    /// had grown before stood at no detent as it began to grow again, and the system dropped it to
+    /// medium for a frame.
+    @State private var fitted: Set<PresentationDetent> = []
+    /// A row is growing below the large height: the sheet grows to fit once its content has the
+    /// row's new height, or not at all once the row has grown, so a later change in height
     /// (a footer's, a value's) never grows it.
-    @State private var growsToFit = false
+    @State private var growing: RowGrowth?
     /// The sheet's height inside its safe area, which a `.height` detent measures.
     @State private var sheetHeight: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.locale) private var locale
+    @Environment(\.locale) var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationStack {
@@ -70,14 +82,19 @@ struct ExerciseSheet<Customize: View>: View {
                             Tags(equipment)
                                 .padding(.bottom, Spacing.xs)
                         }
+                        sets()
                         // A card in the rows' stack, as far from the first as they are apart.
                         NoteCard(text: note) {
                             open = nil
                             isWritingNote = true
                         }
                         ForEach(parts, id: \.self) { part in
-                            row(part) { toggle(part, scroller) }
-                                .id(part)
+                            row(
+                                part,
+                                onVary: { vary(part, scroller, $0) },
+                                onToggle: { toggle(part, scroller) },
+                            )
+                            .id(part)
                         }
                     }
                     .padding(.horizontal, Spacing.md)
@@ -86,6 +103,7 @@ struct ExerciseSheet<Customize: View>: View {
                 .onScrollGeometryChange(for: CGFloat.self, of: \.endY) { _, overflow in
                     fit(overflow)
                 }
+                .headerGround()
             }
             .background(Color.pp(.background))
             .navigationTitle(item.exercise.name)
@@ -114,8 +132,10 @@ struct ExerciseSheet<Customize: View>: View {
         // Search in Customize's Equipment list takes the sheet to full height. Set on the stack,
         // above every pushed screen: set on Customize, it never reached Equipment, which
         // Customize pushes, and the sheet rose only with the keyboard and fell back with it.
-        .environment(\.expandSheet) { detent = .large }
+        .environment(\.expandSheet, SheetExpansion { detent = .large })
         .onAppear(perform: pushCustomizeIfOpening)
+        .onChange(of: item) { hold.landed() }
+        .onChange(of: rounds?.seconds()) { roundRestHold.landed() }
         // Swiped down while a ruler coasts: what it showed last is written.
         .onDisappear {
             if hold.isMoving {
@@ -149,13 +169,13 @@ struct ExerciseSheet<Customize: View>: View {
     /// In a sheet the scroll view's container already excludes the bar and the home indicator
     /// (measured on iOS 27), so the overflow alone is what the sheet grows by.
     private func fit(_ overflow: CGFloat) {
-        guard growsToFit else { return }
-        growsToFit = false
+        guard let growth = growing else { return }
+        growing = nil
         guard overflow > 0, detent != .large else { return }
-        let height = sheetHeight + overflow
-        fitted = height
-        withAnimation(.tapChange) {
-            detent = .height(height)
+        let grown = PresentationDetent.height(sheetHeight + overflow)
+        fitted = [detent, grown]
+        withAnimation(motion(of: growth)) {
+            detent = grown
         }
     }
 
@@ -167,7 +187,11 @@ struct ExerciseSheet<Customize: View>: View {
     /// A part's row: the plan's through `PlanValueRow`, a superset's rest after each round its
     /// own, stepped through the workout.
     @ViewBuilder
-    private func row(_ part: SheetPart, onToggle: @escaping () -> Void) -> some View {
+    private func row(
+        _ part: SheetPart,
+        onVary: @escaping (() -> Void) -> Void,
+        onToggle: @escaping () -> Void,
+    ) -> some View {
         let auto = isAuto(part)
         switch part {
         case let .plan(plan):
@@ -183,119 +207,115 @@ struct ExerciseSheet<Customize: View>: View {
                 isOpen: open == part,
                 onToggle: onToggle,
                 onRulerMotion: rulerMoved,
+                bySet: .init(
+                    word: WorkoutExercise.progressWord(inRounds: rounds?.repeats == true),
+                    onVary: onVary,
+                ),
                 accessory: auto.map(autoSwitch),
                 footer: auto.map { restFooter(isAuto: $0.wrappedValue, of: part) },
             )
+        case .heartRate:
+            heartRateRow(isOpen: open == part, onToggle: onToggle)
         case .restAfterRound:
-            let isOpen = open == part
-            ValueRow(
-                label: "Rest",
-                note: note(on: part),
-                // While its ruler shows, both its units, as `PlanValueRow` says.
-                value: rounds.map { _ in
-                    RowValue(WorkoutExercise.restParts(
-                        Int(number(of: part)),
-                        dialed: isOpen,
-                        locale: locale,
-                    ))
-                } ?? "",
-                number: number(of: part),
-                tag: auto == nil ? nil : "Auto",
-                showsTag: auto?.wrappedValue == true,
-                spokenValue: rounds?.spoken() ?? "",
-                isOpen: isOpen,
-                canDecrease: rounds?.canStep(.down) ?? false,
-                canIncrease: rounds?.canStep(.up) ?? false,
-                onToggle: onToggle,
-                onStep: stepRoundRest,
-                ruler: rounds.map { rounds in
-                    ValueRuler.time(
-                        Int(number(of: part)),
-                        range: WorkoutExercise.restRange,
-                        locale: locale,
-                        set: { seconds in
-                            let stored = Int(rounds.seconds())
-                            if let seconds = roundRestHold.change(seconds, stored: stored) {
-                                rounds.set(seconds)
-                            }
-                        },
-                    )
-                    .onMotionChange(rulerMoved)
-                },
-                accessory: auto.map(autoSwitch),
-                footer: auto.map { restFooter(isAuto: $0.wrappedValue, of: part) },
-            )
+            roundRestRow(part, isOpen: open == part, onToggle: onToggle)
         }
     }
 
-    /// Inside an open rest, under its keys.
-    private func autoSwitch(_ isOn: Binding<Bool>) -> some View {
-        Toggle("Auto", isOn: isOn)
-            .font(.ppRowTitle)
-            .foregroundStyle(.pp(.textPrimary))
-            // The switch draws its track about 2 pt past its frame's trailing edge (measured on
-            // iOS 27); this keeps the track itself as far from the row's edge as the label is.
-            .padding(.trailing, Spacing.xxs)
-    }
-
-    /// Under an open rest: what automatic rest follows while it's on, and that a rest set by
-    /// hand stays put while it's off. Both are laid out, the other one clear, so the footer keeps
-    /// the taller one's height: the first step, which turns Auto off, moves nothing. Otherwise the
-    /// sheet, scrolled to the open row, kept its end in view by sliding the row's keys from under
-    /// the finger, and a second tap landed on the row and closed it.
-    private func restFooter(isAuto: Bool, of part: SheetPart) -> some View {
-        let change = rounds?.change ?? [item].restChange
-        // A sentence, so its time reads condensed ("1 min 35 sec"), open or closed.
-        let seconds = Int(number(of: part))
-        let time = WorkoutExercise.restInSentence(seconds, locale: locale)
-        let spokenTime = WorkoutExercise.restInSentence(seconds, spoken: true, locale: locale)
-        let held = "Stays at \(time) when you change \(change)."
-        let spokenHeld = "Stays at \(spokenTime) when you change \(change)."
-        return SwapKeepingHeight(showsFirst: isAuto) {
-            Text(explanation)
-        } second: {
-            Text(held).accessibilityLabel(spokenHeld)
-        }
-    }
-
-    /// What automatic rest follows.
-    private var explanation: String {
-        if rounds != nil {
-            return "Auto rest follows the exercises in this superset."
-        }
-        if case .time = item.plan.target {
-            return "Auto rest matches the set's time."
-        }
-        return "Auto rest follows your reps and the exercise. Heavier sets rest longer."
-    }
-
-    /// What a part is for, in gray under its label, where the label alone doesn't say.
-    private func note(on part: SheetPart) -> String? {
-        switch part {
-        case .plan(.sets): partners.map { "Shared with \($0)" }
-        case .plan(.rest): "After each set"
-        case .plan(.target), .plan(.weight): nil
-        case .restAfterRound:
-            "After each round" + (partners.map { ", shared with \($0)" } ?? "")
-        }
+    private func roundRestRow(
+        _ part: SheetPart,
+        isOpen: Bool,
+        onToggle: @escaping () -> Void,
+    ) -> some View {
+        let auto = isAuto(part)
+        return ValueRow(
+            label: "Rest",
+            note: note(on: part),
+            // While its ruler shows, both its units, as `PlanValueRow` says.
+            value: rounds.map { _ in
+                RowValue(WorkoutExercise.restParts(
+                    Int(number(of: part)),
+                    dialed: isOpen,
+                    locale: locale,
+                ))
+            } ?? "",
+            number: number(of: part),
+            tag: auto == nil ? nil : "Auto",
+            showsTag: auto?.wrappedValue == true,
+            spokenValue: rounds?.spoken() ?? "",
+            isOpen: isOpen,
+            canDecrease: rounds?.canStep(.down) ?? false,
+            canIncrease: rounds?.canStep(.up) ?? false,
+            onToggle: onToggle,
+            onStep: stepRoundRest,
+            ruler: rounds.map { rounds in
+                ValueRuler.time(
+                    Int(number(of: part)),
+                    range: WorkoutExercise.restRange,
+                    locale: locale,
+                    set: { seconds in
+                        let stored = Int(rounds.seconds())
+                        if let seconds = roundRestHold.change(seconds, stored: stored) {
+                            rounds.set(seconds)
+                        }
+                    },
+                )
+                .onMotionChange(rulerMoved)
+            },
+            accessory: auto.map(autoSwitch),
+            footer: auto.map { restFooter(isAuto: $0.wrappedValue, of: part) },
+        )
     }
 
     /// Opens or closes a part's stepper. Once one has opened, the sheet scrolls only as far as
     /// it takes to show the whole row, its keys below its edge included, so a row in view stays
     /// put.
     private func toggle(_ part: SheetPart, _ scroller: ScrollViewProxy) {
-        let opening = open != part
-        growsToFit = opening && detent != .large
-        withAnimation(.tapChange) {
-            open = opening ? part : nil
+        guard open != part else {
+            growing = nil
+            withAnimation(.tapChange) { open = nil }
+            return
+        }
+        grow(.opening, part, scroller) { open = part }
+    }
+
+    /// Makes an open part Constant or Variable, whose lines take more room than its keys: the
+    /// sheet grows, and scrolls, as for a row that opens.
+    private func vary(_ part: SheetPart, _ scroller: ScrollViewProxy, _ change: () -> Void) {
+        grow(.varying, part, scroller, change)
+    }
+
+    private func grow(
+        _ growth: RowGrowth,
+        _ part: SheetPart,
+        _ scroller: ScrollViewProxy,
+        _ change: () -> Void,
+    ) {
+        growing = detent == .large ? nil : growth
+        withAnimation(motion(of: growth)) {
+            change()
         } completion: {
-            growsToFit = false
-            guard opening, open == part else { return }
+            growing = nil
+            guard open == part else { return }
             withAnimation(.tapChange) {
                 scroller.scrollTo(part)
             }
         }
     }
+
+    /// A row turning Variable is slower than one opening, since more of it moves; with Reduce
+    /// Motion its lines take their places at once.
+    private func motion(of growth: RowGrowth) -> Animation? {
+        switch growth {
+        case .opening: .tapChange
+        case .varying: reduceMotion ? nil : .roll
+        }
+    }
+}
+
+/// What makes a row of a sheet taller: opening, or its value turning Variable.
+private enum RowGrowth {
+    case opening
+    case varying
 }
 
 extension ExerciseSheet {
@@ -333,15 +353,17 @@ extension ExerciseSheet {
     }
 
     private var detents: Set<PresentationDetent> {
-        var detents: Set<PresentationDetent> = [.medium, .large]
-        if let fitted {
-            detents.insert(.height(fitted))
-        }
-        return detents
+        fitted.union([.medium, .large])
     }
 
     private var moreMenu: some View {
         Menu("More", systemImage: "ellipsis") {
+            if let onJump {
+                Button("Jump to here", systemImage: "arrow.right.circle") {
+                    dismiss()
+                    onJump()
+                }
+            }
             Button("Customize…", systemImage: "slider.horizontal.3") {
                 isCustomizing = true
             }

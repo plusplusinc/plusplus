@@ -26,8 +26,28 @@ extension Workout {
         })
     }
 
+    /// The rows with one set, and the members of a superset of one round, which is done back to
+    /// back and doesn't repeat. A superset with a member of more sets, which only unequal stored
+    /// counts would make, still goes round for it (`setOrder`), so none of its rows are here.
+    public var doneOnce: Set<WorkoutExercise.ID> {
+        let repeating = Set(exercises.lazy.filter { $0.plan.sets > 1 }.compactMap(\.supersetID))
+        return Set(
+            exercises.lazy
+                .filter { $0.plan.sets <= 1 && $0.supersetID.map(repeating.contains) != true }
+                .map(\.id),
+        )
+    }
+
     public func isInSuperset(_ id: WorkoutExercise.ID) -> Bool {
         exercises.first { $0.id == id }?.supersetID != nil
+    }
+
+    /// Whether `id` is in a superset of more than one round, so its place reads as a round; in one
+    /// done once it reads as a lone exercise's, "Set 1 of 1", which doesn't suggest repeating.
+    public func goesInRounds(_ id: WorkoutExercise.ID) -> Bool {
+        guard let superset = exercises.first(where: { $0.id == id })?.supersetID
+        else { return false }
+        return exercises.contains { $0.supersetID == superset && $0.plan.sets > 1 }
     }
 
     /// The other rows in `id`'s superset, in order; none for a plain row.
@@ -41,6 +61,16 @@ extension Workout {
     public func partnerNames(of id: WorkoutExercise.ID) -> String? {
         let names = partners(of: id).map(\.exercise.name)
         return names.isEmpty ? nil : names.formatted(.list(type: .and))
+    }
+
+    /// What VoiceOver says of a superset's member, its partners by name, so two supersets next to
+    /// each other read apart: "In a superset with Plank", or in one of a single round, which
+    /// doesn't repeat, "Back to back with Plank"; nil for a plain row.
+    public func supersetText(of id: WorkoutExercise.ID) -> String? {
+        partnerNames(of: id).map { names in
+            goesInRounds(id)
+                ? "In a superset with \(names)" : "Back to back with \(names)"
+        }
     }
 
     /// What holding `held`'s node and dragging it to `reach`'s would make. A superset's first or

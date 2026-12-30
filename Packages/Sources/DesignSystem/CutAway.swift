@@ -12,6 +12,9 @@ public struct CutAway: Transition {
         content
             .mask(alignment: .top) {
                 Rectangle()
+                    // Cut at the bottom only: the mask is on at rest too, and a row swiped open
+                    // runs past its margin to the screen's edge.
+                    .padding(.horizontal, -Spacing.md)
                     .scaleEffect(x: 1, y: phase.isIdentity ? 1 : 0, anchor: .top)
             }
             .opacity(phase.isIdentity ? 1 : 0)
@@ -38,6 +41,15 @@ extension AnyTransition {
     /// in place of its `.snappy` move, as Void's row in Settings and Log's Apple Health card do.
     public static var fade: AnyTransition {
         .opacity.animation(.fade)
+    }
+
+    /// Words, or a number, turning into others in their place: the old are nearly gone as the new
+    /// come, so the two are never read together and the place is never blank.
+    public static var swap: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.animation(.quickChange.delay(Motion.quickChange / 2)),
+            removal: .opacity.animation(.quickChange),
+        )
     }
 }
 

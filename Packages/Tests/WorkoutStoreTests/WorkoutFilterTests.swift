@@ -19,15 +19,29 @@ struct WorkoutFilterTests {
         #expect(!WorkoutFilter(muscleGroups: [.legs]).passes(nil))
     }
 
-    @Test("Muscle passes a workout that mainly works a chosen group")
+    @Test("Muscle passes a workout that mainly works the one chosen group")
     func muscle() throws {
-        let filter = WorkoutFilter(muscleGroups: [.legs, .core])
-        #expect(filter.passes(Self.summary(1800, [.chest, .legs], [])))
-        #expect(!filter.passes(Self.summary(1800, [.chest, .back], [])))
+        let legs = WorkoutFilter(muscleGroups: [.legs])
+        #expect(legs.passes(Self.summary(1800, [.chest, .legs], [])))
+        #expect(!legs.passes(Self.summary(1800, [.chest, .back], [])))
         // A goblet squat works core only along the way: no workout of it passes Core.
         let squat = try #require(Workout(exercises: [.builtIn("Goblet squat")]).summary)
         #expect(!WorkoutFilter(muscleGroups: [.core]).passes(squat))
-        #expect(WorkoutFilter(muscleGroups: [.legs]).passes(squat))
+        #expect(legs.passes(squat))
+    }
+
+    @Test("Muscle with two groups passes only a workout that mainly works both")
+    func muscleAllOf() throws {
+        let legsOnly = try #require(
+            Workout(exercises: [.builtIn("Calf raise"), .builtIn("Goblet squat")]).summary,
+        )
+        let legsAndCore = try #require(
+            Workout(exercises: [.builtIn("Goblet squat"), .builtIn("Plank")]).summary,
+        )
+        let filter = WorkoutFilter(muscleGroups: [.legs, .core])
+        // The goblet squat's abs along the way don't make the legs-only workout a core one.
+        #expect(!filter.passes(legsOnly))
+        #expect(filter.passes(legsAndCore))
     }
 
     @Test("Equipment passes a workout whose every piece is chosen; bodyweight never counts")
@@ -154,19 +168,34 @@ struct WorkoutFilterTests {
     }
 
     /// The Workouts list's entries under `filter`, each as it reads: a name, "+", or "needs".
-    private static func listed(_ filter: WorkoutFilter) throws -> [String] {
-        try WorkoutsItem.items(filtered(filter), filter: filter).map { item in
+    private static func listed(
+        _ filter: WorkoutFilter,
+        query: String = "",
+    ) throws -> [String] {
+        let name = try WorkoutNamer.standard.createdName(
+            from: query,
+            among: workouts(),
+            offersUnnamed: filter.isOn,
+        )
+        return try WorkoutsItem.items(filtered(filter), creating: name).map { item in
             switch item {
             case let .workout(workout): workout.name
-            case .create: "+"
+            case let .create(name): "+" + name
             case let .needs(piece): "needs \(piece.rawValue)"
             }
         }
     }
 
-    @Test("Create workout ends the matches, before Also needs, only while a filter is on")
+    @Test("Create workout ends the matches, before Also needs, only under a filter or a search")
     func createRowPlace() throws {
         #expect(try !Self.listed(WorkoutFilter()).contains("+"))
+        // A search offers the name typed, as Create exercise's does, until a workout has it.
+        #expect(try Self.listed(WorkoutFilter(), query: " leg day ").last == "+Leg day")
+        #expect(try Self.listed(WorkoutFilter(), query: "leg").last == "+Leg")
+        #expect(try !Self.listed(WorkoutFilter(), query: "legs").contains { $0.hasPrefix("+") })
+        let narrowed = WorkoutFilter(muscleGroups: [.chest])
+        #expect(try !Self.listed(narrowed, query: "LEGS").contains { $0.hasPrefix("+") })
+        #expect(try !Self.listed(WorkoutFilter(), query: "  ").contains("+"))
         #expect(try Self.listed(WorkoutFilter(equipment: [.piece(.dumbbells), .piece(.bench)]))
             .prefix(3) == ["Bench", "Rows", "+"])
         // Nothing matches: Create comes first, over the sections.

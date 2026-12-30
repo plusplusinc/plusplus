@@ -9,18 +9,26 @@ import SwiftUI
 /// title is taken away in the update the item's copy of it arrives in, and given back in the one
 /// it goes in. With a `leading` button, as a sheet's Close, the item spans the bar always,
 /// drawing the button and the title itself: a leading item of the bar's own beside it left no
-/// room for the open field, which reaching over it took no taps there.
+/// room for the open field, which reaching over it took no taps there. A screen whose large title
+/// scrolls in its content, as Workouts', says when the small one shows (`isTitleShown`) and what a
+/// tap on it does (`onScrollToTop`).
 public struct BarSearch<Leading: View>: ViewModifier {
     @Binding var text: String
     let title: LocalizedStringKey
+    /// Whether the drawn title shows while the field is closed: false until a large title has
+    /// scrolled under the bar.
+    let isTitleShown: Bool
+    /// What a tap on the drawn title does, as scrolling to the top; nil leaves it untappable.
+    let onScrollToTop: (() -> Void)?
     let leading: Leading
+    /// Runs as the field comes in, inside its animation, not after it, as an `onChange` would.
     let onOpen: () -> Void
     /// Room the bar keeps at its leading edge for a button of its own, as the system's back
     /// button on a pushed screen: the item spans the rest.
     let leadingRoom: CGFloat
-    /// Whether the field is open, for a host that opens or closes it itself, as Equipment's
-    /// Create row does; nil keeps it here.
-    let isOpenByHost: Binding<Bool>?
+    /// Where the search is, for a host that closes it itself, as Equipment does once a piece is
+    /// made; nil keeps it here.
+    let phaseByHost: Binding<BarSearchPhase>?
     /// The field's Return.
     let onSubmit: () -> Void
 
@@ -28,67 +36,66 @@ public struct BarSearch<Leading: View>: ViewModifier {
     @State private var width: CGFloat = 0
     /// Held here, not in the item: the bar reads its item's elements again only as the host's
     /// state changes (`BarSearchField`).
-    @State private var isOpen = false
-    @State private var isSpanning: Bool
+    @State private var ownPhase: BarSearchPhase
 
     public init(
         text: Binding<String>,
         title: LocalizedStringKey,
+        isTitleShown: Bool = true,
+        onScrollToTop: (() -> Void)? = nil,
         leading: Leading,
-        onOpen: @escaping () -> Void,
+        onOpen: @escaping () -> Void = { },
         leadingRoom: CGFloat = 0,
-        isOpenByHost: Binding<Bool>? = nil,
+        phaseByHost: Binding<BarSearchPhase>? = nil,
         onSubmit: @escaping () -> Void = { },
     ) {
         self.init(
             text: text,
             title: title,
+            isTitleShown: isTitleShown,
+            onScrollToTop: onScrollToTop,
             leading: leading,
             onOpen: onOpen,
             leadingRoom: leadingRoom,
-            isOpenByHost: isOpenByHost,
+            phaseByHost: phaseByHost,
             onSubmit: onSubmit,
-            spanningAtRest: false,
+            startingAt: .closed,
         )
     }
 
-    /// `spanningAtRest` holds the item across the bar with the field closed, as at the close's
-    /// last frame, for a test to set beside the bar at rest.
+    /// `startingAt` holds the search at a phase, as `closing` for the close's last frame, for a
+    /// test to set beside the bar at rest.
     init(
         text: Binding<String>,
         title: LocalizedStringKey,
+        isTitleShown: Bool = true,
+        onScrollToTop: (() -> Void)? = nil,
         leading: Leading,
         onOpen: @escaping () -> Void,
         leadingRoom: CGFloat,
-        isOpenByHost: Binding<Bool>?,
+        phaseByHost: Binding<BarSearchPhase>?,
         onSubmit: @escaping () -> Void,
-        spanningAtRest: Bool,
+        startingAt phase: BarSearchPhase,
     ) {
         _text = text
         self.title = title
+        self.isTitleShown = isTitleShown
+        self.onScrollToTop = onScrollToTop
         self.leading = leading
         self.onOpen = onOpen
         self.leadingRoom = leadingRoom
-        self.isOpenByHost = isOpenByHost
+        self.phaseByHost = phaseByHost
         self.onSubmit = onSubmit
-        _isSpanning = State(initialValue: spanningAtRest)
+        _ownPhase = State(initialValue: phase)
     }
 
-    /// Whether the field is open: the host's when it holds it, else this modifier's own.
-    private var open: Binding<Bool> {
-        isOpenByHost ?? $isOpen
-    }
-
-    /// Whether the item spans the bar always, drawing `leading` and the title.
-    private var spansAlways: Bool {
-        Leading.self != EmptyView.self
+    /// The host's phase when it holds it, else this modifier's own.
+    private var phase: Binding<BarSearchPhase> {
+        phaseByHost ?? $ownPhase
     }
 
     private var spans: Bool {
-        spansAlways || BarSearchField<Leading>.spans(
-            isOpen: open.wrappedValue,
-            isSpanning: isSpanning,
-        )
+        BarSearchField<Leading>.spansAlways || phase.wrappedValue.spansBar
     }
 
     public func body(content: Content) -> some View {
@@ -99,28 +106,56 @@ public struct BarSearch<Leading: View>: ViewModifier {
                 ToolbarItem(placement: .topBarTrailing) {
                     BarSearchField(
                         text: $text,
-                        // `BarSearchField` turns it inside the open's animation, so `onOpen`
-                        // runs in that transaction, not after it, as an `onChange` would.
-                        isOpen: Binding {
-                            open.wrappedValue
-                        } set: { isOpening in
-                            open.wrappedValue = isOpening
-                            if isOpening {
-                                onOpen()
-                            }
-                        },
-                        isSpanning: spansAlways ? .constant(true) : $isSpanning,
+                        phase: phase,
                         prompt: "Search",
                         width: width - 2 * Spacing.md - leadingRoom,
                         title: title,
+                        isTitleShown: isTitleShown,
+                        onScrollToTop: onScrollToTop,
                         leadingRoom: leadingRoom,
+                        onOpen: onOpen,
                         onSubmit: onSubmit,
                     ) { leading }
+                        .hiddenBehindDrawer()
                 }
                 .sharedBackgroundVisibility(.hidden)
             }
             // As the system's search does: a drag down the list drops the keyboard.
             .scrollDismissesKeyboard(.immediately)
+    }
+}
+
+extension Binding<String> {
+    /// A bar search's text over the scroll view at `position`: each change to it, typed or
+    /// cleared, also puts the rows at their top, on the first match, since a list keeps its scroll
+    /// as its rows change. At the write, not from a change of the text, which can be skipped, and
+    /// only for new text: the field also writes back what it holds.
+    ///
+    /// For the host to give `BarSearch`, whose own `scrollPosition` outside the filters' bar
+    /// would scroll that bar back too. No position moves a `List`: Add exercise's
+    /// takes a new identity when scrolled.
+    public func showingTop(of position: Binding<ScrollPosition>) -> Self {
+        Self { wrappedValue } set: { changed in
+            guard changed != wrappedValue else { return }
+            wrappedValue = changed
+            position.wrappedValue.scrollTo(edge: .top)
+        }
+    }
+}
+
+extension UIApplication {
+    /// Ends a bar search's editing at a tap that pushes a screen or raises a sheet, so the
+    /// keyboard goes down with it, as the system's search does; back on the list, search stays
+    /// open with its text, keyboard down. Through the responder chain: the field is in a bar item,
+    /// hosted apart from the list, and a `FocusState` of the list's bound to it never took focus as
+    /// it opened.
+    public func dropKeyboard() {
+        sendAction(
+            #selector(UIResponder.resignFirstResponder),
+            to: nil,
+            from: nil,
+            for: nil,
+        )
     }
 }
 

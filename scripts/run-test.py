@@ -7,6 +7,7 @@
 """
 import json
 import os
+import plistlib
 import re
 import shlex
 import shutil
@@ -20,6 +21,14 @@ ROOT = SCRIPTS.parent
 STAND_IN = """#!/bin/bash
 printf '%q ' "$(basename "$0")" "$@" >> "$CALLS"
 echo >> "$CALLS"
+echo "${PLUSPLUS_SIM_WAIT_SECONDS:-}" > "$CALLS.wait"
+[ "${3:-}" != devices ] || echo '{"devices": {"ios": [{"name": "Test", "udid": "Test", "state": "Booted"}]}}'
+"""
+# Reads one key, as `plutil -extract <key> raw -o - <plist>` does.
+PLUTIL = """#!/usr/bin/env python3
+import plistlib, sys
+_, key, _, _, _, path = sys.argv[1:]
+print(plistlib.load(open(path, "rb"))[key])
 """
 
 
@@ -28,25 +37,27 @@ class Arguments(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         root = Path(self.dir.name)
         (root / "scripts").mkdir()
-        for name in ("run.sh", "common.sh", "build.sh", "sim.sh"):
+        subprocess.run(["git", "init", "--quiet", str(root)], check=True)
+        for name in ("run.sh", "common.sh", "build.sh", "sim.sh", "shared-simulators.py", "build-slots.py"):
             shutil.copy2(SCRIPTS / name, root / "scripts" / name)
         app = root / ".build/DerivedData/Build/Products/Debug-iphonesimulator/PlusPlus.app"
         app.mkdir(parents=True)
-        subprocess.run(["plutil", "-create", "xml1", str(app / "Info.plist")], check=True)
-        subprocess.run(["plutil", "-insert", "CFBundleIdentifier", "-string", "test.bundle",
-                        str(app / "Info.plist")], check=True)
+        (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "test.bundle"}))
         tools = root / "bin"
         tools.mkdir()
         for name in ("xcrun", "xcodebuild"):
             (tools / name).write_text(STAND_IN)
             (tools / name).chmod(0o755)
+        if not shutil.which("plutil"):  # Linux, where "PR check" runs this
+            (tools / "plutil").write_text(PLUTIL)
+            (tools / "plutil").chmod(0o755)
         # The wait for the first frame, which has none to wait for here.
         (tools / "sleep").write_text("#!/bin/bash\n")
         (tools / "sleep").chmod(0o755)
         self.run_sh = root / "scripts" / "run.sh"
         self.calls = root / "calls"
         self.calls.touch()
-        # A simulator other than the checkout's own skips creating and counting simulators.
+        # A person's simulator is never borrowed, so nothing is created or waited for.
         self.env = {"PATH": f"{tools}:/usr/bin:/bin", "HOME": os.environ["HOME"],
                     "CALLS": str(self.calls), "PLUSPLUS_SIMULATOR": "Test"}
 
@@ -77,6 +88,13 @@ class Arguments(unittest.TestCase):
         self.assertEqual(sizes, [])
         self.assertTrue(shot.endswith("/.build/screenshots/set-logging.png"), shot)
 
+    def test_what_follows_the_name_reaches_the_app_as_launch_arguments(self):
+        seeds = ["-resetStore", "YES", "-seedName", "Push day", "-seedLiveWorkout", "2"]
+        arguments, sizes, shot = self.launch("seeded", *seeds)
+        self.assertEqual(arguments, seeds)
+        self.assertEqual(sizes, [])
+        self.assertTrue(shot.endswith("/.build/screenshots/seeded.png"), shot)
+
     def test_the_stress_workout_holds_each_case_at_a_large_text_size(self):
         arguments, sizes, shot = self.launch("--stress")
         options = dict(zip(arguments[::2], arguments[1::2]))
@@ -85,20 +103,39 @@ class Arguments(unittest.TestCase):
         self.assertEqual(options["-seedExercises"],
                          "dumbbell-bench-press,bulgarian-split-squat,romanian-deadlift,side-plank")
         self.assertEqual(options["-seedSuperset"], "0,1")
-        self.assertNotIn("-seedWorkout", options)
-        self.assertEqual(sizes, ["extra-extra-large"])
+        self.assertEqual(options["-seedTime"], "1100")
+        self.assertNotIn("-seedLiveWorkout", options)
+        self.assertEqual(sizes, ["extra-large"])
         self.assertTrue(shot.endswith("/.build/screenshots/stress.png"), shot)
 
     def test_started_it_opens_with_no_set_logged(self):
         plain, _, _ = self.launch("--stress")
         self.calls.write_text("")
         started, sizes, shot = self.launch("--stress-started")
-        self.assertEqual(started, plain + ["-seedWorkout", "0"])
-        self.assertEqual(sizes, ["extra-extra-large"])
+        self.assertEqual(started, plain + ["-seedLiveWorkout", "0"])
+        self.assertEqual(sizes, ["extra-large"])
         self.assertTrue(shot.endswith("/.build/screenshots/stress-started.png"), shot)
         self.calls.write_text("")
         _, _, shot = self.launch("--stress-started", "first")
         self.assertTrue(shot.endswith("/.build/screenshots/first.png"), shot)
+
+    def test_soon_shortens_the_wait_for_a_simulator_and_changes_nothing_else(self):
+        plain, _, _ = self.launch("--stress")
+        self.assertEqual(Path(f"{self.calls}.wait").read_text(), "\n")
+        self.calls.write_text("")
+        soon, sizes, shot = self.launch("--soon", "--stress", "first")
+        self.assertEqual(Path(f"{self.calls}.wait").read_text(), "30\n")
+        self.assertEqual(soon, plain)
+        self.assertEqual(sizes, ["extra-large"])
+        self.assertTrue(shot.endswith("/.build/screenshots/first.png"), shot)
+
+    def test_with_no_build_slot_free_it_says_so_past_the_build_log_and_builds_nothing(self):
+        self.env.update(PLUSPLUS_MAX_BUILDS="0", PLUSPLUS_BUILD_WAIT_SECONDS="0.1")
+        result = self.run_script()
+        self.assertEqual(result.returncode, 75)
+        self.assertIn("waiting for a build slot", result.stderr)
+        self.assertIn("so nothing ran", result.stderr)
+        self.assertNotIn("xcodebuild", self.calls.read_text())
 
     def test_every_seeded_exercise_is_built_in(self):
         arguments, _, _ = self.launch("--stress")
@@ -110,13 +147,56 @@ class Arguments(unittest.TestCase):
 
     def test_an_unknown_flag_or_a_stray_argument_prints_usage_and_builds_nothing(self):
         for args in (["--stres"], ["shot", "--stress"], ["--stress", "a", "b"],
-                     ["--stress", "--stress-started"]):
+                     ["--stress", "--stress-started"], ["--stress", "--soon"],
+                     ["-seedName", "Push", "shot"], ["shot", "other"],
+                     ["shot", "-seedName", "Push", "--stress"]):
             result = self.run_script(*args)
             self.assertEqual(result.returncode, 64, args)
             self.assertIn("scripts/run.sh --stress [name]", result.stderr, args)
             self.assertIn("sim.sh reset", result.stderr, args)
             self.assertNotIn("source", result.stderr, args)
             self.assertEqual(self.calls.read_text(), "", args)
+
+
+# A `swift` whose package doesn't compile: `swift test --quiet` says only that the build failed,
+# and `swift build` names the error, in color, twice.
+FAKE_SWIFT = """#!/bin/bash
+printf '%s ' "$@" >> "$CALLS"
+echo >> "$CALLS"
+if [ "$1" = test ]; then
+    echo "error: Build failed"
+    echo "error: fatalError"
+else
+    echo "Building for debugging..."
+    printf '/p/Tests/T.swift:3:31: \\033[1;31merror: \\033[1;39mcannot find %s in scope\\033[0;0m\\n' UUID UUID
+    echo "error: Build failed"
+fi
+exit 1
+"""
+
+
+class FastTests(unittest.TestCase):
+    def test_a_package_that_does_not_compile_fails_naming_the_compilers_errors(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "scripts").mkdir()
+            (root / "bin").mkdir()
+            for name in ("test.sh", "common.sh", "xcresult.py"):
+                shutil.copy2(SCRIPTS / name, root / "scripts" / name)
+            (root / "bin/swift").write_text(FAKE_SWIFT)
+            (root / "bin/swift").chmod(0o755)
+            calls = root / "calls"
+            result = subprocess.run(
+                [str(root / "scripts/test.sh")], capture_output=True, text=True, timeout=60,
+                env={"PATH": f"{root / 'bin'}:/usr/bin:/bin", "HOME": os.environ["HOME"],
+                     "CALLS": str(calls), "PLUSPLUS_NO_BUILD_SLOT": "1"})
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(
+                result.stdout.count("/p/Tests/T.swift:3:31: error: cannot find UUID in scope\n"), 1,
+                result.stdout + result.stderr)
+            self.assertTrue(result.stdout.strip().splitlines()[-1].startswith("tests FAILED (fast)"))
+            self.assertEqual([line.split()[0] for line in calls.read_text().splitlines()],
+                             ["test", "build"])
 
 
 # A run.sh stand-in for `scripts/sim.sh compare`: writes a screenshot saying which commit made it
@@ -145,7 +225,7 @@ class Checkout(unittest.TestCase):
         subprocess.run(["git", "clone", "-q", str(top / "origin.git"), str(self.repo)], check=True,
                        capture_output=True)
         (self.repo / "scripts").mkdir()
-        for name in ("common.sh", "sim.sh"):
+        for name in ("common.sh", "sim.sh", "shared-simulators.py"):
             shutil.copy2(SCRIPTS / name, self.repo / "scripts" / name)
         (self.repo / ".gitignore").write_text(".build/\n")
         self.write_run("main")
@@ -163,8 +243,12 @@ class Checkout(unittest.TestCase):
         self.calls.touch()
         devices = top / "devices.json"
         devices.write_text('{"devices": {"ios": ['
-                           '{"name": "PlusPlus work", "udid": "OWN", "state": "Booted"},'
-                           '{"name": "PlusPlus other", "udid": "OTHER", "state": "Booted"}]}}')
+                           '{"name": "PlusPlus Shared 1", "udid": "OWN", "state": "Booted"},'
+                           '{"name": "PlusPlus Shared 2", "udid": "OTHER", "state": "Booted"}]}}')
+        claims = self.repo / ".git" / "plusplus-shared-simulators"
+        claims.mkdir()
+        for name, checkout in (("1", self.repo), ("2", top)):
+            (claims / f"PlusPlus Shared {name}").write_text(json.dumps({"checkout": str(checkout), "new": False}))
         self.env = {"PATH": f"{tools}:/usr/bin:/bin", "HOME": os.environ["HOME"],
                     "CALLS": str(self.calls), "DEVICES": str(devices), **GIT_ENV}
 
@@ -228,7 +312,7 @@ class Checkout(unittest.TestCase):
     def stop(self, agent_type, cwd):
         event = {"hook_event_name": "SubagentStop", "agent_type": agent_type, "cwd": str(cwd)}
         result = self.sim("subagent-stop", stdin=json.dumps(event),
-                          env={"PLUSPLUS_SIMULATOR": "PlusPlus other"})
+                          env={"PLUSPLUS_SIMULATOR": "PlusPlus Shared 2"})
         self.assertEqual(result.returncode, 0, result.stderr)
         return [line for line in self.calls.read_text().splitlines() if "shutdown" in line]
 

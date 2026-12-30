@@ -3,71 +3,97 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// End, in the bar while a workout is in progress, and held there, asking nothing, while a
-/// finish holds the screen still; it only asks: the screen presents its dialog, whose choices
-/// are to finish the workout session or discard it.
-struct EndButton: View {
-    let action: () -> Void
+/// What a workout screen's dialog asks about ending its workout.
+enum EndQuestion: Equatable {
+    /// End was tapped, beside Continue or Finish workout on a paused workout: how to end it,
+    /// finished or discarded (`EndAsk`).
+    case end
+    /// Nothing has been logged for two hours: whether it is done (`WorkoutScreen.askIfDone()`).
+    case leftOpen(LeftOpen)
 
-    var body: some View {
-        Button("End", action: action)
-            .accessibilityLabel("End workout")
-            .hiddenBehindDrawer()
+    var isLeftOpen: Bool {
+        self != .end
     }
 }
 
-/// What End's dialog chooses between, a workout screen's own finish and discard: handed by a
-/// workout pushed on the Workouts screen to that screen, which presents the dialog outside its
-/// navigation stack (`endWorkoutDialog`).
+/// What End's dialog asks and chooses between, a workout screen's own finish and discard; and
+/// `keepGoing`, run whenever the dialog goes, which does nothing once either has ended the
+/// workout. Held by the screen, or, for a workout pushed on the Workouts screen, by that one
+/// (`WorkoutScreen.endChoices`).
 struct EndChoices {
+    let question: EndQuestion
     let finish: () -> Void
     let discard: () -> Void
+    let keepGoing: () -> Void
 }
 
 extension View {
-    /// End's dialog for a pushed workout, showing while `choices` holds its screen's.
+    /// Asks whether to finish the workout and keep it, or discard it, while `choices` holds the
+    /// screen's; the scratch app's dialog. An alert, centered over the dimmed screen, as the
+    /// delete questions are: iOS 27 draws a `confirmationDialog` as a popover, over the keys and
+    /// without Keep going. Goes outside the navigation stack, as theirs do.
     func endWorkoutDialog(
         choosing choices: Binding<EndChoices?>,
         session: AppSession,
     ) -> some View {
-        let asked = choices.wrappedValue
-        return endWorkoutDialog(
-            isPresented: Binding { choices.wrappedValue != nil } set: { isPresented in
+        modifier(EndWorkoutDialog(choices: choices, session: session))
+    }
+}
+
+/// End's dialog, a modifier with a body of its own: the dialog's buttons are built as that body
+/// runs, open or not, and they read the workout session, which each set logged changes. Read in
+/// the screen's body, every set drew that whole screen again, the list a workout covers included.
+///
+/// Of a workout left open, it asks whether it is done, with End's own words for the answers:
+/// Finish workout, or, with nothing logged to keep, Discard workout, as End offers then.
+private struct EndWorkoutDialog: ViewModifier {
+    @Binding var choices: EndChoices?
+    let session: AppSession
+    @Environment(\.locale) private var locale
+
+    func body(content: Content) -> some View {
+        let asked = choices
+        let offersFinish = session.workoutSession?.offersFinish == true
+        let isLeftOpen = asked?.question.isLeftOpen == true
+        content.alert(
+            isLeftOpen ? "Are you done with this workout?" : "End this workout?",
+            // Set to false however the dialog goes, after a button's action has run (Apple's
+            // documentation), so a Finish has already ended the workout. Taken back by the
+            // screen, `choices` is nil by then: nothing answered.
+            isPresented: Binding { choices != nil } set: { isPresented in
+                // Kept going with before the question goes: the screen can draw between the two,
+                // and with the question gone first, a workout still left open was asked about
+                // again at once.
                 if !isPresented {
-                    choices.wrappedValue = nil
+                    choices?.keepGoing()
+                    choices = nil
                 }
             },
-            session: session,
-            finish: { asked?.finish() },
-            discard: { asked?.discard() },
-        )
-    }
-
-    /// Asks whether to finish the workout and keep it, or discard it, with `finish` and
-    /// `discard` the screen's; the scratch app's dialog. Attached to the whole screen,
-    /// navigation stack included, so iOS shows it centered: attached to Finish or to the stack's
-    /// content, it came as a popover with an arrow.
-    func endWorkoutDialog(
-        isPresented: Binding<Bool>,
-        session: AppSession,
-        finish: @escaping () -> Void,
-        discard: @escaping () -> Void,
-    ) -> some View {
-        confirmationDialog(
-            "End this workout?",
-            isPresented: isPresented,
-            titleVisibility: .visible,
         ) {
-            // Only with something to keep: until a set is done, it can only be discarded.
-            if session.workoutSession?.offersFinish == true {
-                Button("Finish workout", action: finish)
+            // On top, farthest from the thumb and apart from Keep going.
+            if !isLeftOpen || !offersFinish {
+                Button("Discard workout", role: .destructive) { asked?.discard() }
             }
-            Button("Discard workout", role: .destructive, action: discard)
+            // Only with something to keep: until a set is done, it can only be discarded.
+            if offersFinish {
+                Button("Finish workout") { asked?.finish() }
+            }
+            // The only way back: a tap outside an alert does nothing. The binding keeps going.
             Button("Keep going", role: .cancel) { }
         } message: {
-            // Read with the buttons: it names Finish only when Finish shows.
-            if session.workoutSession?.offersFinish == true {
-                Text("Finish keeps what you logged; Discard deletes the workout.")
+            if case let .leftOpen(open) = asked?.question {
+                let since = open.sinceText(at: .now, locale: locale)
+                if offersFinish {
+                    Text("""
+                    Nothing has been logged since \(since). Finish ends the workout at your last \
+                    set.
+                    """)
+                } else {
+                    Text("Nothing has been logged since \(since).")
+                }
+            } else if offersFinish {
+                // Read with the buttons: it names Finish only when Finish shows.
+                Text("Finish saves these sets to Log. Discard throws them away.")
             } else {
                 Text("Nothing has been logged yet.")
             }
@@ -75,9 +101,91 @@ extension View {
     }
 }
 
-/// The workout's time, in the bar, which a tap pauses or resumes. It ticks on the elapsed
-/// time's whole seconds while running, and draws once while paused.
-struct WorkoutTimeKey: View {
+/// The heart rate from the Watch, leading in the bar from Start's first frame, a button that shows
+/// or hides what is known of it (`HeartRateCard`): the newest reading, or that one is being
+/// looked for, has stopped, isn't coming, or takes setting up (`HeartRateStatus`). With no Watch
+/// to read one, or Apple Health off, there is nothing there.
+struct LiveWorkoutHeartRate: View {
+    let session: AppSession
+    let live: LiveWorkout
+    /// Whether the bar shows it, without which its heart keeps still.
+    let isShown: Bool
+    /// The card's, and this button's.
+    let touches: TouchRegions
+    /// Each of VoiceOver's escapes from the card comes back here.
+    let escapes: Int
+    @Binding var isCardOpen: Bool
+
+    @Environment(\.locale) private var locale
+    @Environment(\.scenePhase) private var scenePhase
+    /// When the status last changed by itself, which draws it again.
+    @State private var shownAt = Date.distantPast
+    @State private var last = KeptStatus()
+    @AccessibilityFocusState private var isFocused: Bool
+
+    var body: some View {
+        let now = max(shownAt, .now)
+        let status = status(at: now)
+        ZStack {
+            if let face = status.face(locale: locale) {
+                HeartRateButton(
+                    face,
+                    spoken: status.spoken(at: now, locale: locale),
+                    isOn: isCardOpen,
+                    action: { isCardOpen.toggle() },
+                )
+                .touchRegion(touches)
+                .environment(\.heartsBeat, isShown)
+                .accessibilityIdentifier("liveWorkout.heartRate")
+                .accessibilityFocused($isFocused)
+                .transition(.opacity)
+            }
+        }
+        .animation(.fade, value: status == .none)
+        .hiddenBehindDrawer()
+        .onChange(of: escapes) { isFocused = true }
+        .task(id: Wait(signals: session.shownHeartRateSignals, from: shownAt)) {
+            guard let next = session.shownHeartRateSignals?.nextChange(after: max(shownAt, .now)),
+                  await (try? Task.sleep(
+                      for: .seconds(next.timeIntervalSinceNow),
+                      tolerance: .zero,
+                  )) != nil
+            else { return }
+            shownAt = max(.now, next)
+        }
+        // Answered since, perhaps, in the Health app or the system's settings.
+        .task(id: scenePhase) {
+            if scenePhase == .active {
+                await session.health.refreshAsksForHeartRate()
+            }
+        }
+    }
+
+    /// The workout's own session is gone as it ends, so the last status holds while the bar fades.
+    private func status(at now: Date) -> HeartRateStatus {
+        if session.workoutSession?.id == live.workoutSession.id,
+           let signals = session.shownHeartRateSignals
+        {
+            last.status = signals.status(at: now)
+        }
+        return last.status
+    }
+
+    private struct Wait: Equatable {
+        let signals: HeartRateSignals?
+        let from: Date
+    }
+}
+
+/// The status last drawn, read, not observed, so keeping it redraws nothing.
+final class KeptStatus {
+    var status = HeartRateStatus.none
+}
+
+/// The workout's time, in the bar, which a tap pauses or resumes, flashing the icon of what it
+/// did (`LiveWorkoutTimeLabel.Flash`). It ticks on the elapsed time's whole seconds while running,
+/// and draws once while paused.
+struct LiveWorkoutTimeKey: View {
     let workoutSession: WorkoutSession
     /// The screen's pause or resume (`WorkoutScreen.togglePause()`), which animates the key.
     let togglePause: () -> Void
@@ -85,13 +193,26 @@ struct WorkoutTimeKey: View {
     @Environment(\.locale) private var locale
     /// The moment the time is drawn for: now, as each whole second of it comes (`tick()`).
     @State private var shownAt = Date.now
+    /// The icon the last tap is flashing.
+    @State private var flash: LiveWorkoutTimeLabel.Flash?
 
     var body: some View {
-        Button(action: togglePause) {
+        Button {
+            flash = workoutSession.isPaused ? .resumed : .paused
+            togglePause()
+        } label: {
             label(at: workoutSession.pausedAt ?? shownAt)
         }
+        // A tap mid-flash changes the icon, which starts the time again.
+        .task(id: flash) {
+            guard flash != nil,
+                  await (try? Task.sleep(for: .seconds(LiveWorkoutTimeLabel.Flash.length))) != nil
+            else { return }
+            flash = nil
+        }
+        .buttonStyle(BarItemStyle())
         .hiddenBehindDrawer()
-        .accessibilityIdentifier("workout.time")
+        .accessibilityIdentifier("liveWorkout.time")
         .task(id: Ticking(clockStart: workoutSession.clockStart, runs: workoutSession.runs)) {
             await tick()
         }
@@ -118,9 +239,10 @@ struct WorkoutTimeKey: View {
 
     private func label(at date: Date) -> some View {
         let elapsed = workoutSession.elapsed(at: date)
-        return WorkoutTimeLabel(
+        return LiveWorkoutTimeLabel(
             WorkoutSession.elapsedText(elapsed, locale: locale),
             isPaused: workoutSession.isPaused,
+            flash: flash,
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(workoutSession.isPaused ? "Resume" : "Pause")

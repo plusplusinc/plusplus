@@ -26,16 +26,18 @@ extension StoredExercise {
         )
     }
 
-    /// Sets only the fields that changed, so an unchanged exercise stays clean. A kind this build
-    /// can't read, which reads Strength, stays as a newer version stored it until another kind
-    /// is chosen here.
+    /// Sets only the fields that changed, so an unchanged exercise stays clean. A kind or a muscle
+    /// group this build can't read stays as a newer version stored it: the kind until another is
+    /// chosen here, the group until none is checked, since alone it would hide the exercise.
     func write(_ created: CreatedExercise) {
         update(\.name, to: created.name)
-        update(\.muscleGroups, to: created.muscleGroups.stored)
+        update(
+            \.muscleGroups,
+            to: created.muscleGroups.isEmpty
+                ? "" : created.muscleGroups.stored(over: muscleGroups),
+        )
         update(\.equipment, to: created.equipment.stored)
-        if ExerciseKind(rawValue: kind) != nil || created.kind != .strength {
-            update(\.kind, to: created.kind.rawValue)
-        }
+        update(\.kind, to: created.kind, unreadAs: .strength)
         update(\.measure, to: created.measure.rawValue)
         update(\.isPerSide, to: created.isPerSide)
         update(\.createdAt, to: created.createdAt)

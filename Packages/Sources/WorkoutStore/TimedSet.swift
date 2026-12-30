@@ -36,7 +36,7 @@ public enum CountStage: Sendable {
     case counting
 }
 
-/// A timed set counting on the workout's clock, so a pause stops it, as `WorkoutRest` does: a
+/// A timed set counting on the workout's clock, so a pause stops it, as `LiveWorkoutRest` does: a
 /// short "Start in" count until `startClock`, then the set's own for `length`.
 public struct TimedSet: Equatable, Sendable {
     public let set: PlannedSet
@@ -75,19 +75,13 @@ public struct TimedSet: Equatable, Sendable {
 }
 
 extension Workout {
-    /// The seconds of "Start in" before `set`, in the order sets are done (`setOrder`), reps and
-    /// timed alike (decided 2026-11-23): `LiveWorkout.startIn` before the workout's first set and
-    /// whenever the set before it was another exercise's, as each exercise comes up and between a
-    /// superset's members in every round; `LiveWorkout.startInSides` before a set's other side;
-    /// none before a later set of the same exercise.
-    public func startIn(before set: PlannedSet) -> Int {
-        let order = setOrder
-        guard let index = order.firstIndex(of: set), index > 0 else { return LiveWorkout.startIn }
-        return Self.startIn(before: set, after: order[index - 1])
-    }
-
-    /// The rule of `startIn(before:)`, given the set done before `set`, nil for none, so a
-    /// walk over `setOrder` asks it in one pass.
+    /// The seconds of "Start in" before `set`, given the set done before it, nil for none, reps
+    /// and timed alike (decided 2026-11-23): `LiveWorkout.startIn` before the workout's first set
+    /// and whenever the set before it was another exercise's, as each exercise comes up and
+    /// between a superset's members in every round; `LiveWorkout.startInSides` before a set's
+    /// other side; none before a later set of the same exercise. A walk of sets to come gives
+    /// each the one before it in `setOrder`; the set whose turn has come is given the one logged
+    /// last (`LiveWorkout.startIn(before:)`).
     static func startIn(before set: PlannedSet, after previous: PlannedSet?) -> Int {
         guard let previous, previous.row == set.row else { return LiveWorkout.startIn }
         return previous.round == set.round && previous.side != set.side
@@ -121,7 +115,7 @@ extension LiveWorkout {
     /// for another set.
     public var timedSet: TimedSet? {
         guard let count = setCount, let row = currentExercise,
-              case let .time(seconds) = row.plan.target
+              case let .time(seconds) = row.plannedNumbers(round: count.set.round).target
         else { return nil }
         return TimedSet(
             set: count.set,
@@ -142,10 +136,17 @@ extension LiveWorkout {
         return isOnTimedSet ? .counting : nil
     }
 
+    /// The seconds of "Start in" due before `set` as its turn comes, after the set logged last
+    /// (`Workout.startIn(before:after:)`), never the one before it in the plan: an exercise come
+    /// back to after another's set, as after a move, gets its "Start in".
+    public func startIn(before set: PlannedSet) -> Int {
+        Workout.startIn(before: set, after: workoutSession.sets.last?.planned)
+    }
+
     /// The seconds of "Start in" due before the current set, or, with none due, the one a timed
     /// set opens on after time away (`beginningCount(at:)`).
     public var startInLength: Int {
-        let due = currentSet.map { workout.startIn(before: $0) } ?? 0
+        let due = currentSet.map { startIn(before: $0) } ?? 0
         return due > 0 ? due : Self.startIn
     }
 
@@ -168,7 +169,7 @@ extension LiveWorkout {
     /// timed. A reps set with none due begins nothing.
     public var isCountDue: Bool {
         guard let set = currentSet else { return false }
-        return workout.startIn(before: set) > 0 || isOnTimedSet
+        return startIn(before: set) > 0 || isOnTimedSet
     }
 
     /// The workout session as `edited` replaces the workout: a count kept for a set whose row
@@ -191,14 +192,11 @@ extension LiveWorkout {
     /// in" begins there, and the workout's time starts as it ends, where the set begins
     /// (decided 2026-11-23), so the time reads 0:00 through "Start in" and the two turn over
     /// together. The clock stands below zero until then (`WorkoutSession.clock(at:)`).
-    /// Only a workout with nothing logged, never paused, no count yet, and under a second on
-    /// its clock, so its time has shown only 0:00 and none of it is lost: any other, as one
-    /// whose landing waited on the phone being unlocked, only begins its count.
+    /// Only a workout whose time has shown only 0:00 (`WorkoutSession.hasShownOnlyZero(at:)`), so
+    /// none of it is lost: any other, as one whose landing waited on the phone being unlocked,
+    /// only begins its count.
     func landingStart(at now: Date) -> WorkoutSession {
-        guard workoutSession.isInProgress, workoutSession.sets.isEmpty, workoutSession.count == nil,
-              workoutSession.pausedAt == nil, workoutSession.pausedSeconds == 0,
-              workoutSession.clock(at: now) < 1
-        else { return beginningCount(at: now) }
+        guard workoutSession.hasShownOnlyZero(at: now) else { return beginningCount(at: now) }
         var landed = workoutSession
         landed.startedAt = now
         let begun = LiveWorkout(workout: workout, workoutSession: landed).beginningCount(at: now)
@@ -216,19 +214,22 @@ extension LiveWorkout {
     }
 
     /// The workout with the current set's count begun at `now`, when it has none of its own:
-    /// with the "Start in" due before it (`Workout.startIn(before:)`) from where the rest before
-    /// it moved on, its 0:00 held (`WorkoutRest.leaveClock`), when that just happened, else from
-    /// now. A timed set with none due counts from the rest's move on, when that just happened,
-    /// else opens on `startIn` from now; a reps set with none due begins nothing. Every "Start
-    /// in" holds 0:00 for `startInHold` before the set begins. A count kept for no set goes. The
-    /// rest of the workout is unchanged until the rest before the set moves on.
+    /// with the "Start in" due before it (`startIn(before:)`) from where the rest before
+    /// it moved on, its 0:00 held (`LiveWorkoutRest.leaveClock`), when that just happened, else
+    /// from now. A timed set with none due counts from the rest's move on, when that just
+    /// happened, else opens on `startIn` from now; a reps set with none due begins nothing. Every
+    /// "Start in" holds 0:00 for `startInHold` before the set begins. A count kept for no set goes.
+    /// The rest of the workout is unchanged until the rest before the set moves on. Left open
+    /// (`LeftOpen`), none begins until the person keeps going: a timed set's count would run out
+    /// and log itself behind the question, and the hours would be the workout's.
     func beginningCount(at now: Date) -> WorkoutSession {
-        guard workoutSession.isInProgress, setCount == nil else { return workoutSession }
+        guard workoutSession.isInProgress, setCount == nil, leftOpen(at: now) == nil
+        else { return workoutSession }
         var begun = workoutSession
         begun.count = nil
         guard let set = currentSet else { return begun }
         let clock = workoutSession.clock(at: now)
-        var lead = workout.startIn(before: set)
+        var lead = startIn(before: set)
         var base = workoutSession.tick(nearest: now)
         var restJustEnded = false
         if let rest = rest() {
@@ -244,7 +245,7 @@ extension LiveWorkout {
         guard isCountDue else { return begun }
         let held = lead > 0 ? Double(lead) + Self.startInHold : 0
         begun.count = SetCount(set: set, startClock: base + held)
-        return clock < 0 ? Self.timeStartingAtCount(begun) : begun
+        return workoutSession.isTimeStarted(at: now) ? begun : Self.timeStartingAtCount(begun)
     }
 
     /// The workout with `set`, a set of `row`, logged at `now`. A set with a count logs the time
@@ -254,8 +255,8 @@ extension LiveWorkout {
     /// was resumed since: a count can't end in a pause, and the gap to its log is time away from
     /// the count, the phone locked or the app gone, so a pause resumed inside it isn't expected;
     /// one would put the time of day late by its length. The key takes no log during a set's
-    /// "Start in" (`WorkoutPhase.takesLog`). The next set's count is not begun here: with no rest
-    /// before it, its "Start in" begins as the screen lands on it, so all of it is seen
+    /// "Start in" (`LiveWorkoutPhase.takesLog`). The next set's count is not begun here: with no
+    /// rest before it, its "Start in" begins as the screen lands on it, so all of it is seen
     /// (`beginningCount(at:)`). `done` is what the set was done at (`WorkoutSession.logging`);
     /// where a count ran, its time is the count's, and `done` gives the weight.
     public func logging(
@@ -265,13 +266,15 @@ extension LiveWorkout {
         at now: Date,
     ) -> WorkoutSession {
         let clock = workoutSession.clock(at: now)
-        let done = done ?? numbers(of: set)
+        let plan = row.plannedNumbers(round: set.round)
         let timed = timedSet.flatMap { $0.set == set ? $0 : nil }
         let endClock = timed.flatMap { $0.isOver(atClock: clock) ? $0.endClock : nil }
-        // A count's time replaces `done`'s, so only its weight has to fit the plan.
-        let counted = timed == nil ? done : done.map {
-            SetNumbers(target: row.plan.target, weight: $0.weight)
-        }
+        // A count's time replaces `done`'s, so only its weight has to fit the plan. Else one that
+        // doesn't fit, as a distance a Watch build before distances sends back as no reps, gives
+        // way to the set's own numbers.
+        let given = done.flatMap { timed != nil || $0.fits(plan) ? $0 : nil } ?? numbers(of: set)
+        let counted = timed == nil
+            ? given : given.map { SetNumbers(target: plan.target, weight: $0.weight) }
         var logged = workoutSession.logging(
             set,
             of: row,
@@ -279,6 +282,9 @@ extension LiveWorkout {
             at: endClock.map(workoutSession.date(ofClock:)) ?? now,
         )
         guard logged.sets.count > workoutSession.sets.count else { return workoutSession }
+        if isLate(set, at: now) {
+            return keepingLate(logged, at: now)
+        }
         if let timed {
             let last = logged.sets.count - 1
             logged.sets[last].numbers.target = .time(seconds: timed.done(atClock: clock))
@@ -288,6 +294,14 @@ extension LiveWorkout {
             }
         }
         logged.count = nil
+        // Its superset done, a jump is over once the workout goes on to another: a set added to it
+        // later comes in its turn, not at once.
+        if let jump = logged.jump, case let rows = Set(workout.group(of: jump.row).map(\.id)),
+           !rows.contains(set.row),
+           let next = workout.nextSet(after: logged.sets, jump: jump), !rows.contains(next.row)
+        {
+            logged.jump = nil
+        }
         return logged
     }
 
@@ -295,10 +309,19 @@ extension LiveWorkout {
     /// at the time done, as a log at that moment logs it, and one whose count ran out at its full
     /// time. A timed set still in "Start in" logs nothing: it never began. Paused, the set is
     /// logged as the pause began, where its count stopped, so its time of day and its clock agree.
+    /// Left open (`LeftOpen`), it finishes at its last logged set instead.
     public func finishing(at now: Date) -> WorkoutSession {
+        let logged = loggingCount(at: now)
+        return leftOpen(at: now) == nil
+            ? logged.finishing(at: now) : logged.finishingAtLastLogged()
+    }
+
+    /// The set counting at `now` logged as a Finish then logs it (`finishing(at:)`), the workout
+    /// not finished; unchanged with none.
+    func loggingCount(at now: Date) -> WorkoutSession {
         guard countStage(at: now) == .counting, let timed = timedSet, let row = currentExercise
-        else { return workoutSession.finishing(at: now) }
-        return logging(timed.set, of: row, at: workoutSession.pausedAt ?? now).finishing(at: now)
+        else { return workoutSession }
+        return logging(timed.set, of: row, at: workoutSession.pausedAt ?? now)
     }
 
     /// The workout with `seconds` added to the set counting, as a +15 s tap does. Unchanged
@@ -313,7 +336,7 @@ extension LiveWorkout {
         return extended
     }
 
-    /// The workout as time alone leaves it at `now` (`WorkoutEvent.timePassed`): a timed set
+    /// The workout as time alone leaves it at `now` (`LiveWorkoutEvent.timePassed`): a timed set
     /// whose count is over logged at its full time, as of its end; then, where a rest before the
     /// current set is over, that set's count begun. One set, never a chain. A set with no rest
     /// before it waits for a screen to come to rest on it, so all of its "Start in" is seen.

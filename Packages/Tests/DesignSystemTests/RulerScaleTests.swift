@@ -26,6 +26,33 @@ struct RulerScaleTests {
         }
     }
 
+    /// A sum of tenths is a hair off one, 0.30000000000000004: written through a ruler and read
+    /// back rounded, it would look changed from outside and end a flick.
+    @Test("A tick of a tenth is that tenth exactly, for every tick")
+    func tenths() {
+        let scale = RulerScale(range: 0.1 ... 200, tick: 0.1, spacing: 10)
+        #expect(scale.count == 2000)
+        for index in 0 ..< scale.count {
+            let tenth = Double(index + 1) / 10
+            #expect(scale.value(at: CGFloat(index) * 10) == tenth)
+        }
+    }
+
+    /// Wherever a finger lets a distance's ruler go, and however fast.
+    @Test("A flick over distances lands on a tenth, or a 50 m, exactly", arguments: spacings)
+    func landsOnDistance(spacing: CGFloat) {
+        let tenths = RulerScale(range: 0.1 ... 200, tick: 0.1, spacing: spacing)
+        let meters = RulerScale(range: 50 ... 50000, tick: 50, spacing: spacing)
+        for velocity in stride(from: CGFloat(-9000), through: 9000, by: 450) {
+            for start in stride(from: CGFloat(0), through: 9000, by: 733.3) {
+                let miles = tenths.value(at: tenths.landing(from: start, velocity: velocity))
+                #expect(miles == (miles * 10).rounded() / 10)
+                let far = meters.value(at: meters.landing(from: start, velocity: velocity))
+                #expect(far.truncatingRemainder(dividingBy: 50) == 0)
+            }
+        }
+    }
+
     @Test("Offsets past either end read as the end's value")
     func offsetsHeldToTheRange() {
         let scale = RulerScale(range: Self.rest.range, tick: Self.rest.tick, spacing: 10)

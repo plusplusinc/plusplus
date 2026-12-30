@@ -35,6 +35,8 @@ extension [Exercise] {
         return ordered.map { ExerciseSection(letter: $0, exercises: byLetter[$0] ?? []) }
     }
 
+    /// The name's own first character, not `lettersAndDigits`' fold: a name starting with a digit
+    /// or a symbol goes under #, not under its first letter.
     private static func letter(of name: String) -> String {
         guard let first = name.trimmingCharacters(in: .whitespacesAndNewlines).first,
               first.isLetter

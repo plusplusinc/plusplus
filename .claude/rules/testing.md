@@ -55,8 +55,8 @@ shows (G), and is weighed by H and I, since it costs the most.
   *Heuristic Risk-Based Testing*; Nagappan and Ball, *Use of Relative Code Churn Measures to
   Predict System Defect Density*)
 - **I. Noticed in use**: the maintainer would see the break by using the app within a day, on
-  a path he uses daily, and it costs only a redo. He uses it in dark, at the default text size,
-  without VoiceOver, and tries every slice before it merges; nothing at AX5, nothing VoiceOver
+  a path he uses daily, and it costs only a redo. Looks are checked in dark, at the default text
+  size and one step above, without VoiceOver, on every slice before it merges; nothing at AX5, nothing VoiceOver
   reads, and nothing that loses work is noticed in use.
   ([Software Engineering at Google, ch. 14](https://abseil.io/resources/swe-book/html/ch14.html):
   dogfooding finds "unanticipated behaviors", but "manual regression testing does not scale
@@ -78,7 +78,8 @@ Cheapest first. The tests' display names are the inventory of what each tier hol
 | The order the session sends its writes in, and what it names a workout | Package (`SessionTests`), over an in-memory container, waiting on `writesLanded()` |
 | How a component looks at a moment, in dark: at rest, editing, mid-drag, at AX5 | Snapshot, through `assertThemedSnapshots` |
 | What layout does over time: a live text size change, every layout pass, focus, the frame clock | Hosted view, in a `UIWindow.sceneless` |
-| What a script in `scripts/` decides: the night's gates, parsing CI's output | Its `unittest` file or doctest, which `scripts/test.sh` runs; CI doesn't |
+| What a script in `scripts/` decides: the night's gates, parsing CI's output | Its `unittest` file or doctest, run by `scripts/test.sh` and CI |
+| That the app logs no SwiftUI fault | No test: `scripts/test.sh sim` prints each logged during its own run (not Xcode Cloud's), with its count, failing on none |
 | What only the running app shows: the real keyboard and text system, gesture arbitration with the scroll view, system chrome composed in the app (sheets, search, swipe actions, bars, dialogs), VoiceOver frames, the accessibility audit at AX5, and what a relaunch brings back | UI test |
 
 - **A UI check proves the wire, once per gesture.** Where a gesture's variants differ only in
@@ -140,19 +141,14 @@ moment of motion is drawn through an internal initializer, as a held row is thro
 and the drawer through `SideDrawer`'s `progress:`; a suggestion's arrival comes from
 `typingFrame(of:at:)`'s values.
 
+A failed snapshot's images are attachments in the result bundle: `xcrun xcresulttool export
+attachments --path .build/results/test.xcresult --output-path <folder>`.
+
 ## UI tests
 
 There is one UI test per launch configuration, split by feature where one test would pass the
-UI test budget, each a series of named `XCTContext.runActivity` checks:
-`RenameUITests/testRenameAtDefaultSize`, `RowDragUITests/testDragAndDeleteRows`,
-`TitleWrappingUITests/testWrappedTitleAtLargestTextSize` and
-`testWorkoutAndFiltersAtLargestTextSize`,
-`WorkoutAutosaveUITests/testWorkoutSurvivesRelaunch`,
-`WorkoutDrawerUITests/testDrawerSwitchesWorkouts` (a workout seeded),
-`LiveWorkoutUITests/testLiveWorkoutSurvivesRelaunch`,
-`WorkoutFinishUITests/testFinishKeyKeepsTheWorkout` (one exercise of one set seeded),
-`RestAfterAddUITests/testRowsStayThroughARestAfterAnAdd`, and
-`ReduceMotionUITests/testMoveLandsTheNextExerciseUnderTheBar`. A new check joins the test for its launch only
+UI test budget, each a series of named `XCTContext.runActivity` checks, in the `*UITests`
+classes of `PlusPlusUITests/`. A new check joins the test for its launch only
 when it names what only the running app shows (G) and the lower test that holds the rest, sets
 its state up by launch argument, and keeps its test within the UI budget; otherwise it goes in
 a cheaper tier. Every test launches with `-resetStore YES`, so it starts from a new workout and
@@ -160,7 +156,7 @@ not the one the last test saved, and with `-noUIKitAnimations YES`; the relaunch
 `-fallbackNames YES`, muscle-group names, which a test can predict where the standard names
 follow the workout's fresh id; and `-seedExercises <id,id,…>` with `-seedName <name>` starts
 from a workout of those built-in exercises, `-seedSets <n>` giving each that many sets and
-`-seedWorkout <n>` starting it with its first `n` sets logged (all `LaunchOptions`,
+`-seedLiveWorkout <n>` starting it with its first `n` sets logged (all `LaunchOptions`,
 Debug only). A test that needs both a seeded workout and a new one launches into the seeded
 one and pushes the new one from Workouts (`openNewWorkout()`), not a second launch.
 With UIKit's animations off, the keyboard and sheets appear at once, and XCTest's wait for
@@ -193,7 +189,7 @@ don't add another; if not, say why it doesn't.
   on macOS compiles them out; the simulator run exercises them.
 - Snapshots go through `assertThemedSnapshots(of:width:)` in `DesignSystemTests`, which owns
   the explicit width, the precision, and the appearances: dark, and dark at AX5 (the image
-  named `xxxl` is `accessibilityExtraExtraExtraLarge`), as the app opens on a new install.
+  named `xxxl` is `accessibilityExtraExtraExtraLarge`).
   Light renders only through `includingLight`.
   Every pixel must match within perceptual
   0.98: a looser pixel share lets a `_` move a cell or vanish unseen. Do not call `assertSnapshot`

@@ -40,12 +40,38 @@ public nonisolated enum RailNeighbor: Hashable, Sendable {
     case below
 }
 
+/// Whether a rail has a row in the finger, lifted or held by its node, until it is let go
+/// (`RailDrag.isHolding`): a screen that moves its list on by itself waits while it does.
+public struct RailHolding: PreferenceKey {
+    public static let defaultValue = false
+
+    public static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
 /// A row held and dragged along its rail: the timings and sizes of the lift, the gap, and the
 /// drop, and the pure arithmetic of where the gap goes, so it is tested without a touch.
 ///
 /// The drag never works in indices. It hit-tests the card against candidates, one per slot the
 /// lifted row could take, each at the y in the rail where its gap would open.
 nonisolated enum RailDrag {
+    /// Whether a row is in the finger (`RailHolding`): lifted and not yet let go, or its node
+    /// held, its row still one the rail `has`. Read from the state rather than told at each end,
+    /// so a hold that ends any way at all, a drop, a cancel, the app leaving the front
+    /// (`Rail.letGo(goingBack:)`), its row removed, or the rail torn down, lets go, even on the
+    /// pass before the rail forgets a removed row.
+    @MainActor static func isHolding<ID: Hashable>(
+        drag: RailDragState<ID>?,
+        regrouping: RailRegroupState<ID>?,
+        has: (ID) -> Bool,
+    ) -> Bool {
+        if let drag, !drag.isReleased, has(drag.lifted) {
+            return true
+        }
+        return regrouping.map { has($0.held) } ?? false
+    }
+
     /// A step of the drag, as the gesture reports it.
     enum Phase {
         case began

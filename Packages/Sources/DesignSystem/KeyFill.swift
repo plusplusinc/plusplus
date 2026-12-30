@@ -1,32 +1,27 @@
 import SwiftUI
 
 /// How far a key's face has filled (`PrimaryKeyButtonStyle.countKey(filling:)`): running from
-/// empty to full over `length` seconds, full at `ends`, or held where it stands with
-/// `pausedLeft` seconds left; or full once its count is over (`isOver`): a timed set logged,
-/// early or run out, or a rest ended, skipped or run out.
+/// empty to full over `length` seconds, full as its count reaches 0:00, or held where the count
+/// stands; or full once the count is over: a timed set logged, early or run out, or a rest ended,
+/// skipped or run out.
 public struct KeyFill: Equatable, Sendable {
     public let length: Double
-    public let ends: Date
-    public let pausedLeft: Double?
+    public let state: CountState
+
     /// The count is over: the fill is full. Ended early, it runs on to full from where it was,
     /// quickly, easing out, rather than jumping or running back to the seconds done.
-    public let isOver: Bool
+    var isOver: Bool {
+        state.isOver
+    }
 
-    public init(
-        length: Double,
-        ends: Date,
-        pausedLeft: Double? = nil,
-        isOver: Bool = false,
-    ) {
+    public init(length: Double, state: CountState) {
         self.length = length
-        self.ends = ends
-        self.pausedLeft = pausedLeft
-        self.isOver = isOver
+        self.state = state
     }
 
     /// A count's fill once it is over (a set logged, a rest ended), early or run out: full, held
     /// for its beat.
-    public static let over = Self(length: 1, ends: .distantPast, isOver: true)
+    public static let over = Self(length: 1, state: .over(from: .waiting))
 
     /// The share filled at `date`, from 0 to 1.
     public func share(at date: Date) -> Double {
@@ -52,12 +47,12 @@ public struct KeyFill: Equatable, Sendable {
     }
 
     private func left(at date: Date) -> Double {
-        min(length, max(0, pausedLeft ?? ends.timeIntervalSince(date)))
+        min(length, max(0, state.stoodLeft ?? state.ends.timeIntervalSince(date)))
     }
 
-    /// Whether the fill stands still: paused, or over.
+    /// Whether the fill stands still: paused, held, or over.
     var holds: Bool {
-        pausedLeft != nil || isOver
+        state.stoodLeft != nil
     }
 
     /// The run on to full as a count ends early: as quick as half a key's swap, easing out.

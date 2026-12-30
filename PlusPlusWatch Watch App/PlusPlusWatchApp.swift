@@ -1,3 +1,4 @@
+import Health
 import Session
 import SwiftUI
 import WorkoutStore
@@ -15,6 +16,11 @@ struct PlusPlusWatchApp: App {
                 .readsScreenCorners()
                 .preferredColorScheme(.dark)
         }
+        // The phone's queued end wakes the app in the background: the wake ends once it is
+        // taken, as one left open spends the app's background time until watchOS ends it.
+        .backgroundTask(.watchConnectivity) {
+            await WatchQueue.live.drained()
+        }
     }
 }
 
@@ -27,8 +33,23 @@ struct WatchRoot: View {
     @State private var beatDim = false
     /// `-watchHeartWait`'s wait over.
     @State private var heartWaitOver = false
+    /// Whether the app has been up long enough to say no workout runs (`OpeningPage`).
+    @State private var hasSettled = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
+        content
+            // In the background the idle page goes, so the picture watchOS brings the app back
+            // on is the large "++" too. A lowered wrist is not the background, and keeps it.
+            .task(id: scenePhase == .background) {
+                hasSettled = false
+                guard scenePhase != .background,
+                      await (try? Task.sleep(for: OpeningPage.wait)) != nil else { return }
+                hasSettled = true
+            }
+    }
+
+    private var content: some View {
         #if DEBUG
         Group {
             if let fixture = options.fixture {
@@ -72,6 +93,15 @@ struct WatchRoot: View {
         #endif
     }
 
+    /// The same as a Watch reads it, for a ride's target.
+    private func fedHeartRates(at now: Date) -> [HeartRate]? {
+        #if DEBUG
+        options.heartRate.map { HeartRate.steady($0, until: now) }
+        #else
+        nil
+        #endif
+    }
+
     /// Waiting for `-watchHeartWait`'s seconds, then `-watchHeartRate`'s reading, or none
     /// without one; nil without it, and in a release build.
     private var heldHeartRate: HeartRate.Shown? {
@@ -89,16 +119,29 @@ struct WatchRoot: View {
     private var running: some View {
         if let ended = workout.ended {
             FinishedPage(end: ended) { workout.dismissEnded() }
+        } else if let stop = workout.stopped {
+            StoppedPage(stop: stop) {
+                Task { await workout.continueHere() }
+            } close: {
+                workout.leaveStopped()
+            }
         } else if let live = workout.live, live.workoutSession.isInProgress {
-            WorkoutPages(
+            LiveWorkoutPages(
                 live: live,
                 heartRate: fedHeartRate ?? workout.heartRate,
+                heartRates: fedHeartRates(at: .now) ?? workout.heartRates,
                 heldHeartRate: heldHeartRate,
-            ) { action in
-                workout.tap(action)
-            }
+                askToEnd: workout.askToEnd,
+                keepGoing: workout.keepGoing,
+                turn: workout.turn,
+                act: workout.tap,
+            )
         } else {
-            IdlePage()
+            OpeningPage(
+                isStarting: workout.isStarting,
+                hasSettled: hasSettled,
+                phoneHealth: options.phoneHealth ?? workout.phoneHealth,
+            )
         }
     }
 
@@ -109,13 +152,18 @@ struct WatchRoot: View {
         let (live, at) = fixture.live
         if fixture == .finished {
             FinishedPage(end: LinkEnd(live.finishing(at: at), at: at), plays: false) { }
+        } else if fixture == .takenOver {
+            StoppedPage(stop: .anotherApp) { } close: { }
+        } else if fixture == .stopped {
+            StoppedPage(stop: .unexplained) { } close: { }
         } else {
-            WorkoutPages(
+            LiveWorkoutPages(
                 live: live,
                 heartRate: fedHeartRate,
+                heartRates: fedHeartRates(at: at) ?? [],
                 heldHeartRate: heldHeartRate,
                 frozenAt: options.freeze ? at : nil,
-                page: WorkoutPages.Page(rawValue: options.page ?? "") ?? .set,
+                page: LiveWorkoutPages.Page(rawValue: options.page ?? "") ?? .set,
                 isEnding: fixture == .endChoice,
             ) { _ in }
         }
@@ -133,7 +181,7 @@ struct WatchRoot: View {
 /// then. It is one `TimelineView` either way, its schedule ticking only wrist down
 /// (`WristSchedule`), so the wrist's move keeps the pages, the page shown, and the list's
 /// scroll, and only their look crossfades (`WatchMotion.dimFade`).
-struct WorkoutPages: View {
+struct LiveWorkoutPages: View {
     enum Page: String {
         case time
         case set
@@ -144,16 +192,27 @@ struct WorkoutPages: View {
     /// The newest heart rate reading, shown on the set and time pages while fresh, and the
     /// workout waiting for its first (`HeartRate.shown(_:startedAt:at:)`).
     var heartRate: HeartRate?
+    /// Every reading kept, which a ride's target is judged by.
+    var heartRates: [HeartRate] = []
     /// What to show of the heart rate in its place, for a recording (`-watchHeartWait`).
     var heldHeartRate: HeartRate.Shown?
     var frozenAt: Date?
     @State var page = Page.set
     @State var isEnding = false
-    let act: (WorkoutAction) -> Void
+    /// End was tapped, and its choice shows; then it was put away, unanswered (`EndAsk`).
+    var askToEnd: () -> Void = { }
+    var keepGoing: () -> Void = { }
+    /// The crown turned a number of a set by steps.
+    var turn: (PlanPart, PlannedSet, Int) -> Void = { _, _, _ in }
+    let act: (LiveWorkoutAction) -> Void
     @Environment(\.forcesDim) private var forcesDim
     /// The last second of the workout's clock, wrist up.
     @State private var second = Date.now
+    /// The number of the current set the crown has.
+    @State private var taken: TakenNumber?
+    @State private var follower = KeptFollower()
     @Environment(\.isLuminanceReduced) private var isWristDown
+    @Environment(\.locale) private var locale
 
     var body: some View {
         let start = live.workoutSession.clockStart
@@ -167,6 +226,10 @@ struct WorkoutPages: View {
             if frozenAt == nil, !isStill {
                 await keepTime()
             }
+        }
+        .onChange(of: isStill) {
+            // A lowered wrist brushes the crown.
+            taken = nil
         }
     }
 
@@ -192,7 +255,7 @@ struct WorkoutPages: View {
     }
 
     private func pages(at date: Date) -> some View {
-        TabView(selection: $page) {
+        TabView(selection: Binding { page } set: { turned(to: $0) }) {
             timePage(at: date)
                 .tag(Page.time)
             setPage(at: date)
@@ -201,7 +264,20 @@ struct WorkoutPages: View {
                 .tag(Page.list)
         }
         .tabViewStyle(.page)
-        .onChange(of: page) { isEnding = false }
+    }
+
+    /// A swipe to another page puts End's choice away, and the workout runs on.
+    private func turned(to page: Page) {
+        guard page != self.page else { return }
+        self.page = page
+        taken = nil
+        leaveEnding()
+    }
+
+    private func leaveEnding() {
+        guard isEnding else { return }
+        isEnding = false
+        keepGoing()
     }
 
     @ViewBuilder
@@ -210,6 +286,7 @@ struct WorkoutPages: View {
         if isEnding {
             EndChoicePage(
                 offersFinish: time.offersFinish,
+                keepGoing: leaveEnding,
                 finish: { act(.finish) },
                 discard: { act(.discard) },
             )
@@ -217,6 +294,7 @@ struct WorkoutPages: View {
             TimePage(page: time, heartRate: shownHeartRate(at: date)) {
                 act(time.isPaused ? .resume : .pause)
             } end: {
+                askToEnd()
                 isEnding = true
             }
         }
@@ -225,7 +303,12 @@ struct WorkoutPages: View {
     @ViewBuilder
     private func setPage(at date: Date) -> some View {
         if let face = live.watchFace(at: date) {
-            SetPage(face: face, heartRate: shownHeartRate(at: date)) { tap in
+            SetPage(
+                face: face,
+                heartRate: shownHeartRate(at: date),
+                hold: live.heartRateHold(heartRates, by: follower, at: date, locale: locale),
+                turning: turning(on: face),
+            ) { tap in
                 act(tap.action(on: live))
             }
         } else {
@@ -233,14 +316,24 @@ struct WorkoutPages: View {
         }
     }
 
+    /// The numbers of `face`'s set, taken and turned.
+    private func turning(on face: WatchFace) -> NumberTurning {
+        guard let set = face.set else { return NumberTurning() }
+        return NumberTurning(taken: $taken) { part in
+            live.turns(part, of: set)
+        } turn: { part, steps in
+            turn(part, set, steps)
+        }
+    }
+
     private func shownHeartRate(at date: Date) -> HeartRate.Shown {
         heldHeartRate
-            ?? HeartRate.shown(heartRate, startedAt: live.workoutSession.startedAt, at: date)
+            ?? HeartRate.shown(heartRate, startedAt: live.heartRateStart, at: date)
     }
 }
 
 /// The pages' timeline: each second of the workout's clock while `ticks` (wrist down), else
-/// once, where a task keeps the time (`WorkoutPages.keepTime()`).
+/// once, where a task keeps the time (`LiveWorkoutPages.keepTime()`).
 private struct WristSchedule: TimelineSchedule {
     let start: Date
     let ticks: Bool
@@ -267,7 +360,7 @@ extension EnvironmentValues {
 
 extension SetPageTap {
     /// The action the key asks of `live`.
-    func action(on live: LiveWorkout) -> WorkoutAction {
+    func action(on live: LiveWorkout) -> LiveWorkoutAction {
         switch self {
         case .log, .logEarly: live.currentSet.map { .log($0) } ?? .resume
         case .skipRest: .skipRest

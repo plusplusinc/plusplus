@@ -4,7 +4,8 @@ import Observation
 import OSLog
 import WorkoutStore
 
-/// Saving finished workouts to Apple Health: whether the system lets the app, which Settings
+/// Saving finished workouts to Apple Health, and reading heart rate from it
+/// (`heartRates(over:)`): whether the system lets the app save, which Settings
 /// shows, and the ask, removals, and saves the session makes (`AppSession.askToSaveToHealth()`,
 /// `AppSession.catchUpHealth()`). Nothing here reads HealthKit until it is first used, so none
 /// of it runs on the way to the app's first frame.
@@ -12,10 +13,21 @@ import WorkoutStore
 public final class HealthSaving {
     /// As of the last read; nil until the first.
     public private(set) var access: HealthAccess?
-    @ObservationIgnored private let client: HealthClient
+    /// Whether asking to read heart rate would bring Apple's sheet up, as of the last read
+    /// (`refreshAsksForHeartRate()`).
+    public internal(set) var asksForHeartRate = false
+    /// The person's heart rate zones, the easiest first, as of the last read
+    /// (`refreshHeartRateZones()`); empty with none, or where it failed.
+    public internal(set) var heartRateZones: [HeartRateRange] = []
+    /// Told each change to `access`, for the Watch (`PhoneLink.tellHealth(_:)`).
+    @ObservationIgnored var onAccess: ((HealthAccess) -> Void)?
+    /// Told each change to `heartRateZones`, for the Watch, which has only the beats a minute they
+    /// came to (`PhoneLink`).
+    @ObservationIgnored var onHeartRateZones: (() -> Void)?
+    @ObservationIgnored let client: HealthClient
     /// Counts the reads begun, so a read that comes back after a later one began is dropped.
     @ObservationIgnored private var readsBegun = 0
-    @ObservationIgnored private var isAsking = false
+    @ObservationIgnored var isAsking = false
     /// The workout sessions deleted from Log whose Health workout is owed a removal, the oldest
     /// first, kept in `defaults` as their uuids so a relaunch still makes them. None is ever
     /// dropped unmade: a dropped one would leave its workout in Health for good.
@@ -24,7 +36,7 @@ public final class HealthSaving {
     /// delete may land after that read's settle looks, so it never drops them. In memory only,
     /// as nothing is mid-settle across a relaunch.
     @ObservationIgnored private var owedSinceRead: Set<WorkoutSession.ID> = []
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored let defaults: UserDefaults
 
     /// Where the prompt on Log that asks to sync to Apple Health stands on this device: nil
     /// until the first finish since the prompt came to the app, whatever Health's access was
@@ -36,8 +48,8 @@ public final class HealthSaving {
     enum Offer: String {
         /// A workout was finished since the prompt came to the app, and it wasn't dismissed,
         /// whatever Health's access was then. It shows whenever Health reads as never asked
-        /// (`isOffered`): not while it is answered, but again if the answer is undone, as by
-        /// resetting the phone's privacy settings.
+        /// (`prompt(logHoldsWorkout:)`): not while it is answered, but again if the answer is
+        /// undone, as by resetting the phone's privacy settings.
         case offered
         /// Dismissed with its ×: the prompt never shows again, and Apple's sheet is left
         /// unspent.
@@ -46,21 +58,20 @@ public final class HealthSaving {
 
     /// The note that takes the prompt's place on Log for a moment, saying where syncing can be
     /// turned on later; nil while none shows. In memory only: after a relaunch it is gone.
-    public private(set) var note: Note?
-
-    public enum Note: Equatable, Sendable {
-        /// The prompt was dismissed: Settings can still turn syncing on.
-        case dismissed
-        /// Apple's sheet was answered Don't Allow: only the Health app can turn it on.
-        case denied
-    }
+    private(set) var note: HealthPrompt.Note?
 
     /// The key the removals owed are kept under, for a reset.
     public static let removalsKey = "healthRemovalsOwed"
     /// The key Log's prompt's offer is kept under.
     static let offerKey = "healthOffer"
+    /// The key the workouts still waiting for their heart rate are kept under.
+    static let heartRateWaitsKey = "healthHeartRateWaits"
+    /// Whether the app has asked by itself to attach heart rate (`askToAttach(while:)`).
+    static let askedToAttachKey = "healthAskedToAttachHeartRate"
     /// Every key this keeps on the device, for a reset.
-    public static let keys = [removalsKey, offerKey]
+    public static let keys = [
+        removalsKey, offerKey, heartRateWaitsKey, askedToAttachKey,
+    ]
 
     public init(client: HealthClient, defaults: UserDefaults = .standard) {
         self.client = client
@@ -70,18 +81,9 @@ public final class HealthSaving {
         offer = defaults.string(forKey: Self.offerKey).flatMap(Offer.init(rawValue:))
     }
 
-    /// Whether Log's prompt to sync to Apple Health is offered: a finish has made the offer, its
-    /// × hasn't dismissed it, and the system reads Health as never asked. While Apple's sheet
-    /// is answered, from the prompt or Settings, or with Health unavailable, it is
-    /// not, with nothing more stored: it is the access read that takes it back. Log shows it
-    /// only while it holds a finished workout (`AppSession.healthPrompt`).
-    var isOffered: Bool {
-        offer == .offered && access == .notAsked
-    }
-
     /// Makes the prompt's offer at a finish, the first since the app kept one, whatever the access
-    /// then. Whether it shows is the access's to say (`isOffered`): not while Health is
-    /// answered or not on the device.
+    /// then. Whether it shows is the access's to say (`prompt(logHoldsWorkout:)`): not while
+    /// Health is answered or not on the device.
     func offerAtFinish() {
         guard offer == nil else { return }
         keepOffer(.offered)
@@ -130,19 +132,21 @@ public final class HealthSaving {
     private func keepAccess(_ answer: HealthAccess) {
         guard answer != access else { return }
         access = answer
+        onAccess?(answer)
     }
 
     @concurrent
-    private nonisolated static func read(_ client: HealthClient) async -> HealthAccess {
+    nonisolated static func read(_ client: HealthClient) async -> HealthAccess {
         client.access()
     }
 
-    /// Brings up Apple's sheet, then reads what was answered. The session's ask is the only one
-    /// (`AppSession.askToSaveToHealth()`), so an answer is always followed by a catch-up. One at
-    /// a time: an ask while one is out, as from a double tap, does nothing and returns false.
+    /// Brings up Apple's sheet, then reads what was answered and returns it. Only the session
+    /// asks (`AppSession.askToSaveToHealth()`, `AppSession.syncFromPrompt()`), and follows every
+    /// answer with a catch-up. One at a time: an ask while one is out, as from a double tap,
+    /// does nothing and returns nil.
     @discardableResult
-    func ask() async -> Bool {
-        guard !isAsking else { return false }
+    func ask() async -> HealthAccess? {
+        guard !isAsking else { return nil }
         isAsking = true
         defer { isAsking = false }
         do {
@@ -151,7 +155,7 @@ public final class HealthSaving {
             Logger.session.error("Apple Health's ask didn't come up: \(error)")
         }
         refresh()
-        return true
+        return access
     }
 
     /// Removes every workout the app saved for the workout sessions `ids` (`HealthClient.remove`).
@@ -168,6 +172,7 @@ public final class HealthSaving {
     /// sent; none while Health was never asked or isn't on the device, as nothing of it can be
     /// there. With the access not yet read, one is kept.
     func oweRemoval(of id: WorkoutSession.ID) {
+        forgetHeartRateWait(of: id)
         guard access != .notAsked, access != .unavailable else { return }
         owedSinceRead.insert(id)
         guard !owesRemoval(of: id) else { return }
@@ -216,10 +221,20 @@ public final class HealthSaving {
         }
     }
 
-    /// Saves `workout` to Health, returning Health's id for it, or nil when Health saved it and
-    /// handed none back (`HealthClient.save`). Throws when it didn't save, as when the system no
-    /// longer lets the app.
+    /// Saves `workout` to Health, with the heart rate Health has over it or, should Health refuse
+    /// that or the person not allow it, without, returning Health's id for it, or nil when Health
+    /// saved it and handed none
+    /// back (`HealthClient.save`). Throws when it didn't save, as when the system no longer lets
+    /// the app. One saved short of its heart rate waits for the rest (`HeartRateWait`).
     func save(_ workout: HealthWorkout) async throws -> UUID? {
-        try await client.save(workout)
+        let saved: HealthSaved
+        do {
+            saved = try await client.save(workout, Self.attaches(client))
+        } catch is HeartRateRefused {
+            try await client.remove([workout.id])
+            saved = try await client.save(workout, false)
+        }
+        noteHeartRate(of: workout, savedThrough: saved.heartRateEnd)
+        return saved.id
     }
 }

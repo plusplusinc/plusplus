@@ -27,6 +27,7 @@ struct ExerciseTests {
         ("Child\u{2019}s pose", nil),
         ("Chin-up", "Pull-up bar"),
         ("Cross-body shoulder stretch", nil),
+        ("Cycling", "Bicycle"),
         ("Dead bug", nil),
         ("Dead hang", "Pull-up bar"),
         ("Decline push-up", "Bench"),
@@ -46,6 +47,7 @@ struct ExerciseTests {
         ("Incline push-up", "Bench"),
         ("Incline reverse fly", "Bench, dumbbells"),
         ("Inverted row", "Rings"),
+        ("Jump rope", "Jump rope"),
         ("Jumping jacks", nil),
         ("Kettlebell swing", "Kettlebell"),
         ("Kneeling hip flexor stretch", nil),
@@ -62,7 +64,10 @@ struct ExerciseTests {
         ("Ring dip", "Rings"),
         ("Ring push-up", "Rings"),
         ("Romanian deadlift", "Dumbbells"),
+        ("Rowing", "Rowing machine"),
+        ("Running", nil),
         ("Side plank", nil),
+        ("Stationary bike ride", "Exercise bike"),
         ("Step-up", "Bench, dumbbells"),
         ("Thoracic rotation", nil),
         ("Triceps extension", "Dumbbells"),
@@ -72,10 +77,10 @@ struct ExerciseTests {
         ("World\u{2019}s greatest stretch", nil),
     ]
 
-    @Test("There are 64 built-in exercises with unique ids and names")
+    @Test("There are 69 built-in exercises with unique ids and names")
     func builtInCount() {
         let all = Exercise.builtIn
-        #expect(all.count == 64)
+        #expect(all.count == 69)
         #expect(Set(all.map(\.id)).count == all.count)
         #expect(Set(all.map(\.name)).count == all.count)
     }
@@ -95,7 +100,7 @@ struct ExerciseTests {
             #expect(tags.primary.isDisjoint(with: tags.secondary), "\(exercise.name)")
         }
         #expect(Exercise.builtIn.count { $0.tags.kind == .balance } == 1)
-        #expect(Exercise.builtIn.count { $0.tags.kind == .conditioning } == 4)
+        #expect(Exercise.builtIn.count { $0.tags.kind == .conditioning } == 9)
     }
 
     @Test("Built-ins are sorted A to Z")
@@ -119,7 +124,7 @@ struct ExerciseTests {
             "Thoracic rotation",
             "Doorway chest stretch", "Cross-body shoulder stretch",
             "Bodyweight squat", "Inchworm", "Jumping jacks", "Burpee", "Mountain climber",
-            "Forward arm circles", "Backward arm circles",
+            "Forward arm circles", "Backward arm circles", "Running",
         ])
     }
 
@@ -163,8 +168,8 @@ struct ExerciseTests {
     @Test("Every equipment has a display name")
     func equipmentNames() {
         #expect(EquipmentList.builtIn.names(of: Equipment.builtIn) == [
-            "Balance board", "Band", "Barbell", "Bench", "Dumbbells", "Kettlebell", "Medicine ball",
-            "Pull-up bar", "Rings",
+            "Balance board", "Band", "Barbell", "Bench", "Bicycle", "Dumbbells", "Exercise bike",
+            "Jump rope", "Kettlebell", "Medicine ball", "Pull-up bar", "Rings", "Rowing machine",
         ])
     }
 

@@ -1,4 +1,5 @@
 import Foundation
+import Health
 import WorkoutStore
 
 /// Debug launch arguments, read once at launch, so a screenshot shows one fixed state of the
@@ -11,8 +12,9 @@ import WorkoutStore
 /// on that beat, for a recording of the change; `-watchHeartRate <bpm>` shows that heart rate,
 /// always fresh, and a fixture without it shows no reading (the heart's outline alone), as the
 /// simulator gives none; `-watchHeartWait <seconds>` shows the workout waiting for its first
-/// reading that long, then that heart rate, or none without one. Release builds read none of
-/// them.
+/// reading that long, then that heart rate, or none without one; `-watchPhoneHealth
+/// off|notAsked` shows the idle page as with that Health access on the phone. Release builds
+/// read none of them.
 struct WatchLaunchOptions {
     var state: String?
     var page: String?
@@ -23,6 +25,7 @@ struct WatchLaunchOptions {
     var figures: [PlanFigure]?
     var heartRate: Double?
     var heartWait: Double?
+    var phoneHealth: HealthAccess?
 
     static let current: Self = {
         #if DEBUG
@@ -45,6 +48,8 @@ struct WatchLaunchOptions {
                 ? nil : defaults.double(forKey: "watchHeartRate"),
             heartWait: defaults.object(forKey: "watchHeartWait") == nil
                 ? nil : defaults.double(forKey: "watchHeartWait"),
+            phoneHealth: defaults.string(forKey: "watchPhoneHealth")
+                .flatMap(HealthAccess.init(rawValue:)),
         )
         #else
         return Self()

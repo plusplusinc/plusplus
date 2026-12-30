@@ -63,6 +63,21 @@ nonisolated extension Animation {
     /// and Reduce Motion's stand-in for a move: a card, a row, the drawer, or a control fading
     /// where it would have moved. Reduce Motion keeps it.
     public static let fade = Animation.easeOut(duration: Motion.fade)
+
+    /// The two halves of a fade through (`AnyTransition.fadeThrough`): what goes, and what takes
+    /// its place once it has gone.
+    public static let fadeOut = Animation.easeOut(duration: Motion.fade / 2)
+    public static let fadeAfterOut = Animation.fade.delay(Motion.fade / 2)
+}
+
+extension AnyTransition {
+    /// With Reduce Motion, one page taking another's place: the first is gone before the next
+    /// comes. A crossfade shows both, and where they have much the same words in much the same
+    /// places, as a workout and its log do, the words print over each other.
+    public static let fadeThrough = AnyTransition.asymmetric(
+        insertion: .opacity.animation(.fadeAfterOut),
+        removal: .opacity.animation(.fadeOut),
+    )
 }
 
 /// The app's haptics, named by the moment they mark. They play with Reduce Motion on too: none

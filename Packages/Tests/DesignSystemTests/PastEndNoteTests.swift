@@ -29,7 +29,9 @@ struct PastEndNoteTests {
             let picked = PastEndNote.pick(among: Self.seven, after: last, using: &generator)
             #expect(picked.map(Self.seven.contains) == true)
             #expect(picked != last)
-            picked.map { seen.insert($0) }
+            if let picked {
+                seen.insert(picked)
+            }
             last = picked
         }
         #expect(seen == Set(Self.seven))

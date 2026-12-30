@@ -24,16 +24,19 @@ public struct RailRegroup<ID: Hashable> {
     }
 }
 
-/// The groups a drop would leave: the rows joined to the next; the rows the drag spans, which sit
-/// in one well while it is held; and the rows of the group it makes, the span's or none,
-/// whose loop flashes in `railJoin` as it drops.
+/// The groups a drop would leave: the rows joined to the next; the rows done once (`Rail`), since
+/// the span takes the held row's rounds; the rows the drag spans, which sit in one well while it is
+/// held; and the rows of the group it makes, the span's or none, whose loop flashes in `railJoin`
+/// as it drops.
 public struct RailGrouping<ID: Hashable>: Equatable {
     public var links: Set<ID>
     public var span: Set<ID>
+    public var doneOnce: Set<ID>
 
-    public init(links: Set<ID>, span: Set<ID>) {
+    public init(links: Set<ID>, span: Set<ID>, doneOnce: Set<ID> = []) {
         self.links = links
         self.span = span
+        self.doneOnce = doneOnce
     }
 
     /// The rows of the group a drop makes: the span's, or none when it is one row.

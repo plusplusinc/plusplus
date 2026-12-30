@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// A workout's row on the Workouts list: its name, wrapping, with its length trailing; under it
-/// its shape. The muscles are a bar of segments (`SegmentedBar`) in `barShare` of the row's
-/// width, as long as `fill` of that, with each group's word under the start of its segment, or
+/// A workout's row on the Workouts list: its name, wrapping, with its length trailing
+/// (`NameAndLength`); under it its shape. The muscles are a bar of segments (`SegmentedBar`) in
+/// `barShare` of the row's width, as long as `fill` of that, with each group's word under the start
+/// of its segment, or
 /// just after the word before when the segment is short; the kind trails level with the bar
 /// and the equipment level with the words, as many pieces as fit and "+N" for the rest. With no
 /// shape, the name alone. At the accessibility sizes, one column: the name, the bar across the
@@ -98,7 +99,7 @@ public struct WorkoutRow: View {
         case up(String)
         /// A day to come, in gray: "Thursday", "Next Wednesday", "Wednesday, Dec 16".
         case coming(String)
-        /// In no routine's schedule, a step quieter.
+        /// In no routine's schedule, in the same gray.
         case notScheduled
         /// Finished today, in purple, as what's done is: "Done today".
         case doneToday
@@ -111,12 +112,28 @@ public struct WorkoutRow: View {
             }
         }
 
+        /// The day's words with its `time` after them, "Today, 6:00 PM".
+        public func adding(_ time: String) -> Self {
+            switch self {
+            case let .up(words): .up("\(words), \(time)")
+            case let .coming(words): .coming("\(words), \(time)")
+            case .notScheduled, .doneToday: self
+            }
+        }
+
         var color: ColorToken {
             switch self {
-            case .up: .accent
-            case .coming: .textSecondary
-            case .notScheduled: .textTertiary
+            case .up: .accentThin
+            case .coming, .notScheduled: .textSecondary
             case .doneToday: .done
+            }
+        }
+
+        /// "Today" is semibold, so its green holds at the detail's size on white and gray.
+        var weight: Font.Weight {
+            switch self {
+            case .up: .semibold
+            case .coming, .notScheduled, .doneToday: .regular
             }
         }
     }
@@ -147,10 +164,7 @@ public struct WorkoutRow: View {
                 nameText
                 shape.map(stacked)
             } else {
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.md) {
-                    nameText
-                    shape.map { lengthText($0.length) }
-                }
+                NameAndLength(length: shape?.length) { nameText }
                 shape.map(lines)
             }
             next.map { next in
@@ -158,7 +172,7 @@ public struct WorkoutRow: View {
                 // finish, or as a new order moves the row.
                 ZStack(alignment: .leading) {
                     Text(next.words)
-                        .font(.ppRowDetail)
+                        .font(.ppRowDetail.weight(next.weight))
                         .foregroundStyle(.pp(next.color))
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                         .rollsWords(on: next, reduceMotion: reduceMotion)
@@ -183,13 +197,6 @@ public struct WorkoutRow: View {
             .multilineTextAlignment(.leading)
             .lineLimit(isNameOneLine && !dynamicTypeSize.isAccessibilitySize ? 1 : nil)
             .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func lengthText(_ length: String) -> some View {
-        Text(AttributedString.monoNumbers(length, font: .ppWorkoutLengthNumber))
-            .font(.ppWorkoutLength)
-            .foregroundStyle(.pp(.textPrimary))
-            .fixedSize()
     }
 
     private func detail(_ text: String) -> some View {
@@ -237,9 +244,7 @@ public struct WorkoutRow: View {
             FlowLayout(spacing: Spacing.sm) {
                 words(shape.words)
             }
-            Text(AttributedString.monoNumbers(shape.length, font: .ppWorkoutLengthNumber))
-                .font(.ppWorkoutLength)
-                .foregroundStyle(.pp(.textPrimary))
+            LengthText(shape.length)
             Text(shape.kind)
             Text(shape.equipment.isEmpty ? "No equipment" : shape.equipment.joined(separator: ", "))
         }

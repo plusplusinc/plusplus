@@ -6,7 +6,7 @@ import SwiftUI
 import Testing
 @testable import DesignSystem
 
-/// Week's day toggles on the page's ground, over a card to show they span its outer edges:
+/// Routine's day toggles on the page's ground, over a card to show they span its outer edges:
 /// Monday first, five days on; on top, Tuesday today and on, then Wednesday today and off, then
 /// Monday today at the leading end, each ringed green outside its circle. At AX5 the seven still
 /// fit one row.

@@ -42,7 +42,7 @@ extension WorkoutScreen {
     /// alert's Delete.
     func deleteExercise(_ id: Exercise.ID, closing: DeleteClosing) async {
         let confirmed = ContinuousClock.now
-        await session.deleteExercise(id, weightUnit: WeightUnit(region: locale)) {
+        await session.deleteExercise(id, weightUnit: weightUnit) {
             let stores: ContinuousClock.Instant
             switch closing {
             case .rowSheet:
@@ -66,7 +66,7 @@ extension WorkoutScreen {
         } else {
             showStoredWorkout()
         }
-        // Gone from the session's list by now, or back in it if the delete was refused.
+        // Gone from the session's list by now.
         leavingExercise = nil
     }
 
@@ -80,20 +80,18 @@ extension WorkoutScreen {
 
     /// Once an exercise's change has reached the store: settles Start and the +, which a Delete
     /// can leave empty, after `footDelay`, as after the row's own Remove. The change's own write
-    /// (`showStored(_:storing:)`) has shown the workout; taken up here only when no screen was
-    /// attached as it was stored.
+    /// (`showStored(_:storing:)`) has shown the workout.
     func showStoredWorkout(footDelay: Duration = .zero) {
-        showStored(session.current)
+        settlingPhase { }
         settleFoot(after: footDelay)
     }
 
-    /// Takes up `stored`, the workout as an exercise's change left it, and `storing`, the
-    /// session's write of it, in one update, so the count the edit begins is never drawn on the
-    /// workout before it: its rows read the new settings, or, with a Delete, leave as a removed
-    /// row does; with Reduce Motion, the list crossfades to them gone. Not saved again: it is
-    /// the stored workout.
-    func showStored(_ stored: Workout, storing: () -> Void = { }) {
-        guard stored != workout else { return settlingCount(after: storing) }
+    /// Shows `stored`, the workout as an exercise's change left it, by `storing`, the session's
+    /// write of it, so the count the edit begins is never drawn on the workout before it: its rows
+    /// read the new settings, or, with a Delete, leave as a removed row does; with Reduce Motion,
+    /// the list crossfades to them gone.
+    func showStored(_ stored: Workout, storing: () -> Void) {
+        guard stored != workout else { return settlingPhase(after: storing) }
         let kept = Set(stored.exercises.map(\.id))
         let isCrossfade = reduceMotion
             && workout.exercises.contains(where: { !kept.contains($0.id) })
@@ -101,10 +99,7 @@ extension WorkoutScreen {
             if isCrossfade {
                 listChanges += 1
             }
-            settlingCount {
-                shownWorkout = stored
-                storing()
-            }
+            settlingPhase(after: storing)
         }
     }
 

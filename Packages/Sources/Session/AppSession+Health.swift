@@ -28,7 +28,7 @@ extension AppSession {
     /// already in Log goes, each with its own dates. One asked while another is out, as from a
     /// double tap on Log's prompt or Settings' button, does nothing.
     public func askToSaveToHealth() async {
-        guard await health.ask() else { return }
+        guard await health.ask() != nil else { return }
         catchUpHealth()
     }
 
@@ -74,20 +74,40 @@ extension AppSession {
         await workoutSessionWritesLanded()
         await health.refreshed()
         guard let store else { return }
-        // Settled with saving off too: the store alone says which deletes landed.
-        let landed = await settledRemovals(removals, in: store)
+        // Settled with saving off too: the store alone says which deletes landed. One it refused
+        // stays owed as it is, settled once it lands.
+        let landed = await settledRemovals(
+            removals.filter { !writes.isWaiting(.workoutSession($0)) },
+            in: store,
+        )
         guard health.access == .on else { return }
         if let landed {
             await makeRemovals(landed)
             // A refused removal read the access again: off, nothing would save.
             guard health.access == .on else { return }
         }
+        await oweLateHeartRates(in: store)
         await saveOwed(from: store)
     }
 
-    /// Drops the removals whose delete never landed, as when the store refused it or the app
-    /// closed before it, so their workout is saved as owed, and returns those whose delete
-    /// landed; nil when the store didn't answer.
+    /// Owes Health again each workout it was given before its heart rate had come
+    /// (`HeartRateWait`), for `saveOwed(from:)` to put in place of the first. The store forgets
+    /// the Health id before anything is removed, so a run killed anywhere in between leaves the
+    /// workout owed, and the next ends with one in Health.
+    private func oweLateHeartRates(in store: Store) async {
+        for id in await health.heartRatesArrived() where !writes.isWaiting(.workoutSession(id)) {
+            do {
+                try await store.oweHealth(id)
+                health.noteReplaced(id)
+            } catch {
+                Logger.session.error("A workout's late heart rate stays waiting: \(error)")
+            }
+        }
+    }
+
+    /// Drops the removals whose delete never landed, as when the app closed before it, so
+    /// their workout is saved as owed, and returns those whose delete landed; nil when the store
+    /// didn't answer.
     private func settledRemovals(
         _ removals: [WorkoutSession.ID],
         in store: Store,
@@ -120,7 +140,9 @@ extension AppSession {
     private func saveOwed(from store: Store) async {
         let owed: [WorkoutSession]
         do {
+            // One with a write waiting isn't as the store has it: it is caught up once that lands.
             owed = try await store.owedToHealth()
+                .filter { !writes.isWaiting(.workoutSession($0.id)) }
         } catch {
             Logger.session.error("What Apple Health is owed didn't load: \(error)")
             return
@@ -156,8 +178,9 @@ extension AppSession {
             }
             guard let healthID else { continue }
             do {
-                try await store.markInHealth(finished.id, as: healthID)
+                try await store.markInHealth(finished, as: healthID)
             } catch {
+                // Still owed, so the next catch-up saves it again in place of this one.
                 Logger.session.error("A workout's Apple Health id didn't save: \(error)")
             }
         }

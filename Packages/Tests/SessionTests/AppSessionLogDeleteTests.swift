@@ -5,9 +5,9 @@ import Testing
 @testable import WorkoutStore
 
 /// Deleting a finished workout session from Log through `AppSession`: it leaves the log and the
-/// store, after any write of it still queued, never the one in progress (the store refuses it,
-/// `StoreDeleteTests`), and a delete the store
-/// refuses leaves it in the log. A relaunch is a second store over the same container.
+/// store, after any write of it still queued, and a delete the store refuses leaves it in the log.
+/// That the store refuses the one in progress is `StoreDeleteTests`', and that the refused one
+/// goes on to finish `HealthDeleteTests`'. A relaunch is a second store over the same container.
 @Suite("Workout session Log delete")
 struct AppSessionLogDeleteTests {
     private let container: ModelContainer
@@ -63,46 +63,5 @@ struct AppSessionLogDeleteTests {
         #expect(session.log?.workoutSessions == [])
         let stored = try ModelContext(container).fetch(FetchDescriptor<StoredWorkoutSession>())
         #expect(stored.isEmpty)
-    }
-
-    @Test("Delete is refused for the workout in progress, which stays in the store")
-    func inProgressRefused() async throws {
-        let session = AppSession(workout: workout, store: relaunch(), namer: .muscleGroupsOnly)
-        session.start(on: workout.id, at: Self.at(10))
-        let workoutSession = try #require(session.workoutSession)
-        await session.deleteWorkoutSession(workoutSession.id)
-        await session.writesLanded()
-        #expect(session.workoutSession == workoutSession)
-        let launch = try await relaunch().launch(weightUnit: .pounds)
-        #expect(launch.workoutSession == workoutSession)
-    }
-
-    @Test("A delete the store refuses leaves the workout in the log")
-    func failedDeleteListed() async throws {
-        // A folder of its own, so its removal takes SQLite's files beside the store too.
-        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
-        let workoutSession = finished(at: 10)
-        try await Store(modelContainer: ModelContainer(
-            for: Store.schema,
-            configurations: ModelConfiguration(schema: Store.schema, url: url),
-        )).save(workoutSession)
-        // The same file opened read-only: its reads work, and its saves throw.
-        let readOnly = try ModelContainer(
-            for: Store.schema,
-            configurations: ModelConfiguration(schema: Store.schema, url: url, allowsSave: false),
-        )
-        await #expect(throws: (any Error).self) {
-            try await Store(modelContainer: readOnly).deleteWorkoutSession(workoutSession.id)
-        }
-        let session = AppSession(
-            workout: workout,
-            store: Store(modelContainer: readOnly),
-            namer: .muscleGroupsOnly,
-        )
-        await session.deleteWorkoutSession(workoutSession.id)
-        #expect(session.log?.workoutSessions == [workoutSession])
     }
 }

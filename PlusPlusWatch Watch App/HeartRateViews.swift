@@ -12,16 +12,17 @@ struct CaptionHeartRate: View {
     let shown: HeartRate.Shown
 
     var body: some View {
+        let heart = HeartRateHeart(shown: shown)
+            .imageScale(.small)
         HStack(alignment: .firstTextBaseline, spacing: 3) {
-            HeartMark(shown: shown)
-                .imageScale(.small)
-            HeartRateNumber(shown: shown)
+            heart
+            HeartRateNumber(shown: shown, heart: heart)
         }
         .ppWatchFont(.caption)
         .fixedSize()
         .modifier(HeartRateChange(shown: shown))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(HeartMark.spoken(shown))
+        .accessibilityLabel(shown.spoken)
     }
 }
 
@@ -42,15 +43,16 @@ struct LargeHeartRate: View {
             row
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(HeartMark.spoken(shown))
+        .accessibilityLabel(shown.spoken)
     }
 
     private var row: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            HeartMark(shown: shown)
-                .ppWatchFont(.title)
-                .imageScale(.large)
-            HeartRateNumber(shown: shown)
+        let heart = HeartRateHeart(shown: shown)
+            .ppWatchFont(.title)
+            .imageScale(.large)
+        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+            heart
+            HeartRateNumber(shown: shown, heart: heart)
                 .numberFont()
             if shown.isReading {
                 Text("bpm")
@@ -60,6 +62,8 @@ struct LargeHeartRate: View {
             }
         }
         .lineLimit(1)
+        // Smaller where a larger text size or Bold Text would cut "128" to "1…".
+        .minimumScaleFactor(0.5)
         .modifier(HeartRateChange(shown: shown))
     }
 }
@@ -75,17 +79,30 @@ extension HeartRate.Shown {
     /// How many digits wide the number shows: its own, the waiting dots' room, or none.
     var digits: Int {
         switch self {
-        case let .reading(beats): beats.count
-        case .waiting: WaitingDots.room.count
+        case let .reading(beats, _): beats.count
+        case .waiting: WaitingRoom.digits.count
         case .noReading: 0
         }
     }
 
     var isReading: Bool {
-        if case .reading = self {
-            true
+        rate != nil
+    }
+
+    var spoken: String {
+        switch self {
+        case let .reading(beats, _): String(localized: "Heart rate, \(beats) beats per minute")
+        case .waiting: String(localized: "Heart rate, measuring")
+        case .noReading: String(localized: "Heart rate, no reading")
+        }
+    }
+
+    /// The beats a minute the heart beats at; nil with no reading.
+    var rate: Int? {
+        if case let .reading(_, beats) = self {
+            beats
         } else {
-            false
+            nil
         }
     }
 }
@@ -101,21 +118,24 @@ private struct HeartRateChange: ViewModifier {
     }
 }
 
-/// The number, in the font around it; waiting, three gray dots lighting in turn in the room of
-/// two digits (still with Reduce Motion and wrist down); with none, nothing, its room closing.
-private struct HeartRateNumber: View {
+/// The number, in the font around it; waiting, three gray dots lighting in turn, centered on
+/// `heart`, the one beside it (`WaitingDots`), still and dim wrist down as the heart is; with
+/// none, nothing, its room closing.
+private struct HeartRateNumber<Heart: View>: View {
     let shown: HeartRate.Shown
+    let heart: Heart
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         switch shown {
-        case let .reading(beats):
+        case let .reading(beats, _):
             Text(verbatim: beats)
                 .dimForeground(.pp(.textPrimary), dimmed: .pp(.textSecondary))
                 .contentTransition(reduceMotion ? .identity : .numericText())
                 .modifier(ArrivesAfterHeart())
         case .waiting:
-            WaitingDots()
+            WaitingDots(beside: heart)
+                .stillWristDown()
                 .transition(.opacity)
         case .noReading:
             EmptyView()
@@ -123,82 +143,43 @@ private struct HeartRateNumber: View {
     }
 }
 
-/// The number, and "bpm", coming in once the heart has mostly gone by where it moves aside for
-/// a number wider than the dots, as the phone's swap hands off; going with the swap. Wrist
-/// down, at once, as the page's other changes are.
+/// The number, and "bpm", coming in after the heart, as on the phone (`arrivesAfterHeart`).
+/// Wrist down, at once, as the page's other changes are.
 private struct ArrivesAfterHeart: ViewModifier {
     @Environment(\.isLuminanceReduced) private var isWristDown
     @Environment(\.forcesDim) private var forcesDim
 
     func body(content: Content) -> some View {
-        content.transition(isWristDown || forcesDim ? .identity : Self.arrival)
+        content.transition(isWristDown || forcesDim ? .identity : .arrivesAfterHeart)
     }
-
-    private static let arrival = AnyTransition.asymmetric(
-        insertion: .opacity.animation(
-            WatchMotion.change.delay(SetMotion.roll * SetMotion.restHandOff),
-        ),
-        removal: .opacity,
-    )
 }
 
-/// Three gray dots in the room of two digits, on their baseline, lighting in turn while the
-/// wrist is up and Reduce Motion is off. The effect is the dots' own, so it redraws nothing
-/// around them.
-private struct WaitingDots: View {
-    /// The room the dots take, as wide as these digits.
-    static let room = "00"
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.isLuminanceReduced) private var isWristDown
-    @Environment(\.forcesDim) private var forcesDim
-
-    var body: some View {
-        Text(verbatim: Self.room)
-            .hidden()
-            .overlay(alignment: Self.onBaseline) {
-                Image(systemName: "ellipsis")
-                    .resizable()
-                    .scaledToFit()
-                    .padding(.horizontal, 1)
-                    .alignmentGuide(.lastTextBaseline) { $0[.bottom] }
-                    .foregroundStyle(Color.pp(.textSecondary))
-                    .symbolEffect(
-                        .variableColor.iterative,
-                        isActive: !(reduceMotion || isWristDown || forcesDim),
-                    )
-                    // Still, all three are lit: wrist down they dim as the heart does.
-                    .dimOpacity(up: 1, down: 0.5)
-            }
-    }
-
-    private static let onBaseline = Alignment(horizontal: .center, vertical: .lastTextBaseline)
-}
-
-/// The heart: filled red with a fresh reading, a gray outline without one, read as "nothing
-/// yet"; wrist down either dims to half. One heart, the fill fading over the outline in its
-/// place, so a heart that moves as the number comes moves as one: the symbol's replace draws
-/// the old symbol where it was and the new where it goes, two hearts for a frame.
-private struct HeartMark: View {
+/// The phone's heart (`HeartMark`): filled red with a fresh reading, beating at it, a gray
+/// outline without one; wrist down either dims to half, and it doesn't beat.
+private struct HeartRateHeart: View {
     let shown: HeartRate.Shown
 
     var body: some View {
-        ZStack {
-            Image(systemName: "heart")
-                .foregroundStyle(Color.pp(.textSecondary))
-                .opacity(shown.isReading ? 0 : 1)
-            Image(systemName: "heart.fill")
-                .foregroundStyle(Color.red)
-                .opacity(shown.isReading ? 1 : 0)
-        }
-        .dimOpacity(up: 1, down: 0.5)
+        HeartMark(isFilled: shown.isReading, rate: shown.rate)
+            .stillWristDown()
     }
+}
 
-    static func spoken(_ shown: HeartRate.Shown) -> String {
-        switch shown {
-        case let .reading(beats): String(localized: "Heart rate, \(beats) beats per minute")
-        case .waiting: String(localized: "Heart rate, measuring")
-        case .noReading: String(localized: "Heart rate, no reading")
-        }
+/// Wrist down, dimmed to half and still: the heart not beating, the waiting dots all lit.
+private struct StillWristDown: ViewModifier {
+    @Environment(\.isLuminanceReduced) private var isWristDown
+    @Environment(\.forcesDim) private var forcesDim
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.heartsBeat, !(isWristDown || forcesDim))
+            .dimOpacity(up: 1, down: 0.5)
+    }
+}
+
+extension View {
+    func stillWristDown() -> some View {
+        modifier(StillWristDown())
     }
 }
 
@@ -227,6 +208,8 @@ struct SetsDoneBar: View {
                 .ppWatchFont(.caption)
                 .foregroundStyle(Color.pp(.textSecondary))
                 .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .fixedSize(horizontal: false, vertical: true)
                 // It has no descenders, so the heart rate under it centers by its ink.
                 .ppWatchCutBelowBaseline()
         }

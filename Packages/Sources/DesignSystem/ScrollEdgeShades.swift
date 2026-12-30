@@ -5,30 +5,49 @@ extension View {
     /// `shadow` color, `Spacing.md` deep, fading to nothing. Each comes in as the content scrolls
     /// away from that end, fully by `ScrollEdgeShades.ramp`, and goes as it scrolls back, so
     /// neither shows where there is nothing more that way, or in the stretch past an end. The top
-    /// one's corners round as `topRadius`, so it stays inside a card's corners.
-    public func scrollEdgeShades(topRadius: CGFloat = 0) -> some View {
-        modifier(ScrollEdgeShades(topRadius: topRadius))
+    /// one's corners round as `topRadius`, so it stays inside a card's corners. `edges` leaves out
+    /// an end that runs off the screen, where a shade would sit above the home indicator.
+    public func scrollEdgeShades(
+        _ edges: Edge.Set = .vertical,
+        topRadius: CGFloat = 0,
+    ) -> some View {
+        modifier(ScrollEdgeShades(edges: edges, topRadius: topRadius))
+    }
+
+    /// What stays at the top over this scroll view, on its own ground above it: the content fades
+    /// out into that ground as it goes under, a fade `Spacing.md` deep in the screen's own
+    /// background, which comes in over as much scroll and goes as the content comes back. The one
+    /// look of a fixed header, which `headerGround()` gives a navigation bar.
+    public func fadesUnderHeader() -> some View {
+        modifier(ScrollEdgeShades(
+            edges: .top,
+            color: .background,
+            ramp: ScrollEdgeShades.depth,
+        ))
     }
 }
 
 struct ScrollEdgeShades: ViewModifier {
-    let topRadius: CGFloat
+    let edges: Edge.Set
+    var topRadius: CGFloat = 0
+    var color = ColorToken.shadow
+    /// How far the content scrolls from an end for its shade to show fully.
+    var ramp = Self.ramp
     @State private var more = ScrollMore()
 
-    /// How far the content scrolls from an end for its shade to show fully.
     static let ramp = Spacing.lg
-    static let depth = Spacing.md
+    nonisolated static let depth = Spacing.md
 
     func body(content: Content) -> some View {
         content
             // Held to the ramp, so the shades' state changes only near an end.
             .onScrollGeometryChange(for: ScrollMore.self) {
-                ScrollMore(ScrollExtent($0), upTo: Self.ramp)
+                ScrollMore(ScrollExtent($0), upTo: ramp)
             } action: {
                 more = $1
             }
             .overlay(alignment: .top) {
-                shade(from: .top, to: .bottom, showing: more.above)
+                shade(from: .top, to: .bottom, showing: edges.contains(.top) ? more.above : 0)
                     .clipShape(UnevenRoundedRectangle(
                         topLeadingRadius: topRadius,
                         topTrailingRadius: topRadius,
@@ -36,7 +55,7 @@ struct ScrollEdgeShades: ViewModifier {
                     ))
             }
             .overlay(alignment: .bottom) {
-                shade(from: .bottom, to: .top, showing: more.below)
+                shade(from: .bottom, to: .top, showing: edges.contains(.bottom) ? more.below : 0)
             }
     }
 
@@ -46,12 +65,12 @@ struct ScrollEdgeShades: ViewModifier {
         showing amount: CGFloat,
     ) -> some View {
         LinearGradient(
-            colors: [.pp(.shadow), .pp(.shadow).opacity(0)],
+            colors: [.pp(color), .pp(color).opacity(0)],
             startPoint: start,
             endPoint: end,
         )
         .frame(height: Self.depth)
-        .opacity(Double(min(amount / Self.ramp, 1)))
+        .opacity(Double(min(amount / ramp, 1)))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

@@ -31,7 +31,7 @@ struct ComponentSnapshotTests {
         VStack(alignment: .leading, spacing: Spacing.md) {
             EditableTitle(
                 text: .constant(name),
-                isEditing: .constant(false),
+                edit: .constant(TitleEdit()),
                 placeholder: "New workout",
                 suggestion: suggestion,
                 accessibilityLabel: "Workout name",
@@ -111,7 +111,7 @@ struct ComponentSnapshotTests {
             ForEach([("", "Legs and back"), ("Legs and back", nil)], id: \.0) { name, suggestion in
                 EditableTitle(
                     text: .constant(name),
-                    isEditing: .constant(false),
+                    edit: .constant(TitleEdit()),
                     placeholder: "New workout",
                     suggestion: suggestion,
                     accessibilityLabel: "Workout name",

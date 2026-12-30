@@ -7,8 +7,9 @@ public nonisolated enum Appearance: String, CaseIterable, Sendable {
     case light
     case dark
 
-    /// A new install, and a stored value that names none: dark, as the app was before the
-    /// choice existed, until the light palette has had its review.
+    /// What a stored value that names none opens as, and what a new install, which follows the
+    /// phone, counts as until the phone's own look is read: dark, as the app was before the
+    /// choice existed.
     public static let initial = Self.dark
 
     public init(_ scheme: ColorScheme) {
@@ -28,24 +29,6 @@ public nonisolated enum Appearance: String, CaseIterable, Sendable {
         case .dark: .dark
         }
     }
-}
-
-nonisolated extension EnvironmentValues {
-    /// Whether Void is on: `Color.pp` draws Void's colors rather than PlusPlus's
-    /// wherever the color scheme is dark (`drawsVoid`), and PlusPlus's light ones where it
-    /// is light.
-    @Entry public var isVoid = false
-
-    /// Void on, and drawn dark.
-    var drawsVoid: Bool {
-        isVoid && colorScheme == .dark
-    }
-}
-
-nonisolated extension EnvironmentValues {
-    /// Whether what draws is on a sheet (`sheetGround()`), where Void draws a step up
-    /// from the screen.
-    @Entry var isOnSheet = false
 }
 
 extension View {

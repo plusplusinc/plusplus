@@ -7,8 +7,8 @@ import WorkoutStore
 ///
 /// Under the bar, the filters' buttons, Muscle, Kind, and Equipment (`FilterBar`), read and
 /// write the host's filter through a binding, so it outlives the list. While one is on, the
-/// list is one list with no letter headings and no index: the matches, those that mainly work a
-/// chosen muscle first (`ExerciseList.filtered(by:matching:)`); then Create; then an "Also
+/// list is one list with no letter headings and no index: the matches, those that work
+/// every chosen muscle group first (`ExerciseFilter`); then Create; then an "Also
 /// needs" section for each piece one short of the chosen equipment, headed by a button that adds
 /// it (`NeedsHeader`).
 /// The first row has no line over it, where it would rule off the buttons. Each change puts
@@ -66,12 +66,10 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     /// The filter whose sheet of chips is up.
     @State private var choosing: FilterSheet?
     @State private var query = ""
+    @State private var top = ListTop()
     /// While a Create's store lands: a second tap meanwhile would make a second exercise.
     @State private var isCreating = false
     @State private var isKeyboardUp = false
-    /// Where the list's room starts, at the filter row's bottom edge, in global coordinates:
-    /// where a heading pins, and past which a heading pushed up fades (`LeavesUnderBar`).
-    @State private var listTop: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
@@ -96,24 +94,27 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
 
     var body: some View {
         let filtered = exercises.filtered(by: filter, matching: query)
-        // The list's identity is its filter (`list(_:)`); in a container of its own, so a new
-        // filter replaces the list alone. Straight on the list, the bar was replaced with it,
+        // The list's identity is its filter and resets (`list(_:)`); in a container of its own, so
+        // a new one replaces the list alone. Straight on the list, the bar was replaced with it,
         // and its buttons popped where they should slide.
         ZStack { list(filtered) }
-            // The system picked the hard edge while typing, a hairline under the bar over a
-            // lighter band; the soft one, as with the keyboard down, either way.
-            .scrollEdgeEffectStyle(.soft, for: .top)
+            .onScrollGeometryChange(for: Bool.self) {
+                // Past a pixel's rounding.
+                $0.contentOffset.y + $0.contentInsets.top > 1
+            } action: { top.isScrolled = $1 }
+            .headerGround()
             .safeAreaBar(edge: .top) {
                 FilterBar(
                     filter: announcedFilter,
                     equipment: exercises.equipment,
                     onOpen: open,
-                    offers: FilterOffer.offers(in: query, given: filter),
+                    offers: FilterOffer.offers(
+                        in: query,
+                        given: filter,
+                        among: exercises.equipment,
+                    ),
                     onTake: take,
                 )
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: {
-                    listTop = $0
-                }
             }
             .sheet(item: $choosing) { sheet in
                 switch sheet {
@@ -136,18 +137,33 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                 }
             }
             .modifier(BarSearch(
-                text: $query,
+                text: search,
                 title: barTitle,
                 leading: barLeading,
                 onOpen: onExpand,
             ))
     }
 
+    /// The search's text, each change to it also showing the list from its top, on the first
+    /// match, since a list keeps its scroll as its rows change (`showingTop(of:)`, for a `List`).
+    /// At the write, not from a change of the text, which can be skipped. A list at its top
+    /// stays there and keeps its rows: a new one at every key doubled a key's work.
+    private var search: Binding<String> {
+        Binding { query } set: { changed in
+            guard changed != query else { return }
+            query = changed
+            if top.isScrolled {
+                top.isScrolled = false
+                top.resets += 1
+            }
+        }
+    }
+
     /// A tap on a filter that opens a sheet of chips, Muscle or Equipment, takes Add exercise to
     /// full height, as search does (decided 2026-11-22), so the chips sit over the list, which
     /// shows above them narrowing with each tap.
     private func open(_ sheet: FilterSheet) {
-        dropKeyboard()
+        UIApplication.shared.dropKeyboard()
         onExpand()
         choosing = sheet
     }
@@ -201,7 +217,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                         ) {
                             announcedFilter.wrappedValue.equipment.insert(.piece(section.piece))
                         }
-                        .modifier(LeavesUnderBar(listTop: listTop))
+                        .modifier(PinnedHeading())
                     }
                 }
             } else {
@@ -214,7 +230,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                             .font(.ppRowDetail)
                             .fontWeight(.semibold)
                             .foregroundStyle(.pp(.textSecondary))
-                            .modifier(LeavesUnderBar(listTop: listTop))
+                            .modifier(PinnedHeading())
                     }
                     .indexLabel(section.letter, isShown: showsIndex)
                 }
@@ -224,9 +240,11 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
             }
         }
         .listStyle(.plain)
-        // A new filter is a new list, from its top, with no scroll to watch: the results are
-        // new. The filter is the list's identity, not a scroll asked from a change.
-        .id(filter)
+        // A new filter is a new list, from its top: the results are new. So is a search changed
+        // with the list scrolled (`search`). The two are the list's identity, not a scroll asked
+        // from a change: a `List` takes none from a scroll position, and one through its proxy is
+        // lost as the index goes in the same update.
+        .id([filter, top.resets] as [AnyHashable])
         // From the keyboard's start up to the end of its way down: the index fits itself to the
         // list's room, which follows the keyboard, and shown meanwhile it squashed to a third of
         // its height and grew back.
@@ -242,7 +260,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         }
         // The index takes the tint: green, as in the design, rather than the system's blue,
         // which in this app marks something arriving.
-        .tint(.pp(.accent))
+        .tint(.pp(.accentThin))
         .scrollContentBackground(.hidden)
         // Behind the whole screen, not the list's frame: the list gives the keyboard its room
         // and takes it back more slowly than the keyboard leaves, and the window's black showed
@@ -258,7 +276,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
 
     private func row(_ exercise: Exercise) -> some View {
         Button {
-            dropKeyboard()
+            UIApplication.shared.dropKeyboard()
             onTap(exercise)
         } label: {
             RowLabel(title: exercise.name, detail: exercises.equipment.line(of: exercise.equipment))
@@ -266,19 +284,6 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         .modifier(rowActions(exercise))
         .listRowBackground(Color.pp(.background))
         .accessibilityIdentifier("exercises.row")
-    }
-
-    /// Ends the search's editing at a tap that pushes a screen, so the keyboard goes down with
-    /// the push, as the system's search does; back on the list, search stays open with its text,
-    /// keyboard down. Through the responder chain: the field is in a bar item, hosted apart from
-    /// the list, and a `FocusState` of the list's bound to it never took focus as it opened.
-    private func dropKeyboard() {
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil,
-            from: nil,
-            for: nil,
-        )
     }
 
     /// Create: with something typed, Create "…" makes an exercise of that name; with nothing
@@ -291,7 +296,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         let needsName = typed.isEmpty
         return Button {
             guard !isCreating else { return }
-            dropKeyboard()
+            UIApplication.shared.dropKeyboard()
             isCreating = true
             let created = CreatedExercise(
                 name: needsName ? exercises.unusedName(ExerciseList.unnamedExerciseName) : typed,
@@ -322,6 +327,13 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     }
 }
 
+/// Whether the list is scrolled from its top, and how many searches have put it back there. Not
+/// observed: a scroll draws nothing from it, and a reset goes with the search's own change.
+private final class ListTop {
+    var isScrolled = false
+    var resets = 0
+}
+
 extension View {
     /// The section's letter in the index, or none. The index drops out with its labels; a
     /// change to `listSectionIndexVisibility` alone left it shown until the list's rows changed.
@@ -335,19 +347,18 @@ extension View {
     }
 }
 
-/// Fades a letter heading out over its own height as the next one pushes it up past the bar's
-/// bottom edge, where it pins. The list draws its pinned headings above the bar's edge effect,
-/// which blurs the rows under the bar: unfaded, a heading pushed up went on sharp under the bar
-/// and the clock until its section's end left the screen.
-private struct LeavesUnderBar: ViewModifier {
-    let listTop: CGFloat
-
+/// A heading's ground as it pins under the filters, the list's width, so the rows go under it as
+/// they do under the filters and never show through its words.
+private struct PinnedHeading: ViewModifier {
     func body(content: Content) -> some View {
-        content.visualEffect { [listTop] content, proxy in
-            let frame = proxy.frame(in: .global)
-            let past = listTop - frame.minY
-            return content.opacity(1 - (past / max(frame.height, 1)).clamped(to: 0 ... 1))
-        }
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                Color.pp(.background)
+                    .padding(.horizontal, -Spacing.xl)
+                    .padding(.top, -Spacing.md)
+                    .padding(.bottom, -Spacing.sm)
+            }
     }
 }
 

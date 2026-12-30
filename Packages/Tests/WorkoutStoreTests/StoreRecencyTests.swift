@@ -36,7 +36,7 @@ struct StoreRecencyTests {
         var second = Self.workout("B")
         try await store.save(first, at: Self.at(1))
         try await store.save(second, at: Self.at(2))
-        _ = try await store.openWorkout(first.id, weightUnit: .pounds, at: Self.at(3))
+        try await store.openWorkout(first.id, at: Self.at(3))
         #expect(try await listed() == ["A", "B"])
         second.name = "B again"
         try await store.save(second, at: Self.at(4))
@@ -49,7 +49,7 @@ struct StoreRecencyTests {
         let first = Self.workout("A")
         try await store.save(first, at: Self.at(1))
         try await store.save(Self.workout("B"), at: Self.at(2))
-        _ = try await store.openWorkout(first.id, weightUnit: .pounds, at: Self.at(3))
+        try await store.openWorkout(first.id, at: Self.at(3))
         #expect(try await relaunch().launch(weightUnit: .pounds).workout?.name == "A")
     }
 
@@ -58,7 +58,7 @@ struct StoreRecencyTests {
         let store = relaunch()
         let first = Self.workout("A")
         try await store.save(first, at: Self.at(1))
-        _ = try await store.openWorkout(first.id, weightUnit: .pounds, at: Self.at(3))
+        try await store.openWorkout(first.id, at: Self.at(3))
         try await store.save(Self.workout("B"), at: Self.at(4))
         #expect(try await relaunch().launch(weightUnit: .pounds).workout?.name == "B")
     }
@@ -73,23 +73,22 @@ struct StoreRecencyTests {
         #expect(try await relaunch().launch(weightUnit: .pounds).workout?.name == first)
     }
 
-    @Test("Opening a workout returns it whole: name, rows, plans, and supersets")
-    func openReturnsWhole() async throws {
+    @Test("An opened workout reads back whole: name, rows, plans, and supersets")
+    func openedReadsBackWhole() async throws {
         let rows = try ["Push-up", "Plank", "Pull-up"].map { try WorkoutExercise.builtIn($0) }
         var workout = Workout(name: "Whole", exercises: rows)
         workout.exercises[0].plan.sets = 5
         workout = try #require(workout.regrouped(holding: rows[1].id, reaching: rows[2].id))
             .workout
         try await relaunch().save(workout, at: Self.at(1))
-        let opened = try await relaunch()
-            .openWorkout(workout.id, weightUnit: .pounds, at: Self.at(2))
-        #expect(opened == workout)
+        try await relaunch().openWorkout(workout.id, at: Self.at(2))
+        #expect(try await relaunch().workout(workout.id, weightUnit: .pounds) == workout)
     }
 
     @Test("Opening an unknown workout stores nothing")
     func openUnknown() async throws {
         try await relaunch().save(Self.workout("A"), at: Self.at(1))
-        #expect(try await relaunch().openWorkout(UUID(), weightUnit: .pounds) == nil)
+        try await relaunch().openWorkout(UUID())
         #expect(try ModelContext(container).fetchCount(FetchDescriptor<StoredWorkout>()) == 1)
     }
 
@@ -138,6 +137,14 @@ struct StoreRecencyTests {
         #expect([second, first, third].held(in: order).map(\.name) == ["A", "B edited", "C"])
         // One gone drops out, and the rest keep their places.
         #expect([third, first].held(in: order).map(\.name) == ["A", "C"])
+    }
+
+    @Test("An order that repeats an id keeps its first place, and lists each workout once")
+    func heldRepeatedID() {
+        let first = Self.workout("A")
+        let second = Self.workout("B")
+        let order = [first.id, second.id, first.id]
+        #expect([second, first].held(in: order).map(\.name) == ["A", "B"])
     }
 
     @Test("A workout the order hasn't seen goes first, in its place among the new")

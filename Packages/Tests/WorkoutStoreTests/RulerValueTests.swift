@@ -204,4 +204,12 @@ struct RulerValueTests {
         let bench = try Self.row("Barbell bench press") { $0.target = .reps(10) }
         #expect(bench.spokenValue(of: .rest, locale: Self.english) == "1 minute, 30 seconds")
     }
+
+    @Test("A time's ruler names 30 seconds and each whole minute, never the halves between")
+    func timeRulerLabels() {
+        let labels = stride(from: 0, through: 150, by: 30).map {
+            WorkoutExercise.rulerTime($0, locale: Locale(identifier: "en_US"))
+        }
+        #expect(labels == ["0s", "30s", "1m", "", "2m", ""])
+    }
 }

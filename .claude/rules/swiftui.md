@@ -1,5 +1,5 @@
 ---
-paths: ["App/**", "Packages/Sources/DesignSystem/**", "WorkoutActivity/**", "PlusPlusWatch Watch App/**"]
+paths: ["App/**", "Packages/Sources/DesignSystem/**", "Packages/Sources/ColorTokens/**", "WorkoutActivity/**", "PlusPlusWatch Watch App/**"]
 ---
 
 # SwiftUI and design system
@@ -10,14 +10,16 @@ Leaf views take plain values and closures so they preview and snapshot without a
   `Font.pp*` or a `.pp*Font()` modifier, `Spacing`, and `Radius` from `DesignSystem`. If a
   token is missing, add a `ColorToken` case, its colorset, and its `Palette` value.
   Green (`accent`) is what's
-  active, and a value that went up: data, and the controls that make something
+  active: data, and the controls that make something
   (`makesSomething()`). Purple (`done`) is done: a finished exercise's node, the bars of
-  the sets logged, and a timed set's key filling as it counts (`KeyFill`); sets to do are `toDo` gray, the current row's `rail`. A resting row shows its
+  the sets logged, and a timed set's key filling (`KeyFill`). Sets to do are `toDo` gray, the current row's `rail`. A resting row shows its
   bars only once started and until finished, at its detail line's trailing end.
   Blue (`railJoin`) marks something arriving: a row joining a rail, a superset a node's drag
-  just made, and a generated name typing into the title, for the moment it arrives, then gives way to the thing's own color; nothing
+  just made, and a generated name typing into the title, for the moment it arrives; nothing
   rests in it. Whatever the rail draws keeps at least 3:1 on
-  `background` and on `well`, where a held superset shows.
+  `background` and on `well`, where a held superset shows. With Increase Contrast on, words keep
+  4.5:1 and marks 3:1 (`IncreaseContrastTests`); with Differentiate Without Color on, what color
+  says has a shape (`SolidOrOutline`). Off, neither changes a pixel.
 - Numbers on a row's detail line and in a sheet's values are SF Mono, set with
   `AttributedString.monoNumbers(_:font:)`; the words around them stay in the system font.
 - Every font token scales with Dynamic Type: built on a `Font.TextStyle`, or sized with
@@ -30,7 +32,7 @@ Leaf views take plain values and closures so they preview and snapshot without a
   placing its `_` (other fields: the system caret).
 - Prefer stock components for navigation, toolbars, and sheets; the system applies Liquid Glass
   there. Do not set `UIDesignRequiresCompatibility`.
-- Anything that shows and hides beside or above other content (a tag, a line, a control) keeps
+- Anything that shows and hides beside or above other content keeps
   its room laid out and fades, so nothing near it moves or rewraps as it comes and goes. A card
   leaving for good closes its room by `CutAway`; with Reduce Motion, fades, then closes
   unanimated (`afterCardCrossfade`). Before "When it works", step through a slice's changes
@@ -55,41 +57,41 @@ Leaf views take plain values and closures so they preview and snapshot without a
 ## Where each feature is described
 
 How each part of the screen looks, moves, sounds, and reads to VoiceOver is in the doc comments
-of the types that draw it, with its timings in named constants. Read them first; change them
-with the feature.
+of the types that draw it, with its timings in named constants. Change them with the feature.
 
 - Start, End, and the current exercise: `WorkoutScreen+LiveWorkout.swift`, `CurrentExercise.swift`,
-  `RowLabel.swift` (`RowFocus`, `SetLine`, `CaptionLine`), `GrowingName`, `RailStack`, `RailEntry` (a row joining a rail).
-  Their beats are `WorkoutPhase`'s `starting` and `ending`, on a log's `SequenceTask`; Start's scroll to the top waits on `ScrollBeat.settled(after:orWhen:)`.
-- The key at the bottom: `WorkoutKey`, `WorkoutScreen+Key.swift`,
-  `PrimaryKeyButtonStyle.swift`, `PrimaryKeyBar.swift`. A finish: `WorkoutScreen+Ending.swift`, `FinishBurst`. The key's swap as its kind changes:
-  `KeyTray`, drawn by `KeyTravel`, the + riding on it.
+  `RowLabel.swift` (`RowFocus`, `SetLine`, `CaptionLine`), `GrowingName`, `RailStack`, `RailEntry` (joining a rail).
+  Their beats are `LiveWorkoutPhase`'s `starting` and `ending`, on a log's `SequenceTask`; Start's scroll to the top waits on `ScrollBeat.settled(after:orWhen:)`.
+- The key at the bottom: `LiveWorkoutKey`, `WorkoutScreen+Key.swift`,
+  `PrimaryKeyButtonStyle.swift`, `PrimaryKeyBar.swift`, `KeyTab`. A finish: `WorkoutScreen+Ending.swift`, `+LeftOpen.swift`, `FinishBurst`. A log: `FinishedView`, `FinishedList`, `FinishedRow`; turning into the workout, `PageTurn`, `FinishedHead`, `WorkoutMenu`. The key's swap as its kind changes:
+  `KeyTray`, drawn by `KeyTravel`.
 - Logging a set and moving on to the next exercise: `WorkoutScreen+Logging.swift` (`play(_:leadingTo:)`,
   the one entry that shows a stored log), `SetMotion`, `RailPulse`, `SetBeat` in `RailRow.swift`.
   Where a workout is and what a log leads to are `LiveWorkout`'s, and where the screen is in
-  showing a log `WorkoutPhase`'s, both in `WorkoutStore`; its timed beats run on the screen's
-  `SequenceTask` (`WorkoutScreen+Sequence.swift`).
-- Rests: `WorkoutScreen+Resting.swift`, `+RestDrawn.swift`, `RestBlock`, `SetRest`, `WorkoutRest`. "Start in"
+  showing a log `LiveWorkoutPhase`'s, both in `WorkoutStore`; its timed beats run on the screen's
+  `SequenceTask`.
+- Heart rate: `HeartRateButton`, `HeartMark`, `HeartRateCard`; a ride's target, `HeartRateBar`, `HeartRateTargetRow`.
+- Rests: `WorkoutScreen+Resting.swift`, `+RestDrawn.swift`, `RestBlock`, `SlotCount`, `LiveWorkoutRest`. "Start in"
   and a timed set's count: `WorkoutScreen+Timing.swift`, `TimedSet`; keys, `CountKeys`.
 - Dragging a row, and supersets: `RailDrag`, `RailLiftGesture`, `RailAutoscroll`, `LoopPen`
   (`LoopHeads.swift`), `RailPairing`, `RailWell.swift`, `RailRegroup`, `RailStrokes.swift`.
 - The Watch: `SetPage`, `AroundPages.swift`, `WatchKey`, `WatchMotion`, `WatchFace`.
 - The Lock Screen card, the island, and the Watch's Smart Stack card: `LockScreenCard`,
   `ActivityParts.swift` (`NextText`, `rolls(on:reduceMotion:)`), `WorkoutActivityWidget`, in
-  `WorkoutActivity/`, which links no package: its colorsets copy `DesignSystem`'s. What they
-  show is `LiveWorkout.activityState(at:locale:)`'s.
-- Drawer, Workouts: `SideDrawer`, `DrawerSwipe`, `DrawerMenu`, `DrawerButtonStyle`,
-  `WorkoutsScreen`, `WorkoutRow`, `LengthSheet`, `NeedsHeader`. The drawer's mark and a way through it: `drawerMarks()`, `DrawerWay`,
-  `AppSession.show(_:after:throughDrawer:markWait:)`. Routine: `WeekScreen`, `DayToggles`, `OrderRow`, `WorkoutNext`, `WorkoutScreen+Week.swift` (`NextMenu`).
-- Log: `LogScreen`, `LogScreen+Tabs.swift`, `WorkoutSessionScreen`, `DayGrid`, `LogRow`,
-  `CountRow`, `PillButtonStyle`, `WorkoutLog`, `LogPeriod`, `PromptRow`, `CutAway`. Add exercise, Customize: `ExercisePicker`, `ExerciseListView`, `CustomizeScreen`,
-  `ExerciseForm`, `EquipmentChecklist`, `EquipmentEditor`, `BarSearchField`, `FilterBar`, `ChipSheet`, `FilterButtonRow`, `CreateLabel` (both lists').
-- The title and a generated name typing in: `TitleTextView`, `EditableTitle+Typing.swift`,
+  `WorkoutActivity/`. What they show is `LiveWorkout.activityState(at:heartRate:hadHeartRate:locale:)`'s, and
+  past a count's end `WorkoutActivityState.drawn(isStale:)`'s.
+- Drawer, Workouts: `SideDrawer`, `DrawerPhase`, `DrawerSwipe`, `DrawerMenu`, `DrawerButtonStyle`,
+  `WorkoutsScreen`, `WorkoutRow`, `LengthSheet`, `NeedsHeader`. The drawer's mark and its trip: `drawerMarks()`, `DrawerTripMotion`,
+  `AppSession.show(_:after:throughDrawer:markWait:)`. Routine: `RoutineScreen`, `DayToggles`, `OrderRow`, `RowArrival`, `OrderTurn`, `WorkoutNext`; times, `DayTimes`, `TimeSheet` (`FittingSheet`), `TimeCards.swift`, `ClockWheel`.
+- Log: `LogScreen`, `+Calendar`, `+List`, `LoggedWorkoutScreen`, `DayCalendar`, `DayGrid`, `LogRow`,
+  `PillButtonStyle`, `WorkoutLog`, `LogWeeks`, `PromptRow`, `CutAway`. Add exercise, Customize: `ExercisePicker`, `ExerciseListView`, `CustomizeScreen`,
+  `ExerciseForm`, `EquipmentChecklist`, `EquipmentEditor`, `BarSearchField` (`BarSearchPhase`), `FilterBar`, `ChipSheet`, `FilterButtonRow`, `CreateLabel`.
+- The title, the day and length in the bar (`WorkoutDay`, `BarDay`, `BarEnd`), its small copy (`BarTitle`), and a generated name typing in: `TitleTextView`, `EditableTitle+Typing.swift`,
   `SuggestionTiming`. The exercise sheet: `ValueRow`, `ValueRuler` (`RulerScale`), `TimePiece`,
-  `PlanValueRow`, `ExerciseSheet.swift`, its note `NoteCard` and `NoteSheet`; a set's own, `SetSheet`. The current exercise's
-  large numbers: `CurrentFigures`, sized by `CurrentFigure`.
-- Settings: `SettingsSheet` (`AppearanceChoice`, `HealthChoice`), `SettingRow`, `AppearancePicture`, `PhoneScheme`,
-  `Appearance`, `Look`, `Palette`, `sheetGround(filled:)`.
+  `PlanValueRow`, each set's `SetSteps`, `SegmentedChoice`, `SideChoice`, `PiecedValue`, `ExerciseSheet.swift`, its note `NoteCard`, `NoteSheet`, sets `SheetSets`; a set's, `SetSheet`. The current exercise's
+  numbers: `CurrentFigures`, sized by `CurrentFigure`; `LoggedSets`.
+- Settings: `SettingsSheet` (`AppearanceChoice`, `UnitsChoice`, `HealthChoice`), `AppWeightUnit`, `AboutScreen`, `SettingRow`, `ChoiceRow`, `InfoRow`, `AppearancePicture`, `PhoneScheme`,
+  `Appearance`, `Look`, `Palette`, `sheetGround(filled:)`. Under every bar: `headerGround()`.
 
 ## Pitfalls
 
@@ -108,10 +110,10 @@ The code at each named spot works around it.
   (`DrawerSlide`).
 - Stack views whose heights animate in a custom `Layout` (`RailStack`), not a `VStack`, which
   places the views below from stale heights and then jumps.
-- Time the next beat from the animation's start with `Task.sleep(for:tolerance: .zero)`, not from
+- Time a beat from the animation's start with `Task.sleep(for:tolerance: .zero)`, not from
   `withAnimation`'s completion, which fires a few frames after the motion stops. A logged set's
   beats sleep to deadlines from the sequence's start (`beat(until:)`).
-- Enter a logged set's `WorkoutPhase` in the tap's own transaction, never with animations
+- Enter a logged set's `LiveWorkoutPhase` in the tap's own transaction, never with animations
   disabled: disabled, the last set's room went at once and the list jumped to its top
   (`play(_:leadingTo:)`).
 - A value that has to change inside a motion's animated transaction is state of its own, not
@@ -123,7 +125,7 @@ The code at each named spot works around it.
 - Never clear state that must hold for a motion from `withAnimation`'s completion: SwiftUI
   sometimes runs it before the first frame. Change a count on the motion's own animation
   and read the animated value against its target (`listResizes(_:)`).
-- Compare recordings frame by frame from the second run after an install: the first runs late.
+- Compare recordings from the second run after an install: the first runs late.
 - A `keyframeAnimator` whose initial value follows its trigger runs from the new value to the
   new value, and the view snaps. Animate a state that flips with its trigger with
   `.animation(_:body:)` on the view that draws it. A keyframe timeline ending on a
@@ -140,31 +142,29 @@ The code at each named spot works around it.
 - Pass an optional view as a value (`x.map { … }`), never through an `if let` in a
   `@ViewBuilder`, which builds a view that is never nil.
 - Never add or remove a toolbar item to show or hide it: keep the item and fade its content.
-  The bar draws its edge effect only while the title item shows something.
+- A row's `.transition` goes after its other modifiers: `Rail`'s dropped it.
 - Controls in a navigation bar or `safeAreaBar` are hosted apart from the screen and ignore
   `accessibilityHidden`: behind the drawer each applies `.hiddenBehindDrawer()`. A bar item's
   elements update only with its host's state, so their state lives there (`BarSearchField`'s
-  `isOpen`). A
+  `phase`). A
   `TimelineView` in a navigation bar item looped layout with a count,
-  stalling it: the time key ticks from a task (`WorkoutTimeKey`).
-- Attach a `confirmationDialog` outside the `NavigationStack`; inside, iOS shows a popover with
-  an arrow, so a pushed screen's goes on its button (`ExerciseForm`).
+  stalling it: the time key ticks from a task (`LiveWorkoutTimeKey`).
+- iOS 27 draws every `confirmationDialog` as a popover, its arrow at its view, without
+  its cancel button; a centered question is an `alert`.
 - A horizontal scroll view's offset set before the room around its content is laid out stays on
   the content it showed as the room arrives: the ruler's line sat half its width past the value.
   Place a value by a scroll anchor, a fraction of the content (`RulerScale.anchor(of:)`), which
   holds at any width, and set offsets only once laid out.
 - A scroll view laid out while hidden (opacity 0) gets its UIKit view only when it first draws,
-  which starts at an offset from an earlier layout pass, not SwiftUI's current one: the AX5
-  sheet's weight ruler opened on 29 under 25 lb. Build it only while it shows
+  which starts at an offset from an earlier layout pass, not SwiftUI's current one. Build it only while it shows
   (`ValueRuler.shown(_:)`).
 - A lazy stack laid out again at a new text size puts back the scroll
   offset it had over the scroll anchor. Give it an identity per size (`.id(spacing)`).
 - A scroll asked from `onScrollGeometryChange` to a content's new end can stop at the old end:
-  the growth is reported before the scroll view takes it. Following only growths, the list
-  rested short of its end; follow every change short of the end
-  once the following has begun (`keepEndInView`, `EndFollow`).
+  the growth is reported before the scroll view takes it. Follow every change short of the end once the following has begun (`keepEndInView`, `EndFollow`).
 - A sheet's `.height` detent measures inside its safe area: grow it by the content's overflow
-  alone (`ExerciseSheet.fit(_:)`). A floating one gets that room, as a safe area.
+  alone (`ExerciseSheet.fit(_:)`). A floating one gets that room, as a safe area. Keep the
+  height it leaves a detent until it arrives, or it jumps in one frame (`SheetFit`).
 - `ViewThatFits` on the workout screen hung the app as the title took focus; use a small
   `Layout` (`FigureLayout`).
 - A hold on a row in a scroll view is a UIKit long press (`RailLiftGesture`) outside the row's

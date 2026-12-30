@@ -18,43 +18,37 @@ struct FinishBeats {
 
 extension WorkoutScreen {
     /// Finishes the workout, from the key with no dialog, or from End's Finish: two "+"s pop
-    /// off the key a beat apart, each with an impact, and meet as "++" over a still screen; once
-    /// they have gone the app goes to Log through the drawer, the screen holding still behind it
-    /// until Log replaces it (`end(holdingStill:_:)`). The way there is the session's trip to
-    /// Log, one sequence from the "++" to Log bringing the workout in (`DrawerTrip`): until the
-    /// drawer opens, no touch reaches the app (`windowTouchesOff(_:)`, `AppSession.isHeldStill`).
+    /// off the key a beat apart, each with an impact, and meet as "++" over a still screen
+    /// (`end(holdingStill:_:)`); once they have gone the drawer opens and closes over Log
+    /// (`showThroughDrawer`), where the workout comes in at the top (`LogScreen.bringIn()`).
+    /// Until then no touch reaches the app (`windowTouchesOff(_:)`, `AppSession.isHeldStill`).
     /// With VoiceOver, straight to Log, with no burst, the two impacts still playing a beat apart.
+    /// From the dialog, the workout ends as of End's tap (`EndAsk`).
     func finish() {
-        finish(at: .now)
+        finish(at: session.finishDate())
     }
 
     /// The same, the workout finished at `date`: the Watch's Finish, at the wrist's tap, which
     /// can reach the phone late when it was out of reach.
     func finish(at date: Date) {
-        guard !voiceOver else {
-            guard end({ session.finish(at: date) }) else { return }
-            finishBeats.strike()
-            session.showLog()
-            return
-        }
-        let hold = PrimaryKeyButtonStyle.finishBurst + PrimaryKeyButtonStyle.finishRest
         guard end(holdingStill: true, { session.finish(at: date) }) else { return }
         // The burst draws its second "+" on the same constant as the second impact, from the
         // first's trigger.
         finishBeats.strike()
+        guard !voiceOver else {
+            session.showLog()
+            return
+        }
+        let hold = PrimaryKeyButtonStyle.finishBurst + PrimaryKeyButtonStyle.finishRest
         session.showThroughDrawer(.log, after: .seconds(hold), reduceMotion: reduceMotion)
     }
 }
 
 extension View {
-    /// End's dialog on `screen`.
+    /// End's dialog on `screen`, and the wait to ask in it about a workout left open.
     func finishing(_ screen: WorkoutScreen) -> some View {
-        endWorkoutDialog(
-            isPresented: screen.$isConfirmingEnd,
-            session: screen.session,
-            finish: screen.finish,
-            discard: { _ = screen.end(screen.session.discard) },
-        )
+        endWorkoutDialog(choosing: screen.$ownEnd, session: screen.session)
+            .task(id: screen.leftOpenWatch) { await screen.watchLeftOpen() }
     }
 
     /// A finish's two impacts, the second `PrimaryKeyButtonStyle.finishBeat` after the first.
@@ -89,7 +83,7 @@ extension WorkoutScreen {
         // The workout's key slides down as it fades, and Start stays away until the list has
         // landed: taken out with no animation, the key went on the frame.
         withAnimation(.fade) {
-            phase.keyLeaves()
+            _ = phase.keyLeaves()
         }
         guard !reduceMotion else {
             withAnimation(Self.crossfadeCurve) { change() }

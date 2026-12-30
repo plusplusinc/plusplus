@@ -11,6 +11,11 @@ public enum WatchFixture: String, CaseIterable, Sendable {
     case resting
     case allLogged
     case timed
+    /// A set by distance: no count, a key to log it.
+    case distance
+    /// A ride held to a heart rate, ten minutes in; and one in the first of three sets.
+    case ride
+    case rideInSets
     case perSide
     /// A name too long for one line, on a set done a side at a time.
     case longName
@@ -36,6 +41,10 @@ public enum WatchFixture: String, CaseIterable, Sendable {
     case endChoice
     /// Finished on the wrist.
     case finished
+    /// Another app's workout took over the Watch's, with sets logged.
+    case takenOver
+    /// The Watch's workout session ended with no reason given, with sets logged.
+    case stopped
     /// Wrist down through a rest.
     case dimmed
 
@@ -47,12 +56,19 @@ public enum WatchFixture: String, CaseIterable, Sendable {
         switch self {
         case .startIn: Self.run(Self.benchWorkout, sets: 0, then: 0)
         case .set: Self.run(Self.benchWorkout, sets: 0, then: 6)
-        case .chestDay, .endChoice: Self.run(Self.chestDayWorkout, sets: 4, then: 70)
+        case .chestDay, .endChoice, .takenOver, .stopped: Self.run(
+                Self.chestDayWorkout,
+                sets: 4,
+                then: 70,
+            )
         case .finished: Self.run(Self.pushDayWorkout, sets: 9, then: 5)
         case .dimmed: Self.run(Self.benchWorkout, sets: 1, then: 32)
         case .resting: Self.run(Self.benchWorkout, sets: 1, then: 32)
         case .allLogged: Self.run(Self.pushDayWorkout, sets: 9, then: 1)
         case .timed: Self.run(Self.plankWorkout, sets: 0, then: 24)
+        case .distance: Self.run(Self.runWorkout, sets: 1, then: 70)
+        case .ride: Self.run(Self.rideWorkout(sets: 1), sets: 0, then: 600)
+        case .rideInSets: Self.run(Self.rideWorkout(sets: 3), sets: 0, then: 600)
         case .perSide: Self.run(Self.rowWorkout, sets: 2, then: 70)
         case .longName: Self.run(Self.singleArmWorkout, sets: 2, then: 70)
         case .longNameResting: Self.run(Self.singleArmWorkout, sets: 2, then: 32)
@@ -106,6 +122,23 @@ public enum WatchFixture: String, CaseIterable, Sendable {
     static let plankWorkout = Workout(name: "Core", exercises: [
         row("plank", sets: 3, .time(seconds: 60), nil, rest: 30),
     ])
+
+    static let runWorkout = Workout(name: "Intervals", exercises: [
+        row("running", sets: 4, .distance(Distance(1.5, .miles)), nil, rest: 60),
+    ])
+
+    /// A 30-minute ride held to 121 to 138, as the phone sends one.
+    static func rideWorkout(sets: Int) -> Workout {
+        var ride = row(
+            "stationary-bike-ride",
+            sets: sets,
+            .time(seconds: 1800),
+            nil,
+            rest: 60,
+        )
+        ride.plan.heartRateTarget = .range(HeartRateRange(low: 121, high: 138))
+        return Workout(name: "Easy ride", exercises: [ride])
+    }
 
     static let rowWorkout = Workout(name: "Pull day", exercises: [
         row("dumbbell-row", sets: 3, .reps(10), Weight(25, .pounds), rest: 60),

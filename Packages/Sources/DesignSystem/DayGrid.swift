@@ -54,15 +54,17 @@ public struct DayGrid: View {
 
     public var body: some View {
         Grid(horizontalSpacing: Spacing.sm, verticalSpacing: Spacing.sm) {
-            GridRow {
-                ForEach(Array(initials.enumerated()), id: \.offset) { _, initial in
-                    Text(initial)
-                        .font(.ppCaption)
-                        .foregroundStyle(.pp(.textSecondary))
-                        .frame(maxWidth: .infinity)
+            if !initials.isEmpty {
+                GridRow {
+                    ForEach(Array(initials.enumerated()), id: \.offset) { _, initial in
+                        Text(initial)
+                            .font(.ppCaption)
+                            .foregroundStyle(.pp(.textSecondary))
+                            .frame(maxWidth: .infinity)
+                    }
                 }
+                .accessibilityHidden(true)
             }
-            .accessibilityHidden(true)
             ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
                 GridRow {
                     ForEach(week) { square in
@@ -74,6 +76,9 @@ public struct DayGrid: View {
         // The squares' size comes from the width alone: offered less height, as by a screen
         // filling its room below, they drew smaller.
         .fixedSize(horizontal: false, vertical: true)
+        // The squares and their numbers move as one when the grid does: a number whose color
+        // changed in the same update ran ahead of the grid, out of its square.
+        .geometryGroup()
     }
 
     private func squareView(_ square: Square) -> some View {

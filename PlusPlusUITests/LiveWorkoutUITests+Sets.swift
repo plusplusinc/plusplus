@@ -2,6 +2,73 @@ import XCTest
 
 @MainActor
 extension LiveWorkoutUITests {
+    /// Three taps on the key on Barbell bench press: one moves it to its second set, the third
+    /// on to Pull-up, which lands under the bar, the key reading Log set throughout. Which set
+    /// comes next, and the key's words, are `WorkoutLoggingTests`'; this is the tap's wire from
+    /// the bar to the log and the row, and the landing after a move.
+    func tapsLogSets(in app: XCUIApplication) {
+        XCTContext
+            .runActivity(named: "A tap on the key logs a set, and the last one moves on") { _ in
+                let rows = app.exerciseRows
+                let bench = rows.element(boundBy: 0)
+                theHeartRateOpensItsCard(in: app, over: bench)
+                XCTAssertTrue(
+                    reading(
+                        bench.label,
+                        until: { $0.hasPrefix("Barbell bench press, Set 2 of 3") },
+                        within: 3,
+                    )
+                    .hasPrefix("Barbell bench press, Set 2 of 3"),
+                    "A tap logged nothing: \(bench.label)",
+                )
+                XCTAssertEqual(app.workoutKey.label, "Log set", "The key changed on a log")
+                app.tapWorkoutKey(reading: "Log set")
+                XCTAssertTrue(
+                    reading(bench.label, until: { $0.contains("Set 3 of 3") }, within: 3)
+                        .contains("Set 3 of 3"),
+                    "The second tap logged nothing: \(bench.label)",
+                )
+                app.tapWorkoutKey(reading: "Log set")
+                let pullUp = rows.element(boundBy: 1)
+                XCTAssertTrue(
+                    reading(pullUp.label, until: { $0.hasPrefix("Pull-up, Set 1 of 3") }, within: 3)
+                        .hasPrefix("Pull-up, Set 1 of 3"),
+                    "The last set did not move on to Pull-up: \(pullUp.label)",
+                )
+                let landed = app.navigationBars.firstMatch.frame.maxY
+                    + XCUIApplication.currentLabelDrop
+                let top = reading(pullUp.frame.minY, until: { abs($0 - landed) < 30 }, within: 3)
+                XCTAssertLessThan(
+                    abs(top - landed),
+                    30,
+                    "Pull-up did not land under the bar: \(top)",
+                )
+                attach(named: "workout-moved-on")
+                // Pull-up's "Start in" shows no key (`LiveWorkoutKey.waitsToStart`), but Log set,
+                // leaving on the move, stays in the tree about 0.8 s after the tap, as the row
+                // lands: read then, it passed for Pull-up's key, and the next read found none.
+                XCTAssertTrue(
+                    app.workoutKey.disappears(within: 3),
+                    "The key stayed up through Pull-up's \"Start in\"",
+                )
+                // While "Start in" counts, which has to be waited out.
+                theDrawerIsLocked(in: app)
+                XCTAssertTrue(
+                    app.workoutKey.appears(within: XCUIApplication.startInWait),
+                    "Pull-up's key never came up after its \"Start in\"",
+                )
+            }
+    }
+
+    /// No ++, and no swipe from the edge, in a workout.
+    func theDrawerIsLocked(in app: XCUIApplication) {
+        XCTContext.runActivity(named: "The drawer is locked") { _ in
+            XCTAssertFalse(app.buttons["Menu"].exists, "++ shows in a workout")
+            app.edgeSwipe()
+            XCTAssertTrue(app.drawerTitle.staysAway(), "The edge swipe opened the drawer")
+        }
+    }
+
     /// On Pull-up, set 1 logged and set 2 current: a tap on the logged set opens its own sheet; a
     /// tap on the reps opens set 2's, whose − steps that set alone; a tap on the name still
     /// opens the exercise's, its plan unchanged, where a note written shows under the name. What
@@ -42,6 +109,8 @@ extension LiveWorkoutUITests {
                 let note = app.textViews["Note"]
                 app.buttons["Note"].tap()
                 XCTAssertTrue(app.keyboards.element.appears(), "A tap on the note wrote nothing")
+                let save = app.buttons["noteSheet.save"]
+                XCTAssertFalse(save.isEnabled, "The checkmark was on with nothing written")
                 note.typeText("Seat on 4\n")
                 XCTAssertEqual(note.value(becoming: "Seat on 4\n"), "Seat on 4\n")
                 XCTAssertTrue(app.keyboards.element.exists, "Return ended the writing")
@@ -97,7 +166,7 @@ extension LiveWorkoutUITests {
     /// At rest on Pull-up's Log set, its measure switched to Time in Customize begins its count
     /// in "Start in" under the sheet, and the key goes for it. What only the running app joins:
     /// the form's write, the store's setter, and the screen's phase. The settle's rule is the
-    /// package's (`TimedSetTests.settleCount`), the session's side `AppSessionShownScreenTests`.
+    /// package's (`TimedSetTests.settleEdit`), the session's side `AppSessionShownScreenTests`.
     func anEditAtRestReachesThePhase(in app: XCUIApplication) {
         XCTContext.runActivity(named: "Switched to Time at rest, the set opens on Start in") { _ in
             XCTAssertEqual(app.workoutKey.label, "Log set", "Not at rest on a reps set")

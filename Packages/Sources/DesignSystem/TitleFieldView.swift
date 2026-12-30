@@ -36,15 +36,6 @@ final class TitleFieldView: UITextView, UIEditMenuInteractionDelegate {
     }
 
     var blinks = true
-    /// Whether the `_` is the cursor. Off, the system's caret shows instead, as in the note.
-    var drawsMark = true {
-        didSet {
-            if drawsMark != oldValue {
-                updateCursor(restartsBlink: true)
-            }
-        }
-    }
-
     var accessibilityPlaceholder = ""
 
     private static let blinkInterval: CFTimeInterval = 0.53
@@ -190,14 +181,13 @@ final class TitleFieldView: UITextView, UIEditMenuInteractionDelegate {
 
     /// The caret's color is clear while there is no range, so the `_` is the only cursor; a
     /// range shows the system highlight, in the cursor's color. The `_` blinks, lit again from
-    /// every move (`restartsBlink`). Without `drawsMark`, the system's caret in the cursor's
-    /// color, and no `_`.
+    /// every move (`restartsBlink`).
     func updateCursor(restartsBlink: Bool) {
         let isRange = isFirstResponder && selectedRange.length > 0
-        tintColor = drawsMark && !isRange ? .clear : cursorView.textColor
+        tintColor = isRange ? cursorView.textColor : .clear
         placeCursor()
         let layer = cursorView.layer
-        guard drawsMark, isEditingLook, blinks, !isRange else {
+        guard isEditingLook, blinks, !isRange else {
             layer.removeAnimation(forKey: Self.blinkKey)
             return
         }
@@ -216,10 +206,6 @@ final class TitleFieldView: UITextView, UIEditMenuInteractionDelegate {
     /// the last one. Under the placeholder's first letter while editing an empty field, and after
     /// the text at rest. Hidden for a range.
     private func placeCursor() {
-        guard drawsMark else {
-            cursorView.isHidden = true
-            return
-        }
         let shown = shownTextView
         shown.ensureLayout()
         let location: Int

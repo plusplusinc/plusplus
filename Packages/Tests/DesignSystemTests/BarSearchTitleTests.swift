@@ -68,9 +68,9 @@ struct BarSearchTitleTests {
                                 leading: EmptyView(),
                                 onOpen: { },
                                 leadingRoom: Touch.minimum + Spacing.sm,
-                                isOpenByHost: nil,
+                                phaseByHost: nil,
                                 onSubmit: { },
-                                spanningAtRest: spanning,
+                                startingAt: spanning ? .closing : .closed,
                             ))
                     }
             }

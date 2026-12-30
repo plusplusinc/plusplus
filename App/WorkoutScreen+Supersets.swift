@@ -9,17 +9,24 @@ extension WorkoutScreen {
     func supersetActions(_ id: WorkoutExercise.ID) -> some View {
         ForEach([WorkoutNeighbor.above, .below], id: \.self) { side in
             if workout.canJoin(id, side), let other = workout.neighbor(of: id, side) {
-                Button("Superset with \(other.exercise.name)") { join(id, side) }
+                Button("Superset with \(other.exercise.name)") {
+                    closeHeartRate()
+                    join(id, side)
+                }
             }
         }
         if workout.isInSuperset(id) {
-            Button("Move out of superset") { leaveSuperset(id) }
+            Button("Move out of superset") {
+                closeHeartRate()
+                leaveSuperset(id)
+            }
         }
     }
 
-    /// A member's partners, by name, so two supersets next to each other read apart.
+    /// How a member is joined to its partners, by name (`Workout.supersetText(of:)`); empty for a
+    /// plain row.
     func supersetValue(_ id: WorkoutExercise.ID) -> String {
-        workout.partnerNames(of: id).map { "In a superset with \($0)" } ?? ""
+        workout.supersetText(of: id) ?? ""
     }
 
     /// Drawing a superset by a drag from a row's node, by the workout's rules.
@@ -29,6 +36,7 @@ extension WorkoutScreen {
                 RailGrouping(
                     links: regrouping.workout.joinedToNext,
                     span: Set(regrouping.span),
+                    doneOnce: regrouping.workout.doneOnce,
                 )
             }
         } pickUp: { held in

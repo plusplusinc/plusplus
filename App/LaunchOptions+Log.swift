@@ -7,13 +7,18 @@ extension LaunchOptions {
     /// now, covering every state Log draws: a gain in weight, reps, and time, a drop, an exercise
     /// the same in four workouts, a first time, a pair's weight, a timed set logged short and one
     /// with its sides apart, a group last worked 16 days ago and one never, a workout outside
-    /// every window, one under no name, and a set of an exercise nothing resolves.
+    /// every window, one under no name, and a set of an exercise nothing resolves. Those named as
+    /// `-seedName` names the seeded workout, "Upper body" or "Legs and core", are its own.
     static var seedsLog: Bool {
         UserDefaults.standard.bool(forKey: "seedLog")
     }
 
-    static func seedLog(_ store: Store) async throws {
-        for workoutSession in LogSeed.workoutSessions(now: .now) {
+    static func seedLog(_ store: Store, of workout: Workout?) async throws {
+        let log = LogSeed.workoutSessions(now: today ?? .now)
+        for var workoutSession in log {
+            if let workout, workoutSession.workoutName == workout.name {
+                workoutSession.workoutID = workout.id
+            }
             try await store.save(workoutSession)
         }
     }
@@ -66,7 +71,7 @@ private enum LogSeed {
                 (bench, [reps(10, 25), reps(10, 25), reps(10, 25)]),
                 ("pull-up", [reps(6), reps(6), reps(6)]),
                 ("plank", [time(45), time(45), time(45)]),
-                ("barbell-bench-press", [reps(5, 135), reps(5, 135)]),
+                ("barbell-bench-press", [reps(5, 45), reps(5, 45)]),
                 (orphan, [reps(8, 40), reps(8, 40)]),
             ]),
             workoutSession("Legs and core", daysAgo: 7, minutes: 39, now: now, [
@@ -74,7 +79,7 @@ private enum LogSeed {
                 ("romanian-deadlift", [reps(8, 40), reps(8, 40)]),
             ]),
             workoutSession("", daysAgo: 9, minutes: 22, now: now, [
-                ("barbell-bench-press", [reps(5, 145), reps(5, 145)]),
+                ("barbell-bench-press", [reps(5, 50), reps(5, 50)]),
             ]),
             workoutSession("Leg day, before its rename", daysAgo: 11, minutes: 41, now: now, [
                 ("barbell-back-squat", [reps(5, 185), reps(5, 185), reps(5, 185)]),
@@ -108,6 +113,8 @@ private enum LogSeed {
     ) -> WorkoutSession {
         let end = now.addingTimeInterval(-Double(daysAgo) * 86400 - 3600)
         let start = end.addingTimeInterval(-Double(minutes) * 60)
+        // Evenly through the workout, the last at its end.
+        let apart = end.timeIntervalSince(start) / Double(exercises.map(\.sets.count).reduce(0, +))
         var sets: [LoggedSet] = []
         for (id, done) in exercises {
             let exercise = Exercise.builtIn(id: id)
@@ -126,7 +133,7 @@ private enum LogSeed {
                     side: set.side,
                     numbers: SetNumbers(target: set.target, weight: weight),
                     plannedNumbers: SetNumbers(target: set.planned ?? set.target, weight: weight),
-                    loggedAt: start.addingTimeInterval(Double(sets.count + 1) * 60),
+                    loggedAt: start.addingTimeInterval(Double(sets.count + 1) * apart),
                 ))
             }
         }

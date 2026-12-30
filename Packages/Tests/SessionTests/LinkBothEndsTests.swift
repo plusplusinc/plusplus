@@ -19,6 +19,9 @@ struct LinkBothEndsTests {
     let watch: WatchWorkout
     /// What the Watch's resends of held actions wait on: still until a test moves it.
     let timer = StepClock()
+    /// The same for the phone's hellos and resends, so each arrives the first time or not until
+    /// a test says.
+    let phoneTimer = StepClock()
 
     init() throws {
         fixture = try HealthFixture()
@@ -30,14 +33,23 @@ struct LinkBothEndsTests {
             write: { _ in },
             haptic: { _ in },
             timer: timer,
+            queue: wire.watchQueued,
+            defaults: fixture.defaults,
         )
         watch.listen()
     }
 
     /// The phone's link as a launch makes it, over the wire as it stands and this test's own
     /// defaults, which a relaunch reads again.
-    func launchLink() -> PhoneLink {
-        PhoneLink(session: session, mirror: wire.phoneMirror, defaults: fixture.defaults)
+    func launchLink(now: @escaping () -> Date = { .now }) -> PhoneLink {
+        PhoneLink(
+            session: session,
+            mirror: wire.phoneMirror,
+            queue: wire.phoneQueued,
+            defaults: fixture.defaults,
+            now: now,
+            timer: phoneTimer,
+        )
     }
 
     /// Start on the phone, half a minute ago, and the link up: the Watch on the first set.
@@ -110,13 +122,14 @@ struct LinkBothEndsTests {
     func phoneAsleep() async throws {
         let link = try await start()
         wire.sleepPhone()
+        let sends = wire.watchSends.withLock { $0 }
         let first = try #require(watch.live?.currentSet)
         watch.tap(.log(first))
         watch.tap(.extendRest(by: 15))
         watch.tap(.skipRest)
         let second = try #require(watch.live?.currentSet)
         watch.tap(.log(second))
-        try? await Task.sleep(for: .milliseconds(100))
+        #expect(await eventually { wire.watchSends.withLock { $0 } >= sends + 4 })
         #expect(session.workoutSession?.sets.isEmpty == true)
         let wrist = try #require(watch.live?.workoutSession.sets)
 
@@ -141,6 +154,9 @@ struct LinkBothEndsTests {
         watch.tap(.extendRest(by: 15))
         #expect(await eventually { session.workoutSession?.sets.first?.restAdjustment == 15 })
         #expect(watch.linked?.pending.count == 2)
+        // Stored before the quit: one not yet stored is applied again, as
+        // `PhoneLinkStoredTests` checks.
+        await session.workoutSessionWritesLanded()
         wire.quitPhone()
         wire.losesPhoneSends.withLock { $0 = false }
         let sent = wire.fromPhone.withLock { $0.count }
@@ -157,7 +173,9 @@ struct LinkBothEndsTests {
                 }
             }
         })
-        try? await Task.sleep(for: .milliseconds(300))
+        // The wrist holds its taps until the new launch says it has them, so by then it has heard
+        // each again.
+        #expect(await eventually { agree() })
         #expect(session.workoutSession?.sets.count == 1)
         #expect(session.workoutSession?.sets.first?.restAdjustment == 15)
         _ = link
@@ -182,6 +200,21 @@ struct LinkBothEndsTests {
         try logOnPhone()
         #expect(await eventually { watch.live?.workoutSession.sets.count == 1 })
         #expect(await eventually { agree() })
+        _ = link
+    }
+
+    /// A set's own numbers travel in the workout session (`steppedOnPhoneLoggedOnWrist`); an
+    /// exercise added travels only in the plan, which the phone sends again after an edit.
+    @Test("An exercise added on the phone mid-workout shows on the wrist, in its place")
+    func editReachesWrist() async throws {
+        let link = try await start()
+        #expect(await eventually { agree() })
+        var edited = session.current
+        let pushUp = try #require(Exercise.builtIn(id: "push-up"))
+        edited.exercises.append(WorkoutExercise(exercise: pushUp, weightUnit: .pounds))
+        session.save(edited)
+        let ids = edited.exercises.map(\.exercise.id)
+        #expect(await eventually { watch.live?.workout.exercises.map(\.exercise.id) == ids })
         _ = link
     }
 }

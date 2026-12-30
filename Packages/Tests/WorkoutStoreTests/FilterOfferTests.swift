@@ -108,6 +108,15 @@ struct FilterOfferTests {
         #expect(filter.muscleLabel == "Back, Legs")
     }
 
+    @Test("A built-in piece is not offered by a name someone's own piece has too")
+    func ownPieceOfThatName() {
+        // Taken, the built-in's offer would hide every exercise that uses their own.
+        let own = EquipmentList(created: [CreatedEquipment(name: "bicycle")])
+        let offers = FilterOffer.offers(in: "bicycle back", given: ExerciseFilter(), among: own)
+        #expect(offers.map(\.choice) == [.muscle(.back)])
+        #expect(choices("bicycle") == [.equipment(.piece(.bicycle))])
+    }
+
     @Test("Search stays names only: an offer's word still finds names alone")
     func searchStaysNames() {
         let list = ExerciseList.builtIn

@@ -58,6 +58,34 @@ nonisolated extension RailDrag {
         return above != below
     }
 
+    /// Whether the group `others` make with the held row goes round once, `doneOnce` being the
+    /// rows done once at rest. Joining a group, the held row takes its rounds, so its own don't
+    /// count; pairing with a plain row, the two take the larger of their set counts, so both have
+    /// to be done once. A pair the held row was lifted from shares one count, so it reads the same
+    /// either way.
+    static func isDoneOnce<ID: Hashable>(
+        _ others: [ID],
+        joinedBy held: ID,
+        doneOnce: Set<ID>,
+    ) -> Bool {
+        (others.count == 1 ? others + [held] : others).allSatisfy(doneOnce.contains)
+    }
+
+    /// The rows done once while `held` is over a slot that leaves the rows in `groups`: as at
+    /// rest, but for the group the held row is in now, as a drop would leave it.
+    static func doneOnce<ID: Hashable>(
+        _ doneOnce: Set<ID>,
+        holding held: ID,
+        groups: [ID: Int],
+    ) -> Set<ID> {
+        guard let group = groups[held] else { return doneOnce }
+        let members = groups.filter { $0.value == group }.map(\.key)
+        let others = members.filter { $0 != held }
+        return isDoneOnce(others, joinedBy: held, doneOnce: doneOnce)
+            ? doneOnce.union(members)
+            : doneOnce.subtracting(members)
+    }
+
     /// The rest toward pairing with `target` once the card is at `cardTop`: `current`, unchanged,
     /// while the card stays over the same slot within `pairSlop` of where it came to rest, so its
     /// countdown runs on; a new rest anchored at `cardTop` over any other; and none with no

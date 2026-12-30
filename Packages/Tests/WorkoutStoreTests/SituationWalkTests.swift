@@ -91,7 +91,7 @@ extension SituationWalkTests {
         case allLogged
         case nothingToDo
 
-        init(_ situation: WorkoutSituation) {
+        init(_ situation: LiveWorkoutSituation) {
             self = switch situation {
             case .notStarted: .notStarted
             case .comingUp: .comingUp
@@ -119,7 +119,7 @@ extension SituationWalkTests {
         var now: Date
         var isEdited: Bool
         /// The extend applied last, which is not followed by itself again: it adds without end.
-        var lastExtend: WorkoutAction?
+        var lastExtend: LiveWorkoutAction?
     }
 
     struct Walk {
@@ -175,12 +175,13 @@ extension SituationWalkTests {
             }
         }
 
-        /// `numbers` with a rep, or five seconds, more.
+        /// `numbers` with a rep, five seconds, or a step of distance more.
         static func more(_ numbers: SetNumbers) -> SetNumbers {
             var more = numbers
             more.target = switch numbers.target {
             case let .reps(reps): .reps(reps + 1)
             case let .time(seconds): .time(seconds: seconds + 5)
+            case let .distance(far): .distance(Distance(far.amount + far.unit.step, far.unit))
             }
             return more
         }
@@ -196,18 +197,22 @@ extension SituationWalkTests {
             )
         }
 
-        /// The 19 events: Start, the arrivals, time passing, every tap, a log at numbers of its
-        /// own and a change to a logged set's among them, and, once on a path, three edits.
+        /// The 23 events: Start, the arrivals, time passing, every tap, a log at numbers of its
+        /// own, a change to a logged set's, a jump to either end, and the oldest and the newest set
+        /// taken back among them, and, once on a path, three edits.
         /// Each with the extend it is, if one.
-        func events(for state: State, at now: Date) -> [(WorkoutEvent, WorkoutAction?)] {
+        func events(for state: State, at now: Date) -> [(LiveWorkoutEvent, LiveWorkoutAction?)] {
             let live = state.live
-            var actions: [WorkoutAction] = [
+            var actions: [LiveWorkoutAction] = [
                 .skipRest, .pause, .resume, .finish, .discard,
             ]
             if let current = live.currentSet {
                 actions.append(.log(current))
                 if let row = live.currentExercise {
-                    actions.append(.log(current, done: Self.more(row.plannedNumbers)))
+                    actions.append(.log(
+                        current,
+                        done: Self.more(row.plannedNumbers(round: current.round)),
+                    ))
                 }
                 let after = live.workout.nextSet(
                     notIn: Set(live.workoutSession.sets.map(\.planned)).union([current]),
@@ -222,7 +227,11 @@ extension SituationWalkTests {
                 actions.append(.log(logged.planned))
                 actions.append(.change(logged.planned, to: Self.more(logged.numbers)))
             }
-            var events: [(WorkoutEvent, WorkoutAction?)] = [
+            actions += [live.workout.exercises.first, live.workout.exercises.last]
+                .compactMap { $0.map { .jump(to: $0.id) } }
+            actions += [live.workoutSession.sets.first, live.workoutSession.sets.last]
+                .compactMap { $0.map { .unlog($0.planned) } }
+            var events: [(LiveWorkoutEvent, LiveWorkoutAction?)] = [
                 (.start(live.workout.id), nil), (.arrived, nil), (.startLanded, nil),
                 (.timePassed, nil),
                 (.did(.extendRest(by: 15)), .extendRest(by: 15)),
@@ -238,7 +247,9 @@ extension SituationWalkTests {
         }
 
         /// A row deleted (the current one, else the last), the current row's measure flipped, a
-        /// set added to the last row.
+        /// set added to the last row, with the rest after the last set logged raised to its
+        /// longest while a set is current, which would run that rest again, over or not. One
+        /// edit, not two: a fourth tripled the walk's time.
         func edits(of live: LiveWorkout) -> [Workout] {
             var edits: [Workout] = []
             let rows = live.workout.exercises
@@ -255,6 +266,23 @@ extension SituationWalkTests {
             }
             var added = live.workout
             added.exercises[added.exercises.count - 1].plan.sets += 1
+            // Past the last set, a set added rests as it should, without the rest raised. Nor is
+            // it raised over a count begun before the rest's end, which an edit lengthening a
+            // running rest leaves to run out under it (+15 s refuses that rest).
+            let countUnder = if let count = live.workoutSession.count, let rest = live.rest() {
+                count.startClock < rest.leaveClock
+            } else {
+                false
+            }
+            if live.currentSet != nil, !countUnder,
+               let rested = live.workoutSession.sets.last?.row,
+               let index = added.exercises.firstIndex(where: { $0.id == rested })
+            {
+                added.exercises[index].setRest(WorkoutExercise.restRange.upperBound)
+                if added.isInSuperset(rested) {
+                    added.setRestAfterRound(WorkoutExercise.restRange.upperBound, of: rested)
+                }
+            }
             edits.append(added)
             return edits
         }
@@ -266,7 +294,7 @@ extension SituationWalkTests {
         mutating func check(
             _ state: State,
             _ before: Kind,
-            _ event: WorkoutEvent,
+            _ event: LiveWorkoutEvent,
             at now: Date,
         ) -> (LiveWorkout, Kind)? {
             let live = state.live
@@ -295,7 +323,7 @@ extension SituationWalkTests {
             guard let after, let situation else { return nil }
             // 3. A screen opening agrees.
             let shown = after.workoutSession.isInProgress ? after : nil
-            let opened = WorkoutPhase(resuming: shown, at: now)
+            let opened = LiveWorkoutPhase(resuming: shown, at: now)
             if !Self.opens(opened, on: shown == nil ? .notStarted : situation) {
                 fail("a screen opens on \(opened)")
             }
@@ -332,8 +360,8 @@ extension SituationWalkTests {
         let before: LiveWorkout
         let after: LiveWorkout
         /// `after`'s situation at `now`.
-        let situation: WorkoutSituation
-        let event: WorkoutEvent
+        let situation: LiveWorkoutSituation
+        let event: LiveWorkoutEvent
         let now: Date
         /// Whether an edit came earlier on the path.
         let isEdited: Bool

@@ -8,17 +8,19 @@ import SwiftUI
 /// any, shows whole under it, a tap on it opening the exercise's sheet with the note being
 /// written, and the detail gives way to, top to bottom, its sets as a bar of segments, each
 /// labeled under it (`SetLine`), the set's own figures, large, side by side, with chevrons
-/// (`CurrentFigures`, in `SetRoom`), and what follows the set under them, "then rest 1:00" or
-/// "last set", the label growing to their height. At the accessibility sizes, and for an
-/// exercise done a side at a time, the segments go unlabeled (`SetSegments`) over a caption
-/// line, "Set 1 of 3" (`ProgressLine`) with what follows at its end (`CaptionLine`), and the
-/// figures stand alone. A tap on a set or a figure opens the set's sheet (`setTargets()`), on
+/// (`CurrentFigures`, in `SetRoom`), a ride's `HeartRateBar` under them, and what follows the set
+/// under them, "next rest 1:00" or "last set", the label growing to their height. At the
+/// accessibility sizes the segments go unlabeled (`SetSegments`) over a caption line, "1 of 3"
+/// alone, a side on a line under it (`ProgressLine`), with what follows at its end
+/// (`CaptionLine`), the figures stand one over the other, and the logged sets are listed under
+/// them (`LoggedSets`).
+/// A tap on a set or a figure opens the set's sheet (`setTargets()`), on
 /// any other part the row's own. Changed in an animation, the
 /// name scales between its two sizes (`GrowingName`), and the parts under it come in, and go, in
 /// turn (`SetMotion`).
 ///
 /// A finished exercise (`isDone`) goes quiet: its name in `textSecondary`, its detail in
-/// `textTertiary`. The exercise next after a rest between two exercises (`isNextUp`) grows a
+/// `textQuiet`. The exercise next after a rest between two exercises (`isNextUp`) grows a
 /// step for the rest's length, its name part of the way to the current exercise's size
 /// (`nextGrowth`).
 public struct RowLabel: View {
@@ -30,10 +32,16 @@ public struct RowLabel: View {
     /// end of its detail line, or as segments on the current exercise.
     private let bars: SetProgress?
     /// On the current exercise, the rest between its sets, which takes the figures' slot.
-    private let setRest: SetRest?
+    private let setRest: SlotCount?
+    /// On a ride with a heart rate target, its bar under the figures. A view, not values, so a
+    /// reading draws it again and not the row.
+    private let heartRate: AnyView?
     private let isDone: Bool
     /// Whether it is the exercise next after the rest running, which grows a step.
     private let isNextUp: Bool
+
+    /// A finished exercise's detail line.
+    static let doneDetailInk = ColorToken.textQuiet
 
     /// How far the name of the exercise next after a rest grows toward the current exercise's
     /// size: about 22 pt from a row's 17 and the current exercise's 28, as in the drawing picked.
@@ -56,11 +64,13 @@ public struct RowLabel: View {
         spokenDetail: String? = nil,
         focus: RowFocus? = nil,
         bars: SetProgress? = nil,
-        setRest: SetRest? = nil,
+        setRest: SlotCount? = nil,
+        heartRate: AnyView? = nil,
         isDone: Bool = false,
         isNextUp: Bool = false,
     ) {
         self.setRest = setRest
+        self.heartRate = heartRate
         self.isDone = isDone
         self.isNextUp = isNextUp
         self.title = title
@@ -76,7 +86,7 @@ public struct RowLabel: View {
     }
 
     public var body: some View {
-        let detailText = Self.detailText(detail, stacked: dynamicTypeSize.isAccessibilitySize)
+        let detailText = SpacedParts.text(detail, stacked: dynamicTypeSize.isAccessibilitySize)
         content(detailText)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(spokenLabel)
@@ -156,8 +166,14 @@ public struct RowLabel: View {
                             figures: focus.figures,
                             rest: setRest,
                             under: focus.showsSetLine(bars, size: dynamicTypeSize) ? focus : nil,
+                            time: focus.time,
                         )
                         .part(.figures)
+                        if dynamicTypeSize.isAccessibilitySize, !focus.sets.isEmpty {
+                            LoggedSets(marks: focus.sets)
+                                .part(.figures)
+                        }
+                        heartRate.part(.figures)
                     }
                 }
             }
@@ -180,7 +196,7 @@ public struct RowLabel: View {
                     font: .ppRowDetailNumber,
                 ))
                 .font(.ppRowDetail)
-                .foregroundStyle(.pp(isDone ? .textTertiary : .textSecondary))
+                .foregroundStyle(.pp(isDone ? Self.doneDetailInk : .textSecondary))
                 // Never over the progress line: back once it has gone, and gone as the name
                 // starts to grow, before the progress line comes in.
                 .opacity(showsDetail ? 1 : 0)
@@ -193,6 +209,15 @@ public struct RowLabel: View {
                         : SetMotion.detailOut(way: exerciseMoveWay),
                     value: showsDetail,
                 )
+                // At the accessibility sizes, a part to a line, the detail stood taller than the
+                // caption line taking its place, and its room, unseen, held the figures a line
+                // or two lower: on the current exercise it takes none, drawn from the top as it
+                // fades.
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(
+                    height: dynamicTypeSize.isAccessibilitySize && !showsDetail ? 0 : nil,
+                    alignment: .top,
+                )
             }
             if let focus {
                 let isOnSet = setRest?.isOnSet ?? focus.isOnSet
@@ -203,7 +228,10 @@ public struct RowLabel: View {
                         if let bars {
                             SetSegments(progress: bars, isOnSet: isOnSet)
                         }
-                        FocusCaption(focus: focus, isResting: setRest?.isResting == true)
+                        FocusCaption(
+                            focus: focus,
+                            isResting: setRest?.isResting == true,
+                        )
                     }
                 }
                 .padding(.top, Spacing.sm)
@@ -232,7 +260,7 @@ public struct RowLabel: View {
     private var spokenLabel: String {
         let isResting = setRest?.isResting == true
         // A rest's or a set's own count reads as its own element after the label
-        // (`SetRest.spoken`), in the figures' place. Landing on "Start in", the label says the
+        // (`SlotCount.spoken`), in the figures' place. Landing on "Start in", the label says the
         // set's figures and "start in 5 seconds".
         let startIn = setRest?.spokenStartIn
         let hidesFigures = isResting || setRest?.kind == .count
@@ -247,7 +275,7 @@ public struct RowLabel: View {
                 .compactMap(\.self).joined(separator: ", "),
                 hidesFigures ? "" : focus.spokenFigures,
                 isResting || startIn != nil || !focus.showsAfter
-                    ? "" : focus.spokenAfter ?? focus.after ?? "",
+                    ? "" : focus.spokenAfter ?? focus.after?.line ?? "",
                 startIn ?? "",
             ]
         } else {
@@ -255,109 +283,9 @@ public struct RowLabel: View {
         }
         return (parts + [bars?.spoken ?? ""]).filter { !$0.isEmpty }.joined(separator: ", ")
     }
-
-    /// The detail line from its parts, or nil for none. Joined with dots, each part kept whole,
-    /// so a long line wraps between parts; stacked, at the accessibility sizes, a part to a line
-    /// with no dots.
-    public static func detailText(_ parts: [String], stacked: Bool) -> String? {
-        guard !parts.isEmpty else { return nil }
-        guard !stacked else { return parts.joined(separator: "\n") }
-        // The space before a dot is no-break too, so a line never starts with one.
-        return parts
-            .map { $0.replacingOccurrences(of: " ", with: noBreakSpace) }
-            .joined(separator: "\(noBreakSpace)· ")
-    }
 }
 
-let noBreakSpace = "\u{00A0}"
-
-/// Everything above a view's bottom edge, however far it reaches up or to either side: the cut
-/// is the bottom edge alone.
-private nonisolated struct BottomClip: Shape {
-    func path(in rect: CGRect) -> Path {
-        let far = max(rect.width, rect.height) * 4
-        return Path(CGRect(
-            x: rect.minX - far,
-            y: rect.minY - far,
-            width: rect.width + far * 2,
-            height: rect.height + far,
-        ))
-    }
-}
-
-/// A row grown into the current exercise of a workout: its note, its set, its figures.
-public struct RowFocus: Equatable {
-    /// Which set it is on: "Set 1 of 3", and "done" after it while resting.
-    public var place: SetPlace
-    /// The side the set works, "Left", for an exercise done one side at a time.
-    public var side: String?
-    public var figures: [Figure]
-    /// The figures in words, for VoiceOver.
-    public var spokenFigures: String
-    /// What follows the set, at the caption line's end: "then rest 1:00", "last set"; nil for
-    /// nothing.
-    public var after: String?
-    /// `after` in words, for VoiceOver, "then rest 1 minute": a clock time read as one.
-    public var spokenAfter: String?
-    /// The exercise's note, the person's own cues, shown whole under the name; nil for none.
-    public var note: String?
-    /// Whether the side shows: not while resting after the set, when "done" takes its place;
-    /// unseen, it keeps its room, so the caption line keeps the height a side gives it.
-    public var showsSide: Bool {
-        !place.isDone
-    }
-
-    /// Whether `after` shows; unseen, it keeps its room, as on a set's first side, where the
-    /// other side follows, so the line holds the height the second side's rest gives it.
-    public var showsAfter = true
-    /// Words the line's end keeps room for, unseen, in every state of the set: a timed set's
-    /// time and its "then rest", so the line, and the figures under it, never move between them.
-    public var afterRoom: [String] = []
-    /// Each of its sets as its line labels them (`SetLine`), where `showsSetLine` says the line
-    /// shows; none draws the caption line in its place.
-    public var sets: [SetMark] = []
-    /// Whether a bar is green, its set named: not once the set is logged and drawn done while
-    /// the exercise stays current, before the move on, as through a rest after it.
-    public var isOnSet = true
-
-    /// Whether its sets read as a labeled line, with what follows the set under the figures,
-    /// rather than the caption line: at the default sizes, on an exercise not done a side at a
-    /// time.
-    func showsSetLine(_ bars: SetProgress?, size: DynamicTypeSize) -> Bool {
-        !sets.isEmpty && bars?.sidesDone == nil && bars != nil && !size.isAccessibilitySize
-    }
-
-    public init(
-        place: SetPlace,
-        side: String? = nil,
-        figures: [Figure],
-        spokenFigures: String,
-        after: String? = nil,
-    ) {
-        self.place = place
-        self.after = after
-        self.side = side
-        self.figures = figures
-        self.spokenFigures = spokenFigures
-    }
-
-    /// A number shown large, with what it counts: "10" "reps".
-    public struct Figure: Hashable {
-        public var number: String
-        public var unit: String
-        /// Whether a tap on it opens the set's sheet, its chevrons beside it.
-        public var opens: Bool
-        /// Its button as VoiceOver reads it, where it opens: "10 reps".
-        public var spoken: String
-
-        public init(number: String, unit: String, opens: Bool = false, spoken: String = "") {
-            self.number = number
-            self.unit = unit
-            self.opens = opens
-            self.spoken = spoken
-        }
-    }
-}
+nonisolated let noBreakSpace = "\u{00A0}"
 
 #Preview {
     VStack(spacing: Spacing.md) {
@@ -378,7 +306,7 @@ public struct RowFocus: Equatable {
                     .init(number: "50", unit: "lb"),
                 ],
                 spokenFigures: "",
-                after: "then rest 1:00",
+                after: .init(label: "next", "rest 1:00"),
             ),
             bars: SetProgress(done: 1, total: 3, spoken: ""),
         )

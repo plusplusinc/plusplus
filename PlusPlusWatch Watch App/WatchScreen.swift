@@ -10,6 +10,9 @@ enum WatchPage {
     static let topInset: CGFloat = 30
     /// The least room between a page's top group, its middle, and its key (`WatchScreen`).
     static let leastGap: CGFloat = 4
+    /// The least room between the set page's caption, cut at its baseline, and its middle:
+    /// `leastGap` and the 3 its line keeps under the baseline at the default text size.
+    static let captionGap: CGFloat = 7
     /// The least room between two parts' ink, where their frames are cut to it.
     static let leastInk: CGFloat = 6
     /// The least room between the set page's figures or count and the key under them, their
@@ -163,6 +166,8 @@ private struct ScreenCorners: ViewModifier {
 /// group's first line: outside the clip, and taking none of the page's room.
 struct WatchScreen<Top: View, Middle: View, Keys: View, BesideClock: View>: View {
     let clipsUnderClock: Bool
+    /// The least room between the top group and the middle.
+    let topGap: CGFloat
     /// The least room between the middle and the keys; with room to spare the middle is
     /// centered all the same.
     let keyGap: CGFloat
@@ -176,7 +181,7 @@ struct WatchScreen<Top: View, Middle: View, Keys: View, BesideClock: View>: View
             VStack(alignment: .leading, spacing: 0) {
                 top
                     .padding(.horizontal, WatchPage.sideInset)
-                Spacer(minLength: WatchPage.leastGap)
+                Spacer(minLength: topGap)
                 middle
                     .padding(.horizontal, WatchPage.sideInset)
                 Spacer(minLength: keyGap)
@@ -198,6 +203,7 @@ extension WatchScreen where BesideClock == EmptyView {
     /// A page with nothing beside the clock: every page's defaults are here.
     init(
         clipsUnderClock: Bool = false,
+        topGap: CGFloat = WatchPage.leastGap,
         keyGap: CGFloat = WatchPage.leastGap,
         @ViewBuilder top: () -> Top,
         @ViewBuilder middle: () -> Middle,
@@ -205,6 +211,7 @@ extension WatchScreen where BesideClock == EmptyView {
     ) {
         self.init(
             clipsUnderClock: clipsUnderClock,
+            topGap: topGap,
             keyGap: keyGap,
             top: top,
             middle: middle,

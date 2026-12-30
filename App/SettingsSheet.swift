@@ -2,16 +2,21 @@ import DesignSystem
 import Health
 import Session
 import SwiftUI
+import WorkoutStore
 
 /// How the app looks, a sheet at full height only, opened from the drawer's Settings button over
 /// the drawer, with an inline title and the system's Close leading and the drag indicator, as the
 /// exercise sheet has. Groups under labels in the headings' style, each starting where its
 /// card's content does: Appearance (`AppearanceChoice`): Light and Dark, Automatic, and Void;
-/// then, where the phone has Apple Health, Apple Health (`HealthChoice`). A choice takes at once,
-/// with no Save: the sheet and the app behind it recolor under the finger.
+/// then Units (`UnitsChoice`); then, where the phone has Apple Health, Apple Health
+/// (`HealthChoice`); then, with no
+/// label, a row that pushes About (`AboutScreen`). A choice takes at once, with no Save: the sheet
+/// and the app behind it recolor under the finger.
 struct SettingsSheet: View {
     let health: HealthSaving
     let askToSaveToHealth: () async -> Void
+    /// Reads every weight in the unit chosen (`AppSession.useWeightUnit(_:)`).
+    let useWeightUnit: (WeightUnit) async -> Void
     @Environment(Look.self) private var look
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -20,6 +25,7 @@ struct SettingsSheet: View {
     /// Whether the phone can open the Health app (`HealthChoice.healthApp`), read with Health's
     /// access.
     @State private var opensHealth = true
+    @State private var isAboutOpen = false
 
     var body: some View {
         NavigationStack {
@@ -27,6 +33,9 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 0) {
                     GroupLabel("Appearance")
                     AppearanceChoice(look: look, phone: phone)
+                    GroupLabel("Units")
+                        .padding(.top, Spacing.lg)
+                    UnitsChoice(use: useWeightUnit)
                     if let access = health.access, access != .unavailable {
                         GroupLabel("Apple Health")
                             .padding(.top, Spacing.lg)
@@ -36,15 +45,20 @@ struct SettingsSheet: View {
                             ask: askToSaveToHealth,
                         )
                     }
+                    InfoRow("About", destination: .screen { isAboutOpen = true })
+                        .settingsCard()
+                        .padding(.top, Spacing.lg)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Spacing.md)
                 .padding(.top, Spacing.md)
                 .padding(.bottom, Spacing.xl)
             }
+            .headerGround()
             .background { Color.pp(.background).ignoresSafeArea() }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(isPresented: $isAboutOpen) { AboutScreen() }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(role: .close) { dismiss() }
@@ -93,7 +107,6 @@ struct AppearanceChoice: View {
     let phone: ColorScheme?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         let shown = look.shown(phone: phone)
@@ -112,7 +125,7 @@ struct AppearanceChoice: View {
             }
             .padding(.vertical, Spacing.md)
             .sensoryFeedback(.picked, trigger: shown)
-            separator
+            CardSeparator()
             SwitchRow(
                 "Automatic",
                 hint: "Follows your phone's light or dark",
@@ -120,7 +133,7 @@ struct AppearanceChoice: View {
             )
             if look.offersVoid {
                 VStack(spacing: 0) {
-                    separator
+                    CardSeparator()
                     SwitchRow(
                         "Void",
                         hint: "True black whenever the app is dark",
@@ -133,12 +146,28 @@ struct AppearanceChoice: View {
         .settingsCard()
         .animation(reduceMotion ? .fade : .snappy, value: look.offersVoid)
     }
+}
 
-    /// A Settings group's divider, as the exercise sheet's are (`ValueRow`): two pixels thick.
-    private var separator: some View {
-        Rectangle()
-            .fill(.pp(.separator))
-            .frame(height: 2 / displayScale)
+/// The unit weights read and are entered in, one for the whole app; a piece of equipment can have
+/// its own (`EquipmentEditor`). It reads the phone's region's until someone chooses one, and every
+/// weight already set or logged reads in it at once, stored as it was.
+struct UnitsChoice: View {
+    let use: (WeightUnit) async -> Void
+
+    @AppStorage(AppWeightUnit.key) private var chosen: WeightUnit?
+    @Environment(\.weightUnit) private var weightUnit
+
+    var body: some View {
+        ChoiceRow(
+            "Weight",
+            value: Binding { weightUnit } set: { unit in
+                chosen = unit
+                Task { await use(unit) }
+            },
+            of: WeightUnit.allCases,
+            name: \.name,
+        )
+        .settingsCard()
     }
 }
 
@@ -230,31 +259,24 @@ private struct SwitchRow: View {
     }
 }
 
-/// A group's label on Settings: the headings' style, as "Also needs" is (`NeedsHeader`), a step
-/// above its control.
-private struct GroupLabel: View {
-    let title: LocalizedStringKey
-
-    init(_ title: LocalizedStringKey) {
-        self.title = title
-    }
+/// A Settings group's divider, as the exercise sheet's are (`ValueRow`): two pixels thick.
+struct CardSeparator: View {
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
-        Text(title)
-            .font(.ppRowDetail)
-            .fontWeight(.semibold)
-            .foregroundStyle(.pp(.textSecondary))
-            .accessibilityAddTraits(.isHeader)
-            // In by a card's own inset (`settingsCard()`), so it starts where the card's
-            // content does.
-            .padding(.leading, Spacing.md)
-            .padding(.bottom, Spacing.sm)
+        Rectangle()
+            .fill(.pp(.separator))
+            .frame(height: 2 / displayScale)
     }
 }
 
 #Preview {
-    SettingsSheet(health: HealthSaving(client: .unavailable), askToSaveToHealth: { })
-        .environment(Look(defaults: UserDefaults(suiteName: "preview") ?? .standard))
+    SettingsSheet(
+        health: HealthSaving(client: .unavailable),
+        askToSaveToHealth: { },
+        useWeightUnit: { _ in },
+    )
+    .environment(Look(defaults: UserDefaults(suiteName: "preview") ?? .standard))
 }
 
 #Preview("375 points") {

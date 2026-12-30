@@ -131,7 +131,7 @@ struct AppSessionSendTests {
         let session = AppSession(workout: workout, store: relaunch(), namer: .muscleGroupsOnly)
         session.save(workout)
         let set = PlannedSet(row: workout.exercises[0].id, round: 1, side: nil)
-        let events: [WorkoutEvent] = [
+        let events: [LiveWorkoutEvent] = [
             .arrived, .startLanded, .timePassed, .did(.log(set)), .did(.skipRest),
             .did(.extendRest(by: 15)), .did(.extendCount(by: 15)),
             .did(.beginCount(SetCount(set: set, startClock: 0))), .did(.pause), .did(.resume),
@@ -157,7 +157,7 @@ struct AppSessionSendTests {
         let now = try Self.drive(session, to: .doingReps)
         let row = workout.exercises[0]
         let set = PlannedSet(row: row.id, round: 1, side: nil)
-        var eight = row.plannedNumbers
+        var eight = row.plannedNumbers(round: 1)
         eight.target = .reps(8)
         let own = SetOwnNumbers(set: set, target: .reps(8))
 

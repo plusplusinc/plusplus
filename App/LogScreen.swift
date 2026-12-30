@@ -3,112 +3,103 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// The record of finished workouts, read three ways in the system's segmented control under the
-/// bar: History, a calendar of the period and the workouts themselves, newest first; Diff, what
-/// changed since the period's first day; and Balance, each muscle group's sets. "Log" is the
-/// bar's own inline title, centered, with ++ leading and the period trailing, once for all
-/// three tabs: "Oct 25 – Nov 21", plain secondary text, not a control.
-/// It opens on History each time the drawer shows it, and after a finish, which goes there
-/// through the drawer: the workout just finished comes into History once the drawer has closed
-/// (`bringIn()`). The period is `LogPeriod`'s four calendar weeks. Once a workout has been
+/// The record of finished workouts: how many there are, a calendar of them under its month's
+/// name, and the workouts themselves, newest first. The month, count, and calendar stay put, and
+/// the workouts scroll under them. The calendar shows four weeks, two at the accessibility sizes,
+/// and goes back to the first workout: it moves to the weeks
+/// of the workouts in view as they scroll, and scrolls by hand. "Log" is the bar's own inline
+/// title, centered, with ++ leading and the days the calendar shows trailing: "Oct 25 –
+/// Nov 21", plain secondary text, not a control.
+/// A finish goes to it, through the drawer: the
+/// workout just finished comes into the list once the drawer has closed
+/// (`bringIn()`). Once a workout has been
 /// finished, whenever Apple Health reads as never asked and Log holds a finished workout,
-/// History opens on a green button to sync workouts there (`healthPromptSlot`), until its ×
+/// Log opens on a green button to sync workouts there (`healthPromptSlot`), until its ×
 /// dismisses it for good.
-/// Purple marks every logged number and green only a gain; nothing else on it is green. A
-/// workout session's row pushes it, read-only, with the system push, as a saved workout is
-/// pushed on Workouts, and swiped left offers Delete, as a saved workout's row does there.
+/// Purple marks what is done: the count and the calendar's days. A
+/// workout session's row pushes it (`LoggedWorkoutScreen`) with the system push, as a saved workout
+/// is pushed on Workouts, its day's menu turns it into the saved one there, and swiped left it
+/// offers Delete, as a saved workout's row does there.
 struct LogScreen: View {
     @Bindable var session: AppSession
+    let namer: WorkoutNamer
+    /// The finishes of a workout pushed onto one here, whose impacts play above this screen.
+    @Binding var finishBeats: FinishBeats
 
-    enum Tab: Hashable, CaseIterable {
-        case history
-        case diff
-        case balance
-
-        var title: String {
-            switch self {
-            case .history: "History"
-            case .diff: "Diff"
-            case .balance: "Balance"
-            }
-        }
-    }
-
-    /// View state: it starts on History each time Log opens from the drawer, and holds across a
-    /// push and pop, since the stack keeps its root.
-    @State var tab = Tab.history
     /// The workout session Delete last asked about, kept as the alert goes, so its line keeps the
     /// name and day.
     @State var deleting: WorkoutSession?
     @State var isAskingToDelete = false
-    /// Workout sessions whose delete is confirmed, left out of History from the confirming tap,
+    /// Workout sessions whose delete is confirmed, left out of the list from the confirming tap,
     /// before the store has taken the delete.
     @State var leaving: Set<WorkoutSession.ID> = []
-    /// The workout just finished, left out of History until it comes in, a moment after the
+    /// The workout just finished, left out of the list until it comes in, a moment after the
     /// drawer has closed over Log (`bringIn()`). Held here, not on the session, so it goes with
-    /// the screen and no path can leave the workout missing from History.
+    /// the screen and no path can leave the workout missing from Log.
     @State var arriving: WorkoutSession.ID?
-    /// History's empty line and Go to Workouts fading out ahead of the first workout ever, which
-    /// comes in only once they have gone, so its text never shows over theirs.
+    /// Log's empty line and Go to Workouts, faded out: ahead of the first workout ever, which
+    /// comes in only once they have gone, and until a deleted last one has gone (`delete(_:)`), so
+    /// its text never shows over theirs.
     @State var emptyGivesWay = false
-    /// With Reduce Motion, the workout just finished, in History at its place but not yet faded
+    /// With Reduce Motion, the workout just finished, in the list at its place but not yet faded
     /// in: the rows take their new places at once, and only this one fades (`fadesIn(_:)`).
     @State var fadingIn: WorkoutSession.ID?
-    /// The scroll view's height inside its bars, for the empty History to fill.
-    @State private var visibleHeight: CGFloat = 0
+    /// The height the workouts scroll in, for an empty Log to fill.
+    @State var visibleHeight: CGFloat = 0
+    /// The week at the top of the calendar, which a scroll of the calendar or the list moves
+    /// (`follow(_:in:)`); nil until then, this week showing last.
+    @State var firstWeek: Date?
+    /// The workouts in view as last told, for the calendar to follow again when its weeks change.
+    @State var inView: [WorkoutSession.ID] = []
+    /// Where the workouts are scrolled to: a finish on a workout pushed here takes them to the top,
+    /// where it comes in.
+    @State var scrolled = ScrollPosition(edge: .top)
+    /// What the pushed workout's End asks, from outside the stack.
+    @State private var pushedEnd: EndChoices?
     @Environment(\.locale) var locale
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.scenePhase) private var scenePhase
 
-    /// How long after the drawer has closed over Log a workout just finished comes into History.
+    /// How long after the drawer has closed over Log a workout just finished comes in.
     static let arrivalDelay = Duration.milliseconds(330)
+    /// How long the workout just finished is seen in the list before Apple's sheet may cover it.
+    private static let seenFor = Duration.seconds(1)
+    /// How long what a delete takes out of the list, on `.snappy`, takes to look gone and what
+    /// rises into its room to look still.
+    static let leaveTime = Duration.milliseconds(350)
 
     /// Seeded from the session, so the first frame already leaves a workout just finished out.
-    init(session: AppSession) {
+    init(session: AppSession, namer: WorkoutNamer, finishBeats: Binding<FinishBeats>) {
         self.session = session
+        self.namer = namer
+        _finishBeats = finishBeats
         _arriving = State(initialValue: session.justFinished)
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Picker("Show", selection: $tab) {
-                        ForEach(Tab.allCases, id: \.self) { tab in
-                            Text(tab.title).tag(tab)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .padding(.bottom, Spacing.lg)
-                    if let log = session.log {
-                        tabContent(log)
-                    }
+        let log = session.log?.leavingOut(arriving)
+        // Every workout's day is read for these, so once a pass.
+        let weeks = log?.weeks(now: now, calendar: calendar)
+        return NavigationStack {
+            ZStack {
+                Color.pp(.background).ignoresSafeArea()
+                if let log, let weeks {
+                    content(log, weeks: weeks)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Spacing.md)
-                .padding(.top, Spacing.md)
-                .padding(.bottom, Spacing.xl)
-                // With nothing logged, History's line and Go to Workouts center in the room
-                // under the calendar; where they need more, at the largest sizes, it scrolls.
-                .frame(minHeight: isHistoryEmpty ? visibleHeight : nil, alignment: .top)
             }
-            .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                geometry.containerSize.height - geometry.contentInsets.top
-                    - geometry.contentInsets.bottom
-            } action: { _, height in
-                visibleHeight = height
-            }
-            // One History row open at a time, closed by a scroll or a tap anywhere else.
-            .swipeActionsContainer()
-            .background { Color.pp(.background).ignoresSafeArea() }
             .navigationDestination(item: pushedWorkoutSession) { id in
-                if let log = session.log, let workoutSession = log.workoutSession(id: id) {
-                    WorkoutSessionScreen(
-                        workoutSession: workoutSession,
-                        log: log,
-                        exercises: session.exercises,
-                    )
-                }
+                LoggedWorkoutScreen(
+                    session: session,
+                    id: id,
+                    workout: OpenWorkoutScreen(
+                        session: session,
+                        namer: namer,
+                        finishBeats: $finishBeats,
+                        pushedEnd: $pushedEnd,
+                    ),
+                )
             }
             .navigationTitle("Log")
             .navigationBarTitleDisplayMode(.inline)
@@ -116,10 +107,6 @@ struct LogScreen: View {
                 ToolbarItem(placement: .topBarLeading) {
                     MenuButton(session: session)
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    periodText
-                }
-                .sharedBackgroundVisibility(.hidden)
             }
         }
         // Outside the stack, as Workouts': centered, with the system's colors.
@@ -134,19 +121,39 @@ struct LogScreen: View {
             Button("Delete", role: .destructive) { delete(workoutSession.id) }
         } message: { workoutSession in
             let day = workoutSession.dayText(locale: locale, calendar: calendar)
-            Text("\(Self.name(of: workoutSession)), \(day)")
+            Text("\(workoutSession.listedName), \(day)")
         }
+        .endWorkoutDialog(choosing: $pushedEnd, session: session)
         .task { await bringIn() }
+        .task(id: mayAskToAttach) {
+            guard mayAskToAttach, await (try? Task.sleep(for: Self.seenFor)) != nil
+            else { return }
+            await session.askToAttachHeartRate()
+        }
+        // One finished on a workout pushed here: Log was under it all along.
+        .onChange(of: session.screen) {
+            guard session.screen == .log, let coming = session.justFinished else { return }
+            arriving = coming
+            scrolled.scrollTo(edge: .top)
+            Task { await bringIn() }
+        }
     }
 
-    /// Reads the log, and brings a workout just finished into History once the drawer has
+    /// Whether Apple's sheet about heart rate may come up over Log: once a workout done with the
+    /// Watch has come in, with nothing asked here.
+    private var mayAskToAttach: Bool {
+        session.showsFinishWithWatch && arriving == nil && !isAskingToDelete
+            && scenePhase == .active
+    }
+
+    /// Reads the log, and brings a workout just finished into the list once the drawer has
     /// closed and `arrivalDelay` has passed: its row opens to its height as it fades in, the rows
     /// under it moving down, the count and today's square following. Log always shows with the
     /// drawer already told to close, so its arrival counts from here.
     ///
-    /// The first workout ever finds History empty: its empty line and Go to Workouts fade out
+    /// The first workout ever finds Log empty: its empty line and Go to Workouts fade out
     /// first, from the drawer having closed, on `.fade`, within `arrivalDelay` so that row comes
-    /// in on the same beat as any other; the row comes in once they have gone, where History's
+    /// in on the same beat as any other; the row comes in once they have gone, where the list's
     /// first row goes. Crossfaded together, the row's text showed over theirs for about a
     /// quarter second.
     private func bringIn() async {
@@ -154,7 +161,7 @@ struct LogScreen: View {
         session.takeJustFinished()
         await session.refreshLog()
         guard let coming = arriving else { return }
-        let closed = start + DrawerWay.arrival(reduceMotion: reduceMotion)
+        let closed = start + DrawerTripMotion.arrival(reduceMotion: reduceMotion)
         var due = closed + Self.arrivalDelay
         // Only for a row that will come in: with a log read missing it, the empty part stays.
         if showsNoWorkoutSessions, session.log?.workoutSession(id: coming) != nil {
@@ -180,52 +187,32 @@ struct LogScreen: View {
         isAskingToDelete = true
     }
 
-    /// Takes the row out at once, the rows below closing the gap, then deletes the workout
-    /// session; the log read after it moves the count, the calendar, Diff, and Balance.
+    /// Takes the row out at once, the rows below closing the gap (with Reduce Motion, once it has
+    /// faded, in one step), then deletes the workout session; the log read after it moves the
+    /// count and the calendar.
+    ///
+    /// Its only workout leaves Log empty: its empty line and Go to Workouts fade in only
+    /// once the row has faded and, with the Apple Health card going too, the calendar has risen
+    /// into its room. Shown as the log was read, they were drawn over both.
     private func delete(_ id: WorkoutSession.ID) {
-        withAnimation(.snappy) {
+        emptyGivesWay = true
+        withAnimation(reduceMotion ? .afterCardCrossfade : .snappy) {
             _ = leaving.insert(id)
         }
         Task {
             await session.deleteWorkoutSession(id)
-            // Gone from the log once stored; back in History if the delete failed.
+            // Gone from the log by now.
             withAnimation(.snappy) {
                 _ = leaving.remove(id)
+            }
+            try? await beat(until: .now + Self.leaveTime)
+            withAnimation(.fade) {
+                emptyGivesWay = false
             }
         }
     }
 
-    /// The period, trailing in the bar. Always there, empty until the log is read, so the bar
-    /// never puts the item in or takes it out. Its numbers are set in SF Mono, but the bar draws
-    /// a system font's monospaced design in the default one, in a run, a text of its own, or a
-    /// `UIFont`, so they show in SF Pro; only a named font kept its face.
-    private var periodText: some View {
-        let period = session.log?.period(now: now, calendar: calendar)
-        let text = period?.rangeText(locale: locale, calendar: calendar) ?? ""
-        return Text(AttributedString.monoNumbers(text, font: .ppRowDetailNumber))
-            .font(.ppRowDetail)
-            .foregroundStyle(.pp(.textSecondary))
-            .lineLimit(1)
-            .fixedSize()
-            .accessibilityLabel(period?.spokenRange(locale: locale, calendar: calendar) ?? "")
-            .accessibilityShown(period != nil)
-            .hiddenBehindDrawer()
-    }
-
-    @ViewBuilder
-    private func tabContent(_ log: WorkoutLog) -> some View {
-        switch tab {
-        case .history: historyTab(log.leavingOut(arriving))
-        case .diff: diffTab(log)
-        case .balance: balanceTab(log)
-        }
-    }
-
-    private var isHistoryEmpty: Bool {
-        tab == .history && showsNoWorkoutSessions
-    }
-
-    /// Whether History lists nothing, the workout yet to come in left out.
+    /// Whether Log lists nothing, the workout yet to come in left out.
     private var showsNoWorkoutSessions: Bool {
         session.log?.leavingOut(arriving).workoutSessions.isEmpty == true
     }
@@ -233,10 +220,9 @@ struct LogScreen: View {
     /// The pushed workout session, which the back button and the back swipe pop.
     private var pushedWorkoutSession: Binding<WorkoutSession.ID?> {
         Binding {
-            if case let .workoutSession(id) = session.screen {
-                id
-            } else {
-                nil
+            switch session.screen {
+            case let .workoutSession(id), let .loggedWorkout(id): id
+            default: nil
             }
         } set: { id in
             if let id {
@@ -247,15 +233,11 @@ struct LogScreen: View {
         }
     }
 
-    func openWorkoutSession(_ id: WorkoutSession.ID) {
-        session.openWorkoutSession(id)
-    }
-
     /// Workouts at the root, never pushed onto Log, by way of the drawer: a quick version of
     /// opening it and tapping Workouts (`AppSession.show(_:after:throughDrawer:markWait:)`): it
     /// opens at the ++ button's pace, holds a moment, its mark slides from Log to Workouts, it
-    /// holds again, and it closes over Workouts (`DrawerWay`). With VoiceOver it goes straight
-    /// there: a drawer passing by unasked reads as noise.
+    /// holds again, and it closes over Workouts (`DrawerTripMotion`). With VoiceOver it goes
+    /// straight there: a drawer passing by unasked reads as noise.
     func goToWorkouts() {
         guard !voiceOver else {
             session.showWorkouts()
@@ -264,8 +246,10 @@ struct LogScreen: View {
         session.showThroughDrawer(.workouts, reduceMotion: reduceMotion)
     }
 
+    /// Today as the session reads it, so a new day redraws Log as it does Routine
+    /// (`AppSession.newDay(weightUnit:calendar:)`), and a launch argument's day reaches it too.
     var now: Date {
-        .now
+        session.now()
     }
 
     var calendar: Calendar {
@@ -280,5 +264,7 @@ struct LogScreen: View {
             store: nil,
             namer: .muscleGroupsOnly,
         ),
+        namer: .muscleGroupsOnly,
+        finishBeats: .constant(FinishBeats()),
     )
 }

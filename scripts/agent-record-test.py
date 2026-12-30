@@ -27,7 +27,7 @@ RECORD_171 = """Agent record
 - verifier, claude-fable-5-2, round 1: 132709 tokens, 42 tool uses, 5.2 min"""
 FIX_171 = "Agent record\r\n- builder, claude-opus-5-5, round 2: 30471 tokens, 33 tool uses, 3.9 min"
 VERIFIER_171 = "Verifier record, abc1234\n" + "\n".join(f"- criterion, new: finding {i}" for i in range(5)) + \
-    "\n- test, new: a criterion no test held, fast, 2 s\n- design, known: named in the body"
+    "\n- passed, new: a criterion that held\n- test, new: a criterion no test held, fast, 2 s\n- design, known: named in the body"
 RECORD_159 = "Agent record\n- lookup, claude-sonnet-5-5, round 1: 83926 tokens, 7 tool uses, 0.6 min"
 # The checks of #171's first commit, read again since its rollup reads FAILURE: a test failed.
 CHECKS = {"C171-0": [{"__typename": "CheckRun", "conclusion": "FAILURE"},

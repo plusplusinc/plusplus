@@ -20,8 +20,8 @@ struct StoreRenameTests {
         let container = try StoreRenameBackup.open(at: url)
         #expect(try StoreRenameFixture.lines(current: ModelContext(container)) == before)
         #expect(try StoreRenameBackup.storedEntities(at: url) == [
-            "StoredCustomization", "StoredEquipment", "StoredExercise", "StoredLoggedSet",
-            "StoredWeekPlan",
+            "StoredCustomization", "StoredEquipment", "StoredExercise", "StoredLastNumbers",
+            "StoredLoggedSet", "StoredWeekPlan",
             "StoredWorkout", "StoredWorkoutExercise", "StoredWorkoutSession",
         ])
 

@@ -12,14 +12,15 @@ import WorkoutStore
 /// and it or the keyboard's Return pushes New equipment with that name. Its ✓ makes the piece,
 /// back on this list, checked, search cleared and closed, the list scrolling it into view.
 /// Holding a piece of the person's own offers Edit…, the same screen titled with its name, and
-/// Delete, which asks first, with how many exercises use it, when any does.
+/// Delete, which asks first, with how many exercises use it, when any does. Holding a built-in
+/// that holds a weight, as Kettlebell, offers Edit… alone, for the unit it weighs in.
 struct EquipmentChecklist: View {
     let exercises: ExerciseList
     @Binding var checked: Set<Equipment>
     let editing: EquipmentEditing
 
     @State private var query = ""
-    @State private var isSearchOpen = false
+    @State private var searchPhase = BarSearchPhase.closed
     /// The piece last created, scrolled into view as search closes and the list fills back in.
     @State private var revealed: Equipment?
     /// New equipment or Edit…, pushed.
@@ -43,16 +44,16 @@ struct EquipmentChecklist: View {
                 title: typed.map { "Create \u{201C}\($0)\u{201D}" } ?? "Create equipment",
             ) { createNew(named: typed ?? "") },
             menu: { piece in
-                guard piece.isCreated else { return nil }
-                return ChecklistMenu {
-                    editor = EquipmentEditor.Target(piece: piece, name: list.name(of: piece) ?? "")
-                } onDelete: {
-                    if usingCount(piece) == 0 {
-                        Task { _ = await editing.delete(piece) }
-                    } else {
-                        deleting = piece
-                    }
-                }
+                guard piece.isCreated || list.holdsWeight(piece) else { return nil }
+                return ChecklistMenu(
+                    onEdit: {
+                        editor = EquipmentEditor.Target(
+                            piece: piece,
+                            name: list.name(of: piece) ?? "",
+                        )
+                    },
+                    onDelete: piece.isCreated ? { delete(piece) } : nil,
+                )
             },
             revealed: revealed,
             name: { list.name(of: $0) ?? "" },
@@ -61,14 +62,14 @@ struct EquipmentChecklist: View {
             text: $query,
             title: "Equipment",
             leading: EmptyView(),
-            onOpen: expandSheet,
-            leadingRoom: Touch.minimum + Spacing.sm,
             // Opening search ends a reveal, so a search that hides the piece and brings it
             // back doesn't scroll to it again.
-            isOpenByHost: Binding { isSearchOpen } set: { isOpen in
-                isSearchOpen = isOpen
-                if isOpen { revealed = nil }
+            onOpen: {
+                revealed = nil
+                expandSheet.expand()
             },
+            leadingRoom: Touch.minimum + Spacing.sm,
+            phaseByHost: $searchPhase,
             onSubmit: {
                 if let typed = list.createName(for: query) {
                     createNew(named: typed)
@@ -91,31 +92,41 @@ struct EquipmentChecklist: View {
         }
     }
 
+    /// Deletes a piece no exercise uses at once; asks first for one that any does.
+    private func delete(_ piece: Equipment) {
+        if usingCount(piece) == 0 {
+            Task { _ = await editing.delete(piece) }
+        } else {
+            deleting = piece
+        }
+    }
+
     /// Pushes New equipment, the sheet at full height for the keyboard it opens with.
     private func createNew(named name: String) {
-        expandSheet()
+        expandSheet.expand()
         editor = EquipmentEditor.Target(piece: nil, name: name)
     }
 
     /// New equipment, or Edit… for the piece `target` names. Its ✓ goes back to the list at
     /// once: a new piece is checked as it lands, search cleared and closed, and scrolled to.
     private func editorScreen(_ target: EquipmentEditor.Target) -> some View {
-        let original = target.piece.flatMap(list.created)
+        let original = target.piece.map { EquipmentSettings(of: $0, in: list) }
         return EquipmentEditor(
             title: original?.name ?? String(localized: "New equipment"),
             name: target.name,
             original: original,
+            isBuiltIn: target.piece?.isCreated == false,
             canName: { list.canName($0, besides: target.piece) },
-            onSave: { name, property in
+            onSave: { settings in
                 editor = nil
                 Task {
                     if let piece = target.piece {
-                        await editing.edit(piece, name, property)
-                    } else if let piece = await editing.create(name, property) {
+                        await editing.edit(piece, settings)
+                    } else if let piece = await editing.create(settings) {
                         checked.insert(piece)
                         revealed = piece
                         query = ""
-                        isSearchOpen = false
+                        searchPhase = .closed
                     }
                 }
             },
@@ -137,23 +148,52 @@ struct EquipmentChecklist: View {
     }
 }
 
+/// What a piece's screen sets (`EquipmentEditor`): its name, what it has, and the unit it weighs
+/// in, nil for the app's. Of a built-in, only the unit changes.
+struct EquipmentSettings: Equatable {
+    var name: String
+    var property: EquipmentProperty?
+    var weightUnit: WeightUnit?
+}
+
+extension EquipmentSettings {
+    /// `piece`'s as `list` has them.
+    init(of piece: Equipment, in list: EquipmentList) {
+        name = list.name(of: piece) ?? ""
+        property = list.created(piece)?.property
+        weightUnit = list.ownWeightUnit(of: piece)
+    }
+}
+
 /// What Customize's Equipment does to the pieces themselves, through the session: create one
-/// with a name and property (nil for an empty or taken name), edit one's, delete one (false if
-/// it is still there).
+/// (nil for an empty or taken name), edit one, delete one (false if it is still there).
 struct EquipmentEditing {
-    let create: (String, EquipmentProperty?) async -> Equipment?
-    let edit: (Equipment, String, EquipmentProperty?) async -> Void
+    let create: (EquipmentSettings) async -> Equipment?
+    let edit: (Equipment, EquipmentSettings) async -> Void
     let delete: (Equipment) async -> Bool
 
     /// Changes nothing, for previews.
     static let preview = Self(
-        create: { _, _ in nil },
-        edit: { _, _, _ in },
+        create: { _ in nil },
+        edit: { _, _ in },
         delete: { _ in false },
     )
 }
 
+/// Takes the sheet hosting Customize to full height, as search opens in it.
+struct SheetExpansion: Equatable {
+    let expand: () -> Void
+
+    /// Always equal: each sheet that sets one sets its own `@State` detent, the same each time,
+    /// so a new closure from its next body changes nothing, and the lists that read it don't
+    /// redraw for it. A closure stored bare can't be compared, so every update of the sheet
+    /// redrew them (`@Entry` warns of it). So a closure put here writes only `@State`, and a
+    /// sheet's is never set inside another's: SwiftUI would keep the outer one as equal.
+    static func == (_: Self, _: Self) -> Bool {
+        true
+    }
+}
+
 extension EnvironmentValues {
-    /// Takes the sheet hosting Customize to full height, as search opens in it.
-    @Entry var expandSheet: () -> Void = { }
+    @Entry var expandSheet = SheetExpansion { }
 }

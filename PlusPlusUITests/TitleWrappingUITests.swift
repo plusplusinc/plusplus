@@ -126,21 +126,22 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
             let bar = app.navigationBars.firstMatch.frame.maxY
             last.nodePoint.holdAndDrag(to: app.point(x: 22, y: max(first.frame.midY, bar + 40)))
             XCTAssertEqual(app.supersets(becoming: ".AA"), ".AA")
-            // Back at the top, as the rows' audit above was: the bar's small title, shown only
-            // scrolled, doesn't scale, which the audit reports.
+            // Back at the top, as the rows' audit above was.
             app.scrollToTop(titled: app.workoutTitle.value as? String ?? "")
             attach(named: "superset-ax5")
-            try app.performAccessibilityAudit(for: [.dynamicType, .textClipped])
+            try auditBelowTheBar(in: app)
         }
     }
 
     /// The audit, passing over what is in the navigation bar: the bar caps its text, End and
-    /// the small title, at a size of its own, and shows the large content viewer on a long press
+    /// the small title and the day, at a size of its own, and shows the large content viewer on a
+    /// long press
     /// instead. In a workout the list lands with the title under the bar, where its small copy
     /// shows cut short.
     /// Passed over as well, any text labeled one of `systemTexts`, such as a dialog's title,
     /// which the system caps the same way, and with `unnamedChrome`, the fixed size the audit
-    /// flags with no element named, which Add exercise's glass buttons draw once its bar shows.
+    /// flags with no element named, which Add exercise's glass buttons draw once its bar shows,
+    /// and End's alert its buttons.
     /// A flagged element gone by the time it is read, or one XCTest cannot find at all, fails
     /// the test, saying so (`failUnread`).
     @MainActor
@@ -149,7 +150,8 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
         systemTexts: [String] = [],
         unnamedChrome: Bool = false,
     ) throws {
-        let bar = app.navigationBars.firstMatch.frame
+        // The small title on two lines is 1.5 pt taller than the bar on each side, still in view.
+        let bar = app.navigationBars.firstMatch.frame.insetBy(dx: 0, dy: -2)
         try app.performAccessibilityAudit(for: [.dynamicType, .textClipped]) { issue in
             guard let element = issue.element else {
                 if unnamedChrome {
@@ -209,6 +211,9 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
             XCTAssertEqual(grabber.value(becoming: "Expanded"), "Expanded")
             time.tap()
             XCTAssertTrue(app.buttons["Increase"].appears(), "Tapping Time opened no stepper")
+            app.buttons["Variable"].tap()
+            let first = app.descendants(matching: .any)["Set 1"]
+            XCTAssertTrue(first.appears(), "Variable opened no line for each set")
             attach(named: "sheet-expanded-ax5")
             // The sheet's title is in its bar, which caps it as it does the system's.
             try auditBelowTheBar(in: app, systemTexts: ["Kneeling hip flexor stretch"])

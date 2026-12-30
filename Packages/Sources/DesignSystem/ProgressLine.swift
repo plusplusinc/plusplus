@@ -1,11 +1,11 @@
 import SwiftUI
 
 /// Which set or round the current exercise is on, as its caption line shows it at the
-/// accessibility sizes and for a set done a side at a time (`SetLine` labels the sets otherwise):
-/// "Set 2 of 3",
-/// and while resting after that set, "Set 2 of 3 done".
+/// accessibility sizes, or at any with no labels to its sets (`SetLine`): "Set 2 of 3",
+/// and while resting after that set, "Set 2 of 3 done". At the accessibility sizes, "2 of 3"
+/// alone, the bars over it saying what it counts.
 public struct SetPlace: Equatable {
-    /// The word that names where it is: "Set", or "Round" in a superset.
+    /// The word that names where it is: "Set", or "Round" in a superset of more than one.
     public var word: String
     public var number: Int
     public var total: Int
@@ -64,16 +64,17 @@ struct ProgressWords: Equatable {
 }
 
 /// The lead of the current exercise's caption line: "Set 1 of 3", then, in one place, "done"
-/// while resting after the set, or the side, "· Left", set off in the name's color; the two
+/// while resting after the set, or the side, "Left", set off by a gap and the name's color; the two
 /// never show together. As the sets go by only the number changes, rolling as a count's digits
 /// do (`RestBlock.countdown`, Dave, 2026-11-20): "Set", "of 3" hold still, and "done" keeps its
 /// room and fades, so nothing beside it moves; that room may sit under the line's end words,
-/// which fade while it shows (`CaptionLine`), so "then rest 0:05" stays beside "Round 1 of 3"
+/// which fade while it shows (`CaptionLine`), so "next rest 0:05" stays beside "Round 1 of 3"
 /// at the default size, as before "done". Changed with no animation, as a relaunch or End's
 /// set-back does, every part changes at once. With Reduce Motion the number changes in place and
-/// "done" shows or goes at once. The words wrap between words, as at the accessibility sizes,
-/// "done" with them; a side, or "done" in its place, goes beside the set where it fits, else
-/// under it (`FigureLayout`).
+/// "done" shows or goes at once. The words wrap between words, "done" with them; a side, or
+/// "done" in its place, goes beside the set where it fits, else under it (`FigureLayout`). At
+/// the accessibility sizes, "1 of 3", the side under it, and no "done"
+/// (`FocusCaption`).
 struct ProgressLine: View {
     let focus: RowFocus
     /// Whether "done" keeps its room; without it, the line as it reads while a set is current,
@@ -82,15 +83,26 @@ struct ProgressLine: View {
     var keepsDoneRoom = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Whether "done", with no side, starts a row of its own, read from where the flow put it.
     @State private var doneHasOwnRow = false
+
+    /// At the accessibility sizes: "1 of 3" with no word before it, a side on a line of its own.
+    private var isLarge: Bool {
+        dynamicTypeSize.isAccessibilitySize
+    }
 
     var body: some View {
         let words = ProgressWords(focus)
         let showsDone = words.end == .done
         if let side = focus.side {
             let showsSide = !showsDone
-            FigureLayout(spacing: 0) {
+            // At the accessibility sizes, the side on a line of its own.
+            (
+                isLarge
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                    : AnyLayout(FigureLayout(spacing: Spacing.sm)),
+            ) {
                 FlowLayout(spacing: 0) {
                     placeWords(words)
                 }
@@ -106,13 +118,16 @@ struct ProgressLine: View {
                             }
                         }
                         // It goes at once as "done" comes in, and comes back once "done" has gone.
-                        .fading(showsSide, on: reduceMotion || !showsSide ? nil : Fade.inAfterOut)
+                        .fading(
+                            showsSide,
+                            on: reduceMotion || !showsSide ? nil : Fade.inAfterOut,
+                        )
                 }
             }
         } else {
             // "done" one more word, kept laid out: beside "of 3" where it fits, else on a row of
             // its own, which the caption line's end words, faded while it shows, share
-            // (`CaptionLine`), at the accessibility sizes or in a narrow column.
+            // (`CaptionLine`), in a narrow column.
             FlowLayout(spacing: 0) {
                 placeWords(words)
                 done(showsDone, on: doneHasOwnRow ? sharedDoneFade : plainFade)
@@ -126,7 +141,8 @@ struct ProgressLine: View {
         }
     }
 
-    private static let flow = "ProgressLine.flow"
+    /// Nonisolated, as the geometry closure that reads it is Sendable.
+    private nonisolated static let flow = "ProgressLine.flow"
 
     /// "done", kept laid out while `keepsDoneRoom`, fading on `animation`.
     @ViewBuilder
@@ -150,11 +166,14 @@ struct ProgressLine: View {
     }
 
     /// "Set 1 of 3 ", a word to a part, each with the space after it, so each is its own part of
-    /// the flow it is put in. The number's digits are of one width, so "of 3" holds still as it
-    /// rolls.
+    /// the flow it is put in; at the accessibility sizes "1 of 3 ", the bars over it saying what
+    /// it counts (as drawn and picked 2026-12-23). The number's digits are of one width, so "of 3"
+    /// holds still as it rolls.
     @ViewBuilder
     private func placeWords(_ words: ProgressWords) -> some View {
-        word("\(words.word) ")
+        if !isLarge {
+            word("\(words.word) ")
+        }
         word("\(words.number) ")
             .monospacedDigit()
             // Its own roll, whatever curve else the update animates on.
@@ -196,25 +215,21 @@ extension View {
     }
 }
 
-/// "· Left": the dot in the set's gray, the side in the name's color. Left to Right, the old side
-/// fades out where it stands and the new one fades in once it has gone, so the two are never seen
-/// over each other and no letter is cut, as a push clipped them, "Right" losing its g for six
-/// frames. With Reduce Motion the side changes in place.
+/// "Left", in the name's color beside the set's gray. Left to Right, the old side fades out where
+/// it stands and the new one fades in once it has gone, so the two are never seen over each other
+/// and no letter is cut, as a push clipped them, "Right" losing its g for six frames. With Reduce
+/// Motion the side changes in place.
 private struct SideWord: View {
     let side: String
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text(verbatim: "·\(noBreakSpace)")
-                .foregroundStyle(.pp(.textSecondary))
-            ZStack(alignment: .topLeading) {
-                Text(verbatim: side)
-                    .foregroundStyle(.pp(.textPrimary))
-                    .id(side)
-                    .transition(reduceMotion ? .identity : Self.swap)
-            }
+        ZStack(alignment: .topLeading) {
+            Text(verbatim: side)
+                .foregroundStyle(.pp(.textPrimary))
+                .id(side)
+                .transition(reduceMotion ? .identity : Self.swap)
         }
         .font(.ppCurrentProgress)
         .fixedSize()

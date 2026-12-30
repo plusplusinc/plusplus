@@ -32,7 +32,9 @@ Output: a short report, a private digest, and one PR when there is something to 
   time. A finding only prose can prevent (a line in a rule, skill, agent definition, doc, or
   `CLAUDE.md`) gets its line the first time only when the maintainer corrected the lead (rank 1)
   or it cost rework after a merge; otherwise it goes in the ledger as seen once, and gets its
-  line when it is seen again. Only a finding no change in the repo can prevent
+  line when it is seen again. While the trial of a shorter `/onward` and builder (#408) runs, a
+  finding about either goes in the ledger instead, marked `trial 408`, saying whether the session
+  had the file loaded and which cut line, if any, would have prevented it. Only a finding no change in the repo can prevent
   (a session usage limit, an outage) is reported without a fix, and the body says why. The
   record of past findings is the bodies of earlier retro PRs:
   `gh pr list --state all --search "Retro of in:title"`.
@@ -63,9 +65,8 @@ transcript; open one only around a moment, never whole. For each PR: `gh pr diff
 `asc xcode-cloud doctor` with the App Store Connect key), and its last run's times against the
 budgets (`scripts/ci-times.py --run <number>`); its board card, moved to Done when still
 In Progress with nothing left to build; its Friction line. And the last
-merged retro PR's body, for its fixes, and the ledger (below). And agent memory's prediction
-log: the digest counts its right guesses since the last retro, each miss rewrites the line of
-memory's note on how they judge that it proves wrong, and scored entries go.
+merged retro PR's body, for its fixes, and the ledger (below). Each correction the
+maintainer made rewrites the line of agent memory's note on how they judge that it proves wrong.
 
 ## 2. Rank the findings
 

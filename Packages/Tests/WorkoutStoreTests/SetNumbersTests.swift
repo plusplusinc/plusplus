@@ -7,7 +7,7 @@ import Testing
 @Suite("A set's own numbers")
 struct SetNumbersTests {
     static func at(_ seconds: Double) -> Date {
-        WorkoutSituationTests.at(seconds)
+        LiveWorkoutSituationTests.at(seconds)
     }
 
     /// A row of bench, 3 × 10 at 35 lb.
@@ -25,7 +25,7 @@ struct SetNumbersTests {
     }
 
     static func live(_ workout: Workout) -> LiveWorkout {
-        WorkoutSituationTests.started(workout)
+        LiveWorkoutSituationTests.started(workout)
     }
 
     static func set(_ live: LiveWorkout, round: Int, side: Side? = nil) -> PlannedSet {
@@ -37,7 +37,7 @@ struct SetNumbersTests {
     @Test("A set logged at its own numbers keeps the plan's beside them, and the row's plan stays")
     func logAtOwnNumbers() throws {
         let live = try Self.bench()
-        let plan = live.workout.exercises[0].plannedNumbers
+        let plan = live.workout.exercises[0].plannedNumbers(round: 1)
         let logged = try #require(live.handling(
             .did(.log(Self.set(live, round: 1), done: Self.eightAt30)),
             at: Self.at(10),
@@ -45,7 +45,6 @@ struct SetNumbersTests {
         let first = try #require(logged.workoutSession.sets.first)
         #expect(first.numbers == Self.eightAt30)
         #expect(first.plannedNumbers == plan)
-        #expect(first.differsFromPlan)
         #expect(logged.workout == live.workout)
 
         let next = try #require(logged.handling(
@@ -72,7 +71,7 @@ struct SetNumbersTests {
             #expect(logged.workoutSession.sets.count == 1)
             #expect(
                 logged.workoutSession.sets.first?.numbers
-                    == live.workout.exercises[0].plannedNumbers,
+                    == live.workout.exercises[0].plannedNumbers(round: 1),
             )
         }
     }
@@ -112,7 +111,7 @@ struct SetNumbersTests {
     func changeTwice() throws {
         let bench = try Self.bench()
         let live = try Self.logged(bench, [Self.set(bench, round: 1)])
-        let change = WorkoutEvent.did(.change(Self.set(bench, round: 1), to: Self.eightAt30))
+        let change = LiveWorkoutEvent.did(.change(Self.set(bench, round: 1), to: Self.eightAt30))
         let once = try #require(live.handling(change, at: Self.at(20)))
         #expect(once.handling(change, at: Self.at(25)) == once)
     }
@@ -124,7 +123,7 @@ struct SetNumbersTests {
         let bench = try Self.bench()
         let live = try Self.logged(bench, [Self.set(bench, round: 1)])
         let first = Self.set(bench, round: 1)
-        let refused: [WorkoutAction] = [
+        let refused: [LiveWorkoutAction] = [
             .change(Self.set(bench, round: 3), to: Self.eightAt30),
             .change(first, to: SetNumbers(target: .time(seconds: 30), weight: Weight(30, .pounds))),
             .change(first, to: SetNumbers(target: .reps(8), weight: nil)),

@@ -25,12 +25,12 @@ struct EditableTitleChangeBackTests {
     private struct Host: View {
         let model: Model
         @State private var name = ""
-        @State private var isEditing = false
+        @State private var edit = TitleEdit()
 
         var body: some View {
             EditableTitle(
                 text: $name,
-                isEditing: $isEditing,
+                edit: $edit,
                 placeholder: "New workout",
                 suggestion: model.suggestion,
                 accessibilityLabel: "Workout name",

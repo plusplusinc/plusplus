@@ -17,7 +17,7 @@ extension SituationWalkTests.Walk {
             fail("all logged is not done")
         }
         let grown = session.sets.count - live.workoutSession.sets.count
-        if grown < 0 || grown > 1 {
+        if grown > 1 || grown < 0 && !isUnlog(step.event) {
             fail("logged \(grown) sets")
         }
         if Set(session.sets.map(\.planned)).count != session.sets.count {
@@ -42,7 +42,7 @@ extension SituationWalkTests.Walk {
         }
         // Of the workout before alone: once a moment, with Start, which every state is given.
         if isStart(step.event), let skipped = live.rest(), let tap = skipped.skippedAt {
-            for again in [WorkoutAction.extendRest(by: 15), .skipRest]
+            for again in [LiveWorkoutAction.extendRest(by: 15), .skipRest]
                 where live.applying(again, at: now) != live.workoutSession
             {
                 fail("\(again) changed a skipped rest")
@@ -74,24 +74,31 @@ extension SituationWalkTests.Walk {
         return sameSets && one == other
     }
 
-    static func isStart(_ event: WorkoutEvent) -> Bool {
+    static func isStart(_ event: LiveWorkoutEvent) -> Bool {
         if case .start = event {
             return true
         }
         return false
     }
 
-    static func isEdit(_ event: WorkoutEvent) -> Bool {
+    static func isUnlog(_ event: LiveWorkoutEvent) -> Bool {
+        if case .did(.unlog) = event {
+            return true
+        }
+        return false
+    }
+
+    static func isEdit(_ event: LiveWorkoutEvent) -> Bool {
         if case .edited = event {
             return true
         }
         return false
     }
 
-    /// The cases `event` may lead to from `before`, as `WorkoutEvent`'s doc comment says.
+    /// The cases `event` may lead to from `before`, as `LiveWorkoutEvent`'s doc comment says.
     static func allowed(
         from before: Kind,
-        by event: WorkoutEvent,
+        by event: LiveWorkoutEvent,
         in live: LiveWorkout,
     ) -> Set<Kind> {
         let next: Set<Kind> = [.resting, .comingUp, .doing, .countingIn, .allLogged]
@@ -114,7 +121,13 @@ extension SituationWalkTests.Walk {
             return begins ? [.doing, .countingIn] : [before]
         case let .did(.log(set, _)):
             let isLogged = live.workoutSession.sets.contains { $0.planned == set }
-            return isLogged ? [before] : next.subtracting([.countingIn])
+            // One of an exercise jumped away from was logged before the jump was heard of.
+            let isLate = live.workoutSession.jump != nil && set != live.currentSet
+            return isLogged || isLate ? [before] : next.subtracting([.countingIn])
+        case .did(.jump), .did(.unlog):
+            // A rest running runs on, or goes with the set it followed; none begins.
+            let landed: Set<Kind> = [before, .comingUp, .doing]
+            return before == .resting ? landed.union([.countingIn]) : landed
         case .did(.finish), .did(.discard):
             return [.notStarted]
         case let .edited(_, isOnTheWay):
@@ -122,13 +135,17 @@ extension SituationWalkTests.Walk {
             // due, so it leaves no set coming up; on its way, the landing begins it.
             let begins = !isOnTheWay
                 && [.countingIn, .doing, .allLogged, .nothingToDo].contains(before)
-            return next.union([.nothingToDo]).subtracting(begins ? [.comingUp] : [])
+            // Up on a set, or coming up to one, the rest before it is over and stays over.
+            let restOver = [.comingUp, .countingIn, .doing].contains(before)
+            return next.union([.nothingToDo])
+                .subtracting(begins ? [.comingUp] : [])
+                .subtracting(restOver ? [.resting] : [])
         }
     }
 
     /// Whether a screen opening on `phase` shows `situation`: its rest, settled, or at rest on
     /// the set where the rest shows on none; a "Start in", a count, or the key.
-    static func opens(_ phase: WorkoutPhase, on situation: WorkoutSituation) -> Bool {
+    static func opens(_ phase: LiveWorkoutPhase, on situation: LiveWorkoutSituation) -> Bool {
         switch situation {
         case .notStarted: return phase == .idle
         case let .resting(rest):
@@ -150,8 +167,8 @@ extension SituationWalkTests.Walk {
     /// begins a count.
     static func statusFits(
         _ status: StatusOfSet?,
-        in situation: WorkoutSituation,
-        opened phase: WorkoutPhase,
+        in situation: LiveWorkoutSituation,
+        opened phase: LiveWorkoutPhase,
         on live: LiveWorkout,
     ) -> Bool {
         switch situation {
@@ -172,7 +189,7 @@ extension SituationWalkTests.Walk {
     /// workout holding a count for a set no longer current, as after its rows were all
     /// deleted mid-"Start in", first clears the count and lands only the next time
     /// (`landingStart(at:)`).
-    static func isIdempotent(_ event: WorkoutEvent, on live: LiveWorkout) -> Bool {
+    static func isIdempotent(_ event: LiveWorkoutEvent, on live: LiveWorkout) -> Bool {
         switch event {
         case .did(.extendRest), .did(.extendCount), .did(.finish), .did(.discard), .edited:
             false

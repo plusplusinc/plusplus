@@ -37,17 +37,28 @@ extension WorkoutScreen {
             .contentShape(.rect)
             .onTapGesture {
                 guard item.id != entering else { return }
+                closeHeartRate()
                 session.openRowSheet(RowSheet(id: item.id))
             }
             // Outermost, as the system's swipe actions are, or their Remove is folded into the
             // row's accessibility element, where VoiceOver and the UI tests never find it. The
             // row's tap stays on where the swipe is off.
-            .swipeToDelete(item.id, isOn: item.id != currentID) { delete($0) }
+            .swipeToDelete(item.id, isOn: tracking.swipes(item.id, current: currentID)) {
+                delete($0)
+            }
+    }
+
+    /// The row about to become current: from the mark of the set before it, or from the end of the
+    /// rest before it, through its hold. Its swipe goes off then, so left open it closes while the
+    /// row is still at rest: closed as the row grew, it came in at full size at once.
+    var comingUp: WorkoutExercise.ID? {
+        let isMoving = phase.marked != nil && phase.leadsTo.resting == nil
+        return isMoving || isRestUp ? live?.currentSet?.row : nil
     }
 
     /// A row's content: its label, and under it its rest, as part of the row, so the row's own
     /// stretch of rail runs through the room it opens. A rest between sets, drawn inside the
-    /// label, reads to VoiceOver as its own element after it (`SetRest.spoken`).
+    /// label, reads to VoiceOver as its own element after it (`SlotCount.spoken`).
     func rowContent(
         _ item: WorkoutExercise,
         current: WorkoutExercise.ID?,
@@ -60,6 +71,9 @@ extension WorkoutScreen {
                 // in a container of their own, so the order holds against the other rows.
                 .setTargets()
                 .overlay(alignment: .bottom) { parts?.restBetween.map(\.spoken) }
+                .overlay(alignment: .bottom) {
+                    item.id == current ? rideHeartRate(of: item.id, isSpoken: true) : nil
+                }
                 .accessibilityElement(children: .contain),
             rest: parts?.restAfter ?? .closed,
             restAbove: parts?.restBefore ?? .closed,
@@ -129,7 +143,7 @@ extension WorkoutScreen {
         // stays grown through the move out of the rest until it opens: dropped as the rest
         // ended, it shrank back for a frame before growing again.
         let isRestingBetween = phase.drawnRest.map { !$0.isWithinExercise && $0.beat >= .shown }
-            ?? (phase.move?.isFromRest == true)
+            ?? (phase.leavingRest?.beat != nil)
         let nextUp = isRestingBetween ? shown?.currentSet?.row : nil
         let rest = drawnRestBlock()
         return workout.exercises.reduce(into: [:]) { parts, item in
@@ -183,7 +197,8 @@ extension WorkoutScreen {
     }
 }
 
-/// Which rows report where they are, as `screen` read it for the pass. A value, so the rows'
+/// Which rows report where they are, and which swipe, as `screen` read it for the pass. A value, so
+/// the rows'
 /// closure holds it: read in the closure, which runs again as the stored log changes, it read
 /// the log ahead of the screen's phase, and the next exercise reported its place for a pass
 /// between two where the row left did, which SwiftUI logged as a geometry action cycling.
@@ -192,9 +207,17 @@ struct RowTracking {
     let isOn: Bool
     /// The row that reports its place (`WorkoutScreen.growingID(in:current:)`), while `isOn`.
     let placing: WorkoutExercise.ID?
+    /// The row about to become current (`WorkoutScreen.comingUp`).
+    let comingUp: WorkoutExercise.ID?
 
-    init(isOn: Bool, growing: WorkoutExercise.ID?) {
+    init(isOn: Bool, growing: WorkoutExercise.ID?, comingUp: WorkoutExercise.ID?) {
         self.isOn = isOn
         placing = isOn ? growing : nil
+        self.comingUp = comingUp
+    }
+
+    /// Whether row `id` swipes to its Remove: not the current one, nor the one about to be.
+    func swipes(_ id: WorkoutExercise.ID, current: WorkoutExercise.ID?) -> Bool {
+        id != current && id != comingUp
     }
 }

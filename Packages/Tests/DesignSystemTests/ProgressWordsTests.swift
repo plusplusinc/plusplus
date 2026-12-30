@@ -20,7 +20,7 @@ struct ProgressWordsTests {
         word: String = "Set",
         isDone: Bool = false,
         side: String? = nil,
-        after: String? = nil,
+        after: RowFocus.After? = nil,
     ) -> RowFocus {
         RowFocus(
             place: SetPlace(
@@ -37,13 +37,13 @@ struct ProgressWordsTests {
         )
     }
 
-    /// The line as it reads: "Set 1 of 3 done", "Set 1 of 3 · Left".
+    /// The line as it reads: "Set 1 of 3 done", "Set 1 of 3, Left".
     private static func reads(_ focus: RowFocus) -> String {
         let words = ProgressWords(focus)
         let line = "\(words.word) \(words.number) of \(words.total)"
         switch words.end {
         case .done: return "\(line) done"
-        case let .side(side): return "\(line) · \(side)"
+        case let .side(side): return "\(line), \(side)"
         case nil: return line
         }
     }
@@ -79,7 +79,7 @@ struct ProgressWordsTests {
 
     @Test("A timed set reads as a set of reps, whatever its caption's end says")
     func timed() {
-        let counting = Self.focus(2, after: "then rest 1:00")
+        let counting = Self.focus(2, after: .init(label: "next", "rest 1:00"))
         #expect(Self.reads(counting) == "Set 2 of 3")
         #expect(Self.changes(counting, Self.focus(2, isDone: true)) == [.end])
     }
@@ -88,8 +88,8 @@ struct ProgressWordsTests {
     func sided() {
         let left = Self.focus(1, side: "Left")
         let right = Self.focus(1, side: "Right")
-        #expect(Self.reads(left) == "Set 1 of 3 · Left")
-        #expect(Self.reads(right) == "Set 1 of 3 · Right")
+        #expect(Self.reads(left) == "Set 1 of 3, Left")
+        #expect(Self.reads(right) == "Set 1 of 3, Right")
         #expect(Self.changes(left, right) == [.end])
     }
 

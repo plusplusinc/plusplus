@@ -6,7 +6,8 @@ import Testing
 /// The app's migration plan with its two moves, or its last stage's end, replaced, so a test
 /// can stop a migration, lose a row from it, or look at the copy while it runs.
 enum StoreRenamePlans {
-    typealias Step = (ModelContext) throws -> Void
+    /// Sendable, as `MigrationStage.custom` takes it.
+    typealias Step = @Sendable (ModelContext) throws -> Void
 
     struct Stopped: Error { }
 

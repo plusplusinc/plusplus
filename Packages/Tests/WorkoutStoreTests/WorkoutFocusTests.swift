@@ -40,7 +40,7 @@ struct WorkoutFocusTests {
     @Test("Wider spreads are named for the parts of the body they cover")
     func regions() throws {
         #expect(try Self.focus("Pull-up", "Barbell bench press") == .upperBody)
-        #expect(try Self.focus("Dumbbell row", "Dumbbell bench press", "Farmer\u{2019}s carry")
+        #expect(try Self.focus("Dumbbell row", "Dumbbell bench press", "Plank")
             == .upperBodyAndCore)
         #expect(try Self.focus("Goblet squat", "Push-up", "Dumbbell row", "Plank") == .fullBody)
     }

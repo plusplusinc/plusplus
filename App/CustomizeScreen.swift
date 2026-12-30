@@ -20,10 +20,9 @@ struct CustomizeScreen: View {
     /// Opens with the name selected to type over, as after a Create with nothing typed.
     var focusesName = false
 
-    @Environment(\.locale) private var locale
+    @Environment(\.weightUnit) private var weightUnit
 
     var body: some View {
-        let weightUnit = WeightUnit(region: locale)
         let usedIn = session.workouts(using: id).map(namer.listedName(of:))
         if let exercise = session.exercises.exercise(id: id) {
             ExerciseForm(
@@ -35,16 +34,17 @@ struct CustomizeScreen: View {
                     await session.customize(id, to: settings, weightUnit: weightUnit)
                     onStored()
                 },
-                ending: ending(weightUnit: weightUnit),
+                ending: ending,
                 equipmentEditing: EquipmentEditing(
-                    create: { await session.createEquipment(named: $0, property: $1) },
-                    edit: { piece, name, property in
-                        await session.editEquipment(
-                            piece,
-                            name: name,
-                            property: property,
-                            weightUnit: weightUnit,
+                    create: { settings in
+                        await session.createEquipment(
+                            named: settings.name,
+                            property: settings.property,
+                            ownUnit: settings.weightUnit,
                         )
+                    },
+                    edit: { piece, settings in
+                        await edit(piece, to: settings)
                         onStored()
                     },
                     delete: { piece in
@@ -60,9 +60,28 @@ struct CustomizeScreen: View {
         }
     }
 
+    /// A built-in has only its unit to change.
+    private func edit(_ piece: Equipment, to settings: EquipmentSettings) async {
+        if piece.isCreated {
+            await session.editEquipment(
+                piece,
+                name: settings.name,
+                property: settings.property,
+                ownUnit: settings.weightUnit,
+                weightUnit: weightUnit,
+            )
+        } else {
+            await session.setWeightUnit(
+                settings.weightUnit,
+                ofBuiltIn: piece,
+                weightUnit: weightUnit,
+            )
+        }
+    }
+
     /// Delete for a created exercise; Clear customizations for a built-in, back to how it
     /// shipped.
-    private func ending(weightUnit: WeightUnit) -> ExerciseForm.Ending {
+    private var ending: ExerciseForm.Ending {
         if let original = session.exercises.original(id: id) {
             .clear(original: original.settings) {
                 await session.clearCustomizations(id, weightUnit: weightUnit)

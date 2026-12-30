@@ -51,15 +51,18 @@ extension WorkoutScreen {
     private func leave(_ pressed: Workout.ID) async throws {
         guard !reduceMotion else {
             try check(pressed)
-            beginCrossfade(scrollingTo: currentPlace?.landingY ?? scrollBeat.scrolledY)
+            beginCrossfade(
+                scrollingTo: currentPlace.map { $0.landingY + headRoom.forSets }
+                    ?? scrollBeat.scrolledY,
+            )
             // The change on a later turn of the run loop, once the list going out has been drawn
             // lifted and cut: in the same update, it went out with neither.
             try await laterTurn()
             try check(pressed)
             try await crossfade {
                 session.start(on: pressed)
-                // The bar's room goes for the crossfade: the room under the list holds it, and
-                // measured, the list stayed put (13 Starts, 2026-11-01).
+                // Start leaves the bar with its room kept, as it does with motion: given up here
+                // and taken back as the workout's key came up, it left the list up to 11 pt low.
                 phase.fadeIn()
             }
             return keyReturns { phase.run(in: landStartCount()) }
@@ -123,7 +126,8 @@ extension WorkoutScreen {
         // a screen's height down, out of sight by the time the growth ends.
         let drop = listHeight
         if let place = currentPlace {
-            let target = place.landingY
+            // The sets' line opens above the row in the same motion.
+            let target = place.landingY + headRoom.forSets
             let lift = target - scrollBeat.scrolledY
             withTransaction(\.disablesAnimations, true) {
                 growthLift = lift
@@ -161,7 +165,9 @@ extension WorkoutScreen {
     var landingRoomTop: CGFloat? {
         let isLanding = currentID != nil || isMovingOn || isStarting || isResting
         let place = currentPlace.flatMap { $0.isLaidOut ? $0 : nil }
-        return closingRoomTop ?? (isLanding ? place?.landingY : nil)
+        // At Start, for the row where the sets' line will have moved it.
+        let opening = isStarting ? headRoom.forSets : 0
+        return closingRoomTop ?? (isLanding ? place.map { $0.landingY + opening } : nil)
     }
 
     /// Whether the landing room is worked out from the current exercise's row as the list lays
@@ -195,23 +201,24 @@ extension WorkoutScreen {
     ///
     /// End takes over from whatever was playing: its beats stop, and nothing of it plays after.
     /// The pulse goes at once. What End moves, it moves from where it is drawn: a set logged and
-    /// not yet drawn stays hidden (`WorkoutPhase.end(_:)`), and the lift is set to what is drawn,
-    /// on a turn of their own, before the shrink: a new transaction leaves an animation still
-    /// pending on a view alone where it doesn't change the view's value. A row already shifting
-    /// finishes its shrink on the move's own curve. As Dave decided, having tried it
+    /// not yet drawn stays hidden (`LiveWorkoutPhase.end(_:)`), and the lift is set to what is
+    /// drawn, on a turn of their own, before the shrink: a new transaction leaves an animation
+    /// still pending on a view alone where it doesn't change the view's value. A row already
+    /// shifting finishes its shrink on the move's own curve. As Dave decided, having tried it
     /// (2026-11-14).
     ///
     /// `change`, the store's finish or discard, is made at once, here, on every path: only the
     /// motion is the sequence's, which the screen going away cancels. The list draws the workout
-    /// as it was from the phase (`WorkoutPhase.drawnWorkoutSession`) until it shrinks or crossfades
-    /// out of it. `change` takes the curve the bar's End and time would have moved on with it.
+    /// as it was from the phase (`LiveWorkoutPhase.drawnWorkoutSession`) until it shrinks or
+    /// crossfades out of it. `change` takes the curve the bar's time would have moved on with
+    /// it.
     ///
     /// `holdingStill`, as after a finish: `change` is made at once, and the screen holds still
-    /// until it goes, the key up, the bar as it was (`WorkoutPhase.isEndBegun`), the list as
-    /// drawn, so through the "++" and the way through the drawer nothing in it moves, as under a
-    /// drawer opened by hand. None of the motion plays: Log replaces the screen under the
-    /// closing drawer, and its going settles the phase with no animation (`stopSequence()`), so
-    /// the workout next opens at rest. Returns false when a second End is refused.
+    /// until it goes, the key up, the bar as it was (`LiveWorkoutPhase.isEndBegun`), the list as
+    /// drawn, so through the "++" and the rest after it nothing in it moves. None of the motion
+    /// plays: Log takes its place, and its going settles the phase with no
+    /// animation (`stopSequence()`), so the workout next opens at rest. Returns false
+    /// when a second End is refused.
     @discardableResult
     func end(holdingStill: Bool = false, _ change: () -> Void) -> Bool {
         // Once only: a second End is refused.

@@ -8,6 +8,38 @@ import Testing
 /// How a workout ends and pauses on a phone and a Watch joined: Finish and Discard from each,
 /// what reaches Apple Health, the Watch's own workout session, and a phone with no Watch.
 extension LinkBothEndsTests {
+    @Test("Asked before its log is read, a relaunched phone ends the wrist's workout once it is")
+    func askedBeforeLog() async throws {
+        let link = try await start()
+        let id = try #require(session.workoutSession?.id)
+        // Finished on the phone with the Watch out of reach, which never hears the end.
+        wire.cut()
+        #expect(await eventually { !link.isConnected })
+        session.finish(at: .now)
+        await session.writesLanded()
+        wire.quitPhone()
+
+        let relaunched = AppSession(
+            workout: workout,
+            store: fixture.store(),
+            namer: .muscleGroupsOnly,
+        )
+        #expect(!relaunched.hasLog)
+        let second = PhoneLink(
+            session: relaunched,
+            mirror: wire.phoneMirror,
+            defaults: fixture.defaults,
+        )
+        wire.connect()
+        // The Watch asks about the workout it holds, once, and the phone can't answer yet.
+        #expect(await eventually { second.askedBeforeLog.contains(id) })
+        #expect(watch.live != nil)
+        await relaunched.refreshLog()
+        #expect(await eventually { watch.live == nil }, "the wrist still runs the finished one")
+        #expect(watch.ended?.finished == true)
+        _ = second
+    }
+
     @Test("Finish on the wrist ends both: the phone saves one workout to Health, the Watch none")
     func finishOnWrist() async throws {
         let link = try await start()
@@ -73,6 +105,26 @@ extension LinkBothEndsTests {
         #expect(watch.ended?.sets == 1)
         await session.healthJobsLanded()
         #expect(health.saves.withLock { $0 }.count == 1)
+        _ = link
+    }
+
+    @Test("Finish on the phone out of reach ends the wrist's workout once back, with no tap")
+    func finishOnPhoneOutOfReach() async throws {
+        let link = try await start()
+        try logOnPhone()
+        #expect(await eventually { agree() })
+        wire.cut()
+        // The phone has heard the link went: its end goes unsent.
+        #expect(await eventually { !link.isConnected })
+        session.finish(at: .now)
+        #expect(session.workoutSession == nil)
+        #expect(watch.live != nil)
+
+        wire.connect()
+        #expect(await eventually { watch.live == nil })
+        #expect(watch.ended?.finished == true)
+        #expect(watch.ended?.sets == 1)
+        #expect(await eventually { wire.sessionEnds.withLock { $0 } == 1 })
         _ = link
     }
 
@@ -174,10 +226,28 @@ extension LinkBothEndsTests {
         session.finish(at: .now)
         #expect(await eventually { opens.withLock { $0 } == 1 })
         await session.healthJobsLanded()
-        try? await Task.sleep(for: .milliseconds(300))
+        // Both its changes and its end have had their turn to go out.
+        #expect(await eventually { link.queuedEnds[id] != nil && link.pendingState == nil })
         #expect(sends.withLock { $0 } == 0)
         #expect(opens.withLock { $0 } == 1)
         #expect(health.saves.withLock { $0 }.map(\.workout.id) == [id])
+        _ = link
+    }
+
+    @Test("Discarded on the phone, a workout finished out of reach leaves no finished page")
+    func finishThenDiscard() async throws {
+        let link = try await start()
+        await session.refreshLog()
+        try logOnPhone()
+        #expect(await eventually { agree() })
+        wire.cut()
+        #expect(await eventually { !link.isConnected })
+        watch.tap(.finish)
+        #expect(watch.ended?.finished == true)
+        session.discard()
+        wire.connect()
+        #expect(await eventually { watch.linked == nil })
+        #expect(watch.ended == nil)
         _ = link
     }
 }

@@ -34,15 +34,32 @@ extension LinkedWorkoutTests {
         // numbers, logs them; the plan stays.
         var linked = LinkedWorkout()
         linked.take(held, for: session.id)
-        let plan = try #require(linked.live?.workout.exercises.first?.plannedNumbers)
+        let plan = try #require(linked.live?.workout.exercises.first?.plannedNumbers(round: 1))
         #expect(linked.live?.currentSet == second)
         #expect(linked.live?.numbers(of: second) == own)
         linked.act(.log(second), at: Date(timeIntervalSinceReferenceDate: 820_000_100))
+        // The log names them, so a phone that heard it late, its own numbers cleared by its
+        // Finish, logs them too.
+        #expect(linked.pending.last?.action.action == .log(second, done: own))
         let logged = try #require(linked.live?.workoutSession.sets.last)
         #expect(logged.planned == second)
         #expect(logged.numbers == own)
         #expect(logged.plannedNumbers == plan)
         #expect(linked.live?.workoutSession.ownNumbers == nil)
+    }
+
+    /// `heart-rate.json` is as the build that added it sends it; never edit it either.
+    @Test("The Watch's heart rate reads, and is sent as the build that added it sends it")
+    func heartRateCrossesTheLink() throws {
+        let message = try Self.readBack(LinkMessage.self, from: "heart-rate")
+        guard case let .heartRate(sent) = message.body else {
+            Issue.record("Expected a heart rate")
+            return
+        }
+        #expect(sent.reading == HeartRate(
+            beatsPerMinute: 124,
+            at: Date(timeIntervalSinceReferenceDate: 820_000_000),
+        ))
     }
 
     @Test("A session holding no set's own numbers is sent with no field for them")

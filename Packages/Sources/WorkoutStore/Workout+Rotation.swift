@@ -29,6 +29,57 @@ public struct PlannedSet: Hashable, Sendable {
         guard let side, let last = Side.allCases.last, side != last else { return nil }
         return Self(row: row, round: round, side: last)
     }
+
+    /// The set as a whole, with no side: the key a left and right pair counts as one set by.
+    public var wholeSet: Self {
+        Self(row: row, round: round, side: nil)
+    }
+
+    /// The ways it can have been logged, each the sets that together do it: itself; a side, as
+    /// the set logged with no side before its exercise was per side; a set with no side, as both
+    /// its sides, logged before Per side was turned off. So turning Per side on or off
+    /// mid-workout keeps the sets done, and a set with one side done stays to do.
+    var loggedWays: [[Self]] {
+        let other = if side == nil {
+            Side.allCases.map { Self(row: row, round: round, side: $0) }
+        } else {
+            [wholeSet]
+        }
+        return [[self], other]
+    }
+
+    /// Whether it is done, with `logged` logged (`loggedWays`): the one rule the phone, the Watch,
+    /// and the Lock Screen read.
+    public func isDone(in logged: Set<Self>) -> Bool {
+        loggedWays.contains { $0.allSatisfy(logged.contains) }
+    }
+}
+
+extension WorkoutSession {
+    /// The sets it logged whole, each with no side (`PlannedSet.wholeSet`): a set logged with no
+    /// side, or on both sides. One side alone is half a set, not counted.
+    var wholeSetsDone: Set<PlannedSet> {
+        let logged = Set(sets.map(\.planned))
+        return Set(logged.lazy.map(\.wholeSet).filter { $0.isDone(in: logged) })
+    }
+
+    /// How many sets it did, a left and right pair one set: the count Log, the workout screen,
+    /// and the Watch all give (`LiveWorkout.setsTally`).
+    public var setsDone: Int {
+        wholeSetsDone.count
+    }
+
+    /// The sets logged that did `set` (`PlannedSet.loggedWays`): the one, or both sides of a set
+    /// now planned with none, left first. Empty for a set not done.
+    public func loggedSets(doing set: PlannedSet) -> [LoggedSet] {
+        for way in set.loggedWays {
+            let found = way.compactMap { part in sets.first { $0.planned == part } }
+            if found.count == way.count {
+                return found
+            }
+        }
+        return []
+    }
 }
 
 /// How far a row is through its sets, as its set bars show it (`Workout.progress(of:logged:)`).
@@ -37,16 +88,37 @@ public struct RowProgress: Equatable, Sendable {
     public var total: Int
     /// For a row done one side at a time, the sides logged of its first set not yet done.
     public var sidesDone: Int?
+    /// Which of its sets are done, from 0: the first `done`, but where an earlier one was taken
+    /// back.
+    public var doneSets: Set<Int>
+    /// Which have their left side alone done: the set `sidesDone` is of, and, where an earlier one
+    /// was taken back, a later one.
+    public var halfSets: Set<Int>
 
-    public init(done: Int = 0, total: Int = 0, sidesDone: Int? = nil) {
+    public init(
+        done: Int = 0,
+        total: Int = 0,
+        sidesDone: Int? = nil,
+        doneSets: Set<Int>? = nil,
+        halfSets: Set<Int>? = nil,
+    ) {
         self.done = done
         self.total = total
         self.sidesDone = sidesDone
+        self.doneSets = doneSets ?? Set(0 ..< max(done, 0))
+        self.halfSets = halfSets ?? (sidesDone == 1 ? [done] : [])
     }
 
     /// As it stands once the set in progress is done, on every side.
     public var afterSet: Self {
-        Self(done: done + 1, total: total, sidesDone: sidesDone.map { _ in 0 })
+        let set = (0 ... doneSets.count).first { !doneSets.contains($0) } ?? done
+        return Self(
+            done: done + 1,
+            total: total,
+            sidesDone: sidesDone.map { _ in 0 },
+            doneSets: doneSets.union([set]),
+            halfSets: halfSets.subtracting([set]),
+        )
     }
 }
 
@@ -61,30 +133,57 @@ extension Workout {
         var start = exercises.startIndex
         while start < exercises.endIndex {
             let run = supersetRun(at: start) ?? start ... start
-            let members = exercises[run]
-            let rounds = members.map(\.plan.sets).max() ?? 0
-            for round in stride(from: 1, through: rounds, by: 1) {
-                for member in members where member.plan.sets >= round {
-                    for side in member.sides {
-                        order.append(PlannedSet(row: member.id, round: round, side: side))
-                    }
-                }
-            }
+            order += Self.rounds(of: Array(exercises[run]))
             start = run.upperBound + 1
         }
         return order
     }
 
-    /// The set a workout does next, having logged `logged`: the first in `setOrder` not yet
-    /// logged, or nil once every one is. One rule for a relaunch, a row added or deleted
-    /// mid-workout, and a sets count lowered under what is logged.
-    public func nextSet(after logged: [LoggedSet]) -> PlannedSet? {
-        nextSet(notIn: Set(logged.map(\.planned)))
+    /// The sets of `members`, a superset's rows or a plain one, a round at a time.
+    private static func rounds(of members: [WorkoutExercise]) -> [PlannedSet] {
+        let rounds = members.map(\.plan.sets).max() ?? 0
+        return stride(from: 1, through: rounds, by: 1).flatMap { round in
+            members.filter { $0.plan.sets >= round }.flatMap { member in
+                member.sides.map { PlannedSet(row: member.id, round: round, side: $0) }
+            }
+        }
     }
 
-    /// The first set in `setOrder` not in `done`.
-    func nextSet(notIn done: Set<PlannedSet>) -> PlannedSet? {
-        setOrder.first { !done.contains($0) }
+    /// The rows done together with `id`, in order: its superset's, or itself alone; empty for a
+    /// row the workout doesn't have.
+    func group(of id: WorkoutExercise.ID) -> [WorkoutExercise] {
+        guard let index = exercises.firstIndex(where: { $0.id == id }) else { return [] }
+        return Array(exercises[supersetRun(at: index) ?? index ... index])
+    }
+
+    /// The sets `done` leaves to do (`PlannedSet.isDone(in:)`), in the order they come: the one
+    /// rule for what is next on the phone, the Watch, and the Lock Screen. With no `jump`,
+    /// `setOrder`'s. With one (`WorkoutSession.jump`), the set jumped to first, both its sides
+    /// together; then the rest of its row's superset, a round at a time with each round starting
+    /// from that row (B1 A1 B2 A2, having jumped to B); then `setOrder`'s. A jump whose row is
+    /// gone changes nothing, so a set is up for as long as any is left.
+    func setsLeft(notIn done: Set<PlannedSet>, jump: PlannedSet? = nil) -> [PlannedSet] {
+        let left = setOrder.filter { !$0.isDone(in: done) }
+        guard let jump, case let members = group(of: jump.row),
+              let first = members.firstIndex(where: { $0.id == jump.row })
+        else { return left }
+        let turn = Self.rounds(of: Array(members[first...] + members[..<first]))
+            .filter { !$0.isDone(in: done) }
+        let rows = Set(members.map(\.id))
+        return turn.filter { $0.wholeSet == jump.wholeSet }
+            + turn.filter { $0.wholeSet != jump.wholeSet }
+            + left.filter { !rows.contains($0.row) }
+    }
+
+    /// The set a workout does next, having logged `logged`: the first left (`setsLeft`), or nil
+    /// once every one is logged. One rule for a relaunch, a jump, a row added or deleted
+    /// mid-workout, and a sets count lowered under what is logged.
+    public func nextSet(after logged: [LoggedSet], jump: PlannedSet? = nil) -> PlannedSet? {
+        nextSet(notIn: Set(logged.map(\.planned)), jump: jump)
+    }
+
+    func nextSet(notIn done: Set<PlannedSet>, jump: PlannedSet? = nil) -> PlannedSet? {
+        setsLeft(notIn: done, jump: jump).first
     }
 
     /// What the key that logs `set` says, having logged `logged`: "Log last set" on the workout's
@@ -92,7 +191,7 @@ extension Workout {
     /// next exercise's name, which shows below.
     public func logText(for set: PlannedSet, after logged: [LoggedSet]) -> String {
         let done = Set(logged.map(\.planned)).union([set])
-        guard setOrder.contains(where: { !done.contains($0) }) else {
+        guard nextSet(notIn: done) != nil else {
             return String(localized: "Log last set")
         }
         return switch set.side {
@@ -113,13 +212,15 @@ extension Workout {
         guard let item = exercises.first(where: { $0.id == row }) else { return RowProgress() }
         let done = Set(logged.map(\.planned))
         let sidesIn = stride(from: 1, through: item.plan.sets, by: 1).map { round in
-            item.sides.count { done.contains(PlannedSet(row: row, round: round, side: $0)) }
+            item.sides.count { PlannedSet(row: row, round: round, side: $0).isDone(in: done) }
         }
         let sides = item.sides.count
         return RowProgress(
             done: sidesIn.count { $0 == sides },
             total: item.plan.sets,
             sidesDone: sides > 1 ? sidesIn.first { $0 < sides } ?? 0 : nil,
+            doneSets: Set(sidesIn.indices.filter { sidesIn[$0] == sides }),
+            halfSets: Set(sidesIn.indices.filter { sidesIn[$0] > 0 && sidesIn[$0] < sides }),
         )
     }
 

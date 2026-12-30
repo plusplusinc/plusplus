@@ -39,7 +39,8 @@ struct StorePlanTests {
             WorkoutExercise.builtIn("Farmer\u{2019}s carry") { $0.weight = Weight(50, .pounds) },
         ])
         try await relaunch().save(workout)
-        #expect(try await relaunch().launch(weightUnit: .pounds).workout == workout)
+        let reopened = try await relaunch().launch(weightUnit: .pounds).workout
+        #expect(reopened?.exercises.map(\.plan) == workout.exercises.map(\.plan))
     }
 
     /// A weight off its load's 5 lb steps, as the ruler sets one, through every place a weight

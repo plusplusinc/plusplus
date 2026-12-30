@@ -63,7 +63,7 @@ struct RulerValue: View {
     }
 
     /// A time's piece arriving waits until the piece beside it has slid most of the way.
-    private static var pieceArrival: Animation {
+    static var pieceArrival: Animation {
         .quickChange.delay(0.14)
     }
 
@@ -91,6 +91,9 @@ struct RulerValue: View {
                 .mask(Rectangle().padding([.vertical, .leading], -Spacing.xl))
             ValueText(text: unit, number: nil)
         }
+        // The two go where the row goes: a number changing as its row moved, as a rest that
+        // follows the sets does, ran ahead of its unit.
+        .geometryGroup()
     }
 }
 

@@ -5,7 +5,8 @@ import Foundation
 public struct WorkoutExercise: Identifiable, Equatable, Sendable {
     public let id: UUID
     public let exercise: Exercise
-    /// This row's values, its exercise's defaults until changed.
+    /// This row's values, its own: one workout's edit never changes another's. It starts at the
+    /// ones its exercise was last used at (`Exercise.startingPlan(in:lastSet:lastLogged:on:)`).
     public var plan: ExercisePlan
     /// The superset the row is in, shared by the rows next to it in the same one; nil for a
     /// plain row. `Workout` keeps supersets whole and at least two rows long.
@@ -28,8 +29,12 @@ public struct WorkoutExercise: Identifiable, Equatable, Sendable {
         self.roundRest = roundRest
     }
 
-    /// A new row, at its exercise's defaults, a weight in `weightUnit`, the region's.
+    /// A row at its exercise's defaults, as one never used starts, a weight in the exercise's unit
+    /// or, for one with none, in `weightUnit`, the app's, which it then reads in; a distance in
+    /// the unit that goes with it.
     public init(id: UUID = UUID(), exercise: Exercise, weightUnit: WeightUnit) {
+        let exercise = exercise.weighed(in: exercise.weightUnit ?? weightUnit)
+            .measured(in: exercise.distanceUnit ?? exercise.course.unit(app: weightUnit))
         self.init(id: id, exercise: exercise, plan: exercise.defaultPlan(in: weightUnit))
     }
 }

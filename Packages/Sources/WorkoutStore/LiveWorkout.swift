@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 
 /// A workout in progress: its plan and what is logged so far. It answers where it is (the set
 /// to do next, its exercise, whether it is done, which rows are finished, which show their
@@ -13,10 +14,10 @@ public struct LiveWorkout: Equatable, Sendable {
         self.workoutSession = workoutSession
     }
 
-    /// The set it does next: the first in the workout's order not yet logged. None once every
-    /// one is.
+    /// The set it does next: the first left to do (`Workout.setsLeft`), from where the person
+    /// jumped, if they did. None once every one is logged.
     public var currentSet: PlannedSet? {
-        workout.nextSet(after: workoutSession.sets)
+        workout.nextSet(after: workoutSession.sets, jump: workoutSession.jump)
     }
 
     /// The exercise it is on: the row of the set it does next.
@@ -30,11 +31,24 @@ public struct LiveWorkout: Equatable, Sendable {
         !workout.exercises.isEmpty && currentSet == nil
     }
 
-    /// How many sets are logged, out of all the workout plans, a side counting as one, in the
-    /// one wording the Watch's time page and the workout screen share: "2 of 9 sets".
+    /// The sets done, and the total: those done plus those left. A left and right pair is one
+    /// set, done once both sides are, as Log counts it (`WorkoutSession.setsDone`). A set done
+    /// keeps its credit when its exercise is removed or its sets lowered, so the count never
+    /// passes the total, and reaches it only once every set is done. The one count the workout
+    /// screen, the Watch's time page, and its finish page read.
+    public var setsTally: (done: Int, total: Int) {
+        let logged = Set(workoutSession.sets.map(\.planned))
+        // Disjoint from the sets done: a set left has neither its whole nor every side logged.
+        let left = Set(workout.setOrder.lazy.filter { !$0.isDone(in: logged) }.map(\.wholeSet))
+        let done = workoutSession.setsDone
+        return (done, done + left.count)
+    }
+
+    /// `setsTally` in the one wording the Watch's time page and the workout screen share:
+    /// "2 of 9 sets".
     public func setsText(locale: Locale = .current) -> String {
-        let total = counted(workout.setOrder.count, "set", "sets", locale: locale)
-        return "\(workoutSession.sets.count.localized(locale)) of \(total)"
+        let (done, total) = setsTally
+        return "\(done.localized(locale)) of \(counted(total, "set", "sets", locale: locale))"
     }
 
     /// The rows with every set logged, whose nodes show them done. Never a row with none
@@ -66,13 +80,23 @@ public struct LiveWorkout: Equatable, Sendable {
     /// set's first side is before its second.
     public func step(logging set: PlannedSet, after earlier: [PlannedSet] = []) -> Step {
         let done = Set(workoutSession.sets.map(\.planned)).union(earlier).union([set])
-        guard let next = workout.nextSet(notIn: done) else { return .last }
+        guard let next = workout.nextSet(notIn: done, jump: workoutSession.jump)
+        else { return .last }
         guard next.row != set.row else { return .nextSet }
         let rows = workout.exercises.map(\.id)
-        let isBack = (rows.firstIndex(of: next.row) ?? 0) < (rows.firstIndex(of: set.row) ?? 0)
+        // A set of a row the workout no longer has, as one deleted as it was logged, moves on.
+        guard let nextIndex = rows.firstIndex(of: next.row),
+              let setIndex = rows.firstIndex(of: set.row)
+        else {
+            Logger.storage.error("A set was logged for a row the workout doesn't have")
+            return .nextExercise(to: next, way: .onward)
+        }
+        let isBack = nextIndex < setIndex
         let way: MoveWay = if !isBack {
             .onward
-        } else if next.round != set.round, workout.isInSuperset(next.row) {
+        } else if next.round > set.round, workout.group(of: set.row).contains(where: {
+            $0.id == next.row
+        }) {
             .backIntoLaterRound
         } else {
             .back
@@ -89,11 +113,13 @@ public struct LiveWorkout: Equatable, Sendable {
         var hidden = self
         while let last = hidden.workoutSession.sets.last, unshown.contains(last.planned) {
             hidden.workoutSession.sets.removeLast()
-            // As a change would hold them: only where they differ from the plan.
+            // As a change would hold them: only where they differ from those it follows.
+            let followed = row(of: last.planned)
+                .map { hidden.numbersFollowed(by: last.planned, of: $0) }
             hidden.workoutSession.ownNumbers = SetOwnNumbers(
                 set: last.planned,
                 numbers: last.numbers,
-                over: last.plannedNumbers,
+                over: followed ?? last.plannedNumbers,
             )
         }
         return hidden
@@ -112,7 +138,7 @@ extension LiveWorkout {
     }
 
     /// What follows a set, as its caption line's end says it: "last set" on the workout's last,
-    /// "then rest 1:00" where a rest will run after it.
+    /// "next rest 1:00" where a rest will run after it.
     public enum Follower: Equatable, Sendable {
         case lastSet
         case rest(seconds: Int)
@@ -134,7 +160,7 @@ public enum MoveWay: Equatable, Sendable {
     /// To a row below the one left.
     case onward
     /// To a row above the one left, round a superset's loop or to a row moved above, holding no
-    /// round: in the same round, or out of a rest (`WorkoutPhase.endRest`).
+    /// round: in the same round, or out of a rest (`LiveWorkoutPhase.endRest`).
     case back
     /// Back to a superset's member, in a later round.
     case backIntoLaterRound

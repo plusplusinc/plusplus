@@ -3,7 +3,12 @@
 /// ruler moves, its ticks and a − / + tapped meanwhile, are held; one made at rest is written at
 /// once. What is held is written as the finger lifts and again as the ruler rests, after which
 /// nothing is held. Kept in the sheet's `@State`.
-public struct RulerHold<Value> {
+///
+/// A value written goes to the view behind the sheet, and the sheet draws once more with the old
+/// one before it comes back. Handed that, a ruler took it for a − / + tapped mid-flick, and
+/// stopped. So a sheet says what it `wrote(_:over:)`, reads the stored value through
+/// `current(_:)`, and calls `landed()` once it changes.
+public struct RulerHold<Value: Equatable> {
     /// The stored value as the held changes found it, as the lift left it once it has lifted, and
     /// the value as changed since.
     public struct Edit {
@@ -15,18 +20,39 @@ public struct RulerHold<Value> {
     public private(set) var isMoving = false
     /// What is held, nil with nothing held.
     public private(set) var edit: Edit?
+    /// A value written that the sheet has not been handed back yet, and the one it replaces.
+    private var landing: Edit?
 
     public init() { }
 
     /// The value to show: as held, else as stored.
     public func shown(_ stored: @autoclosure () -> Value) -> Value {
-        edit?.to ?? stored()
+        edit?.to ?? current(stored())
+    }
+
+    /// The stored value, or the one on its way to replace it.
+    public func current(_ stored: Value) -> Value {
+        guard let landing, stored == landing.from else { return stored }
+        return landing.to
+    }
+
+    /// A held value was written over `old`.
+    public mutating func wrote(_ value: Value, over old: Value) {
+        landing = value == old ? nil : Edit(from: old, to: value)
+    }
+
+    /// The stored value has changed: what was written is there, or something newer.
+    public mutating func landed() {
+        landing = nil
     }
 
     /// A change to the shown value: held while a ruler moves, and nil returned; at rest,
     /// returned to be written now.
     public mutating func change(_ value: Value, stored: @autoclosure () -> Value) -> Value? {
-        guard isMoving else { return value }
+        guard isMoving else {
+            landing = nil
+            return value
+        }
         edit = Edit(from: edit?.from ?? stored(), to: value)
         return nil
     }

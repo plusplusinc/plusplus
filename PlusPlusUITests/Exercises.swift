@@ -61,8 +61,9 @@ extension XCUIApplication {
         staticTexts["No exercises"]
     }
 
-    /// The bar's round search button, in Add exercise, labeled Search while closed and Close
-    /// search while open: there exactly while Add exercise shows.
+    /// The bar's round search button, labeled Search while closed and Close search while open.
+    /// Over an open workout it is there exactly while Add exercise shows; the Workouts screen has
+    /// one of its own.
     var searchButton: XCUIElement {
         buttons["barSearch.button"]
     }
@@ -262,12 +263,12 @@ extension XCUIApplication {
         exerciseRowLabels.map { String($0.prefix { $0 != "," }) }
     }
 
-    /// Taps the small copy of the title `name` in the bar, and waits for the title to come back
-    /// below the bar.
+    /// Taps the small copy of the title `name`, in the bar's row, and waits for the title to
+    /// come back below the bar.
     func scrollToTop(titled name: String) {
         let bar = navigationBars.firstMatch
-        let smallTitle = bar.buttons[name]
-        XCTAssertTrue(smallTitle.appears(), "No small title in the bar")
+        let smallTitle = buttons[name]
+        XCTAssertTrue(smallTitle.appears(), "No small title at the top")
         smallTitle.tap()
         XCTAssertTrue(
             reading(workoutTitle.frame.minY >= bar.frame.maxY, becoming: true, within: 2),

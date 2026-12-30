@@ -8,7 +8,7 @@ extension SetNumbersTests {
     @Test("After a change to a logged set, the next set logs at the row's plan")
     func nextSetLogsThePlanAfterAChange() throws {
         let bench = try Self.bench()
-        let plan = bench.workout.exercises[0].plannedNumbers
+        let plan = bench.workout.exercises[0].plannedNumbers(round: 1)
         let live = try Self.logged(bench, [Self.set(bench, round: 1)])
         let changed = try #require(live.handling(
             .did(.change(Self.set(bench, round: 1), to: Self.eightAt30)),
@@ -22,7 +22,6 @@ extension SetNumbersTests {
         let sets = next.workoutSession.sets
         #expect(sets.map(\.numbers) == [Self.eightAt30, plan])
         #expect(sets.map(\.plannedNumbers) == [plan, plan])
-        #expect(sets.map(\.differsFromPlan) == [true, false])
         #expect(next.workout == bench.workout)
     }
 
@@ -42,7 +41,7 @@ extension SetNumbersTests {
         let six = SetNumbers(target: .reps(6), weight: nil)
         let now = Self.at(90)
         let changed = try #require(live.handling(.did(.change(pullOne, to: six)), at: now))
-        #expect(changed.workoutSession.sets.map(\.numbers) == [push.plannedNumbers, six])
+        #expect(changed.workoutSession.sets.map(\.numbers) == [push.plannedNumbers(round: 1), six])
         #expect(changed.workoutSession.sets[0] == live.workoutSession.sets[0])
         #expect(changed.currentSet == PlannedSet(row: push.id, round: 2, side: nil))
         #expect(changed.situation(at: now) == live.situation(at: now))

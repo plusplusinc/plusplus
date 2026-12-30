@@ -169,6 +169,7 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
                 edges?.letGo()
             }
         }
+        .onChange(of: data.map(\.id)) { _, ids in forget(rowsNotIn: Set(ids)) }
         .sensoryFeedback(.rowPlaced, trigger: lifts)
         .sensoryFeedback(.slotPassed, trigger: ticks)
     }
@@ -333,6 +334,16 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
 }
 
 extension ReorderStack {
+    /// A row held or settling that has gone from the data holds no drag, so the list stops
+    /// scrolling for it and another row lifts.
+    private func forget(rowsNotIn ids: Set<RowID>) {
+        guard let held = drag, !ids.contains(held.lifted) else { return }
+        if !held.isReleased {
+            edges?.letGo()
+        }
+        drag = nil
+    }
+
     /// Rows at a moment of a drag, so a preview or a snapshot can draw it.
     init(
         _ data: Data,

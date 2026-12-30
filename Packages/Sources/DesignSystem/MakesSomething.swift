@@ -8,7 +8,7 @@ extension View {
     /// (`FloatingButtonStyle`). The drawer's New stays in its own color, so the drawer's places
     /// read as one list.
     public func makesSomething() -> some View {
-        tint(.pp(.accent)).foregroundStyle(.pp(.accent))
+        tint(.pp(.accentThin)).foregroundStyle(.pp(.accentThin))
     }
 }
 

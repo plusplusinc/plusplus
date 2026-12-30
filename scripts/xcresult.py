@@ -2,8 +2,10 @@
 """Compact summaries of an .xcresult bundle for humans and agents.
 
     scripts/xcresult.py build <bundle>   one line per error and warning, 1-based line numbers
-    scripts/xcresult.py tests <bundle>   one-line totals plus each failure's message; exits 1
-                                         when no tests ran or there is no summary
+    scripts/xcresult.py tests <bundle> [filter...]
+                                         one-line totals plus each failure's message; exits 1
+                                         when no tests ran, a filter matched none that ran, or
+                                         there is no summary
     scripts/xcresult.py failed <bundle>  one line naming the tests that failed, or nothing when
                                          none did or there is no summary; always exits 0
     scripts/xcresult.py times <bundle>   each test bundle's time against its local budget, each
@@ -14,6 +16,9 @@
     scripts/xcresult.py scripts <folder> the scripts' own tests' count and time, from the logs
                                          scripts/test.sh leaves there, against their budget;
                                          always exits 0
+    scripts/xcresult.py faults <log>     each SwiftUI fault the app logged and its count, from
+                                         `log show --style compact`, or nothing when it logged
+                                         none; always exits 0
 
 The budgets are defined here once; scripts/test.sh and scripts/ci-times.py print against them,
 and .claude/rules/testing.md's table repeats them. A run over budget is reported, never failed.
@@ -21,6 +26,7 @@ and .claude/rules/testing.md's table repeats them. A run over budget is reported
 xcresulttool reports 0-based line numbers in its JSON; compilers and editors are 1-based, so
 this adds one. Everything else is passed through as-is.
 """
+import collections
 import json
 import pathlib
 import re
@@ -45,17 +51,29 @@ LOCAL_RATIOS = {"PlusPlusUITests": 1.35}
 PER_UI_TEST = 50
 
 
+# The UI test target's files whose tests launch no app, so take milliseconds and earn no share of
+# the UI budget: WaitsTests.swift runs Waits.swift's loops over made-up reads.
+LAUNCHES_NOTHING = {"WaitsTests.swift"}
+
+
 def ui_test_count(folder=ROOT / "PlusPlusUITests"):
-    """The XCTest methods in the UI test target's sources, which a run's UI budget is counted from.
+    """The UI tests, which a run's UI budget is counted from: the XCTest methods in the UI test
+    target's sources, but for the files in LAUNCHES_NOTHING.
 
     >>> import tempfile
     >>> with tempfile.TemporaryDirectory() as d:
     ...     _ = (pathlib.Path(d) / "A.swift").write_text(
     ...         "    func testOne() {}\\n    func testTwo() throws {}\\n    func helper() {}\\n")
+    ...     _ = (pathlib.Path(d) / "WaitsTests.swift").write_text(
+    ...         "    func testLoop() {}\\n    func testLoopAgain() {}\\n")
     ...     ui_test_count(pathlib.Path(d))
     2
     """
-    return sum(len(re.findall(r"^\s*func test\w*\(", p.read_text(), re.M)) for p in folder.glob("*.swift"))
+    return sum(
+        len(re.findall(r"^\s*func test\w*\(", p.read_text(), re.M))
+        for p in folder.glob("*.swift")
+        if p.name not in LAUNCHES_NOTHING
+    )
 
 
 # Per test target: (all its tests, any one of them or None, whether every test is listed).
@@ -209,7 +227,42 @@ def build(bundle):
             print(f"{kind[:-1]}: {location(issue)}: {issue.get('message', '')}")
 
 
-def tests(bundle):
+def unmatched(filters, ran):
+    """The -only-testing filters that name none of the tests that ran, each "<target>/<test
+    identifier>". A filter names a target, a suite in it, or a test, with or without its "()".
+
+    >>> ran = ["SessionTests/LogTests/logs()", "PlusPlusUITests/RenameUITests/testRename()"]
+    >>> unmatched(["SessionTests", "PlusPlusUITests/RenameUITests/testRename"], ran)
+    []
+    >>> unmatched(["SessionTests/LogTests", "PlusPlusUITests/RenameUITest", "Session"], ran)
+    ['PlusPlusUITests/RenameUITest', 'Session']
+    """
+    return [f for f in filters
+            if not any(t == f or t.startswith((f + "/", f + "(")) for t in ran)]
+
+
+def test_identifiers(bundle):
+    """(target, identifier, node) for each test case in the bundle, or None with no results."""
+    data = load("test-results", "tests", bundle=bundle)
+    if not data:
+        return None
+    rows = []
+
+    def walk(node, target=None):
+        if node.get("nodeType") in ("Unit test bundle", "UI test bundle"):
+            target = node.get("name")
+        if node.get("nodeType") == "Test Case":
+            rows.append((target, node.get("nodeIdentifier"), node))
+            return
+        for child in node.get("children") or []:
+            walk(child, target)
+
+    for node in data.get("testNodes") or []:
+        walk(node)
+    return rows
+
+
+def tests(bundle, *filters):
     s = load("test-results", "summary", bundle=bundle)
     if not s:
         print(f"no test summary in {bundle}")
@@ -225,6 +278,14 @@ def tests(bundle):
         print("no tests ran; an -only-testing identifier that matches nothing does this: name the "
               "target first, as in PlusPlusUITests/RenameUITests")
         return 1
+    # Beside a filter that matches, one that matches nothing runs nothing and fails nothing.
+    if filters:
+        ran = [f"{target}/{identifier}" for target, identifier, _ in test_identifiers(bundle) or []]
+        missed = unmatched(filters, ran)
+        for f in missed:
+            print(f"no test that ran matches {f}: check its spelling, and name the target first")
+        if missed:
+            return 1
     return 0
 
 
@@ -312,25 +373,61 @@ def scripts(folder):
     return 0
 
 
+# Faults the system logs whatever the app does, each with where that was shown. One the app may
+# cause stays out, however often it comes: the line is how it gets noticed.
+SYSTEM_FAULTS = {
+    # #259: a view with no app code, a GlassEffectContainer whose interactive glass morphs into
+    # plain glass, logs it, as Add exercise's search field does on opening.
+    "glassEffect() tried to update multiple times per frame.",
+    # #259: a plain Button that repeats while held logs it on its first quick tap.
+    "onChange(of: ButtonInteractionPhase) action tried to update multiple times per frame.",
+}
+
+
+def fault_lines(text):
+    """A line for each SwiftUI fault in the log, most frequent first, less the system's own. The
+    lines below are the app's, from runs in 2026-11 and 2026-12.
+
+    >>> log = '''Timestamp               Ty Process[PID:TID]
+    ... 2026-12-04 00:32:40.449 F  PlusPlus[91468:647351a] [com.apple.SwiftUI:Invalid Configuration] Geometry action is cycling between duplicate values.
+    ... 2026-12-16 00:22:37.879 E  PlusPlus[32265:bf6acb] [com.apple.app_launch_measurement:General] Failed to send CA Event
+    ... 2026-12-16 00:22:49.441 F  PlusPlus[32265:bf6aa4] [com.apple.SwiftUI:Invalid Configuration] Cannot set selected sheet detent if it is not included
+    ... 2026-12-16 00:22:56.803 F  PlusPlus[32302:bf6de5] [com.apple.SwiftUI:Invalid Configuration] <OnScrollGeometryChange Modifier> tried to update multiple times per frame.
+    ... 2026-12-16 00:22:56.804 F  PlusPlus[32302:bf6de5] [com.apple.SwiftUI:Invalid Configuration] <OnScrollGeometryChange Modifier> tried to update multiple times per frame.
+    ... 2026-12-16 00:23:32.851 F  PlusPlus[32335:bf70c7] [com.apple.SwiftUI:Invalid Configuration] glassEffect() tried to update multiple times per frame.
+    ... 2026-12-16 00:24:15.614 F  PlusPlus[32433:bf7577] [com.apple.UIKit:UIScreen] Invalid UIScreen coordinate space conversion
+    ... 2026-12-16 00:24:17.546 F  PlusPlus[32433:bf765f] (libsystem_trace.dylib) QUARANTINED DUE TO HIGH LOGGING VOLUME
+    ... 2026-12-16 00:24:34.420 F  PlusPlus[32433:bf7577] [com.apple.SwiftUI:Invalid Configuration] onChange(of: ButtonInteractionPhase) action tried to update multiple times per frame.
+    ... '''
+    >>> for line in fault_lines(log):
+    ...     print(line)
+    2 x <OnScrollGeometryChange Modifier> tried to update multiple times per frame.
+    1 x Geometry action is cycling between duplicate values.
+    1 x Cannot set selected sheet detent if it is not included
+    >>> fault_lines("Timestamp               Ty Process[PID:TID]\\n")
+    []
+    """
+    messages = re.findall(r"^\S+ \S+ F +\S+ \[com\.apple\.SwiftUI:[^\]]*\] (.*\S)", text, re.M)
+    counts = collections.Counter(m for m in messages if m not in SYSTEM_FAULTS)
+    return [f"{count} x {message}" for message, count in counts.most_common()]
+
+
+def faults(log):
+    lines = fault_lines(pathlib.Path(log).read_text(errors="replace"))
+    if lines:
+        print("SwiftUI faults the app logged (reported, never failed):")
+        for line in lines:
+            print(f"  {line}")
+    return 0
+
+
 def times(bundle):
-    data = load("test-results", "tests", bundle=bundle)
-    if not data:
+    cases = test_identifiers(bundle)
+    if cases is None:
         print(f"no test results in {bundle}")
         return 0
     parallel = parallel_targets((ROOT / "PlusPlus.xctestplan").read_text())
-    rows = []
-
-    def walk(node, target=None):
-        if node.get("nodeType") in ("Unit test bundle", "UI test bundle"):
-            target = node.get("name")
-        if node.get("nodeType") == "Test Case":
-            rows.append((target, node.get("nodeIdentifier"), case_seconds(node, target in parallel)))
-            return
-        for child in node.get("children") or []:
-            walk(child, target)
-
-    for node in data.get("testNodes") or []:
-        walk(node)
+    rows = [(target, identifier, case_seconds(node, target in parallel)) for target, identifier, node in cases]
     print("times against local budgets (reported, never failed):")
     for line in budget_lines(rows, parallel, on_ci=False):
         print(f"  {line}")
@@ -338,8 +435,8 @@ def times(bundle):
 
 
 if __name__ == "__main__":
-    commands = {"build": build, "tests": tests, "failed": failed, "times": times, "package": package, "scripts": scripts}
-    if len(sys.argv) != 3 or sys.argv[1] not in commands:
+    commands = {"build": build, "tests": tests, "failed": failed, "times": times, "package": package, "scripts": scripts, "faults": faults}
+    if len(sys.argv) < 3 or sys.argv[1] not in commands or (len(sys.argv) > 3 and sys.argv[1] != "tests"):
         print(__doc__, file=sys.stderr)
         sys.exit(64)
-    sys.exit(commands[sys.argv[1]](sys.argv[2]))
+    sys.exit(commands[sys.argv[1]](*sys.argv[2:]))

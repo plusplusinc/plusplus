@@ -166,8 +166,8 @@ struct HealthDeleteTests {
         #expect(session.health.removalsOwed.isEmpty)
     }
 
-    @Test("A delete the store refuses, of the workout in progress, owes no removal, and it saves")
-    func refusedDeleteStaysOwed() async throws {
+    @Test("A delete of the workout in progress does nothing: no removal is owed, and it saves")
+    func deleteInProgressDoesNothing() async throws {
         let workout = try workoutOfOne()
         let health = FakeHealth(.on)
         let session = fixture.launched(health, workout: workout)

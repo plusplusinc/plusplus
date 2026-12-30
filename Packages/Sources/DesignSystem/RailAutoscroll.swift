@@ -34,9 +34,9 @@ final class RailEdges {
     /// Where this hold last scrolled the list to, which the scroll view may not have reported
     /// yet: the next step goes on from there, so no distance is counted twice.
     @ObservationIgnored private var scrolledTo: CGFloat?
-    @ObservationIgnored fileprivate var scroll: ScrollExtent?
+    @ObservationIgnored var scroll: ScrollExtent?
     /// Scrolls the list to a `scrollTo(y:)` value, in the transaction it is called in.
-    @ObservationIgnored fileprivate var scrollTo: ((CGFloat) -> Void)?
+    @ObservationIgnored var scrollTo: ((CGFloat) -> Void)?
     /// Told each time the frame clock that steps the list is read, so a test can see it is read
     /// once a frame.
     @ObservationIgnored var frameRead: ((Date) -> Void)?
@@ -145,7 +145,7 @@ final class RailEdges {
 
     /// One frame, `seconds` after the last: the list scrolls as far as the finger's depth in an
     /// edge's band asks, stopping at either end, and the room above the rail moves on.
-    fileprivate func step(by seconds: TimeInterval) {
+    func step(by seconds: TimeInterval) {
         guard let scroll else { return }
         var edge: CGFloat = 0
         if isScrolling {
@@ -198,6 +198,12 @@ final class RailEdges {
 
     private func updateScrolling() {
         let scrolls = speed != 0
+        if scrolls, !isStepping {
+            // Starting again from a stop: the list may have scrolled since this last scrolled
+            // it, as a rest's end scrolls it under a held row, and a step from there jumped it
+            // back.
+            scrolledTo = nil
+        }
         if scrolls != isScrolling {
             isScrolling = scrolls
         }

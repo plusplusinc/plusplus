@@ -38,8 +38,10 @@ none, look back a month. Read only what changed since.
 - **What's new**, kept modest: Claude Code's changelog
   (`https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md`) since the last
   review, and its docs for the features in use (skills, hooks, subagents, settings); Xcode's and
-  iOS's release notes through sosumi; `brew outdated` for the Brewfile's tools and AXe, and the
-  release notes of a major version among them. The pinned lint tools and the Swift package get
+  iOS's release notes through sosumi; the latest releases of the Brewfile's tools and AXe
+  (`gh release view --repo <owner>/<tool>`; ffmpeg's is on ffmpeg.org) and `axe --version`, with
+  the notes of a new major version. Run no `brew`, which the night refuses; the report says the
+  Brewfile tools' installed versions are unread. The pinned lint tools and the Swift package get
   update cards and PRs without this review (`scripts/lint-tools.sh outdated`, Dependabot).
 - **The friction since**: the retro PRs' bodies (`gh pr list --state all --search "Retro of in:title created:>=<since>"`),
   the ledger (`<main checkout>/.slices/rules-ledger.md`: findings seen once, rules counted hurt), the Friction

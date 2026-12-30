@@ -38,14 +38,12 @@ merging `origin/main` if it moved. Never `git reset --soft origin/main`: a soft 
 working tree, so onto a newer `main` the commit records the branch's stale copies of every file
 `main` changed meanwhile, and the diff undoes them.
 
-Before every push that opens or updates the PR, read `git diff --stat origin/main...HEAD` and
-check each file against the change's scope. Stop on any file outside it and name it, to the
-lead when you are a subagent, before pushing: a stale copy shows up there as a file the change
-never meant to touch. `scripts/pr-check.sh reverts origin/main HEAD` runs the check "PR check"
-makes of the same thing (`docs/pr-check.md`). Then:
+Before every push that opens or updates the PR, run `scripts/pr-check.sh push`: it fails as
+"PR check" would on an undone merge (`docs/pr-check.md`), then prints the PR's files. Stop on
+any file outside the change's scope and name it, to the lead when you are a subagent, before
+pushing: a stale copy shows up there. Then:
 ```sh
-git fetch origin main
-git diff --stat origin/main...HEAD                     # every file in the change's scope?
+scripts/pr-check.sh push                               # every file in the change's scope?
 git push -u origin <branch>
 gh pr create --title "<title>" --body-file - <<'BODY'   # or gh pr edit to update the body
 <body>
@@ -53,13 +51,15 @@ BODY
 scripts/ci-times.py <branch>                           # once the checks end: their times against the budgets
 ```
 
-The push prints the command that watches its checks; when it prints none, `gh pr checks <n>
---watch --interval 60`. "PR check" is the one that decides.
+Once the PR is open, turn on Auto-fix for it: `mcp__ccd_pr__set_monitor` with its `url`, and
+`auto_fix` and `address_comments` true. The app then wakes the session for a failed check, a
+conflict, or a review comment; a subagent leaves it to its lead. Without that tool, use
+the command the push prints. "PR check" is the one that decides.
 
-Merge a branch's PR from its own worktree with `scripts/merge-line.py land`, never `gh pr
-merge`, with Bash's `timeout: 600000`: it waits behind other sessions' armed PRs, then updates
-and arms it; exit 3 means run it again. After the merge, move its card to Done, and leave the worktree and its simulator to
-`scripts/tidy.sh`: a session that removes its own loses its shell.
+Merge a branch's PR from its own worktree with `scripts/merge-line.py land` and no number, never
+`gh pr merge`, with Bash's `timeout: 600000`: it waits behind other sessions' armed PRs, then
+updates and arms it; exit 3 means run it again. After the merge, `scripts/tidy.sh` moves the card
+it `finishes` to Done and removes the worktree: a session that removes its own loses its shell.
 
 The body goes in on stdin, as above, for `gh pr edit` too, never from a file: the scratchpad is
 shared by the lead and every subagent, and another session can overwrite a body file there
@@ -73,15 +73,15 @@ spent, tell the lead or the maintainer; no rerun helps until they are back.
 
 If a PR that changes the app still lists no "PlusPlus Workout Tracker | PR" check a minute after
 it opens or after a push to it, an update from `main` included, GitHub's event never reached Xcode Cloud. Push an empty commit
-(`git commit --allow-empty -m "Start Xcode Cloud" && git push`).
-If a minute later there is still no check, run `gh pr close <n> && gh pr reopen <n>`.
+(`scripts/pr-check.sh start <branch>`, from any worktree; its own then pulls).
+If a minute later there is still none, run `gh pr close <n> && gh pr reopen <n>`.
 
 The body follows `.github/pull_request_template.md`, and #138 is its model. Write it to be read
 in a minute by someone who wasn't there, the maintainer first:
 - **Open with one or two plain sentences**: what someone using the app notices, or what changes
   for the agents, and why. No code names, file names, or numbers there.
-- **Card**, on the line right under them: the board card linked by its title, `[title](url)`
-  with the link `scripts/board.sh show` prints after its status, never its `PVTI_` id; or
+- **Card**, on the line right under them: `finishes [title](url)`, or `part of [title](url)`
+  when some is left, linked as `scripts/board.sh show` prints; or
   "Closes #N" when the card was published as an issue, so the merge closes it.
 - **What changes**: short bullets, or a table of today against this PR when values change
   (timings, sizes). One fact per bullet, in plain words. Say what stays the same if a reader
@@ -106,13 +106,13 @@ is one), not the body. `--fill` skips the template. The agent record is comments
 body: the lead posts a line for each agent run as it hands back, the builder that opens the PR
 included (`/onward`), so a builder writes none.
 
-A change someone can see carries its before and after in the body itself, never as a path to a
-local file, which no reader of the PR can open: screenshots of `main` and the branch at the same
+A change someone can see carries its before and after in the body itself, never as a local
+file's path: screenshots of `main` and the branch at the same
 moment, and a recording of each where the change is motion. `scripts/pr-media.sh <pr> <file>...`
 pushes them to the `pr-media` branch and prints the Markdown image lines; a recording becomes a
-looping GIF. Say in a line above each image what it shows and which side is which. The PR's
-number exists only once `gh pr create` prints it, so open the PR, then add the images with
-`gh pr edit`. To put two recordings side by side, trimmed to the moment, make the GIF first and
+looping GIF. Say in a line above each image what it shows and which side is which. Open the PR
+first, for its number, then add the images with `gh pr edit`. To put two recordings side by
+side, trimmed to the moment, make the GIF first and
 pass that:
 ```sh
 ffmpeg -v error -ss <before start s> -t <seconds> -i before.mov -ss <after start s> -t <seconds> -i after.mov \
@@ -124,5 +124,4 @@ Write the body as the commit message it becomes, true before the merge too: toda
 change kept apart, as CLAUDE.md's "Tense tells the truth" says. The title is already the
 commit's subject, so
 do not repeat it in the body's first line, and leave each paragraph on a single line: GitHub
-re-wraps the body when it squashes, so prose hard-wrapped to this repo's width arrives on `main`
-with a short ragged line after every long one.
+re-wraps it when it squashes, so hard-wrapped prose arrives on `main` ragged.

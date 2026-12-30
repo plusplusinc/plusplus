@@ -55,7 +55,7 @@ struct PhoneLinkTests {
     }
 
     /// Each test's own, as the link keeps what it applied there.
-    private let defaults = UserDefaults(suiteName: "PhoneLinkTests.\(UUID())")!
+    let defaults = UserDefaults(suiteName: "PhoneLinkTests.\(UUID())")!
 
     @Test("Start brings up the Watch app once; a handed-over session hears hello, then the workout")
     func startAndConnect() async throws {
@@ -125,6 +125,36 @@ struct PhoneLinkTests {
         #expect(await eventually {
             fake.sent.withLock { $0.dropFirst(answered) }.contains { $0.body == .hello }
         })
+        _ = link
+    }
+
+    /// Nothing is left waiting on the timer to say another hello.
+    @Test("A disconnect stops the hellos, and the next hand-over starts them again")
+    func disconnectStopsHello() async {
+        let workout = WatchFixture.benchWorkout
+        let session = AppSession(workout: workout, store: nil, namer: .muscleGroupsOnly)
+        let fake = FakeMirror()
+        let timer = StepClock()
+        let link = PhoneLink(
+            session: session,
+            mirror: fake.mirror,
+            defaults: defaults,
+            timer: timer,
+        )
+        session.start(on: workout.id, at: .now)
+        fake.watch.yield(.connected)
+        let hellos = { fake.sent.withLock { $0 }.count { $0.body == .hello } }
+        #expect(await eventually { hellos() > 0 })
+
+        fake.watch.yield(.disconnected)
+        #expect(await eventually { !link.isConnected })
+        let atDisconnect = hellos()
+        #expect(await eventually { !timer.hasSleeper })
+        timer.advance(by: .seconds(1))
+        #expect(hellos() == atDisconnect, "The Watch is out of reach, and asked on")
+
+        fake.watch.yield(.connected)
+        #expect(await eventually { hellos() > atDisconnect })
         _ = link
     }
 

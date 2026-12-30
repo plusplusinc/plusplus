@@ -23,6 +23,10 @@ struct SetPage: View {
     let face: WatchFace
     /// The heart rate at the trailing inset (`captionLine`, `CaptionHeartRate`).
     var heartRate = HeartRate.Shown.noReading
+    /// The heart rate against a ride's target, while its set runs (`MiddleOverBar`).
+    var hold: HeartRateHold?
+    /// The set's numbers, tapped and then changed by the crown (`TakenNumber`).
+    var turning = NumberTurning()
     let tap: (SetPageTap) -> Void
     @State private var fit = CaptionFit()
     /// The caption whose whole width `fit.whole` holds.
@@ -30,9 +34,11 @@ struct SetPage: View {
     /// Whether the count shows its word over it (`CountLabeled`), the line the heart rate under
     /// the caption goes on.
     @State private var countLabeled = false
+    /// Whether the ride's bar has room, and so shows.
+    @State private var barShown = false
 
     var body: some View {
-        WatchScreen(clipsUnderClock: true, keyGap: keyGap) {
+        WatchScreen(clipsUnderClock: true, topGap: WatchPage.captionGap, keyGap: keyGap) {
             VStack(alignment: .leading, spacing: 0) {
                 header
                     .watchShift(cameBy: face.cameBy, leavesBy: face.leavesBy)
@@ -44,23 +50,49 @@ struct SetPage: View {
                         .contentTransition(.opacity)
                         // On the runs, so Pause's gray fades in as the figures' does.
                         .watchAnimation(WatchMotion.change, value: shownRuns)
+                        // Its digits have no descenders, so the middle centers by its ink.
+                        .ppWatchCutBelowBaseline()
                         .padding(.top, 4)
                 }
                 .watchPart(.progress)
             }
         } middle: {
-            WatchMiddle(middle: middle, isQuiet: face.isQuiet, countLeft: face.countLeft)
-                .onPreferenceChange(CountLabeled.self) { countLabeled = $0 }
-                .watchSwap(on: MiddleKind(face.middle))
-                .overlay(alignment: Self.underAlignment) { heartRateUnder }
-                .watchPart(.figures)
+            MiddleOverBar(hold: hold) { countScale in
+                WatchMiddle(
+                    middle: middle,
+                    set: face.set,
+                    isQuiet: face.isQuiet,
+                    countLeft: face.countLeft,
+                    countScale: countScale,
+                    spokenFigures: face.spokenFigures,
+                    turns: face.turns,
+                    turnNames: face.turnNames,
+                    taken: taken,
+                    tapFigure: { turning.tap($0, on: face) },
+                    stepFigure: turning.turn,
+                )
+            }
+            .onPreferenceChange(RideBarShown.self) { barShown = $0 }
+            .onPreferenceChange(CountLabeled.self) { countLabeled = $0 }
+            .watchSwap(on: MiddleKind(face))
+            .overlay(alignment: Self.underAlignment) { heartRateUnder }
+            .watchPart(.figures)
         } keys: {
-            SetPageKeys(key: face.key, tap: tap)
-                .watchPart(.keys)
+            SetPageKeys(key: face.key) {
+                turning.letGo()
+                tap($0)
+            }
+            .watchPart(.keys)
         } besideClock: {
             next
         }
         .watchMove(on: face.exercise, alignment: .topLeading)
+        .modifier(CrownPage(face: face, turning: turning))
+    }
+
+    /// The number the crown has.
+    private var taken: PlanPart? {
+        turning.part(on: face)
     }
 
     /// "next", over the name beside the clock, through the rest before the exercise: there, so
@@ -82,8 +114,8 @@ struct SetPage: View {
 
     /// The caption, wrapping whole, never cut short, and the heart rate at the page's trailing
     /// inset, never left off for room and never adding height: at the end of the caption's last
-    /// line where it fits there, one line or two ("3 × 8/side ×" over "30 lb ♥ 124" on the
-    /// 40 mm); else on the row under it, beside "Rest" or "Start in" (`CaptionFit`).
+    /// line where it fits there, one line or two (a side's caption at a larger text
+    /// size); else on the row under it, beside "Rest" or "Start in" (`CaptionFit`).
     private var captionLine: some View {
         caption
             .tracking(fit.place == .lineEnd(close: true) ? CaptionFit.closeTracking : 0)
@@ -91,10 +123,21 @@ struct SetPage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: Self.trailingBaseline) {
                 if !heartRateBelow {
-                    CaptionHeartRate(shown: heartRate)
+                    captionEnd
                 }
             }
             .background { lastLineMeasure }
+    }
+
+    /// The heart rate; nothing while the ride's bar shows it.
+    @ViewBuilder private var captionEnd: some View {
+        if shownHold == nil {
+            CaptionHeartRate(shown: heartRate)
+        }
+    }
+
+    private var shownHold: HeartRateHold? {
+        barShown ? hold : nil
     }
 
     private static let trailingBaseline = Alignment(
@@ -135,7 +178,7 @@ struct SetPage: View {
                 .onGeometryChange(for: CGSize.self, of: \.size) { fit.oneLine = $0 }
             captionText.tracking(CaptionFit.closeTracking).fixedSize()
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { fit.oneLineClose = $0 }
-            CaptionHeartRate(shown: heartRate)
+            captionEnd
                 // Hidden, so held still as wrist down: its waiting dots don't light in turn
                 // unseen, and dimming doesn't change its width.
                 .environment(\.forcesDim, true)
@@ -149,13 +192,14 @@ struct SetPage: View {
             // hold this one to its height.
             captionText.fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { fit.alone = $0 }
-            (captionText + Text(verbatim: " " + String(
-                repeating: "0",
-                count: heartRate.digits + 2,
-            )))
-            .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: CGFloat.self, of: \.size.height) { fit.roomy = $0 }
+            Text("\(captionText) \(String(repeating: "0", count: endDigits + 2))")
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { fit.roomy = $0 }
         }
+    }
+
+    private var endDigits: Int {
+        shownHold == nil ? heartRate.digits : 0
     }
 
     private var heartRateBelow: Bool {
@@ -180,21 +224,26 @@ struct SetPage: View {
         face.fittedRuns(wholeFits: wholeMeasured == face.shownRuns && fit.wholeFits)
     }
 
+    /// The caption, or the target while the ride's bar shows: which set it is, the bars over it
+    /// say then, and VoiceOver still hears (`caption`).
     private var captionText: Text {
-        Self.text(of: shownRuns)
+        if let shownHold {
+            return RideTargetText.text(shownHold)
+        }
+        return Self.text(of: shownRuns)
     }
 
     private static func text(of runs: [WatchFace.CaptionRun]) -> Text {
         runs.reduce(Text(verbatim: "")) { caption, run in
             let color = run.bar.map(WatchBars.color(of:)) ?? .pp(.textSecondary)
-            return caption + Text(verbatim: run.text).foregroundStyle(color)
+            return Text("\(caption)\(Text(verbatim: run.text).foregroundStyle(color))")
         }
     }
 
     /// The heart rate on the row under the caption, at the trailing inset, on the line of the
     /// middle's first words, "Rest" or "Start in". A middle that starts with its figures, or a
     /// count shown alone for room, has no such row, and the heart rate there would cross them,
-    /// so it is left off: on the 40 mm SE, a set done a side at a time with a reading ("2 of 3 ·
+    /// so it is left off: on the 40 mm SE, a set done a side at a time with a reading ("2 of 3
     /// Left" leaves room beside it for the outline alone, not the number).
     @ViewBuilder private var heartRateUnder: some View {
         if heartRateBelow, countLabeled, case .count = face.middle {
@@ -207,14 +256,15 @@ struct SetPage: View {
         vertical: .firstTextBaseline,
     )
 
-    /// The least room between the middle and the key: `WatchPage.keyClearance` under figures or
-    /// a count; under all logged's words, cut at their baseline, the least room between two
-    /// parts' ink and half a point for a round digit's foot, "08:03".
+    /// The least room between the middle and the key: `WatchPage.keyClearance` under a count;
+    /// under figures, cut at their words' baseline, that and the 3 a "p" goes under it; under all
+    /// logged's words, cut there too, the least room between two parts' ink and half a point for
+    /// a round digit's foot, "08:03".
     private var keyGap: CGFloat {
-        if case .allLogged = face.middle {
-            WatchPage.leastInk + 0.5
-        } else {
-            WatchPage.keyClearance
+        switch face.middle {
+        case .allLogged: WatchPage.leastInk + 0.5
+        case .figures: WatchPage.keyClearance + 3
+        case .count, .timed: WatchPage.keyClearance
         }
     }
 
@@ -238,7 +288,7 @@ struct SetPage: View {
             // "next" with the name, as it reads over it beside the clock (`next`).
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
-                face.isNext ? Text("next") + Text(verbatim: ", " + name) : Text(name),
+                face.isNext ? String(localized: "next") + ", " + name : name,
             )
     }
 
@@ -303,17 +353,18 @@ private struct ExerciseHeader: View {
     }
 }
 
-/// What the middle shows, apart from a count's time, which runs on each second: a change of it
-/// swaps the middle in its slot.
+/// What the middle shows, apart from a count's time, which runs on each second, and what a set's
+/// own numbers were changed to, whose figures change in place: a change of it swaps the middle
+/// in its slot.
 private enum MiddleKind: Hashable {
     case figures([PlanFigure])
     case count(label: String)
     case timed
     case allLogged
 
-    init(_ middle: WatchFace.Middle) {
-        switch middle {
-        case let .figures(figures): self = .figures(figures)
+    init(_ face: WatchFace) {
+        switch face.middle {
+        case .figures: self = .figures(face.plannedFigures)
         case let .count(label, _): self = .count(label: label)
         case .timed: self = .timed
         case .allLogged: self = .allLogged
@@ -321,36 +372,7 @@ private enum MiddleKind: Hashable {
     }
 }
 
-/// The exercise's set bars, full width: one a set, or a pair for a set done a side at a time.
-/// A bar's color fades on the change that turns it.
-struct WatchBars: View {
-    let bars: [[WatchFace.Bar]]
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(bars.indices, id: \.self) { set in
-                HStack(spacing: 2) {
-                    ForEach(bars[set].indices, id: \.self) { side in
-                        Capsule()
-                            .fill(Self.color(of: bars[set][side]))
-                            .frame(height: 3)
-                    }
-                }
-            }
-        }
-        .watchAnimation(WatchMotion.change, value: bars)
-        .accessibilityHidden(true)
-    }
-
-    static func color(of bar: WatchFace.Bar) -> Color {
-        switch bar {
-        case .done: .pp(.done)
-        case .current: .pp(.accent)
-        case .toDo: .pp(.toDo)
-        }
-    }
-}
-
+#if DEBUG
 #Preview("Set") {
     let (live, now) = WatchFixture.set.live
     if let face = live.watchFace(at: now) {
@@ -359,3 +381,4 @@ struct WatchBars: View {
             .preferredColorScheme(.dark)
     }
 }
+#endif

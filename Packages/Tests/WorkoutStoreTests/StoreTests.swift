@@ -100,7 +100,7 @@ struct StoreTests {
     func latestEditedOpens() async throws {
         let store = relaunch()
         let older = Workout(name: "Older")
-        var newer = Workout(name: "Newer")
+        let newer = Workout(name: "Newer")
         try await store.save(newer, at: Date(timeIntervalSince1970: 200))
         try await store.save(older, at: Date(timeIntervalSince1970: 100))
         #expect(try await relaunch().launch(weightUnit: .pounds).workout == newer)

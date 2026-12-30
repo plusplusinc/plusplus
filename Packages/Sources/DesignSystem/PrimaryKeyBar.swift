@@ -123,6 +123,8 @@ private struct PrimaryKeyBar<
     /// The swap whose key going is drawn all the way down, which the tray turns on as it follows
     /// (`KeySwapDown`).
     @State private var down: Int?
+    /// The floating button's leading edge, for the content it floats over.
+    @State private var floatingLeading: CGFloat?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -225,6 +227,14 @@ private struct PrimaryKeyBar<
                 }
                 .modifier(KeyTravel(away: drawn.away, reach: reach, isPresented: isPresented))
                 .keySwap(drawn.swap, reach: reach)
+                // By an update with no animation, as a finish's and the way back from one, it still
+                // goes down or comes up. Over the swap too: taken away in one, the key trades the
+                // swap's depth for its own, and at two paces it jumped up between them.
+                .transaction(value: isPresented) {
+                    if !$0.disablesAnimations, $0.animation == nil {
+                        $0.animation = KeyClock.pace(.fade)
+                    }
+                }
                 // At its own pace, outside the screen's animation.
                 .keyRide(drawn.ride, reach: reach)
                 .hiddenBehindDrawer()
@@ -253,6 +263,7 @@ private struct PrimaryKeyBar<
                     inSight: inSight,
                 ),
                 isLow: !inSight,
+                leading: { floatingLeading = $0 },
             )
         }
     }
@@ -262,6 +273,7 @@ private struct PrimaryKeyBar<
         box.tray.follow(inputs, down: down)
         let drawn = box.tray.drawn(for: inputs)
         return content
+            .environment(\.floatingButtonLeading, floatingLeading)
             // No band behind the key: the list's rows run on under it.
             .scrollEdgeEffectHidden(true, for: .bottom)
             .safeAreaBar(edge: .bottom) {

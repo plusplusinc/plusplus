@@ -42,6 +42,8 @@ public struct FinishBurst: View {
     private nonisolated static let grownScale = 1.25
     /// When the two meet as "++", from the first's pop.
     nonisolated static let met = beat + meeting
+    /// When the two start to fade, from the first's pop.
+    nonisolated static let fades = met + together
 
     private struct Plus {
         var opacity: Double
@@ -151,9 +153,9 @@ public struct FinishBurst: View {
 /// The finish's beats, for the screen that plays it.
 extension PrimaryKeyButtonStyle {
     /// How long the "++" over the key lasts as a workout finishes: the screen holds under it,
-    /// and the way to Log starts once it and `finishRest` are over.
+    /// and the drawer opens on the way to Log once it and `finishRest` are over.
     public static let finishBurst = FinishBurst.duration
-    /// The beat of stillness once the burst has gone, before the drawer opens: without it the
+    /// The beat of stillness once the burst has gone, before the drawer: without it the
     /// finish read as too fast (Dave, 2026-11-23).
     public static let finishRest = 0.3
     /// From the burst's first "+", and its haptic, to the second.

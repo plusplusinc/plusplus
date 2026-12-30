@@ -65,6 +65,23 @@ struct RailRoomTests {
         #expect(move.advance(by: 1.0 / 120) > before - 0.5)
     }
 
+    /// `retargets` allows half a point of slack, which a dead stop also passes.
+    @Test("A new size asked mid-move keeps the room's speed")
+    func retargetKeepsSpeed() {
+        let frame = 1.0 / 120
+        var move = RailRoomMove()
+        move.aim(at: 30)
+        var before: CGFloat = 0
+        var step: CGFloat = 0
+        for _ in 0 ..< 8 {
+            let value = move.advance(by: frame)
+            (step, before) = (value - before, value)
+        }
+        #expect(step > 0.2)
+        move.aim(at: 60)
+        #expect(move.advance(by: frame) - before > step / 2)
+    }
+
     @Test("Jumping arrives at once")
     func jumps() {
         var move = RailRoomMove()

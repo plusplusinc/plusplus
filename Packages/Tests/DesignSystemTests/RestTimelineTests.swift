@@ -33,7 +33,11 @@ struct RestTimelineTests {
         #expect(countdownDraws(laying: shut) == 0, "A shut rest drew its countdown")
         let resting = LabelWithRest(
             label: Text(verbatim: "Squat"),
-            rest: RestBlock(stage: .open, length: 30, ends: .now.addingTimeInterval(30)),
+            rest: RestBlock(
+                stage: .open,
+                length: 30,
+                state: .running(ends: .now.addingTimeInterval(30)),
+            ),
         )
         #expect(countdownDraws(laying: resting) > 0, "The open rest drew no countdown")
     }

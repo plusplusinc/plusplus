@@ -142,7 +142,8 @@ private struct WatchDigits: ViewModifier {
 extension View {
     /// Text with the room under its last baseline cut away, so what is centered under it is
     /// centered by its ink, and the room under it is measured from its ink. For words with no
-    /// descenders: "4 of 18 sets" over the heart rate, "sets done in 08:03" over Finish.
+    /// descenders: "4 of 18 sets" over the heart rate, "2 of 3" over the set's figures, "sets done
+    /// in 08:03" over Finish.
     public func ppWatchCutBelowBaseline() -> some View {
         OnBaseline { self }
     }

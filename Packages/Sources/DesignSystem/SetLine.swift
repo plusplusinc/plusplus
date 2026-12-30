@@ -14,6 +14,9 @@ public struct SetMark: Equatable {
     public var state: State
     /// Whether a tap on it opens its sheet: a logged set, or the one whose turn it is.
     public var opens: Bool
+    /// Whether it names the side the set is on, "Left", or "L" where that doesn't fit, in place
+    /// of its numbers.
+    public var isSide: Bool
     /// Its button as VoiceOver reads it: "Set 1, logged, 8 reps, 35 pounds".
     public var spoken: String
 
@@ -22,13 +25,22 @@ public struct SetMark: Equatable {
         short: String,
         state: State,
         opens: Bool,
+        isSide: Bool = false,
         spoken: String = "",
     ) {
         self.full = full
         self.short = short
         self.state = state
         self.opens = opens
+        self.isSide = isSide
         self.spoken = spoken
+    }
+}
+
+extension SetMark {
+    /// `numbers` in SF Mono.
+    static func text(_ numbers: String) -> AttributedString {
+        .monoNumbers(numbers, font: .ppCurrentProgress)
     }
 }
 
@@ -41,12 +53,22 @@ public struct SetMark: Equatable {
 /// set logged at other numbers than shown changes its text in the same `Text`. Every label
 /// reads its numbers in full where all of them fit their bars, else every one reads reps alone
 /// (`SetLineLayout`).
+///
+/// A set done one side at a time has one label under its pair of bars: both sides' numbers where
+/// they differ, "10/8×30"; and while it is up, the side it is on, "Left", in the name's color,
+/// which nothing else at the default sizes says.
 struct SetLine: View {
     let progress: SetProgress
     let marks: [SetMark]
     let isOnSet: Bool
 
+    @ScaledMetric(relativeTo: .subheadline) private var pairsGap = SetSegments.pairsGap
     @Environment(\.captionInPlace) private var captionInPlace
+
+    /// Between two sets' columns, as their bars stand.
+    private var gap: CGFloat {
+        progress.sidesDone == nil ? Spacing.xs : pairsGap
+    }
 
     var body: some View {
         // While the list crossfades, the labels as the screen has them now, in both copies, so
@@ -56,11 +78,12 @@ struct SetLine: View {
         // The caption line's gap under the bars, so the figures stand where they do under it.
         VStack(alignment: .leading, spacing: Spacing.sm) {
             SetSegments(progress: progress, isOnSet: isOnSet)
-            SetLineLayout(gap: Spacing.xs) {
+            SetLineLayout(gap: gap) {
                 ForEach(Array(marks.enumerated()), id: \.offset) { _, mark in
-                    let color = Self.color(of: mark.state)
-                    numbers(mark.full, color)
-                    numbers(mark.short, color)
+                    let color = mark.isSide ? .textPrimary : Self.color(of: mark.state)
+                    numbers(SetMark.text(mark.full), color)
+                        .layoutValue(key: SetLineLayout.IsSide.self, value: mark.isSide)
+                    numbers(SetMark.text(mark.short), color)
                 }
             }
         }
@@ -71,7 +94,7 @@ struct SetLine: View {
     /// Where each set that opens takes a tap, its bar's column wide over its bar and label,
     /// published for `setTargets()`'s buttons, which stand outside the row's own element.
     private func targets(_ marks: [SetMark]) -> some View {
-        HStack(spacing: Spacing.xs) {
+        HStack(spacing: gap) {
             ForEach(Array(marks.enumerated()), id: \.offset) { index, mark in
                 Color.clear
                     .frame(maxWidth: .infinity)
@@ -90,8 +113,8 @@ struct SetLine: View {
 
     /// A way a label may read, at its own width where given room, cut to nothing where given
     /// none.
-    private func numbers(_ text: String, _ color: ColorToken) -> some View {
-        Text(AttributedString.monoNumbers(text, font: .ppCurrentProgress))
+    private func numbers(_ text: AttributedString, _ color: ColorToken) -> some View {
+        Text(text)
             .font(.ppCurrentProgress)
             .foregroundStyle(.pp(color))
             .lineLimit(1)
@@ -155,8 +178,11 @@ private struct SetTargetButtons: ViewModifier {
         content.overlayPreferenceValue(SetTargetKey.self) { spots in
             if let openSet {
                 GeometryReader { proxy in
-                    ForEach(Array(spots.enumerated()), id: \.offset) { _, spot in
-                        let rect = proxy[spot.bounds]
+                    ForEach(
+                        Array(Self.joined(spots, proxy).enumerated()),
+                        id: \.offset,
+                    ) { _, item in
+                        let (spot, rect) = item
                         let height = max(rect.height, Touch.minimum)
                         Button { openSet(spot.target) } label: {
                             Color.clear.contentShape(.rect)
@@ -175,6 +201,24 @@ private struct SetTargetButtons: ViewModifier {
                 }
             }
         }
+    }
+
+    /// Each target once, in order, over the union of every place that publishes it: a figure
+    /// whose number and unit are laid out apart, one over the other, is one button over both.
+    private static func joined(
+        _ spots: [SetTargetSpot],
+        _ proxy: GeometryProxy,
+    ) -> [(SetTargetSpot, CGRect)] {
+        var joined: [(SetTargetSpot, CGRect)] = []
+        for spot in spots {
+            let rect = proxy[spot.bounds]
+            if let index = joined.firstIndex(where: { $0.0.target == spot.target }) {
+                joined[index].1 = joined[index].1.union(rect)
+            } else {
+                joined.append((spot, rect))
+            }
+        }
+        return joined
     }
 }
 
@@ -209,8 +253,14 @@ extension EnvironmentValues {
 /// every label's own width against the column: the full numbers where all fit with room to
 /// spare before their neighbors (`labelGap`), else the reps alone where they fit. What it
 /// doesn't draw it gives no room, where its clip leaves nothing. Decided in the pass that
-/// places them, from the text as laid out.
+/// places them, from the text as laid out. A side's word, "Left" (`IsSide`), fits or not on its
+/// own, so the other labels read the same on either side.
 struct SetLineLayout: Layout {
+    /// Marks a set's first subview where it names the side the set is on.
+    struct IsSide: LayoutValueKey {
+        static let defaultValue = false
+    }
+
     var gap: CGFloat
 
     /// The least room between a label in full and the next column's, so "10×35" never reads
@@ -235,6 +285,7 @@ struct SetLineLayout: Layout {
             widths: subviews.map { $0.sizeThatFits(.unspecified).width },
             column: column,
             gap: gap,
+            side: (0 ..< count).first { subviews[$0 * 2][IsSide.self] },
         )
         let none = ProposedViewSize(width: 0, height: nil)
         let room = ProposedViewSize(width: column, height: nil)
@@ -250,12 +301,21 @@ struct SetLineLayout: Layout {
     /// Which of the labels' readings get room, from their widths, two a set (full, reps
     /// alone), against a column's, columns `gap` apart: every set's full numbers where each
     /// leaves `labelGap` before the next column's start, else each one's reps alone where it
-    /// fits.
-    static func shown(widths: [CGFloat], column: CGFloat, gap: CGFloat) -> [Bool] {
+    /// fits. The set at `side` names its side: its word where that fits its column, else its
+    /// letter.
+    static func shown(
+        widths: [CGFloat],
+        column: CGFloat,
+        gap: CGFloat,
+        side: Int? = nil,
+    ) -> [Bool] {
         let count = widths.count / 2
-        let full = (0 ..< count).allSatisfy { widths[$0 * 2] + labelGap <= column + gap }
+        let full = (0 ..< count).allSatisfy {
+            $0 == side || widths[$0 * 2] + labelGap <= column + gap
+        }
         return (0 ..< count).flatMap { set in
-            [full, !full && widths[set * 2 + 1] <= column]
+            let isFull = set == side ? widths[set * 2] <= column : full
+            return [isFull, !isFull && widths[set * 2 + 1] <= column]
         }
     }
 }

@@ -78,9 +78,10 @@ nonisolated struct LoopPen {
     /// A row's stretch of loop at rest, as the row above each gap draws it (`GroupLoop`): from
     /// the row's node at `node`, curving out of it where the group `starts` there, down to the
     /// next row's, `nodeBelow` below the row's `height`, curving into it where the group `ends`
-    /// there, with its heads, at `level` (`headMiddles`). Where the loop goes on past either node
-    /// it is cut square at the node, under the node's dot, so the next stretch meets it with no
-    /// overlap and no seam between the nodes.
+    /// there, with its heads, at `level` (`headMiddles`) and at `presence` of their size, none at
+    /// 0, as on a group done once. Where the loop goes on past either node it is cut square at the
+    /// node, under the node's dot, so the next stretch meets it with no overlap and no seam
+    /// between the nodes.
     func stretch(
         node: CGPoint,
         height: CGFloat,
@@ -88,6 +89,7 @@ nonisolated struct LoopPen {
         starts: Bool,
         ends: Bool,
         level: CGFloat? = nil,
+        presence: CGFloat = 1,
     ) -> Path {
         let below = height + nodeBelow
         let far = below - node.y + node.x + radius * 4
@@ -111,17 +113,18 @@ nonisolated struct LoopPen {
             headMiddles(from: node.y, to: below, level: level).map { LoopHead(
                 middle: $0.middle,
                 x: x,
-                size: $0.size,
+                size: presence * $0.size,
             ) },
         )
     }
 
     /// `line` with `heads` on it, each at its middle, its line's x, and its size: the line opened
-    /// below each tip, and the head and the line's round end ahead of it added.
+    /// below each tip, and the head and the line's round end ahead of it added. A head too small
+    /// to see is left out, and the line runs whole there.
     func withHeads(_ line: Path, _ heads: [LoopHead]) -> Path {
         var opening = Path()
         var added = Path()
-        for middle in heads {
+        for middle in heads where middle.size > Self.leastSize {
             let head = head(middle: middle.middle, x: middle.x, size: middle.size)
             opening.addPath(head.opening)
             added.addPath(head.added)
@@ -164,10 +167,13 @@ struct RailDrawing: View {
     let nodes: [CGFloat]
     /// Whether each row but the last is joined to the next.
     let joined: [Bool]
+    /// Whether the group of each row but the last goes round again, so its loop has heads
+    /// (`GroupLoop`).
+    let repeats: [Bool]
     /// The line's top and bottom.
     let spine: ClosedRange<CGFloat>
-    /// What the drawing shows, the rows' order and how they are joined: a change of it crossfades
-    /// with Reduce Motion.
+    /// What the drawing shows, the rows' order, how they are joined, and which have heads: a
+    /// change of it crossfades with Reduce Motion.
     let shape: AnyHashable
     @ScaledLoopPen private var pen
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -199,6 +205,7 @@ struct RailDrawing: View {
                 nodeX: nodeX,
                 nodes: RailVector(nodes.map(Double.init)),
                 joins: RailVector(joined.map { $0 ? 1 : 0 }),
+                presences: RailVector(repeats.map { $0 ? 1 : 0 }),
                 fromBelow: joined.indices.map { index in
                     let above = index > 0 && joined[index - 1]
                     let below = index + 1 < joined.count && joined[index + 1]
@@ -219,11 +226,14 @@ struct RailDrawing: View {
 /// and its heads show once its stretch reaches halfway. Each stretch's heads animate too, from
 /// its level at the old nodes to the new (`LoopPen.headLevel`), with the nodes: a head arrives or
 /// leaves over the whole move, however fast the stretch changes, rather than in the frame its
-/// length passes through `headMiddles`' short window.
+/// length passes through `headMiddles`' short window. So do the heads of a group that comes to go
+/// round again, or to be done once, growing in or shrinking away together (`presences`).
 nonisolated struct RailLoops: Shape {
     let nodeX: CGFloat
     var nodes: RailVector
     var joins: RailVector
+    /// How far each stretch's heads are in, all of them together: 0 in a group done once.
+    var presences: RailVector
     /// Each stretch's heads, as `LoopPen.headMiddles` takes them.
     var levels: RailVector
     /// For each join, whether its stretch grows from the row below, the one it ends up attached
@@ -231,10 +241,18 @@ nonisolated struct RailLoops: Shape {
     let fromBelow: [Bool]
     let pen: LoopPen
 
-    init(nodeX: CGFloat, nodes: RailVector, joins: RailVector, fromBelow: [Bool], pen: LoopPen) {
+    init(
+        nodeX: CGFloat,
+        nodes: RailVector,
+        joins: RailVector,
+        presences: RailVector,
+        fromBelow: [Bool],
+        pen: LoopPen,
+    ) {
         self.nodeX = nodeX
         self.nodes = nodes
         self.joins = joins
+        self.presences = presences
         self.fromBelow = fromBelow
         self.pen = pen
         levels = RailVector(zip(nodes.values, nodes.values.dropFirst()).map { top, bottom in
@@ -242,10 +260,16 @@ nonisolated struct RailLoops: Shape {
         })
     }
 
-    var animatableData: AnimatablePair<AnimatablePair<RailVector, RailVector>, RailVector> {
-        get { AnimatablePair(AnimatablePair(nodes, joins), levels) }
+    var animatableData: AnimatablePair<
+        AnimatablePair<RailVector, RailVector>,
+        AnimatablePair<RailVector, RailVector>,
+    > {
+        get {
+            AnimatablePair(AnimatablePair(nodes, joins), AnimatablePair(levels, presences))
+        }
         set {
-            (nodes, joins, levels) = (newValue.first.first, newValue.first.second, newValue.second)
+            (nodes, joins) = (newValue.first.first, newValue.first.second)
+            (levels, presences) = (newValue.second.first, newValue.second.second)
         }
     }
 
@@ -259,8 +283,9 @@ nonisolated struct RailLoops: Shape {
         var heads: [LoopHead] = []
         for index in ys.indices.dropLast() {
             let join = CGFloat(joins.value(at: index))
-            let size = (2 * join - 1).clamped(to: 0 ... 1)
-            guard size > 0.01 else { continue }
+            let presence = CGFloat(presences.value(at: index)).clamped(to: 0 ... 1)
+            let size = (2 * join - 1).clamped(to: 0 ... 1) * presence
+            guard size > LoopPen.leastSize else { continue }
             let level = CGFloat(levels.value(at: index))
             for middle in pen.headMiddles(from: ys[index], to: ys[index + 1], level: level) {
                 guard let loop = loops.first(where: { $0.top ... $0.bottom ~= middle.middle })

@@ -15,8 +15,14 @@ struct AppSessionShownScreenTests {
         container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
     }
 
+    /// Ten minutes ago, on a whole second: an edit is stored at the clock's now, and a workout
+    /// from long before it would be left open (`LeftOpen`).
+    private static let start = Date(
+        timeIntervalSinceReferenceDate: (Date.now.timeIntervalSinceReferenceDate - 600).rounded(),
+    )
+
     private static func at(_ seconds: Double) -> Date {
-        Date(timeIntervalSinceReferenceDate: seconds)
+        start.addingTimeInterval(seconds)
     }
 
     /// Two 30 s planks with no rest, started and counting.

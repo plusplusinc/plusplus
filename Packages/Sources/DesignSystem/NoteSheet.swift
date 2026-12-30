@@ -4,11 +4,12 @@ import SwiftUI
 /// The note being written, in a sheet of its own over the exercise's, titled "Notes".
 ///
 /// The words fill the sheet in plain body text, primary, with iOS's caret in the text's color;
-/// an empty note reads "Add a note" in the tertiary gray where the words will start. The
-/// keyboard is up as it opens. Return starts a new line, as in Notes. The checkmark at the top
-/// right saves the words as written and closes; the × at the top left throws them away and
-/// closes, asking first ("Discard Changes" or "Keep Editing") once they differ from the note it
-/// opened on. While they differ, a drag down doesn't close it, so nothing goes unasked.
+/// an empty note reads "Add a note" in the secondary gray, as the note card does, where the
+/// words will start. The keyboard is up as it opens. Return starts a new line, as in Notes. The
+/// checkmark at the top right, off until the words differ from the note it opened on, saves them
+/// as written and closes; the × at the top left throws them away and closes, asking first
+/// ("Discard Changes" or "Keep Editing") once they differ. While they differ, a drag down doesn't
+/// close it, so nothing goes unasked.
 public struct NoteSheet: View {
     private let original: String
     private let onSave: (String) -> Void
@@ -45,7 +46,7 @@ public struct NoteSheet: View {
                 .overlay(alignment: .topLeading) {
                     Text(NoteCard.placeholder)
                         .font(.ppNote)
-                        .foregroundStyle(.pp(.textTertiary))
+                        .foregroundStyle(.pp(NoteCard.ink))
                         .padding(Self.textInset)
                         .opacity(draft.isEmpty ? 1 : 0)
                         .allowsHitTesting(false)
@@ -53,6 +54,7 @@ public struct NoteSheet: View {
                 }
                 .padding(.horizontal, Spacing.md - Self.textInset.leading)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .headerGround()
                 .background(Color.pp(.background))
                 .navigationTitle(Self.title)
                 .navigationBarTitleDisplayMode(.inline)
@@ -62,17 +64,16 @@ public struct NoteSheet: View {
                             .accessibilityIdentifier("noteSheet.discard")
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(role: .confirm) {
+                        SaveButton {
                             onSave(draft)
                             dismiss()
                         }
-                        // The app's green, not iOS's blue, which nothing else here wears.
-                        .tint(.pp(.accent))
+                        .disabled(!isChanged)
                         .accessibilityIdentifier("noteSheet.save")
                     }
                 }
         }
-        // Outside the stack, or iOS shows it as a popover with an arrow.
+        // Outside the stack: iOS draws a popover pointing at the view this is on.
         .confirmationDialog(
             "Discard changes to this note?",
             isPresented: $asksToDiscard,

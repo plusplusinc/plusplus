@@ -6,40 +6,13 @@ import Foundation
 
 let noBreakSpace = "\u{00A0}"
 
-extension WorkoutExercise {
-    /// The row's detail line in parts: the plan, then the weight if it holds one.
-    /// "3 × 10 reps per side", "50 lb".
-    public func detailParts(locale: Locale = .current) -> [String] {
-        let sets = plan.sets.localized(locale)
-        return line(
-            amount: plan.target.text(locale: locale),
-            sets: "\(sets)\(noBreakSpace)×\(noBreakSpace)",
-            weight: shownWeight?.text(locale: locale),
-            spoken: false,
-        )
-    }
+/// "/side", its word joiners keeping "lb/side" whole where a line breaks: it broke after the slash.
+let wholeSide = "\u{2060}/\u{2060}side"
 
-    /// The detail line in words, for VoiceOver: "3 sets of 10 reps per side, 50 pounds".
-    public func spokenDetail(locale: Locale = .current) -> String {
-        let sets = plan.sets.localized(locale)
-        return line(
-            amount: plan.target.spokenText(locale: locale),
-            sets: "\(sets) sets of ",
-            weight: shownWeight?.spokenText(locale: locale),
-            spoken: true,
-        )
-        .joined(separator: ", ")
-    }
-
-    /// The amount, after the sets count unless there is one set, and per side when it is, then
-    /// the weight, per side when it is a pair's.
-    private func line(amount: String, sets: String, weight: String?, spoken: Bool) -> [String] {
-        var parts = [qualified(plan.sets > 1 ? sets + amount : amount, .target)]
-        if let weight {
-            parts.append(qualified(weight, .weight, spoken: spoken))
-        }
-        return parts
-    }
+/// What a line of sets says of the exercise beside its numbers.
+struct SetsQualifier {
+    var isPerSide: Bool
+    var load: Load?
 
     /// `text` followed by what a part's number is for, if anything: "per side" after reps or a
     /// time done one side at a time, "/side" after a pair's weight ("20 lb/side"), spoken
@@ -47,44 +20,116 @@ extension WorkoutExercise {
     func qualified(_ text: String, _ part: PlanPart, spoken: Bool = false) -> String {
         switch part {
         case .sets, .rest: text
-        case .target: exercise.isPerSide ? text + " per side" : text
-        case .weight:
-            exercise.load == .pair ? text + (spoken ? " per side" : "/side") : text
+        case .target: isPerSide ? text + " per side" : text
+        case .weight: load == .pair ? text + (spoken ? " per side" : "/side") : text
         }
     }
+}
 
-    /// A weight shows only on an exercise that holds one.
+extension [SetNumbers] {
+    /// Sets in a line's parts: how many and the reps, time, or distance, then the weight if they
+    /// have one. "3 × 10 reps per side", "50 lb"; where they differ, each set's number, which
+    /// count the sets themselves, "12, 10, 8 reps", "30, 35, 40 lb", or for more than
+    /// `mostListed` sets their range after the count, "6 × 6–12 reps".
+    func lineParts(
+        _ qualifier: SetsQualifier,
+        locale: Locale,
+    ) -> [String] {
+        guard let first else { return [] }
+        let sets = "\(count.localized(locale))\(noBreakSpace)×\(noBreakSpace)"
+        // A time carries its unit in each number, and a distance in its last.
+        let unit = first.target.measure == .reps ? noBreakSpace + "reps" : ""
+        let amount = variedText(of: .target, locale: locale).map {
+            (isListed ? "" : sets) + $0 + unit
+        } ?? (count > 1 ? sets : "") + first.target.text(locale: locale)
+        let weight = variedText(of: .weight, locale: locale)
+            ?? first.weight?.text(locale: locale)
+        return [qualifier.qualified(amount, .target)]
+            + (weight.map { [qualifier.qualified($0, .weight)] } ?? [])
+    }
+
+    /// The same in words, for VoiceOver: "3 sets of 10 reps per side, 50 pounds"; where the sets
+    /// differ, "3 sets: 12, 10, and 8 reps; 30, 35, and 40 pounds".
+    func spokenLine(_ qualifier: SetsQualifier, locale: Locale) -> String {
+        let varies = variedAmounts(of: .target) != nil
+        let sets = count.localized(locale) + (varies ? " sets: " : " sets of ")
+        let amount = (count > 1 ? sets : "")
+            + qualifier.qualified(spokenText(of: .target, locale: locale), .target)
+        guard first?.weight != nil else { return amount }
+        let isListOfLists = varies || variedAmounts(of: .weight) != nil
+        return amount + (isListOfLists ? "; " : ", ")
+            + qualifier.qualified(spokenText(of: .weight, locale: locale), .weight, spoken: true)
+    }
+}
+
+extension WorkoutExercise {
+    private var qualifier: SetsQualifier {
+        SetsQualifier(isPerSide: exercise.isPerSide, load: exercise.load)
+    }
+
+    /// The row's detail line in parts, its sets as planned (`[SetNumbers].lineParts`): "3 × 10
+    /// reps per side", "50 lb".
+    public func detailParts(locale: Locale = .current) -> [String] {
+        plannedSets.lineParts(qualifier, locale: locale)
+    }
+
+    /// The detail line in words, for VoiceOver: "3 sets of 10 reps per side, 50 pounds"; where
+    /// its sets differ, "3 sets: 12, 10, and 8 reps; 30, 35, and 40 pounds".
+    public func spokenDetail(locale: Locale = .current) -> String {
+        plannedSets.spokenLine(qualifier, locale: locale)
+    }
+
+    /// `SetsQualifier.qualified(_:_:spoken:)` for this row's exercise.
+    func qualified(_ text: String, _ part: PlanPart, spoken: Bool = false) -> String {
+        qualifier.qualified(text, part, spoken: spoken)
+    }
+
+    /// A weight shows only on an exercise that holds one, in the exercise's unit
+    /// (`Exercise.weightUnit`), whatever unit it is stored in.
     var shownWeight: Weight? {
-        exercise.load == nil ? nil : plan.weight
+        exercise.load == nil ? nil : plan.weight?.shown(in: exercise.weightUnit)
+    }
+
+    /// The Constant target, a distance in the exercise's unit (`Exercise.distanceUnit`).
+    public var shownTarget: SetTarget {
+        plan.target.shown(in: exercise.distanceUnit)
     }
 }
 
 extension SetTarget {
-    /// "1 rep", "10 reps", "30s", "1m 35s", "2m".
+    /// "1 rep", "10 reps", "30s", "1m 35s", "2m", "1.5 mi".
     func text(locale: Locale) -> String {
         switch self {
         case let .reps(reps): counted(reps, "rep", "reps", locale: locale)
             .replacing(" ", with: noBreakSpace)
         case let .time(seconds): TimeText.text(seconds: seconds, locale: locale)
+        case let .distance(distance): distance.text(locale: locale)
         }
     }
 
-    /// "1 rep", "10 reps", "45 seconds", "2 minutes", "2 minutes, 30 seconds".
+    /// "1 rep", "10 reps", "45 seconds", "2 minutes", "2 minutes, 30 seconds", "1.5 miles".
     func spokenText(locale: Locale) -> String {
         switch self {
         case let .reps(reps):
             counted(reps, "rep", "reps", locale: locale)
         case let .time(seconds):
             TimeText.spoken(seconds: seconds, locale: locale)
+        case let .distance(distance):
+            distance.spokenText(locale: locale)
         }
     }
 }
 
 extension Weight {
     /// The number alone, as the current exercise shows it large beside its unit: "50",
-    /// "142.5", "1.25", no trailing zeros, at most two decimals.
-    func number(locale: Locale) -> String {
-        amount.formatted(.number.precision(.fractionLength(0 ... 2)).locale(locale))
+    /// "142.5", "1.25", no trailing zeros, at most two decimals; one converted from the other
+    /// unit, at most one, "61.2".
+    func number(locale: Locale, decimals: ClosedRange<Int> = 0 ... 2) -> String {
+        amount.formatted(.number.precision(.fractionLength(shown(decimals))).locale(locale))
+    }
+
+    private func shown(_ decimals: ClosedRange<Int>) -> ClosedRange<Int> {
+        isConverted ? decimals.clamped(to: 0 ... 1) : decimals
     }
 
     /// As the system writes a mass at the abbreviated width, in its own unit: "50 lb",
@@ -110,7 +155,7 @@ extension Weight {
         return mass.formatted(.measurement(
             width: width,
             usage: .asProvided,
-            numberFormatStyle: .number.precision(.fractionLength(decimals)),
+            numberFormatStyle: .number.precision(.fractionLength(shown(decimals))),
         ).locale(locale))
     }
 }

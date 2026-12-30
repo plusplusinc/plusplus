@@ -25,20 +25,21 @@ public struct WatchListRow: Equatable, Sendable, Identifiable {
 
     public var id: WorkoutExercise.ID
     public var name: String
-    /// "3 × 12 · done", "Set 2 of 3", "3 × 10 × 25 lb".
+    /// "3 × 12 done", "2 of 3", "3 × 10 × 25 lb".
     public var detail: String
+    /// The detail as VoiceOver hears it: "Set 2 of 3" for "2 of 3", else as it shows.
+    public var spokenDetail: String
     public var dot: Dot
 }
 
 extension LiveWorkout {
     /// The left page at `now`.
     public func watchTimePage(at now: Date, locale: Locale = .current) -> WatchTimePage {
-        let doneCount = workoutSession.sets.count
-        let totalCount = workout.setOrder.count
+        let (doneCount, totalCount) = setsTally
         return WatchTimePage(
             name: workoutName,
             time: WorkoutSession.elapsedText(workoutSession.elapsed(at: now), locale: locale),
-            doneShare: totalCount > 0 ? min(1, Double(doneCount) / Double(totalCount)) : 0,
+            doneShare: totalCount > 0 ? Double(doneCount) / Double(totalCount) : 0,
             count: setsText(locale: locale),
             progress: spokenProgress(done: doneCount, total: totalCount, locale: locale),
             isPaused: workoutSession.isPaused,
@@ -46,32 +47,41 @@ extension LiveWorkout {
         )
     }
 
-    /// The right page's rows, the current one's detail as the set page's caption reads.
+    /// The right page's rows, the current one's detail as the set page's caption reads, "2 of 3".
     public func watchList(locale: Locale = .current) -> [WatchListRow] {
         let finished = finishedRows
         let current = currentSet
         return workout.exercises.map { row in
             let plan = row.compactPlan(locale: locale)
             if finished.contains(row.id) {
+                let detail = plan + " " + String(localized: "done")
                 return WatchListRow(
                     id: row.id,
                     name: row.exercise.name,
-                    detail: plan + " · " + String(localized: "done"),
+                    detail: detail,
+                    spokenDetail: detail,
                     dot: .done,
                 )
             }
             if let current, current.row == row.id {
-                let word = WorkoutExercise.progressWord(inSuperset: workout.isInSuperset(row.id))
+                let word = WorkoutExercise.progressWord(inRounds: workout.goesInRounds(row.id))
                 let round = current.round.localized(locale)
-                let sets = row.plan.sets.localized(locale)
+                let place = "\(round) of \(row.plan.sets.localized(locale))"
                 return WatchListRow(
                     id: row.id,
                     name: row.exercise.name,
-                    detail: "\(word) \(round) of \(sets)",
+                    detail: place,
+                    spokenDetail: "\(word) \(place)",
                     dot: .current,
                 )
             }
-            return WatchListRow(id: row.id, name: row.exercise.name, detail: plan, dot: .toDo)
+            return WatchListRow(
+                id: row.id,
+                name: row.exercise.name,
+                detail: plan,
+                spokenDetail: plan,
+                dot: .toDo,
+            )
         }
     }
 
@@ -85,17 +95,20 @@ extension WorkoutExercise {
     /// The plan in one short line for the Watch's list and its rest before an exercise, its
     /// values as its sheet reads them (`value(of:locale:)`) joined by "×", but for one side
     /// "/side", as a pair's weight reads, not the sheet's "per side": "3 × 12",
-    /// "3 × 10/side × 25 lb", "3 × 1m".
+    /// "3 × 10/side × 25 lb", "3 × 1m"; where its sets differ, their range, since the line is
+    /// short however few they are: "3 × 8–12 × 30–40 lb".
     func compactPlan(locale: Locale) -> String {
         var parts: [PlanPart] = [.sets, .target]
         if shownWeight != nil {
             parts.append(.weight)
         }
+        let first = at(round: 1)
         return parts.map { part in
-            guard part == .target,
-                  exercise.isPerSide else { return value(of: part, locale: locale) }
-            // Word joiners keep "8/side" whole where a line breaks: it broke after the slash.
-            return plan.target.number(locale: locale) + "\u{2060}/\u{2060}side"
+            let range = variedText(of: part, isRange: true, locale: locale)
+            guard part == .target, exercise.isPerSide else {
+                return range.map { qualified($0, part) } ?? first.value(of: part, locale: locale)
+            }
+            return (range ?? first.plan.target.number(locale: locale)) + wholeSide
         }
         .joined(separator: "\(noBreakSpace)× ")
     }

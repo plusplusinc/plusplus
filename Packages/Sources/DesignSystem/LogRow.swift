@@ -1,114 +1,45 @@
 import SwiftUI
 
-/// What a Log row says after its title: a gain in green, or a quiet word in gray ("Same",
-/// "First time", a drop).
-public enum LogTag: Equatable, Sendable {
-    case gain(String)
-    case quiet(String)
-}
-
-/// A row of Log: a title, an optional tag at its trailing end, an optional line of logged
-/// figures in purple with SF Mono numbers, and an optional gray detail line. VoiceOver reads the
-/// row as one element, `spoken`. At the accessibility sizes the tag moves under the title.
+/// A row of Log: a finished workout's name, and under it a gray line of `detail`'s parts
+/// (`SpacedParts`), its numbers in SF Mono. VoiceOver reads the row as one element, `spoken`.
 public struct LogRow: View {
     private let title: String
-    private let tag: LogTag?
-    private let figures: String?
-    private let detail: String?
+    private let detail: [String]
     private let spoken: String
-
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    public init(
-        _ title: String,
-        tag: LogTag? = nil,
-        figures: String? = nil,
-        detail: String? = nil,
-        spoken: String,
-    ) {
+    public init(_ title: String, detail: [String], spoken: String) {
         self.title = title
-        self.tag = tag
-        self.figures = figures
         self.detail = detail
         self.spoken = spoken
     }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xxs) {
-            titleAndTag
-            if let figures {
-                Text(AttributedString.monoNumbers(figures, font: .ppRowDetailNumber))
-                    .font(.ppRowDetail)
-                    .foregroundStyle(.pp(.done))
-            }
-            if let detail {
-                Text(AttributedString.monoNumbers(detail, font: .ppRowDetailNumber))
-                    .font(.ppRowDetail)
-                    .foregroundStyle(.pp(.textSecondary))
-            }
+            Text(title)
+                .font(.ppWorkoutName)
+                .foregroundStyle(.pp(.textPrimary))
+            Text(AttributedString.monoNumbers(
+                SpacedParts.text(detail, stacked: dynamicTypeSize.isAccessibilitySize) ?? "",
+                font: .ppRowDetailNumber,
+            ))
+            .font(.ppRowDetail)
+            .foregroundStyle(.pp(.textSecondary))
         }
+        .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, Spacing.md)
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
     }
-
-    private var titleAndTag: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xxs))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.sm))
-        return layout {
-            Text(title)
-                .font(.ppWorkoutName)
-                .foregroundStyle(.pp(.textPrimary))
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            tag.map(tagText)
-        }
-    }
-
-    private func tagText(_ tag: LogTag) -> some View {
-        let isGain = if case .gain = tag {
-            true
-        } else {
-            false
-        }
-        let text = switch tag {
-        case let .gain(text), let .quiet(text): text
-        }
-        let weight: Font.Weight = isGain ? .semibold : .regular
-        let color: ColorToken = isGain ? .accent : .textSecondary
-        return Text(AttributedString.monoNumbers(text, font: .ppRowDetailNumber.weight(weight)))
-            .font(.ppRowDetail.weight(weight))
-            .foregroundStyle(.pp(color))
-            .fixedSize()
-    }
 }
 
 #Preview {
     ScrollView {
         VStack(spacing: 0) {
-            LogRow("Upper body", detail: "Thu, Nov 19 · 51 min", spoken: "Upper body")
-            LogRow(
-                "Dumbbell bench press",
-                tag: .gain("+5 lb"),
-                figures: "10 × 30 lb/side · 10 × 30 lb/side",
-                spoken: "Dumbbell bench press",
-            )
-            LogRow(
-                "Plank",
-                tag: .quiet("Same"),
-                figures: "1:00 · 1:00 · 0:48",
-                detail: "Last set planned at 1:00.",
-                spoken: "Plank",
-            )
-            LogRow(
-                "Barbell row",
-                tag: .quiet("\u{2212}10 lb"),
-                figures: "8 × 135 lb",
-                spoken: "Row",
-            )
+            LogRow("Upper body", detail: ["Thu, Nov 19", "51 min"], spoken: "Upper body")
+            LogRow("Legs and core", detail: ["Tue, Nov 17", "44 min"], spoken: "Legs and core")
         }
         .padding(.horizontal, Spacing.md)
     }

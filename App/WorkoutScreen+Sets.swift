@@ -21,34 +21,35 @@ extension WorkoutScreen {
     }
 
     /// The current exercise on `set` at the set's own numbers (`LiveWorkout.numbers(of:)`), its
-    /// reps and weight each opening the set's sheet, and its sets as its line labels them,
-    /// `resting` while a rest between its sets has the figures' place.
+    /// reps or distance and its weight each opening the set's sheet, and its sets as its line
+    /// labels them, `resting` while a rest between its sets has the figures' place.
     func setFocus(of item: WorkoutExercise, on set: PlannedSet, resting: Bool) -> RowFocus {
         // Read once: each read builds the workout as drawn.
         let shown = shown
-        let inSuperset = workout.isInSuperset(item.id)
-        let atSet = item.at(shown?.numbers(of: set))
-        var focus = atSet.focus(on: set, inSuperset: inSuperset, locale: locale)
+        let inRounds = workout.goesInRounds(item.id)
+        var focus = item.at(set, in: shown).focus(on: set, inRounds: inRounds, locale: locale)
         // Each figure opens the part its sheet steps, in the same order; a timed set's number is
         // its count, nothing to tap.
-        if case .reps = item.plan.target, let parts = shown?.sheetParts(of: set) {
+        if !item.plan.target.isTime, let parts = shown?.sheetParts(of: set),
+           let row = shown?.sheetRow(of: set)
+        {
             focus.figures = focus.figures.enumerated().map { index, figure in
                 let part = parts.dropFirst(index).first
                 return .init(
                     number: figure.number,
                     unit: figure.unit,
                     opens: part != nil,
-                    spoken: part.map { atSet.spokenValue(of: $0, locale: locale) } ?? "",
+                    spoken: part.map { row.spokenValue(of: $0, locale: locale) } ?? "",
                 )
             }
         }
         // A set marked done reads as logged on its own row, which stays current
-        // (`WorkoutPhase.marked`): its bar and label purple, no bar green.
+        // (`LiveWorkoutPhase.marked`): its bar and label purple, no bar green.
         let marks = markedSet?.row == item.id
         focus.sets = setMarks(
             of: item,
             in: marks ? live : shown,
-            inSuperset: inSuperset,
+            inRounds: inRounds,
             resting: resting,
         )
         if marks {
@@ -59,28 +60,28 @@ extension WorkoutScreen {
     }
 
     /// The current exercise's sets as its line labels them (`SetLine`).
-    private func setMarks(
+    func setMarks(
         of item: WorkoutExercise,
         in shown: LiveWorkout?,
-        inSuperset: Bool,
+        inRounds: Bool,
         resting: Bool,
     ) -> [SetMark] {
-        let word = WorkoutExercise.progressWord(inSuperset: inSuperset)
+        let word = WorkoutExercise.progressWord(inRounds: inRounds)
         return (shown?.line(of: item.id) ?? []).map { line in
-            let label = line.numbers.lineLabel(locale: locale)
+            let label = line.label(resting: resting, locale: locale)
             let state: SetMark.State = switch line.state {
             case .logged: .logged
             case .current: .current
             case .toCome: .toCome
             }
-            let stateWord = line.state.spoken(resting: resting)
             let name = "\(word) \(line.round.localized(locale))"
             return SetMark(
                 full: label.full,
                 short: label.short,
                 state: state,
                 opens: line.set != nil,
-                spoken: "\(name), \(stateWord), \(line.numbers.spoken(locale: locale))",
+                isSide: label.isSide,
+                spoken: "\(name), \(line.spoken(resting: resting, locale: locale))",
             )
         }
     }
@@ -98,6 +99,7 @@ extension WorkoutScreen {
     /// Opens the set a tap landed on, as drawn: while a set just logged is held on screen
     /// (`heldSet`), its figures and label are that set's, not the next one's.
     private func openSet(_ target: SetTargets, of id: WorkoutExercise.ID) {
+        closeHeartRate()
         guard !isMovingOn, let shown else { return }
         let set: PlannedSet?
         switch target {
@@ -129,26 +131,33 @@ extension WorkoutScreen {
         }
     }
 
-    /// A set's own sheet: its reps or time and its weight, at the set's own numbers, each change
-    /// sent for that set alone, the row's plan untouched.
+    /// A set's own sheet: its reps or time and its weight, at the set's own numbers, or each of
+    /// its sides', each change sent for that set or side alone, the row's plan untouched.
     @ViewBuilder
-    private func setSheet(_ opening: SetOpening, of id: WorkoutExercise.ID) -> some View {
+    func setSheet(_ opening: SetOpening, of id: WorkoutExercise.ID) -> some View {
         if let item = workout.exercises.first(where: { $0.id == id }) {
             let place = item.place(
                 set: opening.set.round,
-                inSuperset: workout.isInSuperset(item.id),
+                inRounds: workout.goesInRounds(item.id),
                 locale: locale,
             )
             SetSheet(
-                item: Binding {
-                    item.at(live?.numbers(of: opening.set))
-                } set: { changed in
-                    session.change(opening.set, to: changed.plannedNumbers)
-                },
                 title: place.text,
-                parts: live?.sheetParts(of: opening.set) ?? [],
-                plan: item.plannedNumbers.planText(locale: locale),
-                opensOn: opening.part,
+                sets: (live?.setsToStep(in: opening.set) ?? []).map { set in
+                    SetSheet.Editable(
+                        id: set,
+                        item: Binding {
+                            live?.sheetRow(of: set) ?? item
+                        } set: { changed in
+                            session.change(set, to: changed.plannedNumbers(round: set.round))
+                        },
+                        parts: live?.sheetParts(of: set) ?? [],
+                    )
+                },
+                plan: item.plannedNumbers(round: opening.set.round).planText(locale: locale),
+                opensOn: (opening.set, opening.part),
+                unlogOffer: live?.unlogOffer(for: opening.set),
+                onUnlog: unlog,
             )
         }
     }

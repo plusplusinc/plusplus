@@ -20,6 +20,20 @@ extension Rail {
         )
     }
 
+    /// The rows done once as they show, `ids` in the order they do: a regroup's preview, the held
+    /// row's slot, or `doneOnce`.
+    func shownDoneOnce(_ ids: [RowID]) -> Set<RowID> {
+        if let grouping = regrouping?.shown {
+            return grouping.doneOnce
+        }
+        guard let drag else { return doneOnce }
+        return RailDrag.doneOnce(
+            doneOnce,
+            holding: drag.lifted,
+            groups: RailDrag.groups(ids, joined: shownJoined),
+        )
+    }
+
     var groups: [RowID: Int] {
         RailDrag.groups(data.map(\.id), joined: links)
     }

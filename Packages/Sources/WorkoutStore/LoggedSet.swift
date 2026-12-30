@@ -1,8 +1,8 @@
 import Foundation
 
 /// A set as a workout did it: the numbers it was done at, beside the ones planned for it. The
-/// two are equal unless it was logged at numbers of its own (`WorkoutAction.log`'s `done`) or
-/// changed since (`WorkoutAction.change`); kept apart so a change touches only what was done.
+/// two are equal unless it was logged at numbers of its own (`LiveWorkoutAction.log`'s `done`) or
+/// changed since (`LiveWorkoutAction.change`); kept apart so a change touches only what was done.
 public struct LoggedSet: Identifiable, Equatable, Sendable {
     public let id: UUID
     /// The workout row it was a set of.
@@ -27,7 +27,9 @@ public struct LoggedSet: Identifiable, Equatable, Sendable {
     /// before V13 also holds its cut to the seconds rested, and reads as one that ran out early.
     public var restAdjustment = 0
     /// Where the workout's clock stood at a Skip rest tap on the rest after this set
-    /// (`LiveWorkout.skippingRest(at:)`); nil for a rest not skipped.
+    /// (`LiveWorkout.skippingRest(at:)`), or, once an edit found that rest over, a skip's hold
+    /// before the log, which reads as none, so no edit brings it back
+    /// (`LiveWorkout.keepingRestOver(for:at:)`); nil for a rest neither skipped nor kept.
     public var restSkippedAt: Double?
     /// The +15 s taps on this set's own count, a timed set's, in seconds.
     public var timeAdded = 0

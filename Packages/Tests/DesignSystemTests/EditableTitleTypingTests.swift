@@ -19,14 +19,14 @@ struct EditableTitleTypingTests {
 
     private struct Host: View {
         @State var name = ""
-        @State var isEditing = false
+        @State var edit = TitleEdit()
         let suggestion: String?
         let log: Log
 
         var body: some View {
             EditableTitle(
                 text: $name,
-                isEditing: $isEditing,
+                edit: $edit,
                 placeholder: "New workout",
                 suggestion: suggestion,
                 accessibilityLabel: "Workout name",

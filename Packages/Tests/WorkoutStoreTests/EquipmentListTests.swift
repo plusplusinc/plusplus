@@ -32,11 +32,43 @@ struct EquipmentListTests {
         )
         let list = Self.list.adding(lower)
         #expect(list.all == [
-            lower.id, .balanceBoard, .band, .barbell, .bench, Self.blocks.id, .dumbbells,
-            .kettlebell, .medicineBall, .pullUpBar, .rings, Self.trx.id,
+            lower.id, .balanceBoard, .band, .barbell, .bench, .bicycle, Self.blocks.id, .dumbbells,
+            .exerciseBike, .jumpRope, .kettlebell, .medicineBall, .pullUpBar, .rings,
+            .rowingMachine, Self.trx.id,
         ])
         #expect(list.choices.first == EquipmentChoice.none)
         #expect(list.choices.last == .piece(Self.trx.id))
+    }
+
+    @Test("Numbers in names list by their value, as exercises do: Band 2 before Band 10")
+    func numberOrder() {
+        let pieces = [10, 2].map { number in
+            CreatedEquipment(
+                id: Equipment(rawValue: "equipment:band-\(number)"),
+                name: "Band \(number)",
+                createdAt: Date(timeIntervalSince1970: TimeInterval(number)),
+            )
+        }
+        let named = EquipmentList(created: pieces).all.compactMap { piece in
+            pieces.first { $0.id == piece }?.name
+        }
+        #expect(named == ["Band 2", "Band 10"])
+    }
+
+    @Test("Two pieces stored under names the rule judges the same can each keep their name")
+    func twinPiecesKeepNames() {
+        let pieces = ["Curl ❤️", "Curl ☀️"].enumerated().map { index, name in
+            CreatedEquipment(
+                id: Equipment(rawValue: "equipment:twin-\(index)"),
+                name: name,
+                createdAt: Date(timeIntervalSince1970: TimeInterval(index)),
+            )
+        }
+        let list = EquipmentList(created: pieces)
+        for piece in pieces {
+            #expect(list.canName(piece.name, besides: piece.id))
+        }
+        #expect(!list.canName(pieces[1].name, besides: pieces[0].id))
     }
 
     @Test("A line lowercases built-ins after the first and keeps a created name's capitals")

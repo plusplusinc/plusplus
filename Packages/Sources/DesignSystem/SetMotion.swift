@@ -178,7 +178,8 @@ public enum SetMotion {
     /// Each part of the next exercise fading in as it rises into place.
     public static let arriveFade = 0.16
     /// How far each part rises as it comes in.
-    public static let arriveRise: CGFloat = 8
+    /// Nonisolated, so a keyframe animator's Sendable content can read it.
+    public nonisolated static let arriveRise: CGFloat = 8
 
     /// When `part` starts to come in, from the log: top first, each once the row has
     /// grown enough to hold it, the progress line once the detail line has gone (`detailOut`).

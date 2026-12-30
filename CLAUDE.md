@@ -7,13 +7,13 @@ and who owns what are in `docs/principles.md`: the maintainer owns the product a
 decisions, and the lead owns the codebase, whose worth is how quickly and safely it turns
 product intent into excellent behavior.
 
-This file is the constitution: loaded every session, kept short. Detail lives in
+This file is the constitution, kept short. Detail lives in
 `.claude/rules/*.md`, which load when you touch matching files (read the one for an area before
 planning work in it), and in `docs/`. If this file and a rules file disagree, this file wins.
 
 **Status.** The app is one screen and its drawer: a workout built from built-in and created exercises, each
-with its sets, reps or time, weight, and rest, some joined into supersets, saved as edited, and
-logged set by set there; a Workouts screen listing and filtering the saved ones; Routine,
+with its sets, reps, time, or distance, weight, and rest, some joined into supersets, saved as edited,
+and logged set by set; a Workouts screen listing and filtering the saved ones; Routine,
 which workout is up on which training day; and Log, the finished ones. Settings picks Light,
 Dark, or the phone's, Void makes dark true black, and Apple Health gets finished workouts once
 allowed. The Watch app runs a saved workout too; nothing syncs yet.
@@ -30,23 +30,24 @@ targets are the layers. A target cannot import what it does not list, so the com
 the arrows; SwiftLint custom rules catch the imports and idioms it cannot.
 
 ```
-App ──> DesignSystem   (SwiftUI only, no domain code)
- ├────> Session ──> WorkoutStore   (the open workout and its logged sets, observable; no UI)
- │         └────> Health ──> WorkoutStore   (Apple Health, via HealthKit)
- ├────> Health
- └────> WorkoutStore   (domain types, SwiftData, and workout naming; no UI)
+App ──> DesignSystem ──> ColorTokens   (SwiftUI, no domain code)
+ ├────> Session ──> WorkoutStore   (the open workout, observable; no UI)
+ │         ├────> Health ──> WorkoutStore   (HealthKit)
+ │         ├────> Reminders ──> WorkoutStore   (notifications)
+ │         └────> Calendars ──> WorkoutStore   (EventKit)
+ ├────> Health, Reminders, Calendars
+ └────> WorkoutStore ──> LiveActivity   (domain types, SwiftData, naming; no UI)
+WorkoutActivity ──> ColorTokens, LiveActivity   (the widget)
 ```
 
-`Session` and `Health` ship inside the `WorkoutStore` product, so the app links them with no
-project change.
+`Session`, `Health`, `Reminders`, and `Calendars` ship in the `WorkoutStore` product.
 
-**These arrows are the rule, not a description.** New code goes in the lowest layer that can
+**These arrows are the rule.** New code goes in the lowest layer that can
 hold it, and a new layer gets a target when it has code. Nothing imports `App`.
 
 Plain SwiftUI, no view-model layer: views hold presentation logic, `@Observable` stores hold
 state, stateless services hold side effects, free functions hold the math. The app,
-`DesignSystem`, and `Session` are main-actor by default; `WorkoutStore` and `Health` are
-nonisolated.
+`DesignSystem`, and `Session` are main-actor by default; the rest are nonisolated.
 
 ## How we work
 
@@ -112,8 +113,8 @@ deleting what isn't the lead's.
 ## Working in the project
 
 - **Never hand-edit `project.pbxproj`, and keep it free of build settings.** Settings live in
-  `Config/*.xcconfig` and `scripts/lint.sh` fails if one lands in the project, which Xcode's
-  wizards occasionally do. Dependencies go in `Packages/Package.swift`.
+  `Config/*.xcconfig`; `scripts/lint.sh` fails when Xcode writes one in the project, and
+  `scripts/project-settings.py strip` removes it. Dependencies go in `Packages/Package.swift`.
 - `App/` is a buildable folder: a file on disk is in the target. Anything in it ships, so leave
   no notes there.
 - The package appears in the project both as a package reference and as a folder reference. The
@@ -122,15 +123,15 @@ deleting what isn't the lead's.
 
 ## Commands
 
-The scripts are the single source of truth; the `/build`, `/test`, `/lint`, `/run`, `/brief`,
-`/onward`, `/pr`, and `/retro` skills wrap them, and Xcode Cloud runs the same lint script.
+The scripts are the single source of truth; the `/run`, `/brief`, `/onward`, `/pr`,
+and `/retro` skills wrap them, and Xcode Cloud runs the same lint script.
 
 ```sh
 scripts/test.sh              # package and script tests on macOS, in seconds
 scripts/build.sh             # app for the simulator, compact diagnostics
 scripts/test.sh sim          # everything on the simulator, including snapshots
 scripts/run.sh [name]        # build, install, launch, screenshot to .build/screenshots/
-scripts/device.sh            # build, install, launch on the iPhone, else an install link
+scripts/device.sh "<line>"   # on the iPhone, else a link, showing the line
 scripts/sim.sh <command>     # drive the simulator: shots, appearance, reset, erase, log, motion, shutdown, list
 scripts/lint.sh [--fix]      # SwiftFormat, SwiftLint, US English, as CI runs them
 scripts/board.sh <command>   # the private project board; run bare to list its commands
@@ -150,7 +151,7 @@ builds there, on a new branch: Claude Code refuses its agents' edits elsewhere.
 ```sh
 git fetch origin main
 git worktree add --no-track .claude/worktrees/<topic> -b <topic> origin/main
-gh pr update-branch <topic>   # merges main in; a rebase of a pushed branch needs a denied force push
+scripts/merge-line.py land    # merges its PR in turn; never rebase a pushed branch: a force push is denied
 ```
 
 Open a PR with `/pr`, in any session: "PR check" fails a body without the template's lines, or

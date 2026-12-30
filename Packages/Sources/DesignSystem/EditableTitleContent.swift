@@ -1,12 +1,11 @@
 import SwiftUI
 
 /// The title drawn from plain values: what the field holds, whether it is being edited, and how
-/// the placeholder and the `_` look. `EditableTitle` feeds it and owns focus; snapshots render
-/// it directly.
+/// the placeholder and the `_` look. `EditableTitle` feeds it; snapshots render it directly.
 struct EditableTitleContent: View {
     @Binding var draft: String
-    /// The field's focus; nil where nothing takes focus, as in a snapshot.
-    var isFocused: Binding<Bool>?
+    /// The edit the field reports its focus to; nil where nothing takes focus, as in a snapshot.
+    var edit: Binding<TitleEdit>?
     /// A selection to force, for a snapshot; nil leaves it to the text system.
     var selection: NSRange?
     /// The name an empty field stands for, which VoiceOver reads.
@@ -51,7 +50,7 @@ struct EditableTitleContent: View {
         #if os(iOS)
         TitleTextView(
             draft: $draft,
-            isFocused: isFocused,
+            edit: edit,
             isEditing: isEditing,
             selection: selection,
             font: ScreenTitle.uiFont(ofSize: fontSize),

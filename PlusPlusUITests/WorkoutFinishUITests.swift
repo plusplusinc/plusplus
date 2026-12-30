@@ -2,7 +2,7 @@ import XCTest
 
 /// After the last planned set, the key at the bottom reads Finish workout and finishes with no
 /// "End this workout?" dialog, going to Log by the drawer, where the workout comes into
-/// History; and keeps it: a relaunch then opens the Workouts list, where after Discard it
+/// the list; and keeps it: a relaunch then opens the Workouts list, where after Discard it
 /// reopens this one (`StoreWorkoutSessionTests` holds both launch rules and every saved field).
 /// Which set comes next is `WorkoutLoggingTests`', and how the row looks is
 /// `WorkoutRailSnapshotTests`'; this is the key's wire to finishing and to Log. On the way, it
@@ -86,8 +86,27 @@ final nonisolated class WorkoutFinishUITests: XCTestCase {
                 "Add exercise went with the last set",
             )
         }
+        backingOutOfEndStaysPaused(in: app)
         keyFinishGoesToLog(named: name, in: app)
         relaunchKeepsIt(named: name, title: title, in: app)
+    }
+
+    /// What End's dialog holds, and what its answers store, are `EndAskTests`' and
+    /// `AppSessionEndAskTests`'; this is the system dialog's word that it went, which only the
+    /// running app gives: Keep going leaves the workout paused, as End found it, End still beside
+    /// Finish workout, and the time key runs it on.
+    @MainActor
+    private func backingOutOfEndStaysPaused(in app: XCUIApplication) {
+        XCTContext.runActivity(named: "End, backed out of, leaves the workout paused") { _ in
+            XCTAssertFalse(app.endKey.exists, "End shows beside Finish workout while it runs")
+            app.openEndDialog(withSetsLogged: true)
+            app.buttons["Keep going"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["Discard workout"].disappears(), "The dialog stayed")
+            XCTAssertEqual(app.workoutTime.label, "Resume", "Backing out ran the workout on")
+            XCTAssertTrue(app.endKey.exists, "Backing out took End away")
+            app.workoutTime.tap()
+            XCTAssertTrue(app.endKey.disappears(), "Resumed, End stayed")
+        }
     }
 
     /// Which slot a drop lands in is `RailDragTests`'; this is the scroll view's range across the

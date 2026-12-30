@@ -9,7 +9,7 @@ import XCTest
 /// groups (`-fallbackNames`), so the same name shows on any simulator. The
 /// title's color, white for a name whether typed or generated and gray for New workout, is read
 /// from pixels against the placeholder's own gray at the start. The drawer over saved workouts is
-/// `WorkoutDrawerUITests`'; this test, which ends with none saved, checks Workouts empty.
+/// `WorkoutDrawerUITests`'; each test here ends with none saved, and checks Workouts empty.
 ///
 /// `nonisolated` because XCTestCase's initializers are; the test drives the UI on the main actor.
 final nonisolated class WorkoutAutosaveUITests: XCTestCase {
@@ -54,8 +54,17 @@ final nonisolated class WorkoutAutosaveUITests: XCTestCase {
             attach(named: "typed-name")
         }
         try clearedWorkoutIsNewWorkout(in: app, title: title, gray: gray)
-        deleteCreatedEmptiesWorkout(in: app)
         emptyWorkoutsFillsTheWidth(in: app, margin: field.minX)
+    }
+
+    /// From an empty workout, the picker's Add bench to Equipment, then the workout emptied by
+    /// deleting the exercise created in it, which leaves none saved.
+    @MainActor
+    func testDeletingTheOnlyExerciseLeavesNoWorkouts() {
+        let app = XCUIApplication()
+        let margin = app.launchNewWorkout().frame.minX
+        deleteCreatedEmptiesWorkout(in: app)
+        emptyWorkoutsFillsTheWidth(in: app, margin: margin)
     }
 
     /// With the workout cleared to nothing, no workout is saved, and Workouts has no row to
@@ -71,6 +80,7 @@ final nonisolated class WorkoutAutosaveUITests: XCTestCase {
             let left = reading(heading.frame.minX, until: { abs($0 - margin) <= 1 }, within: 2)
             XCTAssertEqual(left, margin, accuracy: 1, "The title is off the margin")
             XCTAssertEqual(app.workoutRows.count, 0, "Workouts lists a workout")
+            XCTAssertTrue(app.staticTexts["No workouts"].exists, "Workouts doesn't say it has none")
             XCTAssertEqual(
                 app.scrollViews.containing(.staticText, identifier: "Workouts").firstMatch.frame
                     .width,
@@ -117,6 +127,12 @@ final nonisolated class WorkoutAutosaveUITests: XCTestCase {
             increase.tapAtCenter()
             increase.tapAtCenter()
             XCTAssertEqual(reps.value(becoming: "8 reps"), "8 reps")
+            app.buttons["Variable"].tap()
+            let second = app.descendants(matching: .any)["Set 2"]
+            XCTAssertTrue(second.appears(), "Variable opened no line for each set")
+            second.buttons["Increase"].tapAtCenter()
+            let varied = "8, 9, and 8 reps"
+            XCTAssertEqual(reps.value(becoming: varied), varied)
             attach(named: "sheet-stepped")
             app.buttons["Close"].tap()
             XCTAssertTrue(reps.disappears(), "Close left the sheet up")
@@ -125,7 +141,7 @@ final nonisolated class WorkoutAutosaveUITests: XCTestCase {
                 [
                     "Barbell bench press, 3 sets of 5 reps, 45 pounds",
                     "Pull-up, 3 sets of 6 reps",
-                    "Pull-up, 3 sets of 8 reps",
+                    "Pull-up, 3 sets: 8, 9, and 8 reps",
                 ],
             )
         }
@@ -144,9 +160,10 @@ final nonisolated class WorkoutAutosaveUITests: XCTestCase {
         }
     }
 
-    /// The rows after `moveARow` and `joinASuperset`: the first two a superset with 4 rounds.
+    /// The rows after `moveARow` and `joinASuperset`: the first two a superset with 4 rounds,
+    /// the added one at the last set's number.
     private static let joined = [
-        "Pull-up, 4 sets of 8 reps",
+        "Pull-up, 4 sets: 8, 9, 8, and 8 reps",
         "Barbell bench press, 4 sets of 5 reps, 45 pounds",
         "Pull-up, 3 sets of 6 reps",
     ]

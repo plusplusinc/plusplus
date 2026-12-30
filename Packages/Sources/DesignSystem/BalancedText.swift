@@ -7,19 +7,29 @@ import SwiftUI
 ///
 /// It takes the height of its lines, up to `lineLimit` of them. A text that doesn't fit the
 /// limit whole shrinks as far as `minimumScaleFactor`, then is cut, at the width it was offered.
+///
+/// It asks for no more than `maxWidth`, however much it is offered: a bar centers a title only
+/// where all it asks for fits between its buttons.
 public struct BalancedText: View {
     private let string: String
     private let lineLimit: Int
     private let minimumScaleFactor: CGFloat
+    private let maxWidth: CGFloat?
 
-    public init(_ string: String, lineLimit: Int, minimumScaleFactor: CGFloat = 1) {
+    public init(
+        _ string: String,
+        lineLimit: Int,
+        minimumScaleFactor: CGFloat = 1,
+        maxWidth: CGFloat? = nil,
+    ) {
         self.string = string
         self.lineLimit = lineLimit
         self.minimumScaleFactor = minimumScaleFactor
+        self.maxWidth = maxWidth
     }
 
     public var body: some View {
-        BalancedLines {
+        BalancedLines(maxWidth: maxWidth) {
             Text(string)
                 .lineLimit(lineLimit)
                 .minimumScaleFactor(minimumScaleFactor)
@@ -39,11 +49,17 @@ public struct BalancedText: View {
 /// Sizes the text shown, its first view, to the narrowest width at which the copy, its second,
 /// keeps the lines it has at the width offered.
 private struct BalancedLines: Layout {
+    let maxWidth: CGFloat?
+
     func sizeThatFits(
         proposal: ProposedViewSize,
         subviews: Subviews,
         cache _: inout (),
     ) -> CGSize {
+        var proposal = proposal
+        if let maxWidth {
+            proposal.width = min(proposal.width ?? maxWidth, maxWidth)
+        }
         let offered = subviews[0].sizeThatFits(proposal)
         let width = balancedWidth(within: offered, proposal: proposal, copy: subviews[1])
         return CGSize(width: width, height: offered.height)

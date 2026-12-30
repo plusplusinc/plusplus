@@ -6,22 +6,6 @@ public enum StepKey: Sendable, Hashable {
     case increase
 }
 
-/// The rounded fill a `ValueRow` sits on, and the inset of everything in it; the note above a
-/// sheet's rows (`NoteCard`) sits on the same, so the two read as one stack.
-enum ValueRowFill {
-    static let inset = Spacing.md
-    /// Tighter than concentric with the keys (inset + `Radius.key`), which made a closed row
-    /// read as a pill.
-    static let cornerRadius = Spacing.sm + Radius.key
-}
-
-extension View {
-    /// Puts the view on a `ValueRow`'s fill.
-    func valueRowFill() -> some View {
-        background(Color.pp(.surface), in: .rect(cornerRadius: ValueRowFill.cornerRadius))
-    }
-}
-
 /// A value under its label on a rounded fill, the label leading and the value trailing, with
 /// numbers in SF Mono, and an optional note under the label. Tapping anywhere on it opens a − / +
 /// stepper inside it, under the value, and tapping again closes it. A key that can't step is
@@ -32,11 +16,14 @@ extension View {
 /// grouped list's footer does; both leave the accessibility tree while the row is closed.
 /// VoiceOver reads the row as one element, its value in words and then its tag while
 /// it shows, and steps it with a swipe up or down. An optional `ValueRuler` sits under the keys,
-/// edge to edge of the fill; with one, the value's digits roll up or down by the way `number`
+/// edge to edge of the fill. Where its sets can each have a number (`SetSteps`), a Constant and
+/// Variable choice sits over the keys, and Variable, a line for each set takes their place, the
+/// value listing every set's number, each changing in its own place (`PiecedValue`); the row then
+/// steps nothing itself. With a ruler, the value's digits roll up or down by the way `number`
 /// went (`.quickChange`), a time's units, handed over as `RowValue.time`, each kept in place as its
-/// shape changes (`TimePiece`), a
-/// weight's number apart from its unit. With Reduce Motion a new number crossfades, the old value
-/// and the new each at its own place, and nothing beside it moves.
+/// shape changes (`TimePiece`), a weight's number apart from its unit. With Reduce Motion a new
+/// number crossfades, the old value and the new each at its own place, and nothing beside it
+/// moves.
 public struct ValueRow<Accessory: View, Footer: View>: View {
     private let label: String
     private let note: String?
@@ -47,6 +34,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
     private let accessory: Accessory?
     private let footer: Footer?
     private let ruler: ValueRuler?
+    private let sets: SetSteps?
     private let spokenValue: String
     private let isOpen: Bool
     private let canDecrease: Bool
@@ -54,19 +42,18 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
     private let onToggle: () -> Void
     private let onStep: (StepKey) -> Void
 
+    @State private var rulerSteps = RulerSteps()
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// How much larger the type is than at the default size.
+    @ScaledMetric(relativeTo: .body) private var typeScale: CGFloat = 1
 
-    /// One inset on every side of the fill, for everything in it: the label, the value, the
-    /// keys, the accessory, and the room between them. Siblings, the keys here and a sheet's rows
-    /// and chips, sit `Spacing.sm` apart.
+    /// One inset on every side of the fill for the words in it: the label, the value, the
+    /// accessory. The keys sit closer to its sides (`ValueRowFill.controlInset`). Siblings, the
+    /// keys here and a sheet's rows and chips, sit `Spacing.sm` apart.
     private static var inset: CGFloat {
         ValueRowFill.inset
-    }
-
-    private static var keyHeight: CGFloat {
-        60
     }
 
     /// `onStep` gets the key that stepped, each only while its `can` is true.
@@ -88,6 +75,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         onToggle: @escaping () -> Void,
         onStep: @escaping (StepKey) -> Void,
         ruler: ValueRuler? = nil,
+        sets: SetSteps? = nil,
         accessory: Accessory?,
         footer: Footer?,
     ) {
@@ -100,6 +88,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         self.accessory = accessory
         self.footer = footer
         self.ruler = ruler
+        self.sets = sets
         self.spokenValue = spokenValue
         self.isOpen = isOpen
         self.canDecrease = canDecrease
@@ -116,18 +105,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
             }
             .valueRowFill()
             if let footer {
-                // Inset to the label, in a grouped list's footer type, and shown only while open.
-                footer
-                    .font(.ppRowDetail)
-                    .foregroundStyle(.pp(.textSecondary))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, Self.inset)
-                    .padding(.vertical, Spacing.sm)
-                    .opacity(isOpen ? 1 : 0)
-                    .accessibilityShown(isOpen)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: isOpen ? nil : 0, alignment: .top)
-                    .clipped()
+                ValueRowFooter(isShown: isOpen, inset: Self.inset) { footer }
             }
         }
     }
@@ -172,7 +150,12 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
                             .transition(.opacity.animation(Animation.quickChange))
                     }
                 } else {
+                    // A list too long for one line is a new view, faded over the old where it
+                    // stands: rolled as one text, its letters slid over one another, and its end
+                    // went past the row's edge and back.
                     valueText(stacked: stacked)
+                        .id(sets == nil || isPieced ? 0 : value.text.count)
+                        .transition(.opacity)
                 }
                 if stacked {
                     tagView
@@ -192,6 +175,10 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         // The same room above and below whether or not there's a note.
         .padding(Self.inset)
+        // Everything in it goes where the row goes, a number arriving as the row moves included.
+        // On the header, whose width holds, not on the value: a value's own leading edge moves as
+        // numbers come and go, and took the ones coming and going with it, across the row.
+        .geometryGroup()
         .contentShape(.rect)
         .onTapGesture(perform: onToggle)
         .accessibilityElement(children: .ignore)
@@ -214,14 +201,27 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
     /// in and out as it opens and closes.
     private var region: some View {
         VStack(alignment: .leading, spacing: 0) {
-            keys
-                .accessibilityShown(isOpen)
-                // The header's padding is the room above the keys.
-                .padding([.bottom, .horizontal], Self.inset)
-            if let ruler {
-                // Edge to edge of the fill, under the keys.
-                ruler.shown(isOpen)
-                    .padding(.bottom, Self.inset)
+            // The header's padding is the room above the controls.
+            if let sets {
+                sets.choice
+                    .accessibilityShown(isOpen)
+                    .padding([.bottom, .horizontal], ValueRowFill.controlInset)
+                SetStepLines(steps: sets, isOpen: isOpen)
+                    .accessibilityShown(isOpen)
+                    .padding([.bottom, .horizontal], ValueRowFill.controlInset)
+            } else {
+                keys
+                    .accessibilityShown(isOpen)
+                    .padding(.horizontal, ValueRowFill.controlInset)
+                    .padding(
+                        .bottom,
+                        ruler == nil && accessory == nil ? ValueRowFill.controlInset : Self.inset,
+                    )
+                if let ruler {
+                    // Edge to edge of the fill, under the keys.
+                    ruler.shown(isOpen).steps(rulerSteps)
+                        .padding(.bottom, Self.inset)
+                }
             }
             if let accessory {
                 // A Settings group's divider: inset to the label, two pixels thick.
@@ -249,48 +249,45 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
 
     private var keys: some View {
         HStack(spacing: Spacing.sm) {
-            stepKey("Decrease", "minus", .decrease)
+            stepKey(.decrease)
                 .disabled(!canDecrease)
-            stepKey("Increase", "plus", .increase)
+            stepKey(.increase)
                 .disabled(!canIncrease)
         }
     }
 
     @ViewBuilder
     private func valueText(stacked: Bool) -> some View {
-        if ruler != nil {
+        if isPieced, !reduceMotion {
+            PiecedValue(text: value.text)
+        } else if ruler != nil, sets?.isVariable.wrappedValue != true {
             RulerValue(value: value, number: number)
         } else {
-            ValueText(text: value.text, number: number)
+            // A list of the sets' numbers wraps as words do, not as one number and its unit.
+            ValueText(text: value.text, number: sets?.total ?? number)
                 .multilineTextAlignment(stacked ? .leading : .trailing)
         }
     }
 
-    private var changeKey: ValueChange {
-        ValueChange(number: number, value: value.text)
+    /// The longest value its header's one line holds beside a label, in characters: fewer as the
+    /// type grows.
+    private var mostPieced: Int {
+        Int(28 / max(typeScale, 1))
     }
 
-    /// Always laid out, so nothing moves as it shows or hides; hidden, VoiceOver skips it.
+    /// Whether the value is one its sets can each have, short enough for one line, where each
+    /// number changes in its own place.
+    private var isPieced: Bool {
+        sets != nil && !dynamicTypeSize.isAccessibilitySize && value.text.count <= mostPieced
+    }
+
+    private var changeKey: ValueChange {
+        ValueChange(number: number, sets: sets, value: value.text)
+    }
+
     @ViewBuilder private var tagView: some View {
         if let tag {
-            let label = Text(tag)
-                .font(.ppCaption)
-                .foregroundStyle(.pp(.textSecondary))
-                .padding(.horizontal, Spacing.sm)
-                .padding(.vertical, Spacing.xxs)
-                .background(Color.pp(.background), in: .rect(cornerRadius: Radius.sm))
-            Group {
-                if reduceMotion {
-                    // Only the fade animates: the tag's place beside a new number changes at
-                    // once, with it.
-                    label.animation(Animation.quickChange) {
-                        $0.opacity(showsTag ? 1 : 0)
-                    }
-                } else {
-                    label.opacity(showsTag ? 1 : 0)
-                }
-            }
-            .accessibilityShown(showsTag)
+            ValueRowTag(tag: tag, isShown: showsTag)
         }
     }
 
@@ -299,63 +296,20 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         return "\(spokenValue), \(tag)"
     }
 
-    private func stepKey(_ title: String, _ image: String, _ key: StepKey) -> some View {
-        Button {
-            step(key)
-        } label: {
-            // The whole key is the button, not just its glyph.
-            Label(title, systemImage: image)
-                .labelStyle(.iconOnly)
-                .font(.ppButton)
-                .foregroundStyle(.pp(.textPrimary))
-                .frame(maxWidth: .infinity, minHeight: Self.keyHeight)
-                .background(Color.pp(.background), in: .rect(cornerRadius: Radius.key))
-                .contentShape(.rect(cornerRadius: Radius.key))
-        }
-        .buttonStyle(.plain)
-        .buttonRepeatBehavior(.enabled)
+    private func stepKey(_ key: StepKey) -> some View {
+        StepKeyButton(
+            key: key,
+            height: ValueRowFill.keyHeight,
+            cornerRadius: Radius.key,
+        ) { step(key) }
     }
 
     private func step(_ key: StepKey) {
         guard key == .increase ? canIncrease : canDecrease else { return }
+        rulerSteps.count += 1
         withAnimation(Animation.quickChange) {
             onStep(key)
         }
-    }
-}
-
-extension ValueRow where Accessory == EmptyView, Footer == EmptyView {
-    /// A row with nothing under its stepper or its fill.
-    public init(
-        label: String,
-        note: String? = nil,
-        value: RowValue,
-        number: Double? = nil,
-        tag: String? = nil,
-        showsTag: Bool = true,
-        spokenValue: String,
-        isOpen: Bool,
-        canDecrease: Bool,
-        canIncrease: Bool,
-        onToggle: @escaping () -> Void,
-        onStep: @escaping (StepKey) -> Void,
-    ) {
-        self.init(
-            label: label,
-            note: note,
-            value: value,
-            number: number,
-            tag: tag,
-            showsTag: showsTag,
-            spokenValue: spokenValue,
-            isOpen: isOpen,
-            canDecrease: canDecrease,
-            canIncrease: canIncrease,
-            onToggle: onToggle,
-            onStep: onStep,
-            accessory: nil,
-            footer: nil,
-        )
     }
 }
 

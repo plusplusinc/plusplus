@@ -39,10 +39,10 @@ struct HeldRailDrawing: View {
             .fill(.pp(.rail))
             ForEach(groups) { group in
                 ZStack {
-                    HeldLoop(nodeX: nodeX, members: group.members, ys: ys, pen: pen)
+                    loop(group.members, repeats: group.repeats, ys)
                         .fill(.pp(.rail))
                         .opacity(group.hasHeld ? 0 : 1)
-                    HeldLoop(nodeX: nodeX, members: group.members + [held], ys: ys, pen: pen)
+                    loop(group.members + [held], repeats: group.repeats, ys)
                         .fill(.pp(.rail))
                         .opacity(group.hasHeld ? 1 : 0)
                 }
@@ -58,6 +58,10 @@ struct HeldRailDrawing: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+
+    private func loop(_ members: [Int], repeats: Bool, _ ys: RailNodeVector) -> HeldLoop {
+        HeldLoop(nodeX: nodeX, members: members, repeats: repeats, ys: ys, pen: pen)
+    }
 }
 
 /// A superset's rows other than the held one, or a row on its own, and whether the held row is in
@@ -66,6 +70,8 @@ struct HeldGroup: Identifiable {
     let id: Int
     let members: [Int]
     let hasHeld: Bool
+    /// Whether it goes round again with the held row in it, so its loop has heads.
+    let repeats: Bool
 }
 
 /// The line through every node, from the topmost to the bottommost, the held row's node among
@@ -94,10 +100,12 @@ nonisolated struct HeldSpine: Shape {
 }
 
 /// A loop through `members`' nodes, from the topmost to the bottommost, with its heads between
-/// each node and the next above it, as they are now (`LoopPen.headMiddles`).
+/// each node and the next above it, as they are now (`LoopPen.headMiddles`), or with none in a
+/// group done once.
 nonisolated struct HeldLoop: Shape {
     let nodeX: CGFloat
     let members: [Int]
+    let repeats: Bool
     var ys: RailNodeVector
     let pen: LoopPen
 
@@ -113,12 +121,14 @@ nonisolated struct HeldLoop: Shape {
         }
         let out = min((bottom - top) / (4 * pen.radius), 1)
         let x = pen.runX(nodeX: nodeX, out: out)
+        let line = pen.line(top: top, bottom: bottom, nodeX: nodeX, x: x)
+        guard repeats else { return line }
         let heads = zip(points, points.dropFirst()).flatMap { upper, lower in
             pen.headMiddles(from: upper, to: lower).map {
                 LoopHead(middle: $0.middle, x: x, size: $0.size)
             }
         }
-        return pen.withHeads(pen.line(top: top, bottom: bottom, nodeX: nodeX, x: x), heads)
+        return pen.withHeads(line, heads)
     }
 }
 

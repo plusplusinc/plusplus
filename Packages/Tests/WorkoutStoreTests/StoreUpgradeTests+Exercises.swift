@@ -114,7 +114,7 @@ extension StoreUpgradeTests {
             configurations: ModelConfiguration(schema: Store.schema, url: url),
         )
         let store = Store(modelContainer: current)
-        let list = try await store.exercises()
+        let list = try await store.exercises(weightUnit: .pounds)
         let exercise = try #require(list.exercise(id: exerciseID))
         #expect(exercise.muscleGroups == [.back])
         #expect(exercise.equipment == [.rings])

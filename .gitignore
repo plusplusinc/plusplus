@@ -24,6 +24,8 @@ xcuserdata/
 Config/Local.xcconfig
 # A release tag's version, written on Xcode Cloud by ci_scripts/tag-version.sh.
 Config/TagVersion.xcconfig
+# What a build on the phone says about itself, there only while scripts/device.sh builds.
+App/BuildNote.json
 
 # Signing material. Should only ever exist on CI, from secrets.
 *.p12

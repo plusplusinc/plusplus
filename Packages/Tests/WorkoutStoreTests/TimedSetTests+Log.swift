@@ -43,7 +43,7 @@ extension TimedSetTests {
             let logged = try #require(live.handling(.did(.log(set, done: done)), at: Self.at(28)))
             let stored = try #require(logged.workoutSession.sets.first)
             #expect(stored.numbers == expected)
-            #expect(stored.plannedNumbers == carry.plannedNumbers)
+            #expect(stored.plannedNumbers == carry.plannedNumbers(round: 1))
             #expect(logged.workout == live.workout)
         }
     }
