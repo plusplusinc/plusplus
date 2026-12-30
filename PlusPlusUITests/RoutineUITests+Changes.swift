@@ -7,6 +7,24 @@ import XCTest
 /// `AppSessionRoutineTests`'; which day each row reads, `SubroutineQueueTests`'.
 @MainActor
 extension RoutineUITests {
+    /// From Pull, Legs, and Push in that order. Leaves Legs, Pull, and Push.
+    func dragLegsOntoPull(in app: XCUIApplication) {
+        XCTContext.runActivity(named: "Held and dragged onto Pull, Legs is on top and up") { _ in
+            app.buttons["2, Legs"].press(forDuration: 0.8, thenDragTo: app.buttons["1, Pull"])
+            // As dropped: the top row is next, up since the same Tuesday. Until the drop has
+            // settled, Legs is there twice: its row, and the card over it, which XCTest reads
+            // though VoiceOver doesn't.
+            let dropped = ["1, Legs", "2, Pull", "3, Push"]
+            XCTAssertEqual(reading(routineRowLabels(app), becoming: dropped, within: 3), dropped)
+            XCTAssertTrue(
+                (app.buttons["1, Legs"].value as? String)?
+                    .hasPrefix("Up next, since Tuesday, ") == true,
+                "Legs isn't up",
+            )
+            XCTAssertFalse(app.buttons["BackButton"].exists, "The hold opened Legs as it let go")
+        }
+    }
+
     /// From Thursday's Routine with Legs, Pull, and Push in that order and Legs up since
     /// Tuesday. Leaves Legs, Push, and Pull; the rows stay where they showed throughout.
     func removeAndAdd(in app: XCUIApplication) {
@@ -51,13 +69,12 @@ extension RoutineUITests {
         }
     }
 
-    /// With Legs, Push, and Pull in any order, as Shuffle dealt them. Leaves Legs and Pull, Push
-    /// deleted, in the order they had.
+    /// With Legs, Push, and Pull in any order, as Shuffle dealt them, so with no numbers. Leaves
+    /// Legs and Pull, Push deleted, in the order they had.
     func delete(in app: XCUIApplication) {
         XCTContext
             .runActivity(named: "In Add workout, a hold's Delete asks first, then deletes") { _ in
-                let isPush = NSPredicate(format: "label ENDSWITH ', Push'")
-                app.buttons.matching(isPush).firstMatch.swipeOpen()
+                app.buttons.matching(identifier: "routine.row")["Push"].swipeOpen()
                 app.buttons["Remove"].tap()
                 XCTAssertTrue(app.buttons["Remove"].disappears(), "Remove stayed out")
                 app.buttons["routine.add"].tap()

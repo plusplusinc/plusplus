@@ -44,18 +44,7 @@ final nonisolated class RoutineUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Thursday"].isSelected, "Thursday isn't on")
         XCTAssertFalse(app.buttons["Wednesday"].isSelected, "Wednesday is on")
         attach(named: "routine")
-        XCTContext.runActivity(named: "Held and dragged onto Pull, Legs is on top and up") { _ in
-            app.buttons["2, Legs"].press(forDuration: 0.8, thenDragTo: pull)
-            // Legs, Pull, Push, as dropped: the top row is next, up since the same Tuesday.
-            let legs = app.buttons["1, Legs"]
-            XCTAssertTrue(legs.appears(within: 3), "Legs isn't on top")
-            XCTAssertTrue(
-                (legs.value as? String)?.hasPrefix("Up next, since Tuesday, ") == true,
-                "Legs isn't up",
-            )
-            XCTAssertTrue(app.buttons["2, Pull"].exists, "Pull isn't second as dropped")
-            XCTAssertFalse(app.buttons["BackButton"].exists, "The hold opened Legs as it let go")
-        }
+        dragLegsOntoPull(in: app)
         XCTContext.runActivity(named: "Swiped, Push shows Remove and opens nothing") { _ in
             app.buttons["3, Push"].swipeOpen()
             XCTAssertTrue(app.buttons["Remove"].appears(), "The swipe showed no Remove")
