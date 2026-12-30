@@ -3,7 +3,7 @@
 # files and passes; any other waits for Xcode Cloud's result on the same commit and passes or
 # fails with it. Either way, it first fails a PR whose scripts fail their own tests, whose diff
 # undoes a recent commit on main, or whose body lacks the Card, Verified, and Friction lines the
-# nightly retro reads.
+# nightly retro reads; and one that isn't docs-only for the code it copies (scripts/dup.sh).
 # The main ruleset (.github/rulesets/main.json) names only "PR check"; renaming it means updating
 # the ruleset.
 name: PR check
@@ -140,6 +140,15 @@ jobs:
             cp scripts/pr-check.sh "$check"
           fi
           printf '%s\n' "$BODY" | bash "$check" body
+
+      # The PR's own script, whose numbers a clean-up lowers. No token, since it runs an npm package.
+      - name: Copied code
+        if: ${{ env.ROUTE != 'docs' }}
+        run: |
+          if ! scripts/dup.sh; then
+            echo "::error title=PR check::Copied code; the lines above name the copies"
+            exit 1
+          fi
 
       # The base's script, as in Route. The PR's checkout is only linted, on the docs-only path,
       # by a scripts/lint.sh that path cannot have changed.

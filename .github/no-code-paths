@@ -12,8 +12,9 @@
 #
 # Not listed, since Xcode Cloud runs them before it builds: ci_scripts/, Brewfile,
 # scripts/lint.sh, scripts/lint-tools.sh, scripts/common.sh, scripts/check-us-english.sh, scripts/models.py
-# (which scripts/lint.sh runs), .swiftformat, .swiftlint.yml. Not listed yet, though no build reads
-# them, since Xcode Cloud's copy doesn't list them: scripts/agent-record.py, scripts/shared-simulators.py,
+# (which scripts/lint.sh runs), .swiftformat, .swiftlint.yml, .swiftlint-baseline.json; nor
+# scripts/dup.sh, which "PR check" runs only on a PR that isn't docs-only. Not listed yet, though no build reads
+# them, since Xcode Cloud's copy doesn't list them: scripts/agent-record.py, scripts/analyze.sh, scripts/shared-simulators.py,
 # scripts/build-slots.py, scripts/build-slots-test.py,
 # scripts/phone-data.py,
 # scripts/shared-simulators-test.py, scripts/tidy-test.py, scripts/device-test.py, scripts/run-test.py,

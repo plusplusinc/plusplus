@@ -55,6 +55,12 @@ opt_in_rules:
   - unavailable_function
   - period_spacing
 
+# The @State vars that weren't private when shared_state came on, most in views cut into
+# `Type+Part.swift` files. The list may only get shorter. After making some private, or renaming a
+# file it names, write it again and check that its length (`jq length`) didn't grow:
+#   "$(scripts/lint-tools.sh path swiftlint)" lint --quiet --write-baseline .swiftlint-baseline.json
+baseline: .swiftlint-baseline.json
+
 analyzer_rules:
   - unused_declaration
   - unused_import
@@ -92,6 +98,14 @@ force_unwrapping: error
 # Architecture rules from CLAUDE.md that are pure pattern matches. The compiler enforces the
 # dependency graph between targets; these catch the imports and idioms it cannot.
 custom_rules:
+  shared_state:
+    name: "Shared @State"
+    # Not the built-in private_swiftui_state, which finds the same vars: --fix, which the edit hook
+    # runs, would make the baseline's private too, and other files of their view use them.
+    regex: '(?<!@Previewable )@State\s+(?!private\b)'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Make the @State private, or move what another file needs into a type of its own that the view holds"
+    severity: error
   whole_scroll_geometry:
     name: "Whole scroll geometry"
     regex: 'onScrollGeometryChange\(\s*for: ScrollGeometry\.self'
