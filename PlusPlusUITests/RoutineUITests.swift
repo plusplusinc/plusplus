@@ -2,7 +2,7 @@ import XCTest
 
 /// The routine on screen, in the drawings' week (`-seedRoutine`): Push, Pull, and Legs on
 /// Monday, Tuesday, Thursday, Friday, and Saturday, with today set by `-today`. What is up on
-/// each day is `RoutineTests`', and launch's choice among workouts `StoreRoutineTests`'; this
+/// each day is `SubroutineTests`', and launch's choice among workouts `StoreRoutineTests`'; this
 /// checks that launch lands on it with its line, and that Routine shows the same; and that a
 /// row's hold, swipe, and tap each reach only their own action, back and Create workout's push
 /// coming back to Routine. What the order keeps through them is `AppSessionRoutineTests`'.

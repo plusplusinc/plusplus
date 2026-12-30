@@ -17,7 +17,7 @@ enum RoutineFixture {
 
     static let locale = Locale(identifier: "en_US")
 
-    static let plan = Routine(trainingDays: [2, 3, 5, 6, 7], order: [push, pull, legs], seed: 1)
+    static let plan = Subroutine(trainingDays: [2, 3, 5, 6, 7], order: [push, pull, legs], seed: 1)
 
     /// Nov `day`, 2026, at `hour` and `minute`.
     static func nov(_ day: Int, _ hour: Int = 9, _ minute: Int = 0) -> Date {
@@ -43,11 +43,11 @@ enum RoutineFixture {
         line(plan, finishes, on: day)
     }
 
-    static func upNext(_ plan: Routine, _ finishes: [WorkoutFinish], on day: Int) -> UpNext? {
+    static func upNext(_ plan: Subroutine, _ finishes: [WorkoutFinish], on day: Int) -> UpNext? {
         plan.upNext(finishes: finishes, now: nov(day), calendar: calendar)
     }
 
-    static func line(_ plan: Routine, _ finishes: [WorkoutFinish], on day: Int) -> String? {
+    static func line(_ plan: Subroutine, _ finishes: [WorkoutFinish], on day: Int) -> String? {
         upNext(plan, finishes, on: day)?.line(
             now: nov(day),
             calendar: calendar,
@@ -57,7 +57,7 @@ enum RoutineFixture {
 }
 
 @Suite("What the routine has up")
-struct RoutineTests {
+struct SubroutineTests {
     typealias Week = RoutineFixture
 
     @Test("Done on its day, the next in the order is up on the next day you train")
@@ -249,7 +249,7 @@ struct RoutineTests {
 
     @Test("With no days chosen nothing is ever up, though the order still has a next")
     func noDays() throws {
-        let plan = Routine(order: Week.plan.order)
+        let plan = Subroutine(order: Week.plan.order)
         let upNext = try #require(Week.upNext(plan, [Week.done(Week.push, 23)], on: 24))
         #expect(upNext.workoutID == Week.pull)
         #expect(!upNext.isUp)
@@ -259,7 +259,7 @@ struct RoutineTests {
 
     @Test("With no workout in the order there is no next")
     func noOrder() {
-        #expect(Week.upNext(Routine(trainingDays: [2, 3]), [], on: 23) == nil)
+        #expect(Week.upNext(Subroutine(trainingDays: [2, 3]), [], on: 23) == nil)
     }
 
     @Test("With none done, the first is up on a day you train, and from the next on a rest day")

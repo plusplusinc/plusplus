@@ -3,8 +3,8 @@ import XCTest
 /// What Routine's swipe, Add workout's tap and hold, and Shuffle's hidden grips reach, and the
 /// Workouts list's day lines, which only the running app shows: the system's swipe actions,
 /// sheet, context menu, and alert, the hold's arbitration, and what VoiceOver reads. What the
-/// plan does with a remove, an add, or a delete is `RoutineTests`' and `AppSessionRoutineTests`';
-/// which day each row reads, `RoutineQueueTests`'.
+/// plan does with a remove, an add, or a delete is `SubroutineTests`' and
+/// `AppSessionRoutineTests`'; which day each row reads, `SubroutineQueueTests`'.
 @MainActor
 extension RoutineUITests {
     /// From Thursday's Routine with Legs, Pull, and Push in that order and Legs up since

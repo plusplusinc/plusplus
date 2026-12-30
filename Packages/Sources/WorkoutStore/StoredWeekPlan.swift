@@ -2,9 +2,12 @@ import Foundation
 
 typealias StoredWeekPlan = StoreSchemaV31.StoredWeekPlan
 
-/// `Routine` as the shipped schemas name it. Their text never changes: `scripts/device.sh`
+/// `Subroutine` as the shipped schemas name it. Their text never changes: `scripts/device.sh`
 /// compares it with what is on the phone, and refuses a build whose text differs.
-typealias WeekPlan = Routine
+typealias WeekPlan = Subroutine
+
+/// `Subroutine` as its callers still name it, until a routine holds several.
+public typealias Routine = Subroutine
 
 extension StoredWeekPlan {
     /// `shuffleRound` with a seed and no draw: Shuffle never chosen.

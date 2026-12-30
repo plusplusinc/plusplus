@@ -6,14 +6,14 @@ import WorkoutStore
 /// holding the top row next until a workout is finished. Push, Pull, Legs, Arms, trained every
 /// day from Monday Nov 23, 2026 (`RoutineFixture`'s calendar).
 @Suite("Routine's rows with Loop")
-struct RoutineRowsTests {
+struct SubroutineRowsTests {
     typealias Week = RoutineFixture
 
     private static let arms = UUID()
     private static let four = [Week.push, Week.pull, Week.legs, arms]
-    private static let plan = Routine(trainingDays: Set(1 ... 7), order: four, seed: 9)
+    private static let plan = Subroutine(trainingDays: Set(1 ... 7), order: four, seed: 9)
 
-    private func rows(_ plan: Routine, _ finishes: [WorkoutFinish], on day: Int) -> [UUID] {
+    private func rows(_ plan: Subroutine, _ finishes: [WorkoutFinish], on day: Int) -> [UUID] {
         plan.rows(finishes: finishes, now: Week.nov(day, 20), calendar: Week.calendar)
     }
 
@@ -21,7 +21,7 @@ struct RoutineRowsTests {
     private static let editedAt = Week.nov(23, 19)
 
     /// `plan` as Routine's `edit` leaves it.
-    private func edited(_ plan: Routine, _ edit: (inout Routine) -> Void) -> Routine {
+    private func edited(_ plan: Subroutine, _ edit: (inout Subroutine) -> Void) -> Subroutine {
         var edited = plan
         edit(&edited)
         return edited
@@ -41,9 +41,9 @@ struct RoutineRowsTests {
         #expect(shown.first == Self.arms)
         #expect(shown.last == Week.legs)
         #expect(Week.upNext(Self.plan, finishes, on: 23)?.isUp == false)
-        #expect(Routine.finished(on: Week.nov(23), finishes: finishes, calendar: Week.calendar)
+        #expect(Subroutine.finished(on: Week.nov(23), finishes: finishes, calendar: Week.calendar)
             == [Week.legs])
-        #expect(Routine.finished(on: Week.nov(24), finishes: finishes, calendar: Week.calendar)
+        #expect(Subroutine.finished(on: Week.nov(24), finishes: finishes, calendar: Week.calendar)
             .isEmpty)
     }
 
@@ -59,7 +59,7 @@ struct RoutineRowsTests {
             let at = try Date($0.at, strategy: .iso8601)
             return WorkoutFinish(workoutID: $0.workout, startedAt: at, endedAt: at)
         }
-        #expect(Routine.finished(on: day, finishes: finishes, calendar: calendar) == edge.today)
+        #expect(Subroutine.finished(on: day, finishes: finishes, calendar: calendar) == edge.today)
     }
 
     @Test("A row dragged to the top is next, the rows as dropped, until a workout is finished")
@@ -132,7 +132,7 @@ struct RoutineRowsTests {
     @Test("A change on Routine before Shuffle was ever on leaves its first draw as without it")
     func changeLeavesFirstDraw() {
         for seed in UInt64(0) ..< 30 {
-            let plan = Routine(trainingDays: Set(1 ... 7), order: Self.four, seed: seed)
+            let plan = Subroutine(trainingDays: Set(1 ... 7), order: Self.four, seed: seed)
             let held = edited(plan) { $0.reorder(Self.four, finishes: [], now: Week.nov(22)) }
             #expect(held.shuffle != nil, "the reorder held nothing")
             let now = Week.nov(23, 7)
@@ -175,7 +175,7 @@ struct RoutineRowsTests {
         let finishes = [
             Week.done(Week.push, 23, 8), Week.done(Week.pull, 23, 9), Week.done(Week.push, 23, 10),
         ]
-        #expect(Routine.finished(on: Week.nov(23), finishes: finishes, calendar: Week.calendar)
+        #expect(Subroutine.finished(on: Week.nov(23), finishes: finishes, calendar: Week.calendar)
             == [Week.pull, Week.push])
     }
 }

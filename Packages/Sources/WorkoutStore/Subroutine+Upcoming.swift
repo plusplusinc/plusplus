@@ -1,6 +1,6 @@
 import Foundation
 
-extension Routine {
+extension Subroutine {
     /// The workouts coming in the `days` days from `now`'s, today's included, each at its day's
     /// time (`times`). `minutes` and `name` give each workout's.
     ///

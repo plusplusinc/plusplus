@@ -4,12 +4,12 @@ import WorkoutStore
 
 /// Shuffle's rows on Routine over many seeds: every workout listed wherever the pass stands, the
 /// one next on top, and a first draw that changes what shows.
-extension RoutineShuffleTests {
+extension SubroutineShuffleTests {
     private static let order = (0 ..< 5).map { _ in UUID() }
 
     /// The first `size` of five workouts, every day chosen, on Loop with `seed`.
-    private static func plan(_ size: Int, seed: UInt64) -> Routine {
-        Routine(trainingDays: Set(1 ... 7), order: Array(order.prefix(size)), seed: seed)
+    private static func plan(_ size: Int, seed: UInt64) -> Subroutine {
+        Subroutine(trainingDays: Set(1 ... 7), order: Array(order.prefix(size)), seed: seed)
     }
 
     /// `outlookReadsAsEach` reads the outlook against the same two passes it is built from.

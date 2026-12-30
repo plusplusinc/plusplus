@@ -6,7 +6,7 @@ import Foundation
 /// missed one stays up until it is done (`upNext(finishes:now:calendar:)`). Only these, their
 /// times, and Shuffle's draw are stored; what comes next is worked out each time from them
 /// and the finished workouts, through one function (`coming(after:count:)`).
-public struct Routine: Equatable, Sendable {
+public struct Subroutine: Equatable, Sendable {
     /// How the workouts' order comes around.
     public enum Ordering: String, Sendable {
         /// In the order listed, around again.

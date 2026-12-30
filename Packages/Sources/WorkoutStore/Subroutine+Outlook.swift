@@ -1,6 +1,6 @@
 import Foundation
 
-extension Routine {
+extension Subroutine {
     /// The plan as Routine and the rows' day lines read it at a moment
     /// (`outlook(finishes:now:calendar:)`).
     public struct Outlook: Equatable, Sendable {
