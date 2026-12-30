@@ -12,6 +12,7 @@ public struct PillButtonStyle: ButtonStyle {
     fileprivate var labelColor: ColorToken = .textPrimary
     fileprivate var filling: KeyFill?
     fileprivate var widens = false
+    fileprivate var sideInset = Spacing.lg
     /// Each scaled on its own, not as a multiple of one scaled unit: the system rounds each
     /// scaled value, and a rounded unit times 44 drew the pill 3 points off at AX5.
     private let scaledHeight: ScaledMetric<CGFloat>
@@ -60,7 +61,7 @@ public struct PillButtonStyle: ButtonStyle {
             .font(.ppButton)
             .foregroundStyle(.pp(color))
             .multilineTextAlignment(.center)
-            .padding(.horizontal, Spacing.lg)
+            .padding(.horizontal, sideInset)
             .padding(.vertical, labelInset)
             .frame(maxWidth: widens ? .infinity : nil, minHeight: minHeight)
     }
@@ -70,6 +71,14 @@ extension ButtonStyle where Self == PillButtonStyle {
     /// `.buttonStyle(.pill)`.
     public static var pill: PillButtonStyle {
         PillButtonStyle()
+    }
+
+    /// The pill with its ends closer to its label, for one that shares a line, as "Add workout"
+    /// does with Shuffle.
+    public static var snugPill: PillButtonStyle {
+        var style = PillButtonStyle()
+        style.sideInset = Spacing.md
+        return style
     }
 
     /// The pill as wide as it is given.

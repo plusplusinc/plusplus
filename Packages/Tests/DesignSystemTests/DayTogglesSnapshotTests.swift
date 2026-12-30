@@ -12,14 +12,18 @@ import Testing
 /// fit one row.
 @Suite("Day toggles snapshots")
 struct DayTogglesSnapshotTests {
-    private func page() -> some View {
+    private let days: [DayToggles.Day] = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "en_US")
         calendar.firstWeekday = 2
-        return VStack(spacing: Spacing.lg) {
+        return DayToggles.week(in: calendar)
+    }()
+
+    private func page() -> some View {
+        VStack(spacing: Spacing.lg) {
             ForEach([3, 4, 2], id: \.self) { today in
                 DayToggles(
-                    days: DayToggles.week(in: calendar),
+                    days: days,
                     chosen: [2, 3, 5, 6, 7],
                     today: today,
                 ) { _ in }
@@ -44,6 +48,27 @@ struct DayTogglesSnapshotTests {
         assertThemedSnapshots(
             of: page().environment(\.isVoid, true),
             width: 390,
+            atLargestSize: false,
+        )
+    }
+
+    @Test("On a card, the strip inside today's ring is the card's ground, day on or off")
+    func onCard() {
+        let card = Card {
+            ForEach([3, 4], id: \.self) { today in
+                DayToggles(
+                    days: days,
+                    chosen: [2, 3, 5, 6, 7],
+                    today: today,
+                    ground: .well,
+                ) { _ in }
+                    .padding(.vertical, Spacing.md)
+            }
+        }
+        assertThemedSnapshots(
+            of: card.onSnapshotScreen(),
+            width: 390,
+            includingLight: true,
             atLargestSize: false,
         )
     }

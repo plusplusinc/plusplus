@@ -4,12 +4,13 @@ import SwiftUI
 /// screen, or on Void's black a step above it, with no border or shadow, and not clipping, so a
 /// held row's shadow spills past it. Its content is inset `Spacing.md` at the sides and not at
 /// all above and below: the rows give their own room. No caption shows; VoiceOver hears the
-/// card's `name` as a header before its rows.
+/// card's `name` as a header before its rows, or nothing where a card's content names it, as a
+/// subroutine's does.
 public struct Card<Content: View>: View {
-    private let name: String
+    private let name: String?
     private let content: Content
 
-    public init(_ name: String, @ViewBuilder content: () -> Content) {
+    public init(_ name: String? = nil, @ViewBuilder content: () -> Content) {
         self.name = name
         self.content = content()
     }
@@ -17,7 +18,7 @@ public struct Card<Content: View>: View {
     public var body: some View {
         // One stack, so the card is one ground under every row, not one each.
         VStack(alignment: .leading, spacing: 0) {
-            SpokenHeader(name)
+            name.map { SpokenHeader($0) }
             content
         }
         .padding(.horizontal, Spacing.md)

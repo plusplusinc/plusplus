@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Seven round toggles, one a day, in the order given: on, a cream fill and a dark letter; off,
 /// the gray fill and a gray letter. Today's circle is as large as its neighbors': just inside its
-/// edge a thin strip of the page's ground, and just outside it a green ring, the two meeting
+/// edge a thin strip of the `ground` it sits on, the page's or a card's, and just outside it a
+/// green ring, the two meeting
 /// where every other circle's edge is; the gaps
 /// between circles always leave at least `ringClearance` between that ring and the next circle,
 /// so where the row is tight every circle shrinks alike. VoiceOver hears today's value, "Today".
@@ -33,6 +34,7 @@ public struct DayToggles: View {
     let days: [Day]
     let chosen: Set<Int>
     let today: Int
+    let ground: ColorToken
     let toggle: (Int) -> Void
 
     /// The letter of a day that is off, on the circle's gray.
@@ -49,10 +51,18 @@ public struct DayToggles: View {
     /// The least gap between two circles: room for a ring and its clearance on either side.
     static let minGap = max(Spacing.sm, ring + ringClearance)
 
-    public init(days: [Day], chosen: Set<Int>, today: Int, toggle: @escaping (Int) -> Void) {
+    /// `ground` is the fill the row sits on, which shows inside today's ring.
+    public init(
+        days: [Day],
+        chosen: Set<Int>,
+        today: Int,
+        ground: ColorToken = .background,
+        toggle: @escaping (Int) -> Void,
+    ) {
         self.days = days
         self.chosen = chosen
         self.today = today
+        self.ground = ground
         self.toggle = toggle
     }
 
@@ -93,7 +103,7 @@ public struct DayToggles: View {
                         .overlay {
                             if day.weekday == today {
                                 Circle()
-                                    .strokeBorder(.pp(.background), lineWidth: Self.ringGap)
+                                    .strokeBorder(.pp(ground), lineWidth: Self.ringGap)
                                 Circle()
                                     .strokeBorder(.pp(.accent), lineWidth: Self.ring)
                                     .padding(-Self.ring)
