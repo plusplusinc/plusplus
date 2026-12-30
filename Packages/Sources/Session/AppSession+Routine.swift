@@ -28,8 +28,10 @@ extension AppSession {
             Logger.session.error("The workout up didn't load at a new day: \(error)")
             return
         }
-        // Checked again after the read: a tap meanwhile keeps what it touched.
-        guard case let .workout(read) = launch, launchPick?.id == current.id, mayRepick
+        // Checked again after the read: a tap meanwhile keeps what it touched, and a reminder's
+        // tap what it opened.
+        guard case let .workout(read) = launch, launchPick?.id == current.id,
+              launchPick?.day == pick.day, mayRepick
         else { return }
         // Yesterday's reminder no longer says which subroutine it is up in today.
         openedFrom = nil

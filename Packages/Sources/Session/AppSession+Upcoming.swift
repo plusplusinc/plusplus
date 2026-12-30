@@ -13,7 +13,7 @@ extension AppSession {
     ///
     /// The reminders follow it, and a workout's start and end too: today's from the subroutine it
     /// counts for doesn't come while it is in progress, and is back once it ends without
-    /// finishing, if its time is still ahead; one that counts for none takes all of today's. The
+    /// finishing, if its time is still ahead; one started for none takes all of today's. The
     /// calendar follows it once the finishes are read, with none coming too: a day trained keeps
     /// its event.
     func followUpcoming() {
@@ -51,7 +51,8 @@ extension AppSession {
             guard let inProgress,
                   Calendar.current.isDate(workout.startsAt, inSameDayAs: now())
             else { return true }
-            return inProgress.subroutineID.map { $0 != workout.subroutineID } ?? false
+            return inProgress.subroutineID != nil
+                && inProgress.subroutineID != workout.subroutineID
         })
         if let trained {
             calendar.follow(CalendarPlan(
@@ -65,13 +66,14 @@ extension AppSession {
     /// Each finished workout, and the one in progress, which counts for its day before it is
     /// finished; nil until the finishes are read.
     private var trained: Set<CalendarPlan.Trained>? {
-        readFinishes.map { finishes in
-            Set(finishes.map {
-                CalendarPlan.Trained(startedAt: $0.startedAt, subroutineID: $0.subroutineID)
-            } + [workoutSession].compactMap(\.self).map {
-                CalendarPlan.Trained(startedAt: $0.startedAt, subroutineID: $0.subroutineID)
-            })
+        guard let finishes = readFinishes else { return nil }
+        var trained = Set(finishes.map {
+            CalendarPlan.Trained(startedAt: $0.startedAt, subroutineID: $0.subroutineID)
+        })
+        if let started = workoutSession {
+            trained.insert(.init(startedAt: started.startedAt, subroutineID: started.subroutineID))
         }
+        return trained
     }
 
     /// The workouts coming as everything stands; nil while the finishes or a workout's name are
@@ -136,6 +138,10 @@ extension AppSession {
             launchPick = (id, now())
         } else {
             openedFrom = from
+            if launchPick != nil {
+                // Untouched since a day before, it is this day's from now on.
+                launchPick = (id, now())
+            }
         }
         closeLog()
         closeDrawer()

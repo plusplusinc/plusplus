@@ -103,7 +103,10 @@ extension RoutineUITests {
     func testLongSubroutineScrollsThePage() {
         let app = launch(
             on: "2026-11-26",
-            more: ["-seedSubroutine", "morning", "-seedRoutineExtra", "3"],
+            more: [
+                "-seedSubroutine", "morning", "-seedRoutineTimes", "1080",
+                "-seedRoutineExtra", "3",
+            ],
         )
         app.openDrawer(andTap: "Routine")
         let first = app.buttons["Morning"]
