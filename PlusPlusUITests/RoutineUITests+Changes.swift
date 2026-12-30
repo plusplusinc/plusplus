@@ -77,7 +77,9 @@ extension RoutineUITests {
                 app.buttons.matching(identifier: "routine.row")["Push"].swipeOpen()
                 app.buttons["Remove"].tap()
                 XCTAssertTrue(app.buttons["Remove"].disappears(), "Remove stayed out")
-                app.buttons["routine.add"].tap()
+                let add = app.buttons["routine.add"]
+                XCTAssertTrue(add.settles(), "Add workout kept moving up as Push left")
+                add.tap()
                 let push = app.buttons.matching(identifier: "routine.addable")["Push"]
                 XCTAssertTrue(push.appears(), "Add workout doesn't list Push once removed")
                 XCTAssertTrue(push.settles(), "Push kept moving as the sheet rose")
@@ -92,6 +94,24 @@ extension RoutineUITests {
                 let left = ["Legs", "Pull"]
                 XCTAssertEqual(routineRowLabels(app).map { String($0.dropFirst(3)) }.sorted(), left)
             }
+    }
+
+    /// From two rows. Each has a place, so a grip and a number (`SubroutineRow`); the other
+    /// removed, the one left has neither, and a hold on it lifts and opens nothing.
+    func aloneHasNoPlace(in app: XCUIApplication) {
+        XCTContext.runActivity(named: "Two workouts have places; one alone has none") { _ in
+            let two = routineRowLabels(app)
+            XCTAssertEqual(two.map { String($0.prefix(3)) }, ["1, ", "2, "])
+            app.buttons[two[1]].swipeOpen()
+            app.buttons["Remove"].tap()
+            let alone = [String(two[0].dropFirst(3))]
+            XCTAssertEqual(reading(routineRowLabels(app), becoming: alone, within: 2), alone)
+            let row = app.buttons.matching(identifier: "routine.row").firstMatch
+            let place = row.frame
+            row.press(forDuration: 0.8, thenDragTo: app.buttons["routine.time"])
+            XCTAssertTrue(app.buttons["BackButton"].staysAway(), "The hold opened the workout")
+            XCTAssertEqual(row.frame, place, "The hold moved the only row")
+        }
     }
 
     /// What VoiceOver reads under Routine's days once `setTime(in:)` has set 7:00 AM for them all.

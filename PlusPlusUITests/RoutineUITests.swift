@@ -76,6 +76,7 @@ final nonisolated class RoutineUITests: XCTestCase {
         }
         shuffleHoldMovesNothing(in: app)
         delete(in: app)
+        aloneHasNoPlace(in: app)
     }
 
     /// Shuffle's tap reaches the plan, and the plan's Shuffle the store. What it draws is
