@@ -141,13 +141,13 @@ private struct PreviewItem: Identifiable {
 
 #Preview("Halfway through a rearrangement") {
     let byID = Dictionary(uniqueKeysWithValues: PreviewItem.all.map { ($0.id, $0) })
-    Card("Workouts") {
+    Card {
         ReorderStack(
             [2, 4, 1, 3].compactMap { byID[$0] },
             rearrangingFrom: [1, 2, 3, 4],
             progress: 0.5,
         ) {
-            OrderRow(place: $0.id, title: $0.title)
+            SubroutineRow($0.title)
         }
     }
     .padding(Spacing.md)
@@ -158,12 +158,10 @@ private struct PreviewItem: Identifiable {
 #Preview("A row waiting to enter, and entered") {
     VStack(spacing: Spacing.md) {
         ForEach([true, false], id: \.self) { isArriving in
-            Card(isArriving ? "Waiting" : "Entered") {
-                VStack(spacing: 0) {
-                    ForEach(PreviewItem.all.prefix(3)) { item in
-                        OrderRow(place: item.id, title: item.title)
-                            .modifier(PlainArrival(isArriving: isArriving && item.id == 2))
-                    }
+            Card {
+                ForEach(PreviewItem.all.prefix(3)) { item in
+                    SubroutineRow(item.title)
+                        .modifier(PlainArrival(isArriving: isArriving && item.id == 2))
                 }
             }
         }

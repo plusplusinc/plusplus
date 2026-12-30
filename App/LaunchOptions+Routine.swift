@@ -27,7 +27,7 @@ extension LaunchOptions {
     }
 
     /// `-seedRoutineExtra 2`, with `-seedRoutine`: as many more workouts after the three, up to
-    /// three, so the order runs past what Routine's card shows at once.
+    /// three, so the order runs past the screen.
     private static var extraCount: Int {
         min(max(UserDefaults.standard.integer(forKey: "seedRoutineExtra"), 0), extraWorkouts.count)
     }

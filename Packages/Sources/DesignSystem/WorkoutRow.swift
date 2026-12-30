@@ -15,8 +15,6 @@ public struct WorkoutRow: View {
     private let name: String
     private let shape: Shape?
     private let next: Next?
-    private let isNameOneLine: Bool
-    private let columnInset: CGFloat
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// What the row shows of a workout's shape, as plain words and shares.
@@ -137,23 +135,10 @@ public struct WorkoutRow: View {
     }
 
     /// A row of `name` and its `shape`, and under it, given one, when it is `next`.
-    /// `isNameOneLine` keeps the name to a line, cut with an ellipsis, short of the accessibility
-    /// sizes, so a change in the row's width never rewraps it (Routine's). `columnInset` is how
-    /// much wider the row is than the width its bar's column is a share of: a row that grows by
-    /// as much as its inset keeps its column, so its bar and words move with its leading edge
-    /// as one, and changed in an animation, it moves on every frame with the row's width.
-    public init(
-        _ name: String,
-        shape: Shape? = nil,
-        next: Next? = nil,
-        isNameOneLine: Bool = false,
-        columnInset: CGFloat = 0,
-    ) {
+    public init(_ name: String, shape: Shape? = nil, next: Next? = nil) {
         self.name = name
         self.shape = shape
         self.next = next
-        self.isNameOneLine = isNameOneLine
-        self.columnInset = columnInset
     }
 
     public var body: some View {
@@ -178,7 +163,6 @@ public struct WorkoutRow: View {
             .font(.ppWorkoutName)
             .foregroundStyle(.pp(.textPrimary))
             .multilineTextAlignment(.leading)
-            .lineLimit(isNameOneLine && !dynamicTypeSize.isAccessibilitySize ? 1 : nil)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -200,7 +184,7 @@ public struct WorkoutRow: View {
     }
 
     private func lines(_ shape: Shape) -> some View {
-        ShapeLines(columnInset: columnInset) {
+        ShapeLines {
             SegmentedBar(shares: shape.shares, fill: shape.fill)
             detail(shape.kind)
             ViewThatFits(in: .horizontal) {
@@ -241,18 +225,9 @@ public struct WorkoutRow: View {
 /// words leave. Its subviews are the bar, the kind, the equipment, the equipment's floor
 /// (measured, hidden), then each way the words may read, most named first: it draws the
 /// first that leaves the floor its room, so a piece of equipment is named wherever one can
-/// be, and gives the others `SegmentWords.noRoom`. The column is `WorkoutRow.barShare` of the width
-/// less `columnInset`, which
-/// animates, so a row whose width and inset change together in one animation keeps its column
-/// on every frame.
+/// be, and gives the others `SegmentWords.noRoom`. The column is `WorkoutRow.barShare` of the
+/// width.
 private struct ShapeLines: Layout {
-    var columnInset: CGFloat
-
-    var animatableData: CGFloat {
-        get { columnInset }
-        set { columnInset = newValue }
-    }
-
     /// Between the column's content and what trails it.
     private let gap = Spacing.md
     /// Between the bar and the words under it.
@@ -269,7 +244,7 @@ private struct ShapeLines: Layout {
     }
 
     private func measure(_ width: CGFloat, _ subviews: Subviews) -> Measured {
-        let column = (max(0, width - columnInset) * WorkoutRow.barShare).rounded()
+        let column = (width * WorkoutRow.barShare).rounded()
         let bar = subviews[0].sizeThatFits(ProposedViewSize(width: column, height: nil))
         let kind = subviews[1].sizeThatFits(ProposedViewSize(
             width: width - column - gap,

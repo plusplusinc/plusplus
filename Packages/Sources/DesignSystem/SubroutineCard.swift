@@ -54,7 +54,6 @@ public struct SubroutineCard<Rows: View>: View {
                     days: days,
                     chosen: chosen,
                     today: today,
-                    ground: .well,
                     toggle: toggleDay,
                 )
                 if !times.isEmpty {

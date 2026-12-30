@@ -1,94 +1,46 @@
 import SwiftUI
 
-/// A `ReorderStack`'s turn to another order from a switch, as Routine's Shuffle: the grips are kept
-/// away throughout, whatever the order, and the rows move on held cards. Its beats run on one held
-/// sequence, which a newer turn cancels, so turned twice inside one turn, only the second order is
-/// chosen.
+/// A `ReorderStack`'s turn to another order from a switch, as Routine's Shuffle: the order is
+/// chosen at the tap, and its rows ride on held cards until they have landed. A tap while they
+/// move turns them from where they are, on their cards until the newer move's end.
 @Observable
-public final class OrderTurn<Order: Equatable & Sendable> {
-    enum Step: Equatable {
-        /// The switch shows `to` ahead of the order as the grips go, before the rows move;
-        /// `isMoving` while a turn before this one still moves them.
-        case gripsGoing(to: Order, isMoving: Bool)
-        /// The rows moving to the new order on held cards. Set in the move's own transaction, so
-        /// the cards rise with it.
-        case moving
-    }
-
-    private(set) var step: Step?
+public final class OrderTurn {
+    /// Whether the rows ride on held cards, for the move's length. Set in the move's own
+    /// transaction, so the cards rise with it.
+    public private(set) var isMoving = false
     @ObservationIgnored let sequence = SequenceTask()
-    private let gripsGo: Duration
     private let move: Duration
 
     public convenience init() {
-        self.init(gripsGo: .seconds(Motion.railChange), move: .seconds(Motion.rearrange))
+        self.init(move: .seconds(Motion.rearrange))
     }
 
-    /// Internal so a test can shorten the beats.
-    init(gripsGo: Duration, move: Duration) {
-        self.gripsGo = gripsGo
+    /// Internal so a test can shorten the move.
+    init(move: Duration) {
         self.move = move
     }
 
-    /// Whether a turn is playing, which keeps the grips away.
-    public var isPlaying: Bool {
-        step != nil
-    }
-
-    /// Whether the rows ride on held cards, for the move's length.
-    public var isMoving: Bool {
-        switch step {
-        case .moving: true
-        case let .gripsGoing(_, isMoving): isMoving
-        case nil: false
-        }
-    }
-
-    /// What the switch shows ahead of the order while the grips go; nil, the order's own.
-    public var shown: Order? {
-        if case let .gripsGoing(order, _) = step { order } else { nil }
-    }
-
-    /// Turns to `order`, `choose` making the change as the rows move, on `.rearrange`; with
-    /// `gripsGoFirst`, once the grips have gone (`.railChange`). With Reduce Motion, at once, on
-    /// `.fade`.
-    public func play(
-        to order: Order,
-        gripsGoFirst: Bool,
-        reduceMotion: Bool,
-        choose: @escaping (Order) -> Void,
-    ) {
+    /// Runs `choose`, which changes the order, the rows moving to it on `.rearrange`; with Reduce
+    /// Motion, at once, on `.fade`.
+    public func play(reduceMotion: Bool, choose: () -> Void) {
         guard !reduceMotion else {
-            sequence.cancel()
-            step = nil
-            withAnimation(.fade) { choose(order) }
+            finish()
+            withAnimation(.fade) { choose() }
             return
         }
-        // A turn before this one still moving the rows keeps them on their cards.
-        step = .gripsGoing(to: order, isMoving: isMoving)
+        withAnimation(.rearrange) {
+            isMoving = true
+            choose()
+        }
         sequence.run { [self] in
-            if gripsGoFirst {
-                try await beat(until: .now + gripsGo)
-            }
-            // A turn cancelled before its first beat still starts.
-            try Task.checkCancellation()
-            withAnimation(.rearrange) {
-                step = .moving
-                choose(order)
-            }
             try await beat(until: .now + move)
-            step = nil
+            isMoving = false
         }
     }
 
-    /// Ends the turn at once, with no motion, as the screen goes: an order the switch shows and
-    /// the rows haven't taken yet is still chosen.
-    public func finish(choosing choose: (Order) -> Void) {
+    /// Ends the turn at once, with no motion, as the screen goes.
+    public func finish() {
         sequence.cancel()
-        let pending = shown
-        step = nil
-        if let pending {
-            choose(pending)
-        }
+        isMoving = false
     }
 }

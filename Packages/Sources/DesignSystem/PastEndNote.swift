@@ -42,11 +42,9 @@ extension View {
     /// under its content's end, over the home indicator, which they start below.
     public func pastEnd(words: String?, below inset: CGFloat) -> some View {
         overlay(alignment: .bottom) {
-            words.map {
-                PastEndNote($0)
-                    .padding(.top, inset)
-                    .alignmentGuide(.bottom) { $0[.top] }
-            }
+            // The guide goes on the optional: an overlay doesn't see one set inside it.
+            words.map { PastEndNote($0).padding(.top, inset) }
+                .alignmentGuide(.bottom) { $0[.top] }
         }
     }
 }

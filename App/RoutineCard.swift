@@ -46,7 +46,7 @@ struct RoutineCard: View {
     let customize: () -> Void
 
     /// Shuffle's turn on or off (`choose(_:)`).
-    @State private var shuffleTurn = OrderTurn<Subroutine.Ordering>()
+    @State private var shuffleTurn = OrderTurn()
     @Environment(\.locale) private var locale
     @Environment(\.weightUnit) private var weightUnit
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -69,7 +69,7 @@ struct RoutineCard: View {
                 times[day] = ClockTime(minutes: subroutine.times.time(on: day), locale: locale)
             },
             shuffle: shownCount < Subroutine.fewestShuffled ? nil : Binding(
-                get: { (shuffleTurn.shown ?? subroutine.ordering) == .shuffle },
+                get: { subroutine.ordering == .shuffle },
                 set: { choose($0 ? .shuffle : .loop) },
             ),
             toggleDay: { day in
@@ -84,7 +84,7 @@ struct RoutineCard: View {
             rows: { rows(ordered, next: next, arriving: arriving) },
         )
         // The card gone, or covered by a push.
-        .onDisappear { shuffleTurn.finish(choosing: take) }
+        .onDisappear { shuffleTurn.finish() }
     }
 
     private func rows(
@@ -92,7 +92,7 @@ struct RoutineCard: View {
         next: WorkoutNext,
         arriving: Workout.ID?,
     ) -> some View {
-        let isMovable = !shuffleTurn.isPlaying && subroutine.inEffect == .loop
+        let isMovable = !shuffleTurn.isMoving && subroutine.inEffect == .loop
         let places = Dictionary(
             ordered.enumerated().map { ($1.id, $0) },
             uniquingKeysWith: { $1 },
@@ -217,16 +217,8 @@ extension RoutineCard {
     /// the tap. With Reduce Motion, all at once: nothing rises, and the new order crossfades in on
     /// `.fade`.
     private func choose(_ ordering: Subroutine.Ordering) {
-        shuffleTurn.play(
-            to: ordering,
-            gripsGoFirst: false,
-            reduceMotion: reduceMotion,
-            choose: take,
-        )
-    }
-
-    /// Stores the `ordering` chosen, as its turn makes the change, or ends unplayed.
-    private func take(_ ordering: Subroutine.Ordering) {
-        session.chooseOrdering(ordering, in: subroutine.id)
+        shuffleTurn.play(reduceMotion: reduceMotion) {
+            session.chooseOrdering(ordering, in: subroutine.id)
+        }
     }
 }

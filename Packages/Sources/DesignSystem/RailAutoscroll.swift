@@ -4,9 +4,7 @@ extension View {
     /// Lets a row held on a rail inside this scroll view scroll it: dragged toward the top or
     /// bottom of the area the list shows in, into the band at that edge, the list scrolls, faster
     /// the nearer the edge, and the card stays under the finger as the rows pass under it. Let go
-    /// outside that area, over a bar, the row goes back where it was. While its content fits
-    /// whole, it leaves a held row to a scroll view around it that has one too, as Routine's
-    /// list does for the page at the largest text sizes.
+    /// outside that area, over a bar, the row goes back where it was.
     public func railAutoscroll(_ position: Binding<ScrollPosition>) -> some View {
         modifier(RailAutoscroll(position: position))
     }
@@ -230,21 +228,14 @@ extension EnvironmentValues {
 private struct RailAutoscroll: ViewModifier {
     @Binding var position: ScrollPosition
     @State private var edges = RailEdges()
-    /// Whether the content runs past the scroll view, so a held row has somewhere to scroll it.
-    @State private var overflows = false
-    /// A scroll view's around this one, if any.
-    @Environment(\.railEdges) private var around
 
     func body(content: Content) -> some View {
         content
-            .environment(\.railEdges, overflows ? edges : around ?? edges)
+            .environment(\.railEdges, edges)
             // The scroll view's frame, which `visible` and the finger are measured in.
             .coordinateSpace(.named(edges.space))
             .onScrollGeometryChange(for: ScrollExtent.self, of: ScrollExtent.init) {
                 edges.scroll = $1
-            }
-            .onScrollGeometryChange(for: Bool.self) { ScrollExtent($0).overflows } action: {
-                overflows = $1
             }
             .onAppear {
                 let position = $position

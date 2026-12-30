@@ -49,16 +49,6 @@ public struct ScrollExtent: Equatable, Sendable {
     /// on fractions of a point.
     static let slack: CGFloat = 1
 
-    /// Whether the content is taller than the container, so it scrolls.
-    public var overflows: Bool {
-        contentHeight > containerHeight + Self.slack
-    }
-
-    /// Whether the content's end is in sight.
-    public var isAtEnd: Bool {
-        contentHeight - containerHeight - scrolledY <= Self.slack
-    }
-
     /// The scroll nearest this one that shows the content from `top` to `bottom` whole, as far as
     /// the content reaches now: its top where it is taller than the container.
     public func scrolledY(showing top: CGFloat, to bottom: CGFloat) -> CGFloat {
