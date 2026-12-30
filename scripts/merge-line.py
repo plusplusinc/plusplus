@@ -53,6 +53,7 @@ SETTLE = float(os.environ.get("MERGE_LINE_SETTLE_SECONDS", "5"))  # a test sets 
 UNTENDED_POLLS = 3  # polls in a row that see the turn's holder behind main with its head unchanged
 # ...spanning at least this long, so a live holder's own next poll has come and gone.
 UNTENDED = float(os.environ.get("MERGE_LINE_UNTENDED_SECONDS", str(2 * POLL)))
+REPLACED = 120  # seconds a cancelled PR check is given for the run replacing it to be listed
 FIELDS = "number,headRefName,headRefOid,isCrossRepository,isDraft,mergeStateStatus,autoMergeRequest,statusCheckRollup"
 # Of the newest run only, so CANCELLED counts: a push cancels the run it replaces, and the newer
 # run is the newest.
@@ -90,6 +91,16 @@ class GitHub:
         prs = json.loads(self.run("pr", "list", "--state", "open", "--limit", "100", "--json", FIELDS))
         return [p for p in prs if not p.get("isCrossRepository")]
 
+    def disarm(self, n):
+        """Turns PR n's auto-merge off. gh fails when there is none to turn off, as when another
+        session turned it off first, so a failure counts only while it is still on."""
+        try:
+            self.run("pr", "merge", str(n), "--disable-auto")
+        except RuntimeError:
+            pr = json.loads(self.run("pr", "view", str(n), "--json", "state,autoMergeRequest"))
+            if pr["state"] == "OPEN" and pr["autoMergeRequest"]:
+                raise
+
 
 def git(*args, cwd=None, check=True):
     result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
@@ -103,10 +114,20 @@ def parse(stamp):
 
 
 def pr_check(pr):
-    """The newest "PR check" on the PR's head, else None: a push cancels the run it replaces,
-    and that cancelled run stays listed beside the new one."""
-    checks = [c for c in pr.get("statusCheckRollup") or [] if c.get("name") == "PR check"]
-    return max(checks, key=lambda c: c.get("startedAt") or "", default=None)
+    """The newest "PR check" on the PR's head, else None. An edit to the PR cancels the run it
+    replaces, and that cancelled run stays listed. The new run's own "PR check" is listed only
+    once its first jobs end, so until then a cancelled one counts as None: while a job of the
+    workflow has started since, or for REPLACED seconds, before any has."""
+    rollup = pr.get("statusCheckRollup") or []
+    newest = max((c for c in rollup if c.get("name") == "PR check"), key=lambda c: c.get("startedAt") or "", default=None)
+    if newest and newest.get("conclusion") == "CANCELLED":
+        started = newest.get("startedAt") or ""
+        if any(c.get("workflowName") == "PR check" and (c.get("startedAt") or "") > started for c in rollup):
+            return None
+        ended = newest.get("completedAt")
+        if ended and (datetime.now(timezone.utc) - parse(ended)).total_seconds() < REPLACED:
+            return None
+    return newest
 
 
 def stuck(pr):
@@ -154,7 +175,7 @@ def pushed_head(n):
 def refuse(github, pr, why):
     """Refuses the PR, turning its auto-merge off first if it was on."""
     if pr.get("autoMergeRequest"):
-        github.run("pr", "merge", str(pr["number"]), "--disable-auto")
+        github.disarm(pr["number"])
     raise Done(f"refused: {why}", 2)
 
 
@@ -209,7 +230,7 @@ def finished(github, n):
 def leave(github, pr, why):
     """Turns the PR's auto-merge off, so the next PR's turn comes, and says why."""
     if pr.get("autoMergeRequest"):
-        github.run("pr", "merge", str(pr["number"]), "--disable-auto")
+        github.disarm(pr["number"])
     raise Done(f"left: #{pr['number']} left the line, auto-merge off: {why}", 2)
 
 
@@ -251,7 +272,7 @@ def free_stuck(github, prs, number):
     for pr in prs:
         why = pr["number"] != number and pr.get("autoMergeRequest") and stuck(pr)
         if why:
-            github.run("pr", "merge", str(pr["number"]), "--disable-auto")
+            github.disarm(pr["number"])
             pr["autoMergeRequest"] = None
             print(f"#{pr['number']} auto-merge off, freeing the line: {why.split('. ')[0]}")
 
@@ -267,7 +288,7 @@ def untended(github, first, behind):
         return (*key, 1, time.monotonic())
     polls, start = behind[2] + 1, behind[3]
     if polls >= UNTENDED_POLLS and time.monotonic() - start >= UNTENDED:
-        github.run("pr", "merge", str(first["number"]), "--disable-auto")
+        github.disarm(first["number"])
         print(f"#{first['number']} auto-merge off, freeing the line: behind main and not updated "
               f"for {int(time.monotonic() - start)} s, so no session is landing it")
         return None
@@ -318,7 +339,7 @@ def land(github, number, given, minutes):
             else:
                 if mine.get("autoMergeRequest"):
                     # Armed after the PR holding the turn, so it gives the turn back.
-                    github.run("pr", "merge", str(number), "--disable-auto")
+                    github.disarm(number)
                     print(f"#{number} waits: #{first['number']} was armed first")
                 behind = untended(github, first, behind)
                 waiting = (f"waits: #{number} waits behind #{first['number']}, armed "

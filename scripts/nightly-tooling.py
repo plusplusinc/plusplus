@@ -1935,8 +1935,8 @@ def poll_merge(night, n, record, note):
         if pr["state"] == "MERGED":
             return "merged", pr["mergeCommit"]["oid"]
         return "failed", UNMERGED if now - datetime.fromisoformat(record["armed_at"]) > MERGE_WAIT else UNLANDED
-    if not record.get("gated"):
-        why = landing_gate(night, record["files"])
+    if not record.get("gated") and classify(record["files"]) != "docs" and behind_main(n, record["head"]):
+        why = landing_gate(night)
         if why:
             return "failed", f"landing it would update it from main, starting an Xcode Cloud run, and {why}"
         note(gated=True)
@@ -1947,11 +1947,16 @@ def poll_merge(night, n, record, note):
     return outcome, detail
 
 
-def landing_gate(night, files):
-    """None when landing an app PR, whose update from main starts one Xcode Cloud run, fits
-    tonight's runs, recording that start as a push's is; else why not. Docs start none."""
-    if classify(files) == "docs":
-        return None
+def behind_main(n, head):
+    """Whether main has commits PR n's `head` lacks, so landing it updates it first. An up-to-date
+    PR merges on the run it has."""
+    sh("git", "fetch", "--quiet", "origin", "main", f"pull/{n}/head")
+    return sh("git", "rev-list", "--count", f"{head}..origin/main").strip() != "0"
+
+
+def landing_gate(night):
+    """None when the Xcode Cloud run that updating an app PR from main starts fits tonight's
+    runs, recording that start as a push's is; else why not."""
     state = night.state()
     runs = xcode_cloud_runs(limit=20)
     why = xcode_cloud_gate(state["hours"], runs_tonight(runs, datetime.fromisoformat(state["start"]), night.dir))

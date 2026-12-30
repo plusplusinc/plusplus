@@ -78,6 +78,15 @@ def view(s, n, pr):
     done, conclusion = check(s, pr)
     rollup = [{"name": "PR check", "status": "COMPLETED" if done else "IN_PROGRESS", "conclusion": conclusion,
                "startedAt": iso(pr["check"]["started"]), "detailsUrl": f"https://ci.example/{n}"}]
+    if pr.get("edited") and not done:
+        # An edit cancelled the run and the new one's first job is going, or (at "bare") not yet
+        # listed: its own "PR check" isn't there until that job ends.
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        rollup = [{**rollup[0], "status": "COMPLETED", "conclusion": "CANCELLED", "workflowName": "PR check",
+                   "startedAt": "2026-01-01T00:00:00Z", "completedAt": now if pr["edited"] == "bare" else "2026-01-01T00:05:00Z"}]
+        if pr["edited"] == "job":
+            rollup.append({"name": "Route", "workflowName": "PR check", "status": "IN_PROGRESS", "conclusion": "",
+                           "startedAt": "2026-01-01T00:05:03Z"})
     if pr.get("superseded"):  # the run a push cancelled stays listed beside the one replacing it
         rollup.append({**rollup[0], "status": "COMPLETED", "conclusion": "CANCELLED",
                        "startedAt": iso(pr["check"]["started"] - 1)})
@@ -106,8 +115,12 @@ def answer(s):
     if group == ["pr", "list"]:
         return 0, json.dumps([view(s, k, p) for k, p in sorted(s["prs"].items()) if p["state"] == "OPEN"])
     if group == ["pr", "view"]:
-        return 0, json.dumps({"state": pr["state"], "mergeCommit": {"oid": pr["merge"]} if pr["merge"] else None})
+        return 0, json.dumps({"state": pr["state"], "autoMergeRequest": {} if pr["armed"] is None else {"enabledAt": iso(0)}, "mergeCommit": {"oid": pr["merge"]} if pr["merge"] else None})
     if group == ["pr", "merge"] and "--disable-auto" in args:
+        if s.pop("disarm_race", None):  # another session turned it off since this one read the line
+            pr["armed"] = None
+        if pr["armed"] is None:
+            return 1, "GraphQL: Can't disable auto-merge for this pull request."
         pr["armed"] = None
         s["log"].append(f"disarm {n}")
         return 0, ""
@@ -266,6 +279,33 @@ class Line(unittest.TestCase):
         (code, out, err), = self.wait(self.land(one))
         self.assertEqual(code, 0, out + err)
         self.assertEqual(self.events("update", "merge"), ["update 1", "merge 1"])
+
+    def test_a_check_an_edit_cancelled_keeps_the_pr_in_line_until_its_new_run_is_listed(self):
+        for edited in ("job", "bare"):
+            with self.subTest(edited):
+                self.setUp()
+                one = self.add_pr(1, base=1, armed=0, check={"started": 0}, edited=edited)
+                two = self.add_pr(2)
+                self.write_state()
+                # Neither its own landing nor one waiting behind it takes #1 out of the line.
+                results = self.wait(self.land(one), self.land(two))
+                self.assertEqual([r[0] for r in results], [0, 0], results)
+                self.assertEqual(self.events("disarm", "merge"), ["merge 1", "merge 2"])
+
+    def test_a_check_cancelled_with_no_new_run_leaves_the_line(self):
+        one = self.add_pr(1, base=1, stuck=True, edited="alone")
+        self.write_state()
+        (code, out, err), = self.wait(self.land(one))
+        self.assertEqual(code, 2, out + err)
+        self.assertIn("its PR check ended cancelled", out)
+
+    def test_auto_merge_another_session_turned_off_first_is_no_error(self):
+        self.add_pr(1, base=1, armed=0, conflict=True)
+        two = self.add_pr(2)
+        self.write_state(disarm_race=True)
+        (code, out, err), = self.wait(self.land(two))
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(self.events("update", "merge"), ["update 2", "merge 2"])
 
     def test_a_docs_only_pr_waits_for_the_running_pr_rather_than_sending_it_back(self):
         self.add_pr(1, base=1, armed=0, check={"started": 0})  # updated and running, its session elsewhere

@@ -1289,6 +1289,14 @@ class Decide(unittest.TestCase):
         stub(self, wait_merge=lambda night, entry: ("merged", "merged"), classify=lambda files: "app: x",
              xcode_cloud_runs=lambda *a, **k: [], tampered=lambda night, entry: None)
 
+    def test_a_pr_is_behind_only_once_main_has_a_commit_it_lacks(self):
+        head = self.git("rev-parse", "HEAD")
+        self.assertFalse(nightly.behind_main(7, head))
+        self.git("commit", "-q", "--allow-empty", "-m", "on main")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.assertTrue(nightly.behind_main(7, head))
+        self.assertFalse(nightly.behind_main(7, self.git("rev-parse", "HEAD")))
+
     def settle(self, pr):
         return nightly.settle(self.night, self.night.entry("PVTI_1"), pr, NIGHT)[0]
 
@@ -1637,9 +1645,13 @@ class Armed(unittest.TestCase):
         self.assertIn("two hours of arming, waiting behind other PRs", self.night.entry("PVTI_1")["why"])
 
     def test_an_app_pr_lands_only_with_room_for_the_run_its_update_starts_and_counts_it(self):
-        stub(self, classify=lambda files: "app: scripts/a.py", xcode_cloud_runs=lambda **k: [])
+        behind = [False, True, True, True]
+        stub(self, classify=lambda files: "app: scripts/a.py", xcode_cloud_runs=lambda **k: [],
+             behind_main=lambda n, head: behind.pop(0))
         self.night.set_state(hours=10.0)
         self.views = [{"state": "OPEN", "statusCheckRollup": []}]
+        self.assertEqual(self.decide()[0], 3)  # up to date, it merges on the run it has
+        self.assertEqual(nightly.start_count(self.night.dir), 0)
         self.assertEqual(self.decide()[0], 3)
         self.assertEqual(self.decide()[0], 3)  # the gate runs once a landing
         self.assertEqual(nightly.start_count(self.night.dir), 1)
