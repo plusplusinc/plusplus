@@ -1,3 +1,4 @@
+import Calendars
 import Foundation
 import WorkoutStore
 
@@ -14,6 +15,17 @@ extension UpcomingWorkout {
             isNext: isNext,
             name: name,
             minutes: minutes,
+        )
+    }
+}
+
+extension CalendarPlan {
+    /// A plan of `UpcomingWorkout.onlySubroutine`'s, with what was done counting for each.
+    init(upcoming: [UpcomingWorkout], trainedAt: Set<Date>) {
+        self.init(
+            upcoming: upcoming,
+            trained: Set(trainedAt.map { Trained(startedAt: $0, subroutineID: nil) }),
+            first: UpcomingWorkout.onlySubroutine,
         )
     }
 }

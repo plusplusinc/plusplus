@@ -56,11 +56,14 @@ public struct WorkoutCalendarWriter: Sendable {
         now: Date,
         keep: @escaping @Sendable ([PlacedEvent]) async -> Void,
     ) async throws {
+        let written = written.marked(plan.first)
         let near = reach(from: now)
         let own = await written.own(among: client.events(id, near))
         let changes = CalendarChanges(from: own, to: plan, calendar: calendar)
         @Sendable func placed(_ ids: [EventID]) -> [PlacedEvent] {
-            zip(ids, changes.added).map { PlacedEvent(id: $0, event: $1) }
+            zip(ids, changes.added).map {
+                PlacedEvent(id: $0, event: $1.event, subroutineID: $1.subroutineID)
+            }
         }
         var added: [EventID] = []
         if !changes.isEmpty {
@@ -84,8 +87,12 @@ public struct WorkoutCalendarWriter: Sendable {
         now: Date,
     ) async -> ListedCalendar? {
         let own = await written.own(among: client.events(id, reach(from: now)))
-        let starts = Set(own.map(\.event.startsAt))
-        guard plan.upcoming.allSatisfy({ starts.contains($0.startsAt) }) else { return nil }
+        // By its subroutine too, or one of two at the same time would do for both.
+        guard plan.upcoming.allSatisfy({ workout in
+            own.contains {
+                $0.event.startsAt == workout.startsAt && $0.subroutineID == workout.subroutineID
+            }
+        }) else { return nil }
         return await client.calendars().first { $0.id == id }
     }
 

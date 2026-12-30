@@ -83,6 +83,40 @@ struct AppSessionSameTimeTests: StoreFixture {
         #expect(await reminded(session) == ["Easy run"])
     }
 
+    @Test("Each has its event, and one started, discarded, or finished changes neither's")
+    func events() async {
+        let session = await session(on: push)
+        await session.calendar.choose(true)
+        await session.landCalendar()
+        let before = phone.ours.first?.events
+        #expect(phone.titles?.count == 28)
+        #expect(before?.filter { $0.event.startsAt < Self.today(24) }.map(\.event.title)
+            == ["Push", "Easy run"])
+        for ends in [false, true] {
+            session.start(on: push.id, at: Self.today(6))
+            await session.landCalendar()
+            if ends {
+                session.finish(at: Self.today(7))
+            } else {
+                session.discard()
+            }
+            await session.landCalendar()
+        }
+        #expect(phone.phone.withLock { $0.changes.count } == 1)
+        #expect(phone.ours.first?.events == before)
+        // The next day, the run missed goes, and the lifting done stays.
+        session.now = { Self.today(30) }
+        await session.landCalendar()
+        #expect(phone.ours.first?.events.filter { $0.event.startsAt < Self.today(24) }
+            .map(\.event.title) == ["Push"])
+        // Lifting removed, what was done of it stays, and none of the runs change.
+        session.setRoutine(Routine([running]))
+        await session.landCalendar()
+        #expect(phone.titles == ["Push"] + Array(repeating: "Easy run", count: 14))
+        #expect(phone.phone.withLock { $0.changes.last?.changed.isEmpty } == true)
+        #expect(phone.phone.withLock { $0.changes.last?.added.isEmpty } == true)
+    }
+
     @Test("A workout in neither takes both of today's reminders while it is in progress")
     func neither() async {
         let session = await session(on: stretch)

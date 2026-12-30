@@ -75,7 +75,10 @@ struct CalendarUpdateTests {
                 minutes: { _ in 45 },
                 name: { names[$0] ?? "Run" },
             ),
-            trainedAt: Set(done.finishes.map(\.startedAt)),
+            trained: Set(done.finishes.map {
+                CalendarPlan.Trained(startedAt: $0.startedAt, subroutineID: $0.subroutineID)
+            }),
+            first: routine.first.id,
         )
     }
 
@@ -87,7 +90,7 @@ struct CalendarUpdateTests {
         let events = finished.map { ("Push", $0) } + coming.map { ($0.name, $0.startsAt) }
         let placed = events.enumerated().map { index, event in
             PlacedEvent(
-                id: EventID(local: "event \(index)", external: "server \(index)"),
+                id: EventID(local: "before \(index)", external: "before \(index) on the server"),
                 event: CalendarEvent(
                     title: event.0, startsAt: event.1, endsAt: event.1.addingTimeInterval(2700),
                 ),
@@ -136,5 +139,25 @@ struct CalendarUpdateTests {
             Issue.record("Read back as \(String(describing: calendar.save))")
             return
         }
+    }
+
+    @Test(
+        "A subroutine added since, at the same time too, adds its events and touches none there",
+        arguments: Done.allCases,
+        [420, 1080],
+    )
+    func secondAdded(_ done: Done, time: Int) async throws {
+        let before = try write(done)
+        let runs = Subroutine(
+            trainingDays: Set(1 ... 7),
+            order: [UUID()],
+            seed: 2,
+            times: WorkoutTimes(.constant, usual: time),
+        )
+        _ = await opened(Self.plan(Routine([Self.evenings, runs]), done))
+        let events = try #require(fake.ours.first?.events)
+        #expect(Array(events.prefix(before.count)) == before)
+        #expect(events.dropFirst(before.count).map(\.event.title)
+            == Array(repeating: "Run", count: 14))
     }
 }

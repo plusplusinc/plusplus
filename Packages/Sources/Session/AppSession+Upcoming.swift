@@ -18,29 +18,29 @@ extension AppSession {
     /// its event.
     func followUpcoming() {
         let (worked, trained, inProgress) = withObservationTracking {
-            (workedOutUpcoming, trainedAt, workoutSession)
+            (workedOutUpcoming, self.trained, workoutSession)
         } onChange: { [weak self] in
             Task { @MainActor in self?.followUpcoming() }
         }
-        take(worked, trainedAt: trained, inProgress: inProgress)
+        take(worked, trained: trained, inProgress: inProgress)
     }
 
     /// Once the reminders the system holds are those of everything changed so far, as the app
     /// leaves the front: it may be suspended next.
     public func landReminders() async {
-        take(workedOutUpcoming, trainedAt: trainedAt, inProgress: workoutSession)
+        take(workedOutUpcoming, trained: trained, inProgress: workoutSession)
         await reminders.landed()
     }
 
     /// `landReminders()` for the calendar. Apart, so neither waits on the other's service.
     public func landCalendar() async {
-        take(workedOutUpcoming, trainedAt: trainedAt, inProgress: workoutSession)
+        take(workedOutUpcoming, trained: trained, inProgress: workoutSession)
         await calendar.landed()
     }
 
     private func take(
         _ worked: [UpcomingWorkout]?,
-        trainedAt: Set<Date>?,
+        trained: Set<CalendarPlan.Trained>?,
         inProgress: WorkoutSession?,
     ) {
         guard let worked else { return }
@@ -53,16 +53,24 @@ extension AppSession {
             else { return true }
             return inProgress.subroutineID.map { $0 != workout.subroutineID } ?? false
         })
-        if let trainedAt {
-            calendar.follow(CalendarPlan(upcoming: worked, trainedAt: trainedAt))
+        if let trained {
+            calendar.follow(CalendarPlan(
+                upcoming: worked,
+                trained: trained,
+                first: routine.first.id,
+            ))
         }
     }
 
-    /// When each finished workout began, and the one in progress, which counts for its day before
-    /// it is finished; nil until the finishes are read.
-    private var trainedAt: Set<Date>? {
+    /// Each finished workout, and the one in progress, which counts for its day before it is
+    /// finished; nil until the finishes are read.
+    private var trained: Set<CalendarPlan.Trained>? {
         readFinishes.map { finishes in
-            Set(finishes.map(\.startedAt) + [workoutSession?.startedAt].compactMap(\.self))
+            Set(finishes.map {
+                CalendarPlan.Trained(startedAt: $0.startedAt, subroutineID: $0.subroutineID)
+            } + [workoutSession].compactMap(\.self).map {
+                CalendarPlan.Trained(startedAt: $0.startedAt, subroutineID: $0.subroutineID)
+            })
         }
     }
 
