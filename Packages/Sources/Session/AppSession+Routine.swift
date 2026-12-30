@@ -156,6 +156,11 @@ extension AppSession {
     /// (`Routine.next(finishes:now:calendar:)`); nil until the finishes are read, and with
     /// nothing scheduled.
     public var upNext: UpNext? {
+        next(in: routine)
+    }
+
+    /// `upNext` for `routine`, all of it or a part.
+    func next(in routine: Routine) -> UpNext? {
         guard let finishes = readFinishes else { return nil }
         return routine.next(finishes: finishes, now: now(), calendar: .current)
     }

@@ -36,7 +36,11 @@ struct CalendarChangesTests {
         }
         return CalendarPlan(
             upcoming: Subroutine(
-                trainingDays: days, order: [push, pull, legs], seed: 1, times: times,
+                id: UpcomingWorkout.onlySubroutine,
+                trainingDays: days,
+                order: [push, pull, legs],
+                seed: 1,
+                times: times,
             ).upcoming(
                 finishes: finishes,
                 now: now,
@@ -63,8 +67,16 @@ struct CalendarChangesTests {
     ) -> [PlacedEvent] {
         let changed = Dictionary(uniqueKeysWithValues: changes.changed.map { ($0.id, $0.event) })
         return placed.filter { !changes.removed.contains($0.id) }.map {
-            PlacedEvent(id: $0.id, event: changed[$0.id] ?? $0.event)
-        } + changes.added.map { PlacedEvent(id: id(UUID().uuidString), event: $0) }
+            PlacedEvent(
+                id: $0.id,
+                event: changed[$0.id] ?? $0.event,
+                subroutineID: $0.subroutineID,
+            )
+        } + changes.added.map {
+            PlacedEvent(
+                id: id(UUID().uuidString), event: $0.event, subroutineID: $0.subroutineID,
+            )
+        }
     }
 
     private static func lines(_ placed: [PlacedEvent]) -> [String] {
@@ -102,7 +114,7 @@ struct CalendarChangesTests {
         #expect(changes.removed == [monday[0].id])
         #expect(changes.changed.count == 9)
         // Two weeks reach a day further.
-        #expect(changes.added.map(\.startsAt) == [Self.nov(37, 18)])
+        #expect(changes.added.map(\.event.startsAt) == [Self.nov(37, 18)])
         #expect(Self.lines(Self.placed(monday, with: changes)).prefix(3)
             == ["Push 24", "Pull 26", "Legs 27"])
     }
@@ -114,8 +126,8 @@ struct CalendarChangesTests {
         let after = Self.changes(monday, to: Self.plan(done: done, on: Self.nov(24)))
         #expect(after.removed.isEmpty && after.changed.isEmpty)
         // Two weeks reach a day further.
-        #expect(after.added.map(\.title) == ["Pull"])
-        #expect(after.added.map(\.startsAt) == [Self.nov(37, 18)])
+        #expect(after.added.map(\.event.title) == ["Pull"])
+        #expect(after.added.map(\.event.startsAt) == [Self.nov(37, 18)])
     }
 
     @Test("A day done after a miss stays, and the missed one goes")
@@ -161,11 +173,13 @@ struct CalendarChangesTests {
         let added = PlacedEvent(id: Self.id("added"), event: first.event)
         let unsent = PlacedEvent(id: EventID(local: "unsent", external: nil), event: first.event)
         #expect([first].own(among: [copy, added, unsent, first]) == [first])
-        // Its local id lost, the external one tells.
+        // Its local id lost, the external one tells, and whose workout it is comes along.
         let synced = PlacedEvent(
             id: EventID(local: "synced", external: first.id.external), event: first.event,
         )
-        #expect([first].own(among: [added, unsent, synced]) == [synced])
+        #expect([first].own(among: [added, unsent, synced]) == [PlacedEvent(
+            id: synced.id, event: first.event, subroutineID: UpcomingWorkout.onlySubroutine,
+        )])
         // Made to repeat, it is the person's.
         let times = [23, 24].map {
             PlacedEvent(
@@ -196,9 +210,13 @@ struct CalendarChangesTests {
         #expect(kept[1].event == monday[0].event)
     }
 
-    @Test("A day's second event goes")
+    @Test("A subroutine's second event in a day goes")
     func twin() {
-        let twin = PlacedEvent(id: Self.id("twin"), event: monday[1].event)
+        let twin = PlacedEvent(
+            id: Self.id("twin"),
+            event: monday[1].event,
+            subroutineID: UpcomingWorkout.onlySubroutine,
+        )
         let changes = Self.changes([twin] + monday, to: Self.plan(on: Self.nov(23)))
         #expect(changes.added.isEmpty && changes.changed.isEmpty)
         #expect(changes.removed == [monday[1].id])

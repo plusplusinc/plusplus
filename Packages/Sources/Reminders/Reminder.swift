@@ -10,8 +10,10 @@ public enum ReminderLead: Int, CaseIterable, Sendable {
 
 /// A reminder of one coming workout, as the system is handed it.
 public struct Reminder: Equatable, Sendable {
-    /// The workout's day, "2026-11-24": a day has one reminder, so another for it takes its place.
+    /// The workout's day, "2026-11-24".
     public let day: String
+    /// Whose workout it is, which its tap opens.
+    public let subroutineID: Subroutine.ID
     /// When it comes, as the phone's clock and calendar read, with no time zone: with the app
     /// closed in another one, it still comes before 6:00 PM there.
     public let at: DateComponents
@@ -20,8 +22,8 @@ public struct Reminder: Equatable, Sendable {
 
     /// The reminders of `upcoming`, each `lead` before its workout; none already past at `now`.
     ///
-    /// Only the workout next is named. Those after it move with a miss, and the system shows a
-    /// reminder as it was scheduled, so they say only that one is up.
+    /// Only each subroutine's next workout is named. Those after it move with a miss, and the
+    /// system shows a reminder as it was scheduled, so they say only that one is up.
     public static func reminders(
         of upcoming: [UpcomingWorkout],
         lead: ReminderLead,
@@ -37,6 +39,7 @@ public struct Reminder: Equatable, Sendable {
                 day: workout.startsAt.formatted(
                     Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day(),
                 ),
+                subroutineID: workout.subroutineID,
                 // In the person's own calendar, its era with it, which is how the system reads
                 // components that name none: 2026 is a year long past in the Buddhist calendar.
                 at: calendar.dateComponents([.era, .year, .month, .day, .hour, .minute], from: at),
@@ -44,5 +47,23 @@ public struct Reminder: Equatable, Sendable {
                 body: workout.isNext ? workout.name : String(localized: "A workout is up"),
             )
         }
+    }
+
+    static let prefix = "workout-reminder."
+
+    /// What the system knows it by: its day and its subroutine, never its time. So one whose time
+    /// changed takes the place of the one before, and two at the same time both come.
+    var identifier: String {
+        "\(Self.prefix)\(day).\(subroutineID)"
+    }
+}
+
+extension [Reminder] {
+    /// Of the identifiers `pending` in the system, the reminders that aren't among these: they go
+    /// as these are scheduled. So do those of a build from before subroutines, named by the day
+    /// alone, or each would come beside its replacement.
+    func stale(among pending: [String]) -> [String] {
+        let kept = Set(map(\.identifier))
+        return pending.filter { $0.hasPrefix(Reminder.prefix) && !kept.contains($0) }
     }
 }

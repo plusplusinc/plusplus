@@ -158,7 +158,7 @@ private actor EventStore {
             let added = try changes.added.map { planned in
                 let event = EKEvent(eventStore: store)
                 event.calendar = calendar
-                try save(planned, as: event)
+                try save(planned.event, as: event)
                 return event
             }
             if !added.isEmpty {

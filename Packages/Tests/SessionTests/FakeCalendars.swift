@@ -97,7 +97,8 @@ final class FakeCalendars: Sendable {
                 held.events.append(PlacedEvent(id: change.id, event: change.event))
             }
             if !phone.losesAdded {
-                held.events += zip(ids, changes.added).map { PlacedEvent(id: $0, event: $1) }
+                held.events += zip(ids, changes.added)
+                    .map { PlacedEvent(id: $0, event: $1.event) }
             }
             phone.calendars[id] = held
             phone.touched.append(id)

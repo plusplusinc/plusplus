@@ -90,6 +90,34 @@ struct CalendarSaveTests {
         #expect(calendar.save == .saved(name: "PlusPlus", color: .made, next: next))
     }
 
+    @Test("Of two at the same time, one in the calendar doesn't pass for both")
+    func oneOfTwo() async throws {
+        let first = try #require(plan.upcoming.first)
+        calendar.follow(CalendarPlan(
+            upcoming: [first, UpcomingWorkout(
+                startsAt: first.startsAt,
+                subroutineID: UUID(),
+                workoutID: UUID(),
+                isNext: true,
+                name: "Easy run",
+                minutes: 30,
+            )],
+            trained: [],
+            first: first.subroutineID,
+        ))
+        await turnOn()
+        #expect(fake.titles?.sorted() == ["Easy run", "Push"])
+        #expect(calendar.save == .saved(name: "PlusPlus", color: .made, next: first.startsAt))
+        fake.phone.withLock { phone in
+            phone.losesAdded = true
+            for id in phone.calendars.keys {
+                phone.calendars[id]?.events.removeAll { $0.event.title == "Easy run" }
+            }
+        }
+        await look()
+        #expect(calendar.save == .failed)
+    }
+
     @Test("A write that fails with another to follow at once is never shown as failed")
     func retriedAtOnce() async {
         await turnOn()

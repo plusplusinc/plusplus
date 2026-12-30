@@ -5,17 +5,28 @@ import Foundation
 public struct UpcomingWorkout: Equatable, Sendable {
     /// When it starts: the day's time, on that day.
     public let startsAt: Date
+    /// Whose it is. With its day, what tells it from every other, as a subroutine has at most one
+    /// a day and two may start at the same time.
+    public let subroutineID: Subroutine.ID
     public let workoutID: Workout.ID
-    /// Whether it is the workout next. Those after it are as if each before them were done on its
-    /// day, so a miss moves them.
+    /// Whether it is its subroutine's next. Those after it are as if each before them were done on
+    /// its day, so a miss moves them.
     public let isNext: Bool
     /// The name the workout shows in a list.
     public let name: String
     /// How long it takes, as its row reads (`Workout.minutes`).
     public let minutes: Int
 
-    public init(startsAt: Date, workoutID: Workout.ID, isNext: Bool, name: String, minutes: Int) {
+    public init(
+        startsAt: Date,
+        subroutineID: Subroutine.ID,
+        workoutID: Workout.ID,
+        isNext: Bool,
+        name: String,
+        minutes: Int,
+    ) {
         self.startsAt = startsAt
+        self.subroutineID = subroutineID
         self.workoutID = workoutID
         self.isNext = isNext
         self.name = name
