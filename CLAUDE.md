@@ -151,7 +151,7 @@ builds there, on a new branch: Claude Code refuses its agents' edits elsewhere.
 ```sh
 git fetch origin main
 git worktree add --no-track .claude/worktrees/<topic> -b <topic> origin/main
-gh pr update-branch <topic>   # merges main in; a rebase of a pushed branch needs a denied force push
+scripts/merge-line.py land    # merges its PR in turn; never rebase a pushed branch: a force push is denied
 ```
 
 Open a PR with `/pr`, in any session: "PR check" fails a body without the template's lines, or
