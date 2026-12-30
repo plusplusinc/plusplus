@@ -52,9 +52,8 @@ principle wins or gets changed here, on purpose.
 6. **Reasonable defaults.** The first workout is minutes away without any setup, and every
    default is something the user can change. A default is a starting point, not a decision made
    for them.
-7. **Your data is yours.** Workouts and health data stay on the user's devices. No account to
-   create, nothing held hostage. The one exception will be usage data: the app will ask before
-   it sends any, and the user will be able to turn it off.
+7. **Your data is yours.** The app works without an account. Nothing leaves your devices unless
+   you say so, and you can always take your data with you or delete it.
 
 ## What the work aims for
 
