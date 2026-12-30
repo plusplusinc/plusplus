@@ -16,7 +16,8 @@ scripts/run.sh --stress-started [name]  # the same, started
 
 Builds Debug, borrows and boots a shared simulator (or
 `PLUSPLUS_SIMULATOR="iPhone 17 Pro"`), installs and launches the app, and writes
-`.build/screenshots/<name>.png`, printing its path last; Read it.
+`.build/screenshots/<name>.png`, printing its path last; Read it. It exits 1, saying why, when the
+picture isn't of the app as launched.
 
 ## Drive
 

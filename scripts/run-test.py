@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""`scripts/run.sh`'s launch arguments, plain and for the stress workout, with `xcrun` and
-`xcodebuild` replaced by stand-ins that record each call, in a copy of the scripts, and
+"""`scripts/run.sh`'s launch arguments, plain and for the stress workout, and its checks of the
+running app and the screenshot, in a copy of the scripts with `xcrun` and `xcodebuild` replaced by
+stand-ins that record each call, and `ps` and `sips` by ones that answer for them; and
 `scripts/sim.sh compare` and `subagent-stop` in a temporary clone: no build, no simulator.
 
     python3 scripts/run-test.py
@@ -11,6 +12,7 @@ import plistlib
 import re
 import shlex
 import shutil
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -23,6 +25,24 @@ printf '%q ' "$(basename "$0")" "$@" >> "$CALLS"
 echo >> "$CALLS"
 echo "${PLUSPLUS_SIM_WAIT_SECONDS:-}" > "$CALLS.wait"
 [ "${3:-}" != devices ] || echo '{"devices": {"ios": [{"name": "Test", "udid": "Test", "state": "Booted"}]}}'
+case "${2:-}" in
+    launch)
+        echo "test.bundle: 4242"
+        [ -n "${LOSES_ARGUMENTS:-}" ] && set -- "${@:1:4}"
+        [ -n "${QUITS:-}" ] || echo "/x/PlusPlus.app/PlusPlus${5+ ${*:5}}" > "$CALLS.4242"
+        ;;
+    io) cp "$PICTURE" "${!#}" ;;
+esac
+"""
+# The process `launch` above started, as `ps -ww -o args= -p <pid>` prints it, or a failure. Outside
+# a UTF-8 locale the real one escapes what isn't ASCII.
+PS = """#!/bin/bash
+[[ "${LC_ALL:-}" == *.UTF-8 ]] || { LC_ALL=C tr '\\200-\\377' '?' < "$CALLS.${!#}"; exit; }
+cat "$CALLS.${!#}" 2> /dev/null
+"""
+# `sips -s format bmp <png> --out <bitmap>`: the pictures here are bitmaps already.
+SIPS = """#!/bin/bash
+cp "$4" "$6"
 """
 # Reads one key, as `plutil -extract <key> raw -o - <plist>` does.
 PLUTIL = """#!/usr/bin/env python3
@@ -30,6 +50,24 @@ import plistlib, sys
 _, key, _, _, _, path = sys.argv[1:]
 print(plistlib.load(open(path, "rb"))[key])
 """
+
+
+BLACK, WHITE, GRAY = (0, 0, 0), (255, 255, 255), (120, 120, 120)
+STATUS_BAR = (40, 20, 340, 40, WHITE)
+SPINNER = (186, 420, 216, 450, GRAY)
+
+
+def picture(path, background, *boxes):
+    """A bitmap the shape of an iPhone 17's screen, a point a pixel, with (left, top, right,
+    bottom, color) boxes on it, laid out as sips does."""
+    width, height = 402, 874
+    body = bytearray(bytes([*background, 255]) * width * height)
+    for left, top, right, bottom, color in boxes:
+        for y in range(top, bottom):
+            row = y * width
+            body[(row + left) * 4:(row + right) * 4] = bytes([*color, 255]) * (right - left)
+    path.write_bytes(b"BM" + struct.pack("<IIIIiiHH24x", 54 + len(body), 0, 54, 40, width,
+                                         -height, 1, 32) + body)
 
 
 class Arguments(unittest.TestCase):
@@ -45,8 +83,9 @@ class Arguments(unittest.TestCase):
         (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "test.bundle"}))
         tools = root / "bin"
         tools.mkdir()
-        for name in ("xcrun", "xcodebuild"):
-            (tools / name).write_text(STAND_IN)
+        stand_ins = {"xcrun": STAND_IN, "xcodebuild": STAND_IN, "ps": PS, "sips": SIPS}
+        for name, text in stand_ins.items():
+            (tools / name).write_text(text)
             (tools / name).chmod(0o755)
         if not shutil.which("plutil"):  # Linux, where "PR check" runs this
             (tools / "plutil").write_text(PLUTIL)
@@ -57,16 +96,21 @@ class Arguments(unittest.TestCase):
         self.run_sh = root / "scripts" / "run.sh"
         self.calls = root / "calls"
         self.calls.touch()
+        # An app that passes, on Void's black: the status bar, a title, and the + in the corner.
+        self.picture = root / "picture"
+        picture(self.picture, BLACK, STATUS_BAR, (20, 70, 150, 100, WHITE),
+                (330, 780, 380, 830, GRAY))
         # A person's simulator is never borrowed, so nothing is created or waited for.
         self.env = {"PATH": f"{tools}:/usr/bin:/bin", "HOME": os.environ["HOME"],
-                    "CALLS": str(self.calls), "PLUSPLUS_SIMULATOR": "Test"}
+                    "CALLS": str(self.calls), "PLUSPLUS_SIMULATOR": "Test",
+                    "PICTURE": str(self.picture)}
 
     def tearDown(self):
         self.dir.cleanup()
 
-    def run_script(self, *args):
-        return subprocess.run([str(self.run_sh), *args], env=self.env, capture_output=True,
-                              text=True, timeout=60)
+    def run_script(self, *args, **env):
+        return subprocess.run([str(self.run_sh), *args], env={**self.env, **env},
+                              capture_output=True, text=True, timeout=60)
 
     def launch(self, *args):
         """The arguments the app was launched with, after its bundle id; the text sizes set
@@ -75,8 +119,15 @@ class Arguments(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = [shlex.split(line) for line in self.calls.read_text().splitlines()]
         launches = [i for i, call in enumerate(calls) if call[:3] == ["xcrun", "simctl", "launch"]]
+        launch = calls[launches[-1]]
+        if len(launch) > 5:
+            # A plain launch and a terminate first, so an open the system has waiting can't start
+            # the app between them and the launch, which would then drop its arguments.
+            before = calls[launches[-1] - 2:launches[-1]]
+            self.assertEqual([call[2:] for call in before],
+                             [["launch", "Test", "test.bundle"], ["terminate", "Test", "test.bundle"]])
+            launches.pop(0)
         self.assertEqual(len(launches), 1, calls)
-        launch = calls[launches[0]]
         self.assertEqual(launch[3:5], ["Test", "test.bundle"])
         sizes = [call[5] for call in calls[:launches[0]]
                  if call[:5] == ["xcrun", "simctl", "ui", "Test", "content_size"]]
@@ -144,6 +195,35 @@ class Arguments(unittest.TestCase):
                           (ROOT / "Packages/Sources/WorkoutStore").glob("BuiltInExercises*.swift"))
         built_in = set(re.findall(r'id: "([^"]+)"', sources))
         self.assertEqual([id for id in ids if id not in built_in], [])
+
+    def fails(self, why, *args, **env):
+        result = self.run_script(*args, **env)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn(why, result.stderr.strip().splitlines()[-1])
+        # The last line is what an agent Reads.
+        self.assertNotIn(".png", result.stdout.strip().splitlines()[-1])
+
+    def test_an_app_running_without_its_arguments_fails(self):
+        self.fails("isn't running with the arguments", "--stress", LOSES_ARGUMENTS="1")
+
+    def test_an_argument_with_an_accent_passes_from_a_shell_with_no_locale(self):
+        result = self.run_script("seeded", "-seedName", "Séance – push")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_an_app_that_quit_fails(self):
+        self.fails("process 4242 is: gone", QUITS="1")
+
+    def test_a_screen_with_no_app_on_it_fails(self):
+        screens = {"black": (BLACK,),
+                   "a spinner under the status bar": (BLACK, STATUS_BAR, SPINNER)}
+        for name, screen in screens.items():
+            with self.subTest(name):
+                picture(self.picture, *screen)
+                self.fails("blank or only a spinner")
+
+    def test_a_picture_that_cannot_be_read_fails(self):
+        self.picture.write_text("not a picture")
+        self.fails("could not read")
 
     def test_an_unknown_flag_or_a_stray_argument_prints_usage_and_builds_nothing(self):
         for args in (["--stres"], ["shot", "--stress"], ["--stress", "a", "b"],

@@ -11,8 +11,10 @@
 #
 # It borrows a shared simulator, waiting while all are in use, and holds it until
 # `scripts/sim.sh shutdown` (see scripts/shared-simulators.py).
-# The screenshot path is printed last so an agent can Read it. Once the app is up,
-# scripts/sim.sh drives it (appearance, Dynamic Type, more screenshots, log) without rebuilding.
+# The screenshot path is printed last so an agent can Read it. When the app isn't running with the
+# arguments it was launched with, or the screenshot shows no app, it exits 1 saying why instead.
+# Once the app is up, scripts/sim.sh drives it (appearance, Dynamic Type, more screenshots, log)
+# without rebuilding.
 # The stress workout leaves the simulator's text size at XXL; `scripts/sim.sh reset` puts it back.
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
@@ -43,6 +45,38 @@ STRESS_TEXT_SIZE=extra-large
 usage() {
     sed -n '2,/^[^#]/{/^#/p;}' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 64
+}
+
+# Fails, saying why, when a screenshot can't be read or shows no app: one flat color, or that and a
+# spinner. Between the status bar and the home indicator, whatever differs from the commonest color
+# then fits a box under a third of the screen each way. The box and not the color, since Void's
+# true black is a real screen, whose bar and text reach across it.
+shows_app() {
+    local bitmap="${1%.png}.bmp" status=0
+    sips -s format bmp "$1" --out "$bitmap" > /dev/null && python3 -I -c '
+import collections, struct, sys
+data = open(sys.argv[1], "rb").read()
+start, = struct.unpack_from("<I", data, 10)
+width, height, _, bits = struct.unpack_from("<iiHH", data, 18)
+# sips writes the rows from the top, which a negative height says; each fills whole 4-byte words.
+row, pixel, tall = (width * bits + 31) // 32 * 4, bits // 8, -height
+colors = {}
+for y in range(tall * 7 // 100, tall * 96 // 100, 3):
+    at = start + y * row
+    for x in range(0, width, 3):
+        colors[x, y] = data[at + x * pixel:at + x * pixel + 3]
+common = collections.Counter(colors.values()).most_common(1)[0][0]
+drawn = [at for at, c in colors.items() if max(abs(a - b) for a, b in zip(c, common)) > 16]
+spans = [max(axis) - min(axis) for axis in zip(*drawn)] or [0, 0]
+sys.exit(3 if spans[0] < width / 3 and spans[1] < tall / 3 else 0)
+' "$bitmap" || status=$?
+    rm -f "$bitmap"
+    case $status in
+        0) return ;;
+        3) echo "$1 is blank or only a spinner, not the app" >&2 ;;
+        *) echo "could not read $1 to check it shows the app" >&2 ;;
+    esac
+    return 1
 }
 
 ARGS=()
@@ -88,9 +122,31 @@ if [ -n "$TEXT_SIZE" ]; then
     "$ROOT/scripts/sim.sh" content-size "$TEXT_SIZE"
 fi
 xcrun simctl install "$SIMULATOR_UDID" "$APP"
+# With a workout in progress, the install ends its Live Activity, and the system asks for the app to
+# be opened to tell it so. Just after a boot that waits its turn long enough for `terminate` to find
+# nothing, then starts the app, and `launch` only fronts a running app, dropping the arguments
+# (its --terminate-running-process loses the same race). Opens are handled in order, so once a
+# launch of our own returns, the system's is behind us.
+if [ ${#ARGS[@]} -gt 0 ]; then
+    xcrun simctl launch "$SIMULATOR_UDID" "$BUNDLE_ID" > /dev/null
+fi
 xcrun simctl terminate "$SIMULATOR_UDID" "$BUNDLE_ID" 2> /dev/null || true
-xcrun simctl launch "$SIMULATOR_UDID" "$BUNDLE_ID" ${ARGS[@]+"${ARGS[@]}"} > /dev/null
+LAUNCHED=$(xcrun simctl launch "$SIMULATOR_UDID" "$BUNDLE_ID" ${ARGS[@]+"${ARGS[@]}"})
+PID=${LAUNCHED##* }
 
 # Give the first frame a moment to settle before capturing.
 sleep 2
-"$ROOT/scripts/sim.sh" screenshot "$NAME"
+SHOT=$("$ROOT/scripts/sim.sh" screenshot "$NAME")
+# After the capture, so an app that quit before it is caught too. When SpringBoard crashes, the
+# screen is blank until the app's process goes, a second or more later, and then shows the home
+# screen: shows_app catches the first, and this the second. A simulator's processes are the Mac's
+# own, so `ps` sees them; it prints an accented letter as it is only in a UTF-8 locale, and an
+# agent's shell has none.
+RUNNING=$(LC_ALL=en_US.UTF-8 ps -ww -o args= -p "$PID" || echo gone)
+if [[ "$RUNNING" != *"/$SCHEME${ARGS[*]+ ${ARGS[*]}}" ]]; then
+    echo "the app isn't running with the arguments it was launched with, so $SHOT isn't what was" \
+        "asked for; process $PID is: $RUNNING" >&2
+    exit 1
+fi
+shows_app "$SHOT"
+echo "$SHOT"
