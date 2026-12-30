@@ -218,6 +218,7 @@ struct RoutineScreen: View {
             session: session,
             namer: namer,
             subroutine: subroutine,
+            name: session.routine.name(of: id),
             workouts: workouts,
             arrival: arrival,
             scrollToArrival: scrollToArrival,
@@ -229,8 +230,9 @@ struct RoutineScreen: View {
         )
         .onGeometryChange(for: ClosedRange<CGFloat>?.self) {
             guard isArriving else { return nil }
+            // With the gap over it, or its top edge ends under the bar.
             let room = $0.frame(in: .named(Self.pageSpace))
-            return room.minY ... room.maxY
+            return room.minY - Spacing.md ... room.maxY
         } action: { place in
             if let place {
                 cardArrival.measured(place, of: id, scroll: scrollToArrival)

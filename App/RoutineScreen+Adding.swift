@@ -14,7 +14,10 @@ extension RoutineScreen {
     func add(_ id: Workout.ID, to subroutine: Subroutine.ID) {
         let added = ContinuousClock.now
         arrival.wait(for: RowID(workout: id, subroutine: subroutine))
-        session.addToRoutine(id, in: subroutine)
+        // The rows move where a third turns Shuffle back on, dealing them again.
+        withAnimation(reduceMotion ? nil : .snappy) {
+            session.addToRoutine(id, in: subroutine)
+        }
         sheet = nil
         // The light impact at the tap, not as the row lands (Dave, 2026-12-03).
         landings += 1

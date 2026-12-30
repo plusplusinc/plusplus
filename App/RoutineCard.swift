@@ -34,6 +34,8 @@ struct RoutineCard: View {
     let session: AppSession
     let namer: WorkoutNamer
     let subroutine: Subroutine
+    /// Given, not read here: removed, its card still shows it as it goes.
+    let name: String
     /// The saved workouts, for the rows.
     let workouts: [Workout.ID: Workout]
     /// An added row's way in, which the page scrolls for.
@@ -59,7 +61,7 @@ struct RoutineCard: View {
         // A row waiting to enter counts only as it enters, so the switch fades in with it.
         let shownCount = ordered.count { $0.id != arriving }
         SubroutineCard(
-            session.routine.name(of: subroutine.id),
+            name,
             days: DayToggles.week(in: calendar),
             chosen: subroutine.trainingDays,
             today: calendar.component(.weekday, from: session.now()),
