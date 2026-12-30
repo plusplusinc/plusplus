@@ -11,7 +11,9 @@ import WorkoutStore
 /// finished, and a drop that leaves the top alone keeps it next, so no row moves once dropped;
 /// with Shuffle on, each by when it next comes up, one done today at the bottom reading "Done
 /// today" (`WorkoutNext`). Shuffle is offered from three workouts, its switch fading in as the
-/// third enters and out as it is removed. Turning it on shuffles the rows onto a fresh draw, and
+/// third enters and out as it is removed; two take turns and drag, as with it off, and a third
+/// brings it back as it was left (`Subroutine.inEffect`). Turning it on shuffles the rows onto a
+/// fresh draw, and
 /// off moves them back to the loop's order (`choose(_:)`).
 ///
 /// With a day chosen, each row's last line says when it comes up (`WorkoutNext`): the one up
@@ -47,9 +49,6 @@ struct RoutineCard: View {
     @Environment(\.weightUnit) private var weightUnit
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// The fewest workouts Shuffle is offered for: two only alternate.
-    private static let fewestShuffled = 3
-
     var body: some View {
         let calendar = Calendar.current
         let outlook = session.outlook(of: subroutine)
@@ -66,7 +65,7 @@ struct RoutineCard: View {
             times: subroutine.trainingDays.reduce(into: [:]) { times, day in
                 times[day] = ClockTime(minutes: subroutine.times.time(on: day), locale: locale)
             },
-            shuffle: shownCount < Self.fewestShuffled ? nil : Binding(
+            shuffle: shownCount < Subroutine.fewestShuffled ? nil : Binding(
                 get: { (shuffleTurn.shown ?? subroutine.ordering) == .shuffle },
                 set: { choose($0 ? .shuffle : .loop) },
             ),
@@ -90,7 +89,7 @@ struct RoutineCard: View {
         next: WorkoutNext,
         arriving: Workout.ID?,
     ) -> some View {
-        let isMovable = !shuffleTurn.isPlaying && subroutine.ordering == .loop
+        let isMovable = !shuffleTurn.isPlaying && subroutine.inEffect == .loop
         let places = Dictionary(
             ordered.enumerated().map { ($1.id, $0) },
             uniquingKeysWith: { $1 },
@@ -132,7 +131,7 @@ struct RoutineCard: View {
                     }
                 },
             )
-            .id(reduceMotion ? subroutine.ordering : .loop)
+            .id(reduceMotion ? subroutine.inEffect : .loop)
             .transition(.opacity)
         }
     }

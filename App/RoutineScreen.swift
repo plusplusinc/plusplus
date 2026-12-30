@@ -80,7 +80,7 @@ struct RoutineScreen: View {
                     ScrollExtent($0).isPulledPastEnd
                 } action: { _, isPulled in
                     let isShuffled = session.routine.subroutines
-                        .contains { $0.ordering == .shuffle }
+                        .contains { $0.inEffect == .shuffle }
                     pullWords.pull(
                         isPulled: isPulled,
                         among: PullWords.words(isShuffled: isShuffled),

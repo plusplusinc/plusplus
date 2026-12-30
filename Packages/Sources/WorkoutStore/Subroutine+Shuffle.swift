@@ -20,7 +20,7 @@ extension Subroutine {
         /// (`choose(_:finishes:now:calendar:)`), so each turn-on draws afresh: 1 at the first,
         /// 0 for a Loop hold made before it.
         public let round: Int
-        /// While Shuffle is chosen, its first pass is dealt here: a finish after it is done in
+        /// While Shuffle is in effect, its first pass is dealt here: a finish after it is done in
         /// the deck, and the last before it is the one just done. While Loop is, the first
         /// listed is held next until a finish after it (`heldFirst(after:)`). Nil: every finish
         /// is done in the deck.
@@ -200,7 +200,25 @@ extension Subroutine {
     /// How many salts on from the last a turn-on tries for an order unlike the last draw's.
     static let drawTries = 64
 
-    /// Chooses Loop or Shuffle.
+    /// Chooses Loop or Shuffle, and makes the turn to it (`turn(from:finishes:now:calendar:)`);
+    /// with too few workouts for Shuffle, only the choice, Loop staying in effect.
+    public mutating func choose(
+        _ ordering: Ordering,
+        finishes: [WorkoutFinish],
+        now: Date,
+        calendar: Calendar = .current,
+    ) {
+        guard ordering != self.ordering else { return }
+        let (before, shown) = (inEffect, rows(finishes: finishes, now: now, calendar: calendar))
+        self.ordering = ordering
+        if inEffect != before {
+            turn(from: shown, finishes: finishes, now: now, calendar: calendar)
+        }
+    }
+
+    /// The turn to the ordering now in effect, from the rows `shown` before it: as one is
+    /// chosen, and, with Shuffle chosen, as a workout added makes enough for it, or one taken out
+    /// leaves too few.
     ///
     /// Shuffle turned on draws afresh: its picks counted from `now`, with the first
     /// salt after its last whose rows (`rows(finishes:now:calendar:)`) differ from the last
@@ -213,23 +231,23 @@ extension Subroutine {
     /// rows are as near as the plan can tell. Its first pick is up, whichever was before. Loop
     /// turned on goes on as if Shuffle had never been on: the
     /// one after the last finished is next; where that changes what is next, it is held first
-    /// from the turn, as a drag to the top holds it.
-    public mutating func choose(
-        _ ordering: Ordering,
-        finishes: [WorkoutFinish],
+    /// from the turn, as a drag to the top holds it. With `finishes` nil, not read yet, nothing
+    /// is held: they say which is next once they are read.
+    mutating func turn(
+        from shown: [Workout.ID],
+        finishes: [WorkoutFinish]?,
         now: Date,
-        calendar: Calendar = .current,
+        calendar: Calendar,
     ) {
-        guard ordering != self.ordering else { return }
-        let counted = counted(finishes)
-        let start = Self.start(after: counted, now: now)
-        let shown = rows(counted: counted, now: now, calendar: calendar)
-        self.ordering = ordering
         guard let seed else { return }
-        guard ordering == .shuffle else {
+        let counted = counted(finishes ?? [])
+        let start = Self.start(after: counted, now: now)
+        guard inEffect == .shuffle else {
             // No start: every finish ends the hold, so with one nothing is held
             // (`heldFirst(after:)`).
             shuffle = holdDraw(from: nil, seed: seed)
+            // Not read yet, the finishes say which is next once they are.
+            guard finishes != nil else { return }
             let next = coming(after: counted, count: 1).first
             if next != shown.first {
                 // A new one up: the order as Loop lists it, its top held from now; the rows
@@ -240,12 +258,6 @@ extension Subroutine {
             return
         }
         let first = (shuffle?.round ?? 0) + 1
-        // One workout, or two with one just done, which the next pass never deals first: every
-        // salt deals the same rows.
-        guard order.count > 2 || (order.count == 2 && counted.isEmpty) else {
-            shuffle = Shuffle(seed: seed, round: first, roundStart: start)
-            return
-        }
         let chosen = self
         let drawnRows = { (round: Int, carried: [Workout.ID]?) in
             var drawn = chosen
@@ -274,109 +286,17 @@ extension Subroutine {
         shuffle = Shuffle(seed: seed, round: round ?? unlikeLast ?? first, roundStart: start)
     }
 
-    /// With Loop chosen, the first listed while it is held next: from a change to the order on
+    /// With Loop in effect, the first listed while it is held next: from a change to the order on
     /// Routine (`reorder(_:finishes:now:)`) until a workout is finished. Nil otherwise.
     func heldFirst(after counted: [WorkoutFinish]) -> Workout.ID? {
-        guard ordering == .loop, let shuffle, !counted.contains(where: shuffle.isPlayed)
+        guard inEffect == .loop, let shuffle, !counted.contains(where: shuffle.isPlayed)
         else { return nil }
         return order.first
     }
 
-    /// Routine's reorder: the order as the rows were dropped, `ids`. With Loop, the top row is
-    /// held next until a workout is finished (`heldFirst(after:)`), so the rows read back as
-    /// dropped, even where they are the order as stored, as when the one done last, after the
-    /// first stored, goes to the top: Loop listed the rows from the one after it, so the drop
-    /// changed what shows. The hold is the draw's start, so nothing new is stored.
-    public mutating func reorder(_ ids: [Workout.ID], finishes: [WorkoutFinish], now: Date) {
-        holdingFirst(finishes, now: now) { $0.reorder(ids) }
-    }
-
-    /// Routine's add: `id` at the end of the order, unless it is in it already. With Loop, the
-    /// rest stay as they showed, the top one held next (`reorder(_:finishes:now:)`); with
-    /// Shuffle, it takes a random place among those still to come in the pass. With
-    /// `finishes` nil, not read yet, it takes the place a replay of them gives it once they are,
-    /// or waits for the next pass where this one was carried before.
-    public mutating func add(_ id: Workout.ID, finishes: [WorkoutFinish]?, now: Date) {
-        guard !order.contains(id) else { return }
-        keepingRowsShown(finishes, now: now) { $0.add(id) }
-    }
-
-    /// Routine's remove: `id` out of the order. With Loop, the rest stay as they showed, the top
-    /// one held next (`reorder(_:finishes:now:)`); with Shuffle, the rest of the pass keeps its
-    /// order, but for `finishes` nil, as `add(_:finishes:now:)`.
-    public mutating func remove(_ id: Workout.ID, finishes: [WorkoutFinish]?, now: Date) {
-        guard order.contains(id) else { return }
-        keepingRowsShown(finishes, now: now) { $0.remove(id) }
-    }
-
-    /// A workout deleted: `id` out of the order. With Shuffle, as Routine's remove; with Loop,
-    /// nothing is held, and the one after the last finished of those left is next.
-    public mutating func delete(_ id: Workout.ID, finishes: [WorkoutFinish]?, now: Date) {
-        if ordering == .shuffle {
-            remove(id, finishes: finishes, now: now)
-        } else {
-            remove(id)
-        }
-    }
-
-    /// Makes `change` to the order; with Loop, then puts the order as the rows showed before it,
-    /// one added at the end, and holds the top one next. With Shuffle, the pass as it stood is
-    /// carried from the change (`Shuffle.carried`): a replay of every finish against the new
-    /// order would deal one added into passes long done and hold them open for it. Where the
-    /// finishes aren't read (nil), how the pass stands isn't known, so that replay it is:
-    /// carried as if nothing were done, the pass would bring back those done in it.
-    private mutating func keepingRowsShown(
-        _ finishes: [WorkoutFinish]?,
-        now: Date,
-        _ change: (inout Self) -> Void,
-    ) {
-        if ordering == .shuffle, let shuffle {
-            guard let finishes else { return change(&self) }
-            let (old, counted) = (order, counted(finishes))
-            change(&self)
-            // The last finished of either order: one just removed, or one just added back.
-            let last = (counted + self.counted(finishes)).max { $0.endedAt < $1.endedAt }
-            self.shuffle = shuffle.carrying(
-                from: old,
-                to: order,
-                after: counted,
-                justDone: last?.workoutID,
-                at: Self.start(after: last.map { [$0] } ?? [], now: now),
-            )
-            return
-        }
-        guard ordering == .loop, seed != nil else { return change(&self) }
-        let finishes = finishes ?? []
-        let shown = loopRows(next: coming(after: counted(finishes), count: 1).first)
-        holdingFirst(finishes, now: now) { plan in
-            change(&plan)
-            let kept = shown.filter(plan.order.contains)
-            plan.reorder(kept + plan.order.filter { !kept.contains($0) })
-        }
-    }
-
-    /// Makes `change` to the order; with Loop, then holds the first listed next until a workout
-    /// is finished after the change (`heldFirst(after:)`). The hold starts at `now` where the
-    /// change put a new one first; where the one next stays first, it keeps the hold it had,
-    /// else starts at the last finish.
-    private mutating func holdingFirst(
-        _ finishes: [WorkoutFinish],
-        now: Date,
-        _ change: (inout Self) -> Void,
-    ) {
-        let counted = counted(finishes)
-        let next = coming(after: counted, count: 1).first
-        let held = heldFirst(after: counted) == nil ? nil : shuffle?.roundStart
-        change(&self)
-        guard ordering == .loop, let seed else { return }
-        let start = order.first == next
-            ? held ?? counted.last?.endedAt ?? .distantPast
-            : Self.start(after: counted, now: now)
-        shuffle = holdDraw(from: start, seed: seed)
-    }
-
-    /// The draw while Loop is chosen, its hold from `start`: Shuffle's last, for the next turn-on.
-    private func holdDraw(from start: Date?, seed: UInt64) -> Shuffle {
+    /// The draw while Loop is in effect, its hold from `start`: Shuffle's last, for the next
+    /// turn-on.
+    func holdDraw(from start: Date?, seed: UInt64) -> Shuffle {
         Shuffle(
             seed: seed,
             round: shuffle?.round ?? 0,
