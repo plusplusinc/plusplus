@@ -12,10 +12,7 @@ struct AppSessionNewNamedTests {
     private let listFilter = WorkoutFilter(muscleGroups: [.legs])
 
     init() async throws {
-        store = try Store(modelContainer: WorkoutStoreContainer.make(
-            mode: .inMemory,
-            schema: Store.schema,
-        ))
+        store = try Store(modelContainer: .inMemory())
         try await store.save(saved, at: Date(timeIntervalSinceReferenceDate: 1))
     }
 
@@ -25,7 +22,7 @@ struct AppSessionNewNamedTests {
             let session = AppSession(workout: open, store: store, namer: .muscleGroupsOnly)
             session.showWorkouts()
             await session.startNew(from: listFilter, named: "Leg day")
-            #expect(session.opened.name == "Leg day")
+            #expect(session.current.name == "Leg day")
             #expect(session.addExerciseFilter == listFilter.carried)
             await session.takeAddExerciseOnShow(after: .zero) { false }
             #expect(session.addExercise != nil)
@@ -38,15 +35,15 @@ struct AppSessionNewNamedTests {
     @Test("From Routine, it stays in the order when left with no exercise")
     func fromRoutine() async throws {
         let session = AppSession(workout: saved, store: store, namer: .muscleGroupsOnly)
-        session.setWeekPlan(WeekPlan(trainingDays: [2], order: [saved.id]))
-        session.showWeek()
-        await session.startNewInWeek(named: "Leg day")
+        session.setRoutine(Routine(trainingDays: [2], order: [saved.id]))
+        session.showRoutine()
+        await session.startNewInRoutine(named: "Leg day")
         let made = session.current
-        #expect(session.screen == .weekWorkout)
+        #expect(session.screen == .routineWorkout)
         session.popWorkout()
         await session.writesLanded()
-        await session.weekPlanLanded()
-        #expect(try await store.weekPlan().order == [saved.id, made.id])
+        await session.routineLanded()
+        #expect(try await store.routine().order == [saved.id, made.id])
         #expect(try await store.workout(made.id, weightUnit: .pounds)?.name == "Leg day")
     }
 }

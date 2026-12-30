@@ -13,7 +13,7 @@ struct StoreRenameTests {
     @Test("A V14 store written by a shipped build opens renamed, every row, field, and link kept")
     func committedStoreKept() async throws {
         let (url, before) = try StoreRenameFixture.copyCommitted()
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        defer { StoreFile.remove(url) }
         #expect(StoreRenameFixture.counts(before) == [
             "workout": 3, "row": 6, "session": 3, "set": 8, "exercise": 2, "customization": 1,
         ])
@@ -48,7 +48,7 @@ struct StoreRenameTests {
     @Test("The renamed store opens again unchanged, and saves land under the new names")
     func reopensAndSaves() async throws {
         let (url, before) = try StoreRenameFixture.copyCommitted()
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        defer { StoreFile.remove(url) }
         _ = try Self.openCurrent(at: url)
         #expect(try StoreRenameFixture.currentLines(at: url) == before)
         let store = try Store(modelContainer: Self.openCurrent(at: url))
@@ -64,16 +64,12 @@ struct StoreRenameTests {
     )
     func oddShapesKept() throws {
         typealias Fixture = StoreRenameFixture
-        let folder = try Fixture.folder()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let before: [String]
         do {
             let schema = Schema(versionedSchema: RoutineSchemaV14.self)
-            let old = try ModelContainer(
-                for: schema,
-                configurations: ModelConfiguration(schema: schema, url: url),
-            )
+            let old = try StoreFile.open(schema, at: url)
             let context = ModelContext(old)
             context.insert(Fixture.OldWorkout(id: UUID()))
             let loose = Fixture.OldRow(id: UUID(), exerciseID: "push-up", position: 0)
@@ -100,16 +96,12 @@ struct StoreRenameTests {
         "A V1 store opens through the backup: brought to V14, counted, renamed, and the copy gone",
     )
     func oldestThroughBackup() async throws {
-        let folder = try StoreRenameFixture.folder()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let workoutID = UUID()
         do {
             let schema = Schema(versionedSchema: RoutineSchemaV1.self)
-            let old = try ModelContainer(
-                for: schema,
-                configurations: ModelConfiguration(schema: schema, url: url),
-            )
+            let old = try StoreFile.open(schema, at: url)
             let context = ModelContext(old)
             let workout = RoutineSchemaV1.StoredRoutine(id: workoutID)
             workout.name = "Upper"

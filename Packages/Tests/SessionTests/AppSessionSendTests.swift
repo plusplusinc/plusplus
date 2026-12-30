@@ -7,15 +7,11 @@ import Testing
 /// The session's one way in (`AppSession.send(_:at:)`): what it stores is the transition's, the
 /// situation it answers is the stored workout's, and a relaunch reads the same.
 @Suite("Workout session, sent events")
-struct AppSessionSendTests {
-    private let container: ModelContainer
+struct AppSessionSendTests: StoreFixture {
+    let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
+        container = try .inMemory()
     }
 
     private static let start = Date(timeIntervalSinceReferenceDate: 1000)
@@ -131,7 +127,7 @@ struct AppSessionSendTests {
         let session = AppSession(workout: workout, store: relaunch(), namer: .muscleGroupsOnly)
         session.save(workout)
         let set = PlannedSet(row: workout.exercises[0].id, round: 1, side: nil)
-        let events: [WorkoutEvent] = [
+        let events: [LiveWorkoutEvent] = [
             .arrived, .startLanded, .timePassed, .did(.log(set)), .did(.skipRest),
             .did(.extendRest(by: 15)), .did(.extendCount(by: 15)),
             .did(.beginCount(SetCount(set: set, startClock: 0))), .did(.pause), .did(.resume),

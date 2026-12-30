@@ -7,19 +7,18 @@ import Testing
 
 /// The workouts coming, as the session keeps them and its reminders follow, and a reminder's tap.
 @Suite("Session upcoming workouts")
-struct AppSessionUpcomingTests {
-    private let container: ModelContainer
-    private let push = Self.workout("Push")
-    private let pull = Self.workout("Pull")
+struct AppSessionUpcomingTests: StoreFixture {
+    let container: ModelContainer
+    let push = Self.workout("Push")
+    let pull = Self.workout("Pull")
     private let fake = FakeReminders(.allowed)
     private let defaults: UserDefaults
 
     init() async throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
+        container = try .inMemory()
         defaults = try #require(UserDefaults(suiteName: "AppSessionUpcomingTests.\(UUID())"))
         for workout in [push, pull] {
-            try await Store(modelContainer: container)
-                .save(workout, at: Date(timeIntervalSinceReferenceDate: 1))
+            try await relaunch().save(workout, at: Date(timeIntervalSinceReferenceDate: 1))
         }
     }
 
@@ -33,7 +32,7 @@ struct AppSessionUpcomingTests {
 
     /// Every day, or `days`, at one minute to midnight, Push then Pull, a reminder ten minutes
     /// before. `clock` is what the reminders go by.
-    private func session(
+    func session(
         on open: Workout? = nil,
         clock: @escaping () -> Date = { .now },
         calendar: WorkoutCalendar = WorkoutCalendar(client: .unavailable),
@@ -43,13 +42,13 @@ struct AppSessionUpcomingTests {
         await reminders.choose(.tenMinutes)
         let session = AppSession(
             workout: open ?? push,
-            store: Store(modelContainer: container),
+            store: relaunch(),
             namer: .muscleGroupsOnly,
             reminders: reminders,
             calendar: calendar,
             defaults: defaults,
         )
-        session.setWeekPlan(WeekPlan(
+        session.setRoutine(Routine(
             trainingDays: days,
             order: [push.id, pull.id],
             times: WorkoutTimes(.constant, usual: 1439),
@@ -57,7 +56,7 @@ struct AppSessionUpcomingTests {
         return session
     }
 
-    private func read(_ session: AppSession) async {
+    func read(_ session: AppSession) async {
         await session.refreshRecent(weightUnit: .pounds)
         await session.refreshLog()
         await session.landReminders()
@@ -204,8 +203,8 @@ struct AppSessionUpcomingTests {
         let session = await session()
         let times = WorkoutTimes(.variable, usual: 1080, byDay: [7: 540])
         session.setTimes(times)
-        await session.weekPlanLanded()
-        let stored = try await Store(modelContainer: container).weekPlan()
+        await session.routineLanded()
+        let stored = try await relaunch().routine()
         #expect(stored.times == times)
     }
 
@@ -235,15 +234,14 @@ struct AppSessionUpcomingTests {
         #expect(await eventually { session.current.id == push.id })
     }
 
-    @Test("A tap on a finished workout's page, just finished or in Log, opens the one up next")
+    @Test("A tap just after a finish, or on its page in Log, opens the one up next")
     func tapFromFinished() async throws {
         let session = await session()
         await read(session)
         session.start(on: push.id)
         let done = try #require(session.workoutSession?.id)
         session.finish()
-        session.showFinished()
-        #expect(session.screen == .finished)
+        session.showLog()
         await session.openWorkoutUp()
         #expect(session.current.id == pull.id)
         #expect(session.screen == .workout)

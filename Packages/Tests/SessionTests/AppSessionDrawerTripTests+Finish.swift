@@ -35,14 +35,14 @@ extension AppSessionDrawerTripTests {
 
     @Test(
         """
-        Workouts or Week at any step shows it, ends the trip, and leaves no workout for Log
+        Workouts or Routine at any step shows it, ends the trip, and leaves no workout for Log
         """,
         arguments: everyStep,
     )
     func elsewhere(at step: DrawerTrip.Step?) async throws {
         for (show, screen) in [
             (AppSession.showWorkouts, AppSession.Screen.workouts),
-            (AppSession.showWeek, .week),
+            (AppSession.showRoutine, .routine),
         ] {
             try await shows(screen, at: step, by: show)
         }

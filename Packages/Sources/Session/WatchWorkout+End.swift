@@ -9,13 +9,14 @@ extension WatchWorkout {
     /// The phone's end of `session`, sent three times: a later copy would end the next Start's
     /// session or bring back the finished page. `LinkMessage.noWorkout`'s is the same each time.
     func take(_ end: LinkEnd, for session: UUID) {
-        guard session != endedSession || session == LinkMessage.noWorkout else { return }
+        guard !endedSessions.contains(session) || session == LinkMessage.noWorkout
+        else { return }
         if var kept = linked, kept.earlier.contains(where: { $0.session == session }) {
             // An earlier workout's, held past the next one's state: dropped as it says joined.
             kept.endEarlier(end, for: session)
             if kept.sessionID == nil, kept.earlier.isEmpty {
                 // All it held, as after Close: nothing is left, and a later copy changes nothing.
-                endedSession = session
+                endedSessions.insert(session)
                 linked = nil
                 save()
             } else if kept != linked {
@@ -53,7 +54,7 @@ extension WatchWorkout {
             awaitedStart = nil
             showPage(of: end, shows: showsEnd, isHeld: session == held)
         }
-        endedSession = session
+        endedSessions.insert(session)
         letGo()
         clock?.cancel()
         guard !startGoesOn else { return }
@@ -72,7 +73,7 @@ extension WatchWorkout {
 
     /// Sends the phone what the wrist read of workout session `id`, once, both ways: over the
     /// workout session, there within the second, and queued, for a phone out of its reach. The
-    /// phone shows it on the screen after the workout, and taking it twice changes nothing.
+    /// phone asks by it to attach heart rate in Apple Health, and taking it twice changes nothing.
     /// Returns once the first way is through, or after `heartRatesLimit`: with the phone out of
     /// reach that send may never return, and the sensor stays on until the session ends.
     private func sendHeartRates(of id: UUID) async {

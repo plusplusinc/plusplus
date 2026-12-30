@@ -10,17 +10,21 @@ import WorkoutStore
 /// of the workouts in view as they scroll, and scrolls by hand. "Log" is the bar's own inline
 /// title, centered, with ++ leading and the days the calendar shows trailing: "Oct 25 –
 /// Nov 21", plain secondary text, not a control.
-/// After a finish it opens from the screen after it (`FinishedScreen`), through the drawer: the
+/// A finish goes to it, through the drawer: the
 /// workout just finished comes into the list once the drawer has closed
 /// (`bringIn()`). Once a workout has been
 /// finished, whenever Apple Health reads as never asked and Log holds a finished workout,
 /// Log opens on a green button to sync workouts there (`healthPromptSlot`), until its ×
 /// dismisses it for good.
 /// Purple marks what is done: the count and the calendar's days. A
-/// workout session's row pushes it, read-only, with the system push, as a saved workout is
-/// pushed on Workouts, and swiped left offers Delete, as a saved workout's row does there.
+/// workout session's row pushes it (`LoggedWorkoutScreen`) with the system push, as a saved workout
+/// is pushed on Workouts, its day's menu turns it into the saved one there, and swiped left it
+/// offers Delete, as a saved workout's row does there.
 struct LogScreen: View {
     @Bindable var session: AppSession
+    let namer: WorkoutNamer
+    /// The finishes of a workout pushed onto one here, whose impacts play above this screen.
+    @Binding var finishBeats: FinishBeats
 
     /// The workout session Delete last asked about, kept as the alert goes, so its line keeps the
     /// name and day.
@@ -47,20 +51,30 @@ struct LogScreen: View {
     @State var firstWeek: Date?
     /// The workouts in view as last told, for the calendar to follow again when its weeks change.
     @State var inView: [WorkoutSession.ID] = []
+    /// Where the workouts are scrolled to: a finish on a workout pushed here takes them to the top,
+    /// where it comes in.
+    @State var scrolled = ScrollPosition(edge: .top)
+    /// What the pushed workout's End asks, from outside the stack.
+    @State private var pushedEnd: EndChoices?
     @Environment(\.locale) var locale
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.scenePhase) private var scenePhase
 
     /// How long after the drawer has closed over Log a workout just finished comes in.
     static let arrivalDelay = Duration.milliseconds(330)
+    /// How long the workout just finished is seen in the list before Apple's sheet may cover it.
+    private static let seenFor = Duration.seconds(1)
     /// How long what a delete takes out of the list, on `.snappy`, takes to look gone and what
     /// rises into its room to look still.
     static let leaveTime = Duration.milliseconds(350)
 
     /// Seeded from the session, so the first frame already leaves a workout just finished out.
-    init(session: AppSession) {
+    init(session: AppSession, namer: WorkoutNamer, finishBeats: Binding<FinishBeats>) {
         self.session = session
+        self.namer = namer
+        _finishBeats = finishBeats
         _arriving = State(initialValue: session.justFinished)
     }
 
@@ -76,11 +90,15 @@ struct LogScreen: View {
                 }
             }
             .navigationDestination(item: pushedWorkoutSession) { id in
-                FinishedWorkoutView(
+                LoggedWorkoutScreen(
                     session: session,
                     id: id,
-                    place: .log,
-                    finished: session.finished,
+                    workout: OpenWorkoutScreen(
+                        session: session,
+                        namer: namer,
+                        finishBeats: $finishBeats,
+                        pushedEnd: $pushedEnd,
+                    ),
                 )
             }
             .navigationTitle("Log")
@@ -103,9 +121,29 @@ struct LogScreen: View {
             Button("Delete", role: .destructive) { delete(workoutSession.id) }
         } message: { workoutSession in
             let day = workoutSession.dayText(locale: locale, calendar: calendar)
-            Text("\(Self.name(of: workoutSession)), \(day)")
+            Text("\(workoutSession.listedName), \(day)")
         }
+        .endWorkoutDialog(choosing: $pushedEnd, session: session)
         .task { await bringIn() }
+        .task(id: mayAskToAttach) {
+            guard mayAskToAttach, await (try? Task.sleep(for: Self.seenFor)) != nil
+            else { return }
+            await session.askToAttachHeartRate()
+        }
+        // One finished on a workout pushed here: Log was under it all along.
+        .onChange(of: session.screen) {
+            guard session.screen == .log, let coming = session.justFinished else { return }
+            arriving = coming
+            scrolled.scrollTo(edge: .top)
+            Task { await bringIn() }
+        }
+    }
+
+    /// Whether Apple's sheet about heart rate may come up over Log: once a workout done with the
+    /// Watch has come in, with nothing asked here.
+    private var mayAskToAttach: Bool {
+        session.showsFinishWithWatch && arriving == nil && !isAskingToDelete
+            && scenePhase == .active
     }
 
     /// Reads the log, and brings a workout just finished into the list once the drawer has
@@ -182,10 +220,9 @@ struct LogScreen: View {
     /// The pushed workout session, which the back button and the back swipe pop.
     private var pushedWorkoutSession: Binding<WorkoutSession.ID?> {
         Binding {
-            if case let .workoutSession(id) = session.screen {
-                id
-            } else {
-                nil
+            switch session.screen {
+            case let .workoutSession(id), let .loggedWorkout(id): id
+            default: nil
             }
         } set: { id in
             if let id {
@@ -194,10 +231,6 @@ struct LogScreen: View {
                 session.popWorkoutSession()
             }
         }
-    }
-
-    func openWorkoutSession(_ id: WorkoutSession.ID) {
-        session.openWorkoutSession(id)
     }
 
     /// Workouts at the root, never pushed onto Log, by way of the drawer: a quick version of
@@ -231,5 +264,7 @@ struct LogScreen: View {
             store: nil,
             namer: .muscleGroupsOnly,
         ),
+        namer: .muscleGroupsOnly,
+        finishBeats: .constant(FinishBeats()),
     )
 }

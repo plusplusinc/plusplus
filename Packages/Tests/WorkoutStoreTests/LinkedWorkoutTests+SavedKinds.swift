@@ -44,7 +44,6 @@ extension LinkedWorkoutTests {
         ])
         #expect(sets[2].numbers.target == .time(seconds: 8))
         #expect(sets.map(\.restAdjustment) == [0, 0, 15])
-        #expect(sets.map(\.differsFromPlan) == [false, false, true])
 
         let ended = try Self.readBack(LinkMessage.self, from: "ended")
         #expect(ended.body == .ended(LinkEnd(

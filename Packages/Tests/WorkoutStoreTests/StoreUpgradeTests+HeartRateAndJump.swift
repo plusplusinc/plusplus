@@ -17,11 +17,8 @@ private enum PlanToV31: SchemaMigrationPlan {
 extension StoreUpgradeTests {
     @Test("A V31 store holding one of everything opens as it was, no heart rate or jump stored")
     func upgradeBeforeHeartRateAndJump() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let ids = StoreWholeFixture()
         let sessions = ids.sessions()
         try ids.write(sessions, at: url)
@@ -52,7 +49,7 @@ extension StoreUpgradeTests {
             weight: Weight(12.5, .kilograms),
         )
         #expect(try await store.launch(weightUnit: .pounds).workoutSession == running)
-        #expect(try await store.weekPlan().times == WorkoutTimes(.constant, usual: 420, byDay: [:]))
+        #expect(try await store.routine().times == WorkoutTimes(.constant, usual: 420, byDay: [:]))
     }
 
     /// Opens the store at `url` under today's plan, and expects every row there with none of V32's

@@ -42,6 +42,15 @@ extension AnyTransition {
     public static var fade: AnyTransition {
         .opacity.animation(.fade)
     }
+
+    /// Words, or a number, turning into others in their place: the old are nearly gone as the new
+    /// come, so the two are never read together and the place is never blank.
+    public static var swap: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.animation(.quickChange.delay(Motion.quickChange / 2)),
+            removal: .opacity.animation(.quickChange),
+        )
+    }
 }
 
 /// No change for `duration`, then the whole change at once.

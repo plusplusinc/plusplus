@@ -4,7 +4,7 @@ import Testing
 @testable import WorkoutStore
 
 /// Launch with a routine reads the finishes alone before its first frame and the whole log
-/// after: what is up, its line, and the week read the same from either, over varied logs.
+/// after: what is up, its line, and the routine read the same from either, over varied logs.
 @Suite("What is up from the finishes alone")
 struct AppSessionFinishesTests {
     /// With a row, so it can start.
@@ -21,12 +21,9 @@ struct AppSessionFinishesTests {
     /// A store of the four workouts and a log `seed` varies: up to a dozen finishes over the ten
     /// days before now, of workouts in the order or not, some at the same moment, and at times
     /// one still in progress; and a plan over three of them, on some days, by Loop or Shuffle.
-    private static func store(seed: UInt64) async throws -> (Store, WeekPlan) {
+    private static func store(seed: UInt64) async throws -> (Store, Routine) {
         var random = Random(seed)
-        let store = try Store(modelContainer: WorkoutStoreContainer.make(
-            mode: .inMemory,
-            schema: Store.schema,
-        ))
+        let store = try Store(modelContainer: .inMemory())
         for workout in workouts {
             try await store.save(workout, at: now.addingTimeInterval(-30 * 86400))
         }
@@ -51,28 +48,28 @@ struct AppSessionFinishesTests {
             ))
         }
         let days = Set((1 ... 7).filter { _ in random.next(below: 2) == 0 })
-        let plan = WeekPlan(
+        let plan = Routine(
             trainingDays: days.isEmpty ? [2] : days,
             order: workouts.prefix(3).map(\.id).shuffled(using: &random),
             seed: UInt64(random.next(below: 1000)),
         )
-        let ordering: WeekPlan.Ordering = random.next(below: 2) == 0 ? .loop : .shuffle
+        let ordering: Routine.Ordering = random.next(below: 2) == 0 ? .loop : .shuffle
         return (store, plan.choosing(ordering, finishes: [], now: now.addingTimeInterval(-86400)))
     }
 
     private static func session(
         _ store: Store,
-        _ plan: WeekPlan,
+        _ plan: Routine,
         on workout: Workout = Workout(),
     ) -> AppSession {
         let session = AppSession(workout: workout, store: store, namer: .muscleGroupsOnly)
         session.now = { now }
-        session.setWeekPlan(plan)
+        session.setRoutine(plan)
         return session
     }
 
     @Test(
-        "Read alone, the finishes give what is up, its line, and the week as the whole log does",
+        "Read alone, the finishes give what is up, its line, and the routine as the whole log does",
         arguments: 0 ..< 24,
     )
     func sameAsLog(seed: UInt64) async throws {
@@ -84,7 +81,7 @@ struct AppSessionFinishesTests {
         #expect(alone.log == nil, "the log was read whole")
         #expect(alone.upNext != nil)
         #expect(alone.upNext == whole.upNext)
-        #expect(alone.weekOutlook() == whole.weekOutlook())
+        #expect(alone.routineOutlook() == whole.routineOutlook())
     }
 
     @Test("A finish before the whole log is read moves what is up, as one after it does")
@@ -104,10 +101,10 @@ struct AppSessionFinishesTests {
         let whole = Self.session(store, plan)
         await whole.refreshLog()
         #expect(alone.upNext == whole.upNext)
-        #expect(alone.weekOutlook() == whole.weekOutlook())
+        #expect(alone.routineOutlook() == whole.routineOutlook())
         await alone.refreshLog()
         #expect(alone.finishesBeforeLog == nil)
-        #expect(alone.weekOutlook() == whole.weekOutlook())
+        #expect(alone.routineOutlook() == whole.routineOutlook())
     }
 
     /// A seeded generator, so each case is the same log every run.

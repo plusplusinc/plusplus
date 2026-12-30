@@ -18,7 +18,7 @@ extension AppSession {
             guard switches == switchesBefore else { return }
             saved = withUnstored(read)
             hasReadSaved = true
-            keepSavedInWeekPlan()
+            keepSavedInRoutine()
         } catch {
             Logger.session.error("The saved workouts didn't load: \(error)")
         }

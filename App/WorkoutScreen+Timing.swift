@@ -12,10 +12,10 @@ import WorkoutStore
 /// count, and the count starts as the screen comes to rest on the set (`arrive(lead:)`). It
 /// reaches 0:00 and holds it a second (`LiveWorkout.startInHold`); as the hold ends and the set
 /// begins, the phone taps lightly. Nothing skips it (decided 2026-11-23): through it and its hold
-/// there is no key, the
-/// + sitting low as with none (`WorkoutKey.waitsToStart`, decided 2026-11-24), and the set's key
-/// comes in as it is up. On a reps set that is its log key, and the set's figures swap back into
-/// the slot. On a timed set the set's time in words stands at the caption line's end; a timed
+/// there is no key, the + sitting low as with none (`LiveWorkoutKey.waitsToStart`, decided
+/// 2026-11-24), and the set's key comes in as it is up. On a reps set that is its log key, and the
+/// set's figures swap back into the slot. On a timed set the set's time in words stands at the
+/// caption line's end; a timed
 /// set with no "Start in" due counts from where the rest before it moved on, a quarter second
 /// after a Skip rest's tap (`LiveWorkout.skipHold`). VoiceOver reads "Start in" and its time
 /// left, "0 seconds" through its hold, finds no key, and hears "Go" as the set begins. The set's
@@ -29,8 +29,8 @@ import WorkoutStore
 /// holding where it stopped; +15 s adds to this set only. Finish mid-count logs the time done,
 /// as "Log early" then would; Finish during a timed set's "Start in" logs nothing for the set
 /// (`LiveWorkout.finishing(at:)`). The status of the drawn set is one answer
-/// (`WorkoutPhase.statusOfSet(shown:stored:at:)`), which the key, its fill, and the slot read; the
-/// phase holds only "Start in" until its watch ends it. The count runs on the workout's clock
+/// (`LiveWorkoutPhase.statusOfSet(shown:stored:at:)`), which the key, its fill, and the slot read;
+/// the phase holds only "Start in" until its watch ends it. The count runs on the workout's clock
 /// (`TimedSet`), so a pause stops it, and a count that ran out while the app was away is logged at
 /// launch (`catchUp`).
 extension WorkoutScreen {
@@ -38,14 +38,14 @@ extension WorkoutScreen {
     /// none is begun, and says the situation it lands in (`LiveWorkout.landing(at:)`): what each
     /// transition that lands at rest is given. `lead`, the seconds the slot takes to come in from
     /// here: "Start in" counts from then, so its 0:05 shows a full second at full strength.
-    func arrive(lead: Double = 0) -> WorkoutSituation {
+    func arrive(lead: Double = 0) -> LiveWorkoutSituation {
         session.beginCount(at: .now.addingTimeInterval(lead))
         return live?.landing(at: .now) ?? .notStarted
     }
 
     /// As `arrive()`, for Start's landing on the first set: the workout's time holds at 0:00
     /// through its "Start in" and starts as the set begins, so the two tick together.
-    func landStartCount() -> WorkoutSituation {
+    func landStartCount() -> LiveWorkoutSituation {
         session.landOnFirstSet()
         announce(.startLanded)
         return live?.landing(at: .now) ?? .notStarted
@@ -80,7 +80,7 @@ extension WorkoutScreen {
     /// key is full.
     func logEarly(
         _ set: PlannedSet,
-        impact: WorkoutKey.Impact,
+        impact: LiveWorkoutKey.Impact,
         leadingTo step: LiveWorkout.Step,
     ) {
         guard phase.logEarly(set, storing: { session.log(set) }) else { return }
@@ -180,7 +180,7 @@ extension WorkoutScreen {
     }
 
     /// The current set's status as drawn, Start's beats included, which the key leaves out
-    /// (`WorkoutKey.statusOfSet`).
+    /// (`LiveWorkoutKey.statusOfSet`).
     var drawnStatus: StatusOfSet? {
         phase.statusOfSet(shown: shown, stored: live, at: phase.drawnMoment)
     }
@@ -204,8 +204,8 @@ extension WorkoutScreen {
             ? fullStartIn(on: shown) : nil
     }
 
-    /// "Start in" over `count`, running or held (`WorkoutPhase.heldClock(on:)`), reading 0:00 for
-    /// its hold before the set begins; `time`, a timed set's own time in words.
+    /// "Start in" over `count`, running or held (`LiveWorkoutPhase.heldClock(on:)`), reading 0:00
+    /// for its hold before the set begins; `time`, a timed set's own time in words.
     private func startIn(
         _ count: SetCount,
         on shown: LiveWorkout,
@@ -260,7 +260,7 @@ extension WorkoutScreen {
 
     /// Sleeps to the end of "Start in", then swaps it for a timed set's count, or a reps set's
     /// figures, with a light tap; or to a timed set's end, then logs the set as the key would
-    /// (`WorkoutKey.runOut`). Never while paused. Each sleep runs on the device's clock to a
+    /// (`LiveWorkoutKey.runOut`). Never while paused. Each sleep runs on the device's clock to a
     /// point on the workout's: woken short of it, it sleeps on.
     func watchCount() async {
         guard let watch = countWatch, !watch.isPaused else { return }
@@ -286,8 +286,8 @@ extension WorkoutScreen {
 
 extension WorkoutScreen {
     /// `write`, a write of the workout on screen, then the phase settled where the workout now
-    /// puts it (`WorkoutPhase.settleEdit(on:upOn:from:at:)`), and the room under the list let go
-    /// with a rest the edit took away. Settled at the write, never from a reaction to it, which
+    /// puts it (`LiveWorkoutPhase.settleEdit(on:upOn:from:at:)`), and the room under the list let
+    /// go with a rest the edit took away. Settled at the write, never from a reaction to it, which
     /// SwiftUI can skip for a second change in one frame; worked out on a copy, so a write that
     /// changes nothing of it, as a name typed, opens no transaction. A time changed mid-count
     /// needs nothing: the count's length follows the row, its start kept, and its watch wakes to

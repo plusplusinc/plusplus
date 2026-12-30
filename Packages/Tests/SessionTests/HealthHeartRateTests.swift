@@ -4,7 +4,7 @@ import Testing
 @testable import Session
 @testable import WorkoutStore
 
-@Suite("A finished workout's heart rate from Apple Health")
+@Suite("A workout's heart rate from Apple Health")
 struct HealthHeartRateTests {
     private static let window = DateInterval(start: HealthFixture.at(100), duration: 60)
 
@@ -81,63 +81,5 @@ struct HealthHeartRateTests {
             Taken("app", 90, 100, length), Taken("watch", 120, 105), Taken("watch", 124, 150),
         ])
         #expect(read == [reading(105, 120), reading(150, 124)])
-    }
-
-    @Test(
-        "Offered only once a Watch sent some, saving was asked about, and reading wasn't",
-        arguments: [
-            (HealthAccess.on, true, true, true),
-            (.off, true, true, true),
-            (.on, false, true, false),
-            (.on, true, false, false),
-            (.notAsked, true, true, false),
-            (.unavailable, true, true, false),
-        ],
-    )
-    func offered(access: HealthAccess, hasWatch: Bool, asks: Bool, offers: Bool) async throws {
-        let fixture = try HealthFixture()
-        let health = FakeHealth(access)
-        health.asksForHeartRate.withLock { $0 = asks }
-        let session = fixture.launched(health)
-        let finished = try await fixture.seedFinished(100, 160)
-        if hasWatch {
-            session.health.noteWatchHeartRate()
-        }
-        // Kept on the phone: a later launch still knows.
-        let read = await fixture.launched(health).healthHeartRate(of: finished)
-        #expect(read == (offers ? .offers : .nothing))
-        // Not asked by itself, and not read while it isn't allowed.
-        #expect(health.asksForHeartRate.withLock { $0 } == asks)
-        #expect(health.heartRateReads
-            .withLock { $0.count } == (asks || access == .unavailable ? 0 : 1))
-    }
-
-    @Test("Asked, it reads the workout start to end; none, or a no, or a failure shows nothing")
-    func readsOnceAsked() async throws {
-        let fixture = try HealthFixture()
-        let health = FakeHealth(.on)
-        health.asksForHeartRate.withLock { $0 = true }
-        let session = fixture.launched(health)
-        session.health.noteWatchHeartRate()
-        let finished = try await fixture.seedFinished(100, 160)
-        #expect(await session.healthHeartRate(of: finished) == .offers)
-
-        await session.askForHeartRate()
-        #expect(await session.healthHeartRate(of: finished) == .nothing)
-        let readings = [reading(105, 120), reading(110, 122)]
-        health.heartRates.withLock { $0 = readings }
-        #expect(await session.healthHeartRate(of: finished) == .readings(readings))
-        #expect(health.heartRateReads.withLock { $0 } == [Self.window, Self.window])
-        health.heartRates.withLock { $0 = nil }
-        #expect(await session.healthHeartRate(of: finished) == .nothing)
-    }
-
-    @Test("A heart rate for no workout here is no sign of a Watch to ask for")
-    func strayReading() throws {
-        let fixture = try HealthFixture()
-        let session = fixture.launched(FakeHealth(.on))
-        session.take([reading(105, 120)], of: UUID())
-        session.take(reading(105, 120), for: UUID())
-        #expect(!fixture.defaults.bool(forKey: HealthSaving.watchHeartRateKey))
     }
 }

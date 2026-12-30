@@ -1,7 +1,7 @@
 import Foundation
 
-/// The record of finished workout sessions, newest first, and its readings: the calendar's
-/// weeks (`LogWeeks`), and an opened workout session's exercises against the time before.
+/// The record of finished workout sessions, newest first, and the calendar's weeks of them
+/// (`LogWeeks`).
 public struct WorkoutLog: Equatable, Sendable {
     /// Finished workout sessions, the latest finish first.
     public let workoutSessions: [WorkoutSession]
@@ -28,31 +28,6 @@ public struct WorkoutLog: Equatable, Sendable {
 
     public func workoutSession(id: WorkoutSession.ID) -> WorkoutSession? {
         workoutSessions.first { $0.id == id }
-    }
-
-    /// The workout session's exercises in the order done, each with the change from the newest
-    /// workout session that finished before this one started and has a set of the same exercise.
-    public func exercises(
-        of workoutSession: WorkoutSession,
-        in list: ExerciseList,
-    ) -> [(exercise: LoggedExercise, change: Change)] {
-        let exercises = workoutSession.loggedExercises(in: list)
-        var earlier: [String: TopSet] = [:]
-        // Newest first, only until each is found: this runs as an opened workout is drawn.
-        var missing = Set(exercises.map(\.id))
-        for previous in workoutSessions where !missing.isEmpty {
-            guard (previous.endedAt ?? .distantFuture) < workoutSession.startedAt,
-                  previous.sets.contains(where: { missing.contains($0.exerciseID) })
-            else { continue }
-            for exercise in previous.loggedExercises(in: list)
-                where missing.remove(exercise.id) != nil
-            {
-                earlier[exercise.id] = exercise.topSet
-            }
-        }
-        return exercises.map { exercise in
-            (exercise, exercise.topSet.change(from: earlier[exercise.id]))
-        }
     }
 
     /// The calendar's weeks up to `now`, with the days a workout session started on.

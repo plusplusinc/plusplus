@@ -32,7 +32,7 @@ struct StatusOfSetTests {
     }
 
     private static func statusOfSet(
-        _ phase: WorkoutPhase,
+        _ phase: LiveWorkoutPhase,
         _ live: LiveWorkout,
         shown: LiveWorkout? = nil,
         at seconds: Double,
@@ -75,10 +75,10 @@ struct StatusOfSetTests {
     func timedWithNoCount() throws {
         var live = try Self.live()
         live.workoutSession.count = nil
-        for phase in [WorkoutPhase.running, Self.ended(.running, live)] {
+        for phase in [LiveWorkoutPhase.running, Self.ended(.running, live)] {
             #expect(Self.statusOfSet(phase, live, at: 4) == nil, "\(phase)")
         }
-        let key = WorkoutKey(
+        let key = LiveWorkoutKey(
             stored: live, shown: live, phase: .running, wayBack: nil, isScrolledAway: false,
         )
         #expect(key.drawnCount == nil)
@@ -86,7 +86,7 @@ struct StatusOfSetTests {
     }
 
     /// `phase` with End taken over at 15 s on `live`.
-    private static func ended(_ phase: WorkoutPhase, _ live: LiveWorkout) -> WorkoutPhase {
+    private static func ended(_ phase: LiveWorkoutPhase, _ live: LiveWorkout) -> LiveWorkoutPhase {
         var ended = phase
         ended.end(live.workoutSession, at: at(15))
         return ended
@@ -105,7 +105,7 @@ struct StatusOfSetTests {
         )
         #expect(Self.statusOfSet(.starting(.landed), live, at: 0) == .comingUp)
         let set = try #require(live.currentSet)
-        let move = WorkoutPhase.Move(set: set, way: .onward, beat: .shifting)
+        let move = LiveWorkoutPhase.Move(set: set, way: .onward, beat: .shifting)
         #expect(Self.statusOfSet(.movingOn(move), live, at: 0) == .comingUp)
         #expect(Self.statusOfSet(.running, live, at: 0) == .doing(nil))
     }
@@ -131,7 +131,7 @@ struct StatusOfSetTests {
     func endedWithStartAhead() throws {
         let live = try Self.live()
         let count = try #require(live.setCount)
-        var phase = WorkoutPhase.running
+        var phase = LiveWorkoutPhase.running
         let ended = phase.end(live.workoutSession, at: Self.at(5))
         try #require(ended)
         for later in [5.0, 65] {
@@ -144,7 +144,7 @@ struct StatusOfSetTests {
 extension StatusOfSetTests {
     /// `live()` with its first set logged 40 s in, the rest before the second set running, and
     /// a move out of it onto that set, with none due before it.
-    private static func outOfRest() throws -> (LiveWorkout, WorkoutPhase) {
+    private static func outOfRest() throws -> (LiveWorkout, LiveWorkoutPhase) {
         let live = try live()
         let set = try #require(live.currentSet)
         let row = try #require(live.currentExercise)
@@ -153,9 +153,12 @@ extension StatusOfSetTests {
             workoutSession: live.logging(set, of: row, at: at(40)),
         )
         let next = try #require(logged.currentSet)
-        var move = WorkoutPhase.Move(set: next, way: .onward, beat: .shown)
-        move.isFromRest = true
-        return (logged, .movingOn(move))
+        let leaving = LiveWorkoutPhase.LeavingRest(
+            set: next,
+            isBack: false,
+            motion: .moving(.shown),
+        )
+        return (logged, .leavingRest(leaving))
     }
 
     @Test("Out of a rest with no count begun and none due, the set is up")
@@ -181,7 +184,7 @@ extension StatusOfSetTests {
     func heldClock() throws {
         let live = try Self.live()
         let paused = live.workoutSession.pausing(at: Self.at(12))
-        let running = WorkoutPhase.running
+        let running = LiveWorkoutPhase.running
         #expect(running.heldClock(on: live.workoutSession) == nil)
         #expect(running.heldClock(on: paused) == 12)
         #expect(Self.ended(running, live).heldClock(on: live.workoutSession) == 15)

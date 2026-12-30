@@ -6,15 +6,11 @@ import Testing
 /// Each row's plan saved with the workout, and read back field by field, with the exercise's
 /// default for anything never stored or not understood.
 @Suite("Workout store plans")
-struct StorePlanTests {
-    private let container: ModelContainer
+struct StorePlanTests: StoreFixture {
+    let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
+        container = try .inMemory()
     }
 
     /// Saves a workout of one `name` row, then sets its stored fields with `edit`.

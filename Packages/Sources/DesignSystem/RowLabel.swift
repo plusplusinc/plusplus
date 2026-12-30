@@ -9,12 +9,11 @@ import SwiftUI
 /// written, and the detail gives way to, top to bottom, its sets as a bar of segments, each
 /// labeled under it (`SetLine`), the set's own figures, large, side by side, with chevrons
 /// (`CurrentFigures`, in `SetRoom`), a ride's `HeartRateBar` under them, and what follows the set
-/// under them, "next rest 1:00" or
-/// "last set", the label growing to their height. For an exercise done a side at a time, the
-/// segments go unlabeled (`SetSegments`) over a caption line, "Set 1 of 3 · Left"
-/// (`ProgressLine`) with what follows at its end (`CaptionLine`), and the figures stand alone.
-/// At the accessibility sizes the caption is "1 of 3" alone, its side on a line under it, the
-/// figures stand one over the other, and the logged sets are listed under them (`LoggedSets`).
+/// under them, "next rest 1:00" or "last set", the label growing to their height. At the
+/// accessibility sizes the segments go unlabeled (`SetSegments`) over a caption line, "1 of 3"
+/// alone, a side on a line under it (`ProgressLine`), with what follows at its end
+/// (`CaptionLine`), the figures stand one over the other, and the logged sets are listed under
+/// them (`LoggedSets`).
 /// A tap on a set or a figure opens the set's sheet (`setTargets()`), on
 /// any other part the row's own. Changed in an animation, the
 /// name scales between its two sizes (`GrowingName`), and the parts under it come in, and go, in
@@ -87,7 +86,7 @@ public struct RowLabel: View {
     }
 
     public var body: some View {
-        let detailText = Self.detailText(detail, stacked: dynamicTypeSize.isAccessibilitySize)
+        let detailText = SpacedParts.text(detail, stacked: dynamicTypeSize.isAccessibilitySize)
         content(detailText)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(spokenLabel)
@@ -170,11 +169,7 @@ public struct RowLabel: View {
                             time: focus.time,
                         )
                         .part(.figures)
-                        // None for a set done a side at a time, as it has no set line: its mark
-                        // gives one side's numbers as the whole set's.
-                        if dynamicTypeSize.isAccessibilitySize, !focus.sets.isEmpty,
-                           bars?.sidesDone == nil
-                        {
+                        if dynamicTypeSize.isAccessibilitySize, !focus.sets.isEmpty {
                             LoggedSets(marks: focus.sets)
                                 .part(.figures)
                         }
@@ -288,21 +283,9 @@ public struct RowLabel: View {
         }
         return (parts + [bars?.spoken ?? ""]).filter { !$0.isEmpty }.joined(separator: ", ")
     }
-
-    /// The detail line from its parts, or nil for none. Joined with dots, each part kept whole,
-    /// so a long line wraps between parts; stacked, at the accessibility sizes, a part to a line
-    /// with no dots.
-    public static func detailText(_ parts: [String], stacked: Bool) -> String? {
-        guard !parts.isEmpty else { return nil }
-        guard !stacked else { return parts.joined(separator: "\n") }
-        // The space before a dot is no-break too, so a line never starts with one.
-        return parts
-            .map { $0.replacingOccurrences(of: " ", with: noBreakSpace) }
-            .joined(separator: "\(noBreakSpace)· ")
-    }
 }
 
-let noBreakSpace = "\u{00A0}"
+nonisolated let noBreakSpace = "\u{00A0}"
 
 #Preview {
     VStack(spacing: Spacing.md) {

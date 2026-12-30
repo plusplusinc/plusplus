@@ -32,10 +32,9 @@ extension WatchFaceTests {
     @Test("A side up: its number and the side's word green")
     func captionSide() throws {
         let face = try Self.face(.perSide)
-        #expect(Self.plain(face.caption) == "2 of 3 · Left")
-        #expect(Self.plain(face.spokenCaption) == "Set 2 of 3 · Left")
-        // A wrap breaks after the dot, never between the number and it.
-        #expect(face.caption.hasPrefix("2\u{00A0}of\u{00A0}3\u{00A0}· Left"))
+        #expect(Self.plain(face.spokenCaption) == "Set 2 of 3, Left")
+        // A wrap breaks at the gap, never inside the number.
+        #expect(face.caption == "2\u{00A0}of\u{00A0}3\u{00A0}\u{2002}Left")
         #expect(Self.colored(face) == ["2:current", "Left:current"])
     }
 

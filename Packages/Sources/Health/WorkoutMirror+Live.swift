@@ -212,11 +212,15 @@ private actor MirrorLink {
 
     /// Asks to read heart rate, which the builder's data source already collects for a workout,
     /// once: Apple's sheet shows only while it is undecided. Not waited on, so a workout starts
-    /// at once; without it, no reading comes and the pages show none.
+    /// at once; without it, no reading comes and the pages show none. To read alone, where the
+    /// phone asks to write too (`HealthClient.live`): only the phone attaches it to workouts.
     private static func askForHeartRate() {
         Task {
             do {
-                try await HealthClient.live.askForHeartRate()
+                try await HealthClient.store.requestAuthorization(
+                    toShare: [],
+                    read: [HealthClient.heartRateType],
+                )
             } catch {
                 Logger.mirror.error("Asking to read heart rate failed: \(error)")
             }

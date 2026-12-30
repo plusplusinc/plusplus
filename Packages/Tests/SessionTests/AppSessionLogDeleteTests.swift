@@ -9,26 +9,18 @@ import Testing
 /// That the store refuses the one in progress is `StoreDeleteTests`', and that the refused one
 /// goes on to finish `HealthDeleteTests`'. A relaunch is a second store over the same container.
 @Suite("Workout session Log delete")
-struct AppSessionLogDeleteTests {
-    private let container: ModelContainer
+struct AppSessionLogDeleteTests: StoreFixture {
+    let container: ModelContainer
     private let workout: Workout
 
     init() async throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
+        container = try .inMemory()
         let exercise = try #require(Exercise.builtIn(id: "barbell-bench-press"))
         workout = Workout(
             name: "Upper",
             exercises: [WorkoutExercise(exercise: exercise, weightUnit: .pounds)],
         )
         try await relaunch().save(workout, at: Self.at(1))
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
-    }
-
-    private static func at(_ seconds: TimeInterval) -> Date {
-        Date(timeIntervalSinceReferenceDate: seconds)
     }
 
     private func finished(at seconds: TimeInterval) -> WorkoutSession {

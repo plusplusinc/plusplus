@@ -5,15 +5,11 @@ import Testing
 
 /// A row's numbers by set, saved with the workout and read back.
 @Suite("Workout store plans by set")
-struct StoreBySetTests {
-    private let container: ModelContainer
+struct StoreBySetTests: StoreFixture {
+    let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
+        container = try .inMemory()
     }
 
     private func reopened() async throws -> [WorkoutExercise] {

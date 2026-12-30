@@ -5,15 +5,11 @@ import Testing
 
 /// Distances through a relaunch: a second store over the same container.
 @Suite("Store distances")
-struct StoreDistanceTests {
-    private let container: ModelContainer
+struct StoreDistanceTests: StoreFixture {
+    let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
+        container = try .inMemory()
     }
 
     private static func distance(_ amount: Double, _ unit: DistanceUnit) -> SetNumbers {

@@ -6,7 +6,7 @@ import Testing
 @testable import DesignSystem
 
 /// The line under the current exercise's set bars in each of its states, one under another:
-/// "Set 1 of 3"; resting after it, "Set 1 of 3 done"; a sided set's "Set 2 of 3 · Left"; resting
+/// "Set 1 of 3"; resting after it, "Set 1 of 3 done"; a sided set's "Set 2 of 3  Left"; resting
 /// after one, "done" in the side's place, at the side's start; a superset's "Round 1 of 3". At AX5
 /// the side, or "done", goes under the set.
 @MainActor
@@ -35,9 +35,7 @@ struct ProgressLineSnapshotTests {
             Self.line(2, isDone: true, side: "Right")
             Self.line(1, word: "Round")
         }
-        .padding(Spacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.pp(.background))
+        .onSnapshotScreen()
         assertThemedSnapshots(of: view, width: 390)
     }
 }

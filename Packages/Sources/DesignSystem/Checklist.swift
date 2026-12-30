@@ -60,6 +60,7 @@ public struct Checklist<Item: Hashable>: View {
                 create.map(createRow)
             }
             .listStyle(.plain)
+            .headerGround()
             // Once the item is in the list: a created item can reach `items` an update after
             // it is revealed, and a scroll to an id the list lacks does nothing.
             .onChange(of: revealed.flatMap { items.contains($0) ? $0 : nil }) { _, item in

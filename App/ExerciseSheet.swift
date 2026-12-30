@@ -3,16 +3,18 @@ import SwiftUI
 import WorkoutStore
 
 /// A workout row's values, a `ValueRow` for each part its exercise has, under the exercise's
-/// equipment and its note (`NoteCard`). A tap on the note opens it for writing in its own sheet
+/// equipment, in a workout its sets once one is logged (`SheetSets`), and its note (`NoteCard`). A
+/// tap on the note opens it for writing in its own sheet
 /// over this one (`NoteSheet`), whose checkmark saves it, trimmed, and whose × throws the
 /// changes away.
 /// A row's stepper opens one at a time. Changes apply as they're made, a ruler's drag at the
 /// lift and as it comes to rest, not on every tick. The More menu
-/// holds Customize…, which pushes the exercise's Customize form inside the sheet (its back
+/// holds Jump to here, in a workout with somewhere to go (`onJump`); Customize…, which pushes the
+/// exercise's Customize form inside the sheet (its back
 /// chevron returns to the sheet, the change showing), and Remove. Each opening starts afresh,
 /// on the row's values, even one asked for as the last sheet goes down; after Create, the new
 /// row's sheet opens with that form already pushed.
-struct ExerciseSheet<Customize: View>: View {
+struct ExerciseSheet<Customize: View, Sets: View>: View {
     @Binding var item: WorkoutExercise
     /// The names of the equipment the exercise uses, in display order.
     let equipment: [String]
@@ -27,6 +29,11 @@ struct ExerciseSheet<Customize: View>: View {
     /// The exercise's Customize form, pushed inside the sheet.
     @ViewBuilder let customize: () -> Customize
     let onDelete: () -> Void
+    /// Makes this exercise the current one, the sheet gone; nil where that does nothing: with no
+    /// workout running, on the current exercise, or with its sets all logged.
+    var onJump: (() -> Void)?
+    /// Its sets, some logged, in a workout (`SheetSets`); nothing otherwise.
+    @ViewBuilder let sets: () -> Sets
     /// Told as a ruler starts moving, as the finger lifts, and as it comes to rest, once the
     /// value is written, so the lift saves at once.
     let onRulerMotion: (RulerMotion) -> Void
@@ -75,6 +82,7 @@ struct ExerciseSheet<Customize: View>: View {
                             Tags(equipment)
                                 .padding(.bottom, Spacing.xs)
                         }
+                        sets()
                         // A card in the rows' stack, as far from the first as they are apart.
                         NoteCard(text: note) {
                             open = nil
@@ -95,6 +103,7 @@ struct ExerciseSheet<Customize: View>: View {
                 .onScrollGeometryChange(for: CGFloat.self, of: \.endY) { _, overflow in
                     fit(overflow)
                 }
+                .headerGround()
             }
             .background(Color.pp(.background))
             .navigationTitle(item.exercise.name)
@@ -349,6 +358,12 @@ extension ExerciseSheet {
 
     private var moreMenu: some View {
         Menu("More", systemImage: "ellipsis") {
+            if let onJump {
+                Button("Jump to here", systemImage: "arrow.right.circle") {
+                    dismiss()
+                    onJump()
+                }
+            }
             Button("Customize…", systemImage: "slider.horizontal.3") {
                 isCustomizing = true
             }

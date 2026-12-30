@@ -9,13 +9,13 @@ import Testing
 /// where a test needs it to be overtaken, so the order is forced rather than timed. A relaunch
 /// is a second store over the same container.
 @Suite("Workout session switches")
-struct AppSessionSwitchTests {
-    private let container: ModelContainer
+struct AppSessionSwitchTests: StoreFixture {
+    let container: ModelContainer
     private let upper: Workout
     private let lower: Workout
 
     init() async throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
+        container = try .inMemory()
         let bench = try WorkoutExercise(
             exercise: #require(Exercise.builtIn(id: "barbell-bench-press")),
             weightUnit: .pounds,
@@ -24,10 +24,6 @@ struct AppSessionSwitchTests {
         lower = Workout(name: "Lower", exercises: [bench])
         try await relaunch().save(upper, at: Date(timeIntervalSinceReferenceDate: 1))
         try await relaunch().save(lower, at: Date(timeIntervalSinceReferenceDate: 2))
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
     }
 
     /// A session open on Upper, the list read.
@@ -139,7 +135,7 @@ struct AppSessionSwitchTests {
         "New leaves an unnamed workout of only exercises this build can't read, and opens another",
         arguments: [false, true],
     )
-    func newLeavesUnreadable(inWeek: Bool) async throws {
+    func newLeavesUnreadable(inRoutine: Bool) async throws {
         let store = relaunch()
         let later = CreatedExercise(name: "Sled push", muscleGroups: [.back])
         try await store.save(later)
@@ -155,8 +151,8 @@ struct AppSessionSwitchTests {
         #expect(opened.exercises.isEmpty)
         let session = AppSession(workout: opened, store: relaunch(), namer: .muscleGroupsOnly)
         await session.refreshRecent(weightUnit: .pounds)
-        if inWeek {
-            await session.startNewInWeek()
+        if inRoutine {
+            await session.startNewInRoutine()
         } else {
             await session.startNew()
         }

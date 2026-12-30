@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// Which set or round the current exercise is on, as its caption line shows it at the
-/// accessibility sizes and for a set done a side at a time (`SetLine` labels the sets otherwise):
-/// "Set 2 of 3",
+/// accessibility sizes, or at any with no labels to its sets (`SetLine`): "Set 2 of 3",
 /// and while resting after that set, "Set 2 of 3 done". At the accessibility sizes, "2 of 3"
 /// alone, the bars over it saying what it counts.
 public struct SetPlace: Equatable {
@@ -65,7 +64,7 @@ struct ProgressWords: Equatable {
 }
 
 /// The lead of the current exercise's caption line: "Set 1 of 3", then, in one place, "done"
-/// while resting after the set, or the side, "· Left", set off in the name's color; the two
+/// while resting after the set, or the side, "Left", set off by a gap and the name's color; the two
 /// never show together. As the sets go by only the number changes, rolling as a count's digits
 /// do (`RestBlock.countdown`, Dave, 2026-11-20): "Set", "of 3" hold still, and "done" keeps its
 /// room and fades, so nothing beside it moves; that room may sit under the line's end words,
@@ -74,7 +73,7 @@ struct ProgressWords: Equatable {
 /// set-back does, every part changes at once. With Reduce Motion the number changes in place and
 /// "done" shows or goes at once. The words wrap between words, "done" with them; a side, or
 /// "done" in its place, goes beside the set where it fits, else under it (`FigureLayout`). At
-/// the accessibility sizes, "1 of 3", the side under it with no dot, and no "done"
+/// the accessibility sizes, "1 of 3", the side under it, and no "done"
 /// (`FocusCaption`).
 struct ProgressLine: View {
     let focus: RowFocus
@@ -98,11 +97,11 @@ struct ProgressLine: View {
         let showsDone = words.end == .done
         if let side = focus.side {
             let showsSide = !showsDone
-            // At the accessibility sizes, the side on a line of its own, with no dot.
+            // At the accessibility sizes, the side on a line of its own.
             (
                 isLarge
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
-                    : AnyLayout(FigureLayout(spacing: 0)),
+                    : AnyLayout(FigureLayout(spacing: Spacing.sm)),
             ) {
                 FlowLayout(spacing: 0) {
                     placeWords(words)
@@ -110,7 +109,7 @@ struct ProgressLine: View {
                 // The side laid out while hidden too, so the line keeps its room through a rest.
                 ZStack(alignment: .topLeading) {
                     done(showsDone, on: sharedDoneFade)
-                    SideWord(side: side, isDotted: !isLarge)
+                    SideWord(side: side)
                         // Within a set, Left fades to Right; a side changed as it hides, the
                         // next set's taking the place of the one just done, changes at once.
                         .transaction(value: side) {
@@ -216,29 +215,21 @@ extension View {
     }
 }
 
-/// "· Left": the dot in the set's gray, the side in the name's color. Left to Right, the old side
-/// fades out where it stands and the new one fades in once it has gone, so the two are never seen
-/// over each other and no letter is cut, as a push clipped them, "Right" losing its g for six
-/// frames. With Reduce Motion the side changes in place.
+/// "Left", in the name's color beside the set's gray. Left to Right, the old side fades out where
+/// it stands and the new one fades in once it has gone, so the two are never seen over each other
+/// and no letter is cut, as a push clipped them, "Right" losing its g for six frames. With Reduce
+/// Motion the side changes in place.
 private struct SideWord: View {
     let side: String
-    /// Whether the dot sets it off: not on a line of its own.
-    let isDotted: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 0) {
-            if isDotted {
-                Text(verbatim: "·\(noBreakSpace)")
-                    .foregroundStyle(.pp(.textSecondary))
-            }
-            ZStack(alignment: .topLeading) {
-                Text(verbatim: side)
-                    .foregroundStyle(.pp(.textPrimary))
-                    .id(side)
-                    .transition(reduceMotion ? .identity : Self.swap)
-            }
+        ZStack(alignment: .topLeading) {
+            Text(verbatim: side)
+                .foregroundStyle(.pp(.textPrimary))
+                .id(side)
+                .transition(reduceMotion ? .identity : Self.swap)
         }
         .font(.ppCurrentProgress)
         .fixedSize()

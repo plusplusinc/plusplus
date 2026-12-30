@@ -52,6 +52,7 @@ extension LogScreen {
             // the calendar; where they need more, at the largest sizes, it scrolls.
             .frame(minHeight: log.workoutSessions.isEmpty ? visibleHeight : nil, alignment: .top)
         }
+        .scrollPosition($scrolled)
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             geometry.containerSize.height - geometry.contentInsets.top
                 - geometry.contentInsets.bottom
@@ -67,7 +68,7 @@ extension LogScreen {
         .onChange(of: weeks.starts) { follow(inView, in: log, weeks: weeks) }
         .onChange(of: weekCount) { follow(inView, in: log, weeks: weeks) }
         // The rows go under the calendar.
-        .scrollEdgeShades(.top)
+        .fadesUnderHeader()
         // One row open at a time, closed by a scroll or a tap anywhere else.
         .swipeActionsContainer()
     }
@@ -143,14 +144,14 @@ extension LogScreen {
         // line with the line under the row, as on Workouts.
         let overhang = Spacing.md - WorkoutsScreen.swipeInset
         return LazyVStack(alignment: .leading, spacing: 0) { ForEach(shown) { workoutSession in
-            let name = Self.name(of: workoutSession)
+            let name = workoutSession.listedName
             let spoken = workoutSession.spokenLogLine(locale: locale, calendar: calendar)
             Button {
-                openWorkoutSession(workoutSession.id)
+                session.openWorkoutSession(workoutSession.id)
             } label: {
                 LogRow(
                     name,
-                    detail: workoutSession.logLine(locale: locale, calendar: calendar),
+                    detail: workoutSession.logParts(locale: locale, calendar: calendar),
                     spoken: "\(name), \(spoken)",
                 )
                 .overlay(alignment: .bottom) { RowLine() }
@@ -186,16 +187,5 @@ extension LogScreen {
     private func fadesIn(_ id: WorkoutSession.ID) {
         guard id == fadingIn else { return }
         withAnimation(.snappy) { fadingIn = nil }
-    }
-
-    /// A workout session's name as it was, New workout for an empty one.
-    static func name(of workoutSession: WorkoutSession) -> String {
-        workoutSession.workoutName.isEmpty ? WorkoutNamer.unnamed : workoutSession.workoutName
-    }
-
-    /// A gain in green; anything else in gray; nothing for a change of measure.
-    static func tag(_ change: Change, locale: Locale) -> LogTag? {
-        guard let text = change.text(locale: locale) else { return nil }
-        return change.isUp ? .gain(text) : .quiet(text)
     }
 }

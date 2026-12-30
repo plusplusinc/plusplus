@@ -10,10 +10,7 @@ extension StoreUpgradeTests {
     /// press customized in every setting V22 has, with a note; and a workout of a row of each.
     private static func writeV22(at url: URL, createdID: String, workoutID: UUID) throws {
         let schema = Schema(versionedSchema: StoreSchemaV22.self)
-        let old = try ModelContainer(
-            for: schema,
-            configurations: ModelConfiguration(schema: schema, url: url),
-        )
+        let old = try StoreFile.open(schema, at: url)
         let context = ModelContext(old)
         let created = StoreSchemaV22.StoredExercise(id: createdID)
         created.name = "Couch stretch"
@@ -52,11 +49,8 @@ extension StoreUpgradeTests {
 
     @Test("A V22 store opens under V23 with every created exercise Strength, all else kept")
     func upgradeBeforeKinds() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let createdID = CreatedExercise.newID()
         let workoutID = UUID()
         try Self.writeV22(at: url, createdID: createdID, workoutID: workoutID)

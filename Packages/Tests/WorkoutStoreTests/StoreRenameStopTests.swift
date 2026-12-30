@@ -16,7 +16,7 @@ struct StoreRenameStopTests {
     )
     func stoppedBeforeSessions() throws {
         let (url, before) = try StoreRenameFixture.copyCommitted()
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        defer { StoreFile.remove(url) }
         // SwiftData throws its own error for a stage's.
         #expect(throws: (any Error).self) {
             try StoreRenameBackup.open(at: url, plan: StopsBeforeSessions.self)
@@ -34,7 +34,7 @@ struct StoreRenameStopTests {
     )
     func stoppedAfterWorkouts() throws {
         let (url, before) = try StoreRenameFixture.copyCommitted()
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        defer { StoreFile.remove(url) }
         #expect(throws: (any Error).self) {
             try StoreRenameBackup.open(at: url, plan: StopsAfterWorkouts.self)
         }
@@ -51,8 +51,8 @@ struct StoreRenameStopTests {
         let (sessionsURL, _) = try StoreRenameFixture.copyCommitted()
         let (workoutsURL, _) = try StoreRenameFixture.copyCommitted()
         defer {
-            try? FileManager.default.removeItem(at: sessionsURL.deletingLastPathComponent())
-            try? FileManager.default.removeItem(at: workoutsURL.deletingLastPathComponent())
+            StoreFile.remove(sessionsURL)
+            StoreFile.remove(workoutsURL)
         }
         let sessions = try ModelContext(StoreRenameFixture.open(
             at: sessionsURL,
@@ -91,7 +91,7 @@ struct StoreRenameStopTests {
     @Test("A process killed after the sessions move leaves a store the next launch renames whole")
     func killedAfterSessions() async throws {
         let (url, before) = try StoreRenameFixture.copyCommitted()
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        defer { StoreFile.remove(url) }
         await #expect(processExitsWith: .signal(SIGKILL)) { [url = url as URL] in
             _ = try? StoreRenameBackup.open(at: url, plan: KilledAfterSessions.self)
         }
@@ -101,7 +101,7 @@ struct StoreRenameStopTests {
     @Test("A process killed after the workouts move leaves a store the next launch renames whole")
     func killedAfterWorkouts() async throws {
         let (url, before) = try StoreRenameFixture.copyCommitted()
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        defer { StoreFile.remove(url) }
         await #expect(processExitsWith: .signal(SIGKILL)) { [url = url as URL] in
             _ = try? StoreRenameBackup.open(at: url, plan: KilledAfterWorkouts.self)
         }

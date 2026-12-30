@@ -18,11 +18,8 @@ extension StoreUpgradeTests {
     /// That everything else opens as it was is `upgradeBeforeHeartRateAndJump`'s.
     @Test("A V31 store's ride opens with no target set, then keeps one")
     func upgradeBeforeHeartRateTargets() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let rideID = UUID()
         try Self.writeV31(ride: rideID, at: url)
 

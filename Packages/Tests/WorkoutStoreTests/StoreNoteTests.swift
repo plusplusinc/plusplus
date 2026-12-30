@@ -6,15 +6,11 @@ import Testing
 /// Exercises' notes in the store: kept through a relaunch, apart from customizations, and kept
 /// by Clear customizations. A relaunch is a second store over the same container.
 @Suite("Workout store, exercise notes")
-struct StoreNoteTests {
-    private let container: ModelContainer
+struct StoreNoteTests: StoreFixture {
+    let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
+        container = try .inMemory()
     }
 
     private static let long =

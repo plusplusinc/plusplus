@@ -1,15 +1,17 @@
+import ColorTokens
+import LiveActivity
 import SwiftUI
 import WidgetKit
 
 /// The workout on the Lock Screen, laid out as the workout screen's current exercise is: the
 /// exercise's name with the workout's time at the line's end, the set bars, the caption line
-/// saying where the set stands, then what matters now, large, always in the same place and at
-/// one size: the set's numbers, each with its unit beside it, or a count, a rest's with "rest"
-/// beside it; and at that row's end, small, what's next, "next rest 2:30". Resting, the name is
-/// already the next set's and what's next says what it asks for, so a rest run out to 0:00
-/// with the app asleep still reads right. Resting before another exercise, the title is
-/// "Rest", one bar fills over the rest in place of the set bars, and what's next names the
-/// exercise with its numbers under it. Paused, only the workout's time changes.
+/// saying where the set stands, with a fresh heart rate at its end, then what matters now, large,
+/// always in the same place and at one size: the set's numbers, each with its unit beside it, or
+/// a count, a rest's with "rest" beside it; and at that row's end, small, what's next, "next rest
+/// 2:30". Resting, the name is already the next set's and what's next says what it asks for, so a
+/// rest run out to 0:00 with the app asleep still reads right. Resting before another exercise,
+/// the title is "Rest", one bar fills over the rest in place of the set bars, and what's next
+/// names the exercise with its numbers under it. Paused, only the workout's time changes.
 /// After the last set there is nothing large, and the card is only as tall as what it says.
 struct LockScreenCard: View {
     let state: WorkoutActivityState
@@ -17,8 +19,13 @@ struct LockScreenCard: View {
     /// camera there.
     var inIsland = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 36
     @ScaledMetric(relativeTo: .body) private var markLift: CGFloat = 0.66
+
+    /// The largest text at which a rest before another exercise, the tallest card, has room for
+    /// a line more in the 160 pt the system gives a Lock Screen card.
+    private static let largestRestText = DynamicTypeSize.large
 
     /// The large row's size in the island, which has less height than the card.
     @ScaledMetric(relativeTo: .largeTitle) private var islandSize: CGFloat = 30
@@ -37,7 +44,7 @@ struct LockScreenCard: View {
                 HStack(alignment: .firstTextBaseline) {
                     name
                     Spacer(minLength: 8)
-                    islandCaption.layoutPriority(1)
+                    cardCaption.fixedSize().layoutPriority(1)
                 }
             } else {
                 HStack(alignment: .firstTextBaseline) {
@@ -58,12 +65,8 @@ struct LockScreenCard: View {
             } else {
                 ActivityBars(bars: state.bars)
             }
-            // No line at all for an exercise of one set, which has no place to say.
-            let caption = state.caption
-            if !inIsland, !caption.characters.isEmpty {
-                Text(caption)
-                    .smallText()
-                    .lineLimit(1)
+            if !inIsland {
+                captionLine
             }
             if !state.isFinishing {
                 largeRow(size: inIsland ? islandSize : size)
@@ -78,15 +81,48 @@ struct LockScreenCard: View {
     private var name: some View {
         Text(state.title)
             .font(.body.weight(.semibold))
-            .foregroundStyle(Ink.primary)
+            .foregroundStyle(Color.pp(.textPrimary))
             .lineLimit(1)
     }
 
-    private var islandCaption: some View {
+    /// Where the set stands, and a fresh heart rate at the line's end, left out where the two
+    /// don't fit, as at the largest text sizes. An exercise of one set has no place to say, nor
+    /// a rest before another exercise: the heart rate alone, its line kept, empty, once the
+    /// workout has had one, so the card's height stays as the number comes and goes; or no line at
+    /// all. That rest's three lines of what's next leave the line no height past
+    /// `largestRestText`, so there it never shows.
+    @ViewBuilder
+    private var captionLine: some View {
+        let hasRoom = !state.isRestBeforeExercise || textSize <= Self.largestRestText
+        if let beats = state.heartRate, hasRoom {
+            heartRateLine(beats)
+        } else if hasCaption {
+            cardCaption
+        } else if state.hadHeartRate, hasRoom, !state.isFinishing {
+            heartRateLine(0).hidden()
+        }
+    }
+
+    private var hasCaption: Bool {
+        !state.caption.characters.isEmpty
+    }
+
+    private func heartRateLine(_ beats: Int) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                cardCaption
+                Spacer(minLength: hasCaption ? 8 : 0)
+                HeartRateText(beats: beats)
+                    .font(.footnote)
+            }
+            cardCaption
+        }
+    }
+
+    private var cardCaption: some View {
         Text(state.caption)
             .smallText()
             .lineLimit(1)
-            .fixedSize()
     }
 
     /// The large numbers, or the count, with what's next at the row's end on their baseline.
@@ -151,7 +187,7 @@ struct LockScreenCard: View {
                 HStack(alignment: .lastTextBaseline, spacing: 6) {
                     CountText(count: count)
                         .font(.system(size: size, weight: .bold, design: .monospaced))
-                        .foregroundStyle(Ink.primary)
+                        .foregroundStyle(Color.pp(.textPrimary))
                         .fixedSize()
                     // Before another exercise the title says "Rest".
                     if count.kind == .rest, !state.isRestBeforeExercise {
@@ -163,11 +199,13 @@ struct LockScreenCard: View {
                     HStack(alignment: .lastTextBaseline, spacing: 6) {
                         Text(figure.number)
                             .font(.system(size: size, weight: .bold, design: .monospaced))
-                            .foregroundStyle(Ink.primary)
+                            .foregroundStyle(Color.pp(.textPrimary))
                             .lineLimit(1)
                             .fixedSize()
                         if !figure.unit.isEmpty {
-                            unit(stacksUnits ? Self.unitLines(figure.unit) : [figure.unit])
+                            let lines = PlanFigure(number: figure.number, unit: figure.unit)
+                                .unitLines
+                            unit(stacksUnits ? lines : [figure.unit])
                         }
                     }
                 }
@@ -184,16 +222,7 @@ struct LockScreenCard: View {
             }
         }
         .font(.subheadline.weight(.medium))
-        .foregroundStyle(Ink.secondary)
-    }
-
-    /// A unit in short lines, what it counts, then the side it is for, "lb" "/side", "reps"
-    /// "per side"; else whole: `PlanFigure.unitLines`, which this extension can't reach.
-    static func unitLines(_ unit: String) -> [String] {
-        for side in ["/side", " per side"] where unit.hasSuffix(side) && unit != side {
-            return [String(unit.dropLast(side.count)), side.trimmingCharacters(in: .whitespaces)]
-        }
-        return [unit]
+        .foregroundStyle(Color.pp(.textSecondary))
     }
 }
 
@@ -209,7 +238,7 @@ struct SmallCard: View {
             Text(state.title)
                 .font(.headline)
                 .lineLimit(1)
-                .foregroundStyle(Ink.primary)
+                .foregroundStyle(Color.pp(.textPrimary))
             if state.isRestBeforeExercise, let count = state.count {
                 RestBar(count: count, height: 3)
             } else {
@@ -222,7 +251,7 @@ struct SmallCard: View {
                     if count.kind == .rest, !state.isRestBeforeExercise {
                         Text("rest")
                             .font(.footnote.weight(.medium))
-                            .foregroundStyle(Ink.secondary)
+                            .foregroundStyle(Color.pp(.textSecondary))
                     }
                     Spacer(minLength: 0)
                     if let beside = state.isRestBeforeExercise ? state.next?.text : state
@@ -231,7 +260,7 @@ struct SmallCard: View {
                         Text(beside)
                             .font(.caption2.weight(.medium))
                             .fontDesign(.monospaced)
-                            .foregroundStyle(Ink.secondary)
+                            .foregroundStyle(Color.pp(.textSecondary))
                             .lineLimit(1)
                     }
                 }
@@ -254,7 +283,7 @@ struct SmallCard: View {
                                 .font(.system(.title2, design: .monospaced, weight: .bold))
                             Text(figure.unit)
                                 .font(.footnote.weight(.medium))
-                                .foregroundStyle(Ink.secondary)
+                                .foregroundStyle(Color.pp(.textSecondary))
                         }
                     }
                 }
@@ -262,7 +291,7 @@ struct SmallCard: View {
                 .minimumScaleFactor(0.6)
             }
         }
-        .foregroundStyle(Ink.primary)
+        .foregroundStyle(Color.pp(.textPrimary))
         .padding(.horizontal, 4)
         // The Watch's card is dark whatever the phone's appearance, as the Watch app is.
         .environment(\.colorScheme, .dark)

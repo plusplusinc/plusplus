@@ -14,10 +14,15 @@ extension AppSession {
         screen = .workoutSession(id)
     }
 
-    /// Pops the workout session pushed onto Log, as its back button and back swipe do.
+    /// Pops the workout session pushed onto Log, as its back button and back swipe do, and with it
+    /// a workout pushed onto it, as the back button's menu does; not one in progress.
     public func popWorkoutSession() {
-        if case .workoutSession = screen {
+        switch screen {
+        case .workoutSession: screen = .log
+        case .loggedWorkout where workoutSession == nil:
+            popWorkout()
             screen = .log
+        default: break
         }
     }
 

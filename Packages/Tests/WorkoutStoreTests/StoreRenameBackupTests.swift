@@ -26,7 +26,7 @@ struct StoreRenameBackupTests {
     @Test("A store under old names is copied aside to rename, the copy removed once counts match")
     func copiedThenRemoved() throws {
         let (url, before) = try StoreRenameFixture.copyCommitted()
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        defer { StoreFile.remove(url) }
         // The plan throws if the copy isn't whole while it runs.
         let container = try StoreRenameBackup.open(at: url, plan: SeesTheCopy.self)
         #expect(!Self.exists(StoreRenameBackup.folder(for: url)))
@@ -38,7 +38,7 @@ struct StoreRenameBackupTests {
     )
     func lostRowRefused() throws {
         let (url, before) = try StoreRenameFixture.copyCommitted()
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        defer { StoreFile.remove(url) }
         let refused = try #require(throws: StoreRenameBackup.CountsDiffer.self) {
             try StoreRenameBackup.open(at: url, plan: LosesASet.self)
         }
@@ -55,7 +55,7 @@ struct StoreRenameBackupTests {
     @Test("A migration that leaves a session as a workout is refused")
     func sessionLeftRefused() throws {
         let (url, _) = try StoreRenameFixture.copyCommitted()
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        defer { StoreFile.remove(url) }
         let refused = try #require(throws: StoreRenameBackup.CountsDiffer.self) {
             try StoreRenameBackup.open(at: url, plan: LeavesASession.self)
         }
@@ -66,7 +66,7 @@ struct StoreRenameBackupTests {
     @Test("A copy cut short while it was made is thrown away and made again")
     func partialCopyRetaken() throws {
         let (url, before) = try StoreRenameFixture.copyCommitted()
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        defer { StoreFile.remove(url) }
         let backup = StoreRenameBackup.folder(for: url)
         try FileManager.default.createDirectory(at: backup, withIntermediateDirectories: false)
         try Data("cut short".utf8).write(to: backup.appending(path: "PlusPlus.store"))
@@ -87,7 +87,7 @@ struct StoreRenameBackupTests {
     )
     func wholeCopyRestored(_ damage: Damage) throws {
         let (url, before) = try StoreRenameFixture.copyCommitted()
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        defer { StoreFile.remove(url) }
         let backup = StoreRenameBackup.folder(for: url)
         try FileManager.default.createDirectory(at: backup, withIntermediateDirectories: false)
         try FileManager.default.copyItem(at: url, to: backup.appending(path: "PlusPlus.store"))
@@ -110,7 +110,7 @@ struct StoreRenameBackupTests {
     @Test("A copy whose removal was cut short is tidied at the next open")
     func partialRemovalTidied() throws {
         let (url, before) = try StoreRenameFixture.copyCommitted()
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        defer { StoreFile.remove(url) }
         _ = try StoreRenameBackup.open(at: url)
         let backup = StoreRenameBackup.folder(for: url)
         try FileManager.default.createDirectory(at: backup, withIntermediateDirectories: false)
@@ -134,7 +134,7 @@ struct StoreRenameBackupTests {
     @Test("A copy whose counts can't be read is kept, and nothing is migrated")
     func unreadableCountsKept() throws {
         let (url, _) = try StoreRenameFixture.copyCommitted()
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        defer { StoreFile.remove(url) }
         let backup = StoreRenameBackup.folder(for: url)
         try FileManager.default.createDirectory(at: backup, withIntermediateDirectories: false)
         try FileManager.default.copyItem(at: url, to: backup.appending(path: "PlusPlus.store"))
@@ -152,7 +152,7 @@ struct StoreRenameBackupTests {
     @Test("A store already renamed opens as it is, read as holding no old names")
     func alreadyRenamed() throws {
         let (url, before) = try StoreRenameFixture.copyCommitted()
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        defer { StoreFile.remove(url) }
         #expect(try StoreRenameBackup.holdsOldNames(url))
         _ = try StoreRenameBackup.open(at: url)
         #expect(try !StoreRenameBackup.holdsOldNames(url))
@@ -177,7 +177,7 @@ struct StoreRenameBackupTests {
                     [.posixPermissions: 0o755],
                     ofItemAtPath: backup.path(percentEncoded: false),
                 )
-            try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+            StoreFile.remove(url)
         }
 
         #expect(throws: (any Error).self) { try StoreRenameBackup.open(at: url) }

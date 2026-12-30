@@ -155,8 +155,7 @@ struct WorkoutsScreen: View {
                 .padding(.bottom, Spacing.md)
             }
             .scrollPosition($scrollPosition)
-            // The title and the filters bring their own (`pinnedUnderBar()`).
-            .scrollEdgeEffectHidden(true, for: .top)
+            .headerGround(fades: false)
             // With a filter on or a search typed, Create workout is there in its place.
             .emptyNote("No workouts", isEmpty: items.isEmpty && session.hasReadSaved)
             // One row open at a time, closed by a scroll or a tap anywhere else.

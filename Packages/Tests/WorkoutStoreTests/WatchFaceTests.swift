@@ -105,7 +105,7 @@ struct WatchFaceTests {
         #expect(face.isNext)
         #expect(face.dot == .quiet)
         #expect(face.bars == [[.toDo], [.toDo], [.toDo]])
-        #expect(Self.plain(face.caption) == "1 of 3 · 3 × 12")
+        #expect(Self.plain(face.caption) == "1 of 3, 3 × 12")
         #expect(Self.colored(face).isEmpty)
         #expect(face.middle == .count(label: "Rest", time: "0:50"))
         #expect(face.cameBy == .down)
@@ -133,7 +133,7 @@ struct WatchFaceTests {
         let (face, _) = try Self.face(WatchFixture.demo, sets: 4, then: 5)
         #expect(face.name == "Dumbbell row")
         #expect(face.bars == [[.toDo, .toDo], [.toDo, .toDo]])
-        #expect(Self.plain(face.caption) == "1 of 2 · 2 × 10/side × 25 lb")
+        #expect(Self.plain(face.caption) == "1 of 2, 2 × 10/side × 25 lb")
         #expect(face.middle == .count(label: "Rest", time: "0:10"))
     }
 
@@ -145,8 +145,8 @@ struct WatchFaceTests {
         #expect(face.isNext)
         #expect(face.dot == .quiet)
         #expect(face.bars == [[.done], [.toDo], [.toDo]])
-        #expect(Self.plain(face.caption) == "2 of 3 · 3 × 12")
-        #expect(Self.plain(face.spokenCaption) == "Round 2 of 3 · 3 × 12")
+        #expect(Self.plain(face.caption) == "2 of 3, 3 × 12")
+        #expect(Self.plain(face.spokenCaption) == "Round 2 of 3, 3 × 12")
         #expect(face.cameBy == .loop)
         #expect(face.middle == .count(label: "Rest", time: "0:20"))
     }
@@ -158,7 +158,7 @@ struct WatchFaceTests {
         #expect(face.isNext)
         #expect(face.dot == .quiet)
         #expect(face.bars == [[.done], [.toDo]])
-        #expect(Self.plain(face.caption) == "2 of 2 · 2 × 12")
+        #expect(Self.plain(face.caption) == "2 of 2, 2 × 12")
         #expect(face.middle == .count(label: "Rest", time: "0:16"))
         let paused = try Self.face(.supersetRestPaused)
         #expect(paused.isNext)
@@ -196,7 +196,7 @@ struct WatchFaceTests {
         let face = try Self.face(.perSide)
         #expect(face.name == "Dumbbell row")
         #expect(face.bars == [[.done, .done], [.current, .toDo], [.toDo, .toDo]])
-        #expect(Self.plain(face.caption) == "2 of 3 · Left")
+        #expect(Self.plain(face.caption) == "2 of 3 \u{2002}Left")
         #expect(face.middle == .figures([
             PlanFigure(number: "10", unit: "reps"), PlanFigure(number: "25", unit: "lb"),
         ]))
@@ -224,7 +224,7 @@ struct WatchFaceTests {
         let resting = try Self.face(.longNameResting)
         #expect(set.name == "Single-arm dumbbell bench press")
         #expect(resting.name == set.name)
-        #expect(Self.plain(set.caption) == "2 of 3 · Left")
+        #expect(Self.plain(set.caption) == "2 of 3 \u{2002}Left")
         #expect(resting.caption == "1 of 3 done")
         #expect(resting.middle == .count(label: "Rest", time: "0:28"))
     }
@@ -236,13 +236,13 @@ struct WatchFaceTests {
         #expect(paused.middle == .count(label: "Rest", time: "0:50"))
         let next = try Self.face(.longNameNext)
         #expect(next.name == "Single-arm dumbbell bench press")
-        #expect(Self.plain(next.caption) == "1 of 3 · 3 × 8/side × 30 lb")
+        #expect(Self.plain(next.caption) == "1 of 3, 3 × 8/side × 30 lb")
         #expect(next.caption.contains("8\u{2060}/\u{2060}side"))
         // Where that doesn't fit one line, the place alone; VoiceOver still hears the plan.
         let fitted = next.fittedRuns(wholeFits: false)
         #expect(fitted.map(\.text).joined() == "1 of 3")
         #expect(next.fittedRuns(wholeFits: true) == next.shownRuns)
-        #expect(Self.plain(next.spokenCaption) == "Set 1 of 3 · 3 × 8/side × 30 lb")
+        #expect(Self.plain(next.spokenCaption) == "Set 1 of 3, 3 × 8/side × 30 lb")
     }
 
     @Test("In a superset: heard as rounds, not sets")
@@ -267,7 +267,7 @@ struct WatchFaceTests {
         let (live, _) = WatchFixture.chestDay.live
         let details = live.watchList(locale: Self.locale).map { Self.plain($0.detail) }
         #expect(details == [
-            "3 × 12 · done",
+            "3 × 12 done",
             "2 of 3",
             "3 × 10/side × 25 lb",
             "3 × 1m",

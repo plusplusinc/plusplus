@@ -21,7 +21,7 @@ extension LiveWorkout {
         return action.action.logged?.logged
     }
 
-    /// Whether `action`, from the other device, holds more than its `WorkoutAction` says, so
+    /// Whether `action`, from the other device, holds more than its `LiveWorkoutAction` says, so
     /// only `applying(_:)` below applies it: a Continue for that device's own pause, or a set
     /// logged in a row gone here.
     public func isAppliedWhole(_ action: LinkAction) -> Bool {
@@ -79,7 +79,7 @@ extension LiveWorkout {
             case .finish:
                 open.workoutSession = open.loggingCount(at: action.at)
                 open.workoutSession.count = nil // One still in "Start in" never began.
-            case .skipRest, .extendRest, .discard, nil:
+            case .jump, .unlog, .skipRest, .extendRest, .discard, nil:
                 continue
             }
         }
@@ -105,6 +105,45 @@ extension LiveWorkout {
             index = min(index, kept.sets.count - 1)
         }
         kept.sets.insert(set, at: index)
+        return kept
+    }
+}
+
+extension LiveWorkout {
+    /// Whether `set`, logged at `now`, is one the other device logged before it heard of a jump:
+    /// not the one up here, with a jump held or a set logged since; or the one up again, once
+    /// the exercise jumped to is done, logged before a set of that.
+    func isLate(_ set: PlannedSet, at now: Date) -> Bool {
+        let isBeforeLast = workoutSession.sets.last.map { $0.loggedAt > now } ?? false
+        return set == currentSet
+            ? isBeforeLast && workoutSession.jump != nil
+            : isBeforeLast || workoutSession.jump != nil
+    }
+
+    /// `logged`, this workout's session with a late set (`isLate(_:at:)`) just logged at `now`:
+    /// the set goes in at its time, and the rest, the count, and what is up stay as they are. It
+    /// goes before the newest set here where that is still rested after, or where going last would
+    /// change the current set's "Start in"; put last, its own rest is put away.
+    func keepingLate(_ logged: WorkoutSession, at now: Date) -> WorkoutSession {
+        var kept = logged
+        guard var late = kept.sets.popLast() else { return logged }
+        if kept.count?.set == late.planned {
+            kept.count = nil
+        }
+        // Logged before the workout's time began here, it began the time earlier.
+        kept.count?.startClock += workoutSession.startedAt.timeIntervalSince(kept.startedAt)
+        let isResting = rest().map { !$0.isOver(atClock: workoutSession.clock(at: now)) } ?? false
+        var index = kept.sets.lastIndex { $0.loggedAt <= late.loggedAt }.map { $0 + 1 } ?? 0
+        let changesStartIn = currentSet.map {
+            Workout.startIn(before: $0, after: late.planned) != startIn(before: $0)
+        } ?? false
+        if !kept.sets.isEmpty, isResting || changesStartIn {
+            index = min(index, kept.sets.count - 1)
+        }
+        if index == kept.sets.count {
+            late.restSkippedAt = late.clockWhenLogged.map { $0 - Self.skipHold }
+        }
+        kept.sets.insert(late, at: index)
         return kept
     }
 }

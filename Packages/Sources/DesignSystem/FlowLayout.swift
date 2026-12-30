@@ -1,11 +1,9 @@
 import SwiftUI
 
-/// Lays its subviews out in rows, starting a new row when the next one won't fit. With
-/// `endsTrailing`, each row ends at the trailing edge. Its first text baseline is its first
-/// subview's, so a line beside it sits level with its first row.
+/// Lays its subviews out in rows, starting a new row when the next one won't fit. Its
+/// first text baseline is its first subview's, so a line beside it sits level with its first row.
 struct FlowLayout: Layout {
     var spacing: CGFloat
-    var endsTrailing = false
 
     func explicitAlignment(
         of guide: VerticalAlignment,
@@ -55,12 +53,6 @@ struct FlowLayout: Layout {
             origin.x += size.width + spacing
             rowHeight = max(rowHeight, size.height)
         }
-        guard endsTrailing else { return frames }
-        // Each row slid over so its last subview ends where the widest row does, or at the
-        // width given.
-        let end = width.isFinite ? width : frames.map(\.maxX).max() ?? 0
-        let rowEnds = Dictionary(grouping: frames, by: \.minY)
-            .mapValues { $0.map(\.maxX).max() ?? 0 }
-        return frames.map { $0.offsetBy(dx: end - (rowEnds[$0.minY] ?? end), dy: 0) }
+        return frames
     }
 }

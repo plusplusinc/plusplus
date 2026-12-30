@@ -16,16 +16,13 @@ extension StoreUpgradeTests {
         Date(timeIntervalSinceReferenceDate: seconds)
     }
 
-    /// A store in V20's shape: a workout of bench, 3 × 10 at 35 lb, in a week plan; a finished
+    /// A store in V20's shape: a workout of bench, 3 × 10 at 35 lb, in a routine; a finished
     /// session; and one in progress with a count on set 3 and sets 1 and 2 logged, the first at
     /// 8 reps.
     private static func writeV20(at url: URL) throws -> V20Store {
         let ids = V20Store()
         let schema = Schema(versionedSchema: StoreSchemaV20.self)
-        let old = try ModelContainer(
-            for: schema,
-            configurations: ModelConfiguration(schema: schema, url: url),
-        )
+        let old = try StoreFile.open(schema, at: url)
         let context = ModelContext(old)
         let workout = StoreSchemaV16.StoredWorkout(id: ids.workoutID)
         workout.name = "Upper"
@@ -81,11 +78,8 @@ extension StoreUpgradeTests {
     /// The test between two people's stored workouts and the update to V21.
     @Test("A V20 store opens under V21 with everything kept and no set's own numbers")
     func upgradeBeforeOwnNumbers() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let ids = try Self.writeV20(at: url)
 
         let store = try Self.current(at: url)
@@ -98,7 +92,7 @@ extension StoreUpgradeTests {
         #expect(session.ownNumbers == nil)
         #expect(launch.workout?.exercises.map(\.plan.target) == [.reps(10)])
         #expect(try await store.finishedWorkoutSessions().map(\.id) == [ids.finishedID])
-        #expect(try await store.weekPlan().order == [ids.workoutID])
+        #expect(try await store.routine().order == [ids.workoutID])
 
         // And it keeps a set's own numbers once saved, through a second open.
         var held = session

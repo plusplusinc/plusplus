@@ -128,7 +128,7 @@ public struct HeartRateLabel: View {
         ForEach(faces, id: \.self.kind) { face in
             HStack {
                 HeartRateLabel(face)
-                WorkoutTimeLabel("04:12", isPaused: false)
+                LiveWorkoutTimeLabel("04:12", isPaused: false)
             }
         }
     }

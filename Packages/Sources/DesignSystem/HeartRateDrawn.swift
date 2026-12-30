@@ -12,9 +12,8 @@ nonisolated struct HeartRateDrawn: Equatable {
     init(_ trace: HeartRateTrace, width: CGFloat) {
         let points = trace.runs.flatMap(\.self)
         let across = max(width - 2 * HeartRateMetrics.dot(of: 0), 1)
-        // By the compact line's height, where most is covered, at any height: worked out for
-        // each, a dot would move as the chart shrinks.
-        let up = HeartRateMetrics.compact
+        // By the lowest line's height, where most is covered, whatever this one's.
+        let up = HeartRateMetrics.lowest
         let reach = HeartRateMetrics.dot(of: trace.marks.count) + HeartRateMetrics.ring + 1
         dots = Dictionary(uniqueKeysWithValues: trace.marks.map { mark in
             let covered = points.filter {

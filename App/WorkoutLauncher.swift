@@ -21,8 +21,7 @@ struct WorkoutLauncher: View {
     @State private var link: PhoneLink?
     /// The workout's Live Activity, beside the session it follows.
     @State private var activity: WorkoutActivityKeeper?
-    /// A finish's two impacts, held here so they outlive the workout screen, which a finish
-    /// with VoiceOver takes away at once.
+    /// A finish's two impacts, held here so they outlive the workout screen.
     @State private var finishBeats = FinishBeats()
     /// Whether the app has been in the background since it was last active, so the Watch is
     /// asked for what it holds as it comes back.
@@ -42,7 +41,7 @@ struct WorkoutLauncher: View {
     var body: some View {
         if let session {
             // A workout pushed onto the Workouts screen takes the edge swipe back, and one in
-            // progress, a finish's hold and the screen after it, or a row's sheet asked for, keeps
+            // progress, a finish's hold, or a row's sheet asked for, keeps
             // the drawer shut: the swipe never begins,
             // and the session refuses any other open. A swipe under way keeps a row's sheet out.
             SideDrawer(
@@ -59,8 +58,8 @@ struct WorkoutLauncher: View {
             } content: {
                 screen(session)
             }
-            // A finish's hold before the screen after it is still: no touch reaches the workout's
-            // screen, its bar, or the drawer.
+            // A finish's hold is still: no touch reaches the workout's screen, its bar, or the
+            // drawer.
             .windowTouchesOff(session.isHeldStill)
             .keepsScreenOn(session.isInProgress)
             // A binding, so a finish redraws only the haptics, not this whole view.
@@ -68,7 +67,7 @@ struct WorkoutLauncher: View {
             // A trip through the drawer that the app leaves partway lands where it was going,
             // closed. Back at the front, Apple Health gets what it is owed, for saving turned
             // on in the Health app or the system's settings meanwhile, the Watch is asked for
-            // what it holds, and what is up in the week is drawn for today, as it is at midnight
+            // what it holds, and what is up in the routine is drawn for today, as it is at midnight
             // with the app open.
             // A ruler's value still held saves as the app starts to leave the front: it may not
             // come back. The notification arrives 10 to 20 ms before the scene phase changes
@@ -148,7 +147,7 @@ struct WorkoutLauncher: View {
                     // With a plan, the finishes are read before the first frame, so the line
                     // under the workout up shows with it rather than after; the whole log, its
                     // sets with it, only after.
-                    if !session.weekPlan.order.isEmpty, !session.weekPlan.trainingDays.isEmpty {
+                    if !session.routine.order.isEmpty, !session.routine.trainingDays.isEmpty {
                         await session.refreshFinishes()
                     }
                     // A timed set that ran out while the app was away is logged, before the
@@ -184,12 +183,10 @@ struct WorkoutLauncher: View {
             OpenWorkoutScreen(session: session, namer: namer, finishBeats: $finishBeats)
         case .workouts, .pushedWorkout:
             WorkoutsScreen(session: session, namer: namer, finishBeats: $finishBeats)
-        case .week, .weekWorkout:
-            WeekScreen(session: session, namer: namer, finishBeats: $finishBeats)
-        case .log, .workoutSession:
-            LogScreen(session: session)
-        case .finished:
-            FinishedScreen(session: session)
+        case .routine, .routineWorkout:
+            RoutineScreen(session: session, namer: namer, finishBeats: $finishBeats)
+        case .log, .workoutSession, .loggedWorkout:
+            LogScreen(session: session, namer: namer, finishBeats: $finishBeats)
         }
     }
 

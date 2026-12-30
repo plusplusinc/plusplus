@@ -24,10 +24,7 @@ extension StoreUpgradeTests {
     private static func writeV24(at url: URL) throws -> V24Store {
         let ids = V24Store()
         let schema = Schema(versionedSchema: StoreSchemaV24.self)
-        let old = try ModelContainer(
-            for: schema,
-            configurations: ModelConfiguration(schema: schema, url: url),
-        )
+        let old = try StoreFile.open(schema, at: url)
         let context = ModelContext(old)
         for (position, (id, name)) in [(ids.blocks, "Blocks"), (ids.dowel, "Dowel")].enumerated() {
             let piece = StoreSchemaV24.StoredEquipment(id: id.rawValue)
@@ -104,11 +101,8 @@ extension StoreUpgradeTests {
     /// The test between two people's stored workouts and logs and the update to V25.
     @Test("A V24 store's workout, its log, and the one in progress open under V25 as they were")
     func upgradeBeforePropertiesKeepsWorkouts() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let ids = try Self.writeV24(at: url)
 
         let store = try Self.current(at: url)

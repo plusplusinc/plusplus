@@ -6,19 +6,11 @@ import Testing
 /// A created exercise changed or deleted after workouts use it. A relaunch is a second store
 /// over the same container: it sees only what was saved.
 @Suite("Workout store, customizing and deleting an exercise")
-struct StoreCustomizeTests {
-    private let container: ModelContainer
+struct StoreCustomizeTests: StoreFixture {
+    let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
-    }
-
-    private static func at(_ seconds: TimeInterval) -> Date {
-        Date(timeIntervalSinceReferenceDate: seconds)
+        container = try .inMemory()
     }
 
     private static let curl = CreatedExercise(

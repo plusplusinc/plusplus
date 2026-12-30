@@ -30,13 +30,14 @@ targets are the layers. A target cannot import what it does not list, so the com
 the arrows; SwiftLint custom rules catch the imports and idioms it cannot.
 
 ```
-App ──> DesignSystem   (SwiftUI only, no domain code)
- ├────> Session ──> WorkoutStore   (the open workout and its sets, observable; no UI)
- │         ├────> Health ──> WorkoutStore   (Apple Health, via HealthKit)
- │         ├────> Reminders ──> WorkoutStore   (local notifications)
+App ──> DesignSystem ──> ColorTokens   (SwiftUI, no domain code)
+ ├────> Session ──> WorkoutStore   (the open workout, observable; no UI)
+ │         ├────> Health ──> WorkoutStore   (HealthKit)
+ │         ├────> Reminders ──> WorkoutStore   (notifications)
  │         └────> Calendars ──> WorkoutStore   (EventKit)
  ├────> Health, Reminders, Calendars
- └────> WorkoutStore   (domain types, SwiftData, and workout naming; no UI)
+ └────> WorkoutStore ──> LiveActivity   (domain types, SwiftData, naming; no UI)
+WorkoutActivity ──> ColorTokens, LiveActivity   (the widget)
 ```
 
 `Session`, `Health`, `Reminders`, and `Calendars` ship in the `WorkoutStore` product.
@@ -150,7 +151,7 @@ builds there, on a new branch: Claude Code refuses its agents' edits elsewhere.
 ```sh
 git fetch origin main
 git worktree add --no-track .claude/worktrees/<topic> -b <topic> origin/main
-gh pr update-branch <topic>   # merges main in; a rebase of a pushed branch needs a denied force push
+scripts/merge-line.py land    # merges its PR in turn; never rebase a pushed branch: a force push is denied
 ```
 
 Open a PR with `/pr`, in any session: "PR check" fails a body without the template's lines, or

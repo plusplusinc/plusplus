@@ -24,7 +24,7 @@ struct MenuButton: View {
 
     var body: some View {
         if drawsGlass {
-            button.buttonStyle(.barGlass(width: Self.glassWidth))
+            button.buttonStyle(.barGlass(width: Self.glassWidth, growsWithText: false))
         } else {
             button
         }

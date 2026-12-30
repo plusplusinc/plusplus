@@ -25,14 +25,14 @@ public final class PhoneLink {
     /// so a relaunched phone's states still rise above the last one the Watch kept.
     private var rev: Int
     /// The workout session last finished, from its write: `log` may not hold it yet.
-    private var finished: WorkoutSession?
+    private(set) var finished: WorkoutSession?
     /// The workout sessions the Watch asked about before the log was read, each answered once
     /// it is: the Watch may not ask again.
     private(set) var askedBeforeLog: Set<UUID> = []
     /// Where the highest Watch action stored is kept, so a relaunch does not apply one twice.
     /// Only an action whose workout session write has landed goes there, and only it is
     /// confirmed to the Watch: one applied by a phone app killed before the write is sent again.
-    private let defaults: UserDefaults
+    let defaults: UserDefaults
     /// The highest Watch action applied by this launch to each workout session, stored or not,
     /// so one the Watch sends again while its write lands is not applied twice.
     private var heard: [UUID: Int] = [:]
@@ -48,8 +48,10 @@ public final class PhoneLink {
     /// The `rev` of the state that last carried the plan, named by every state after it
     /// (`LinkState.planRev`), so a Watch that missed that state asks for it.
     private var planSentRev: Int?
-    private var pendingState: Task<Void, Never>?
+    private(set) var pendingState: Task<Void, Never>?
     private var hello: Task<Void, Never>?
+    /// What the hellos and an end's tries wait on.
+    private let timer: any Clock<Duration>
     private var listening: Task<Void, Never>?
     /// The second way to the Watch, for what it may not hear on a mirrored session
     /// (`PhoneLink+Queue.swift`).
@@ -66,9 +68,11 @@ public final class PhoneLink {
         queue: WatchQueue = .unavailable,
         defaults: UserDefaults = .standard,
         now: @escaping () -> Date = { .now },
+        timer: any Clock<Duration> = ContinuousClock(),
     ) {
         self.session = session
         self.mirror = mirror
+        self.timer = timer
         self.queue = queue
         self.defaults = defaults
         self.now = now
@@ -162,7 +166,7 @@ public final class PhoneLink {
     /// that one, and one with none drops it.
     func sayHello() {
         hello?.cancel()
-        hello = Task { [weak self] in
+        hello = Task { [weak self, timer] in
             for _ in 0 ..< 30 {
                 guard let self, !self.isAnswered, !Task.isCancelled else { return }
                 if let id = running?.id {
@@ -170,7 +174,7 @@ public final class PhoneLink {
                 } else {
                     send(.ended(LinkEnd(nil, at: now())), session: LinkMessage.noWorkout)
                 }
-                try? await Task.sleep(for: .seconds(1))
+                try? await timer.sleep(for: .seconds(1))
             }
         }
     }
@@ -353,16 +357,6 @@ extension PhoneLink {
         }
     }
 
-    /// Workout session `id` as it ended: in the log, which takes a finish at once; the one just
-    /// finished before the log is read. Nil for one discarded, or deleted from Log, which no
-    /// late action brings back.
-    private func endedSession(_ id: UUID) -> WorkoutSession? {
-        if let log = session?.log {
-            return log.workoutSession(id: id)
-        }
-        return finished?.id == id ? finished : nil
-    }
-
     /// Workout session `id` ended, or is not the one running: `tries` sends a second apart, as
     /// the Watch may be a moment away, whether or not the link is up, as `isConnected` can
     /// trail it: a send with no link fails. Sent once the workout session writes have landed, as
@@ -377,7 +371,7 @@ extension PhoneLink {
         let ended = endedSession(id)
         let at = now()
         let heard = confirmsHeard ? heard[id] ?? 0 : 0
-        let (session, defaults) = (session, defaults)
+        let (session, defaults, timer) = (session, defaults, timer)
         Task { [weak self] in
             let landed = await session?.workoutSessionWritesLanded() == true
             let stored = Self.applied(in: id, defaults)
@@ -390,7 +384,7 @@ extension PhoneLink {
             self?.enqueue(end, for: id)
             for _ in 0 ..< tries {
                 self?.send(.ended(end), session: id)
-                try? await Task.sleep(for: .seconds(1))
+                try? await timer.sleep(for: .seconds(1))
             }
         }
     }

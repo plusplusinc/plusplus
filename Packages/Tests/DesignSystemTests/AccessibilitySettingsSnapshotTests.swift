@@ -11,13 +11,6 @@ import Testing
 /// off. Colors and marks only, so none at the largest text size.
 @Suite("Accessibility settings")
 struct AccessibilitySettingsSnapshotTests {
-    private struct Row: Identifiable {
-        let id: Int
-        let title: String
-        var focus: RowFocus?
-        var bars: SetProgress?
-    }
-
     private var focus: RowFocus {
         var focus = RowFocus(
             place: SetPlace(word: "Set", number: 2, total: 3),
@@ -33,25 +26,16 @@ struct AccessibilitySettingsSnapshotTests {
     }
 
     private var specimen: some View {
+        let detail = ["3 × 10 reps"]
+        let bars = SetProgress(done: 1, total: 3, spoken: "")
         let rows = [
-            Row(id: 0, title: "Push-up"),
-            Row(
-                id: 1,
-                title: "Bench press",
-                focus: focus,
-                bars: SetProgress(done: 1, total: 3, spoken: ""),
-            ),
-            Row(id: 2, title: "Pull-up", bars: SetProgress(done: 1, total: 3, spoken: "")),
+            SnapshotRow(title: "Push-up", detail: detail),
+            SnapshotRow(title: "Bench press", detail: detail, focus: focus, bars: bars),
+            SnapshotRow(title: "Pull-up", detail: detail, bars: bars),
         ]
         return VStack(alignment: .leading, spacing: Spacing.lg) {
-            Rail(rows, links: [], current: 1, done: [0]) { row in
-                RowLabel(
-                    title: row.title,
-                    detail: ["3 × 10 reps"],
-                    focus: row.focus,
-                    bars: row.bars,
-                )
-                .railRow()
+            Rail(rows, links: [], current: rows[1].id, done: [rows[0].id]) { row in
+                RowLabel(row).railRow()
             } end: {
                 EmptyView()
             }

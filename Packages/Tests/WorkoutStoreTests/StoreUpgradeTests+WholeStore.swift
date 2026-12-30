@@ -69,11 +69,8 @@ extension StoreUpgradeTests {
     /// The test between two people's whole stores and the update past V26.
     @Test("A V26 store holding one of everything opens under today's plan with every value kept")
     func upgradeWholeStore() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let ids = StoreWholeFixture()
         let sessions = ids.sessions()
         try ids.write(sessions, at: url)
@@ -93,13 +90,13 @@ extension StoreUpgradeTests {
         let finished = try await store.finishedWorkoutSessions()
         #expect(finished == [sessions[0], sessions[1]])
         #expect(try await store.owedToHealth().map(\.id) == [ids.earlierID])
-        let week = try await store.weekPlan()
-        #expect(week == WeekPlan(
+        let week = try await store.routine()
+        #expect(week == Routine(
             trainingDays: [2, 4, 6],
             order: [ids.garageID, ids.shortID],
             ordering: .shuffle,
             seed: 11,
-            shuffle: WeekPlan.Shuffle(seed: 11, round: 2, roundStart: StoreWholeFixture.at(41)),
+            shuffle: Routine.Shuffle(seed: 11, round: 2, roundStart: StoreWholeFixture.at(41)),
         ))
         #expect(try await store.finishes().map(\.workoutID) == [ids.garageID, ids.goneID])
         #expect(try await store.lastNumbers().isEmpty)
@@ -112,7 +109,7 @@ extension StoreUpgradeTests {
         #expect(try await reopened.exercises() == exercises)
         #expect(try await reopened.workoutsByRecency(weightUnit: .pounds) == workouts)
         #expect(try await reopened.finishedWorkoutSessions() == finished)
-        #expect(try await reopened.weekPlan() == week)
+        #expect(try await reopened.routine() == week)
         #expect(try await reopened.launch(weightUnit: .pounds) == launch)
     }
 }

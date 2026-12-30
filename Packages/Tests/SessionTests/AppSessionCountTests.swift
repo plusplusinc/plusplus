@@ -7,15 +7,11 @@ import Testing
 /// A timed set's count through the session: each change stored, so a relaunch, a second store
 /// on the container, opens on it.
 @Suite("Workout session, timed set")
-struct AppSessionCountTests {
-    private let container: ModelContainer
+struct AppSessionCountTests: StoreFixture {
+    let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
+        container = try .inMemory()
     }
 
     /// From a count's "Start in" to its set's start: its length and its hold at 0:00.

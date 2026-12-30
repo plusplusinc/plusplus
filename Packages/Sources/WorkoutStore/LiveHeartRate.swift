@@ -92,9 +92,10 @@ extension LiveWorkout {
         let beats = taken.map(\.beatsPerMinute)
         let scale = HeartRateScale(widening: LiveHeartRate.usualRange, over: beats)
         let point = { (at: Double, beats: Double) in
-            HeartRateLine.Point(at: at, level: scale.level(beats), beats: beats)
+            HeartRateLine.Point(at: at, beats: beats)
         }
-        var runs = soFar.thinnedRuns(peak: beats.max() ?? 0)
+        let peak = beats.max()
+        var runs = soFar.thinnedRuns { $0.beatsPerMinute == peak }
             .map { $0.map { point($0.at, $0.beats) } }
         // Up to the newest itself, not to the mean it is thinned into.
         if let newest = taken.last.map({ point(soFar.place(of: $0.at), $0.beatsPerMinute) }),
@@ -108,7 +109,7 @@ extension LiveWorkout {
         if !isFresh, let last = runs.last?.last {
             gaps.append(.init(from: last, to: place))
         }
-        let line = HeartRateLine(marks: [], runs: Self.joined(runs, upTo: place))
+        let line = HeartRateLine(runs: Self.joined(runs, upTo: place))
         let sets = soFar.sets(
             of: exercises,
             on: line,
@@ -158,7 +159,7 @@ extension LiveWorkout {
         upTo end: Double,
     ) -> [[HeartRateLine.Point]] {
         let level = { (point: HeartRateLine.Point, at: Double) in
-            HeartRateLine.Point(at: at, level: point.level, beats: point.beats)
+            HeartRateLine.Point(at: at, beats: point.beats)
         }
         let whole = runs.reduce(into: [HeartRateLine.Point]()) { whole, run in
             if let last = whole.last, let first = run.first {

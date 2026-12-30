@@ -1,5 +1,4 @@
 import Foundation
-import SwiftData
 import Testing
 @testable import Session
 @testable import WorkoutStore
@@ -12,11 +11,7 @@ struct AppSessionScreenTests {
     private let saved = Workout(name: "Lower")
 
     init() async throws {
-        let container = try WorkoutStoreContainer.make(
-            mode: .inMemory,
-            schema: Store.schema,
-        )
-        store = Store(modelContainer: container)
+        store = try Store(modelContainer: .inMemory())
         try await store.save(saved, at: Date(timeIntervalSinceReferenceDate: 1))
     }
 
@@ -294,7 +289,7 @@ extension AppSessionScreenTests {
         _ = try addingExercise(to: saved, in: session)
         session.start(on: session.current.id)
         #expect(session.screen == .pushedWorkout)
-        #expect(session.opened == saved)
+        #expect(session.current.id == saved.id)
         #expect(session.workoutSession?.workoutID == saved.id)
         // Its "Start in" begins as its own Start lands on the first set.
         #expect(session.workoutSession?.count == nil)
@@ -307,7 +302,7 @@ extension AppSessionScreenTests {
         _ = try addingExercise(to: workout, in: session)
         session.start(on: session.current.id)
         #expect(session.screen == .workout)
-        #expect(session.opened == workout)
+        #expect(session.current.id == workout.id)
         // Its "Start in" begins as its own Start lands on the first set.
         #expect(session.workoutSession?.count == nil)
     }

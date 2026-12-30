@@ -107,6 +107,7 @@ struct EquipmentEditor: View {
             )
         }
         .scrollContentBackground(.hidden)
+        .headerGround()
         .background(Color.pp(.background))
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)

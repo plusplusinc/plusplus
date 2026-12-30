@@ -2,7 +2,7 @@ import Foundation
 import HealthKit
 import WorkoutStore
 
-/// Heart rate from Health and its zones, all the phone reads there.
+/// Heart rate from Health and its zones, all the app reads there but its own workouts.
 extension HealthClient {
     static let heartRateType = HKQuantityType(.heartRate)
     private static let beatsPerMinute = HKUnit.count().unitDivided(by: .minute())
@@ -52,34 +52,32 @@ extension HealthClient {
             )
         }
     }
-}
 
-#if DEBUG
-extension HealthClient {
-    /// Puts `readings` in Health in place of any the app put there, asking first, for the
-    /// simulator, which has no Watch. Debug builds only: the app never writes heart rate.
-    public static func seed(_ readings: [HeartRate]) async throws {
-        // Workouts too, so the app is as one already asked about saving.
-        try await store.requestAuthorization(
-            toShare: [heartRateType, HKObjectType.workoutType()],
-            read: [],
-        )
-        try await store.deleteObjects(
-            of: heartRateType,
-            predicate: HKQuery.predicateForObjects(from: .default()),
-        )
-        guard !readings.isEmpty else { return }
-        try await store.save(readings.map { reading in
-            HKQuantitySample(
+    /// The samples themselves, of the one source with the most of them, as `readHeartRates` picks
+    /// it. All start inside `workout`, as Health's builder takes none from before its start; one
+    /// may run past its end, as the Watch's last few can, merged into one, which it does take.
+    static func heartRateSamples(
+        of workout: HealthWorkout,
+        from store: HKHealthStore,
+    ) async throws -> [HKQuantitySample] {
+        let samples = try await HKSampleQueryDescriptor(
+            predicates: [.quantitySample(
                 type: heartRateType,
-                quantity: HKQuantity(
-                    unit: beatsPerMinute,
-                    doubleValue: reading.beatsPerMinute.rounded(),
+                predicate: HKQuery.predicateForSamples(
+                    withStart: workout.start,
+                    end: workout.end,
+                    options: .strictStartDate,
                 ),
-                start: reading.at,
-                end: reading.at,
-            )
-        })
+            )],
+            sortDescriptors: [SortDescriptor(\.startDate)],
+        ).result(for: store)
+        let bySource = Dictionary(grouping: samples) {
+            $0.sourceRevision.source.bundleIdentifier
+        }
+        // A sample may hold many readings; `count` says how many.
+        let fullest = HeartRateSources.fullest(
+            of: bySource.mapValues { $0.reduce(0) { $0 + $1.count } },
+        )
+        return fullest.flatMap { bySource[$0] } ?? []
     }
 }
-#endif

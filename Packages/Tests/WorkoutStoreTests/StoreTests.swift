@@ -5,15 +5,11 @@ import Testing
 
 /// A relaunch is a second store over the same container: it sees only what was saved.
 @Suite("Workout store")
-struct StoreTests {
-    private let container: ModelContainer
+struct StoreTests: StoreFixture {
+    let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
+        container = try .inMemory()
     }
 
     private func count<Model: PersistentModel>(_: Model.Type) throws -> Int {

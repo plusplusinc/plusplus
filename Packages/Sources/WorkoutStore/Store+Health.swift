@@ -22,6 +22,13 @@ extension Store {
         return owed
     }
 
+    /// Forgets the Health workout kept for the workout session `id`, so the next catch-up saves it
+    /// again in place of the one Health holds; nothing if it is gone.
+    public func oweHealth(_ id: WorkoutSession.ID) throws {
+        guard let stored = try storedWorkoutSession(id: id) else { return }
+        try saveOrRollback { stored.update(\.healthWorkoutID, to: nil) }
+    }
+
     /// Which of the workout sessions `ids` the store still holds: a delete of one of these never
     /// landed.
     public func heldWorkoutSessions(among ids: [WorkoutSession.ID]) throws
@@ -35,7 +42,7 @@ extension Store {
     /// Keeps `healthID` as the Health workout saved for `saved`; nothing if it is gone, or
     /// stored changed since it was read, as by the Watch's late actions while Health saved it,
     /// which leaves it owed for the next catch-up. The one write of an id: a save of a workout
-    /// session only clears it, when asked to (`save(_:owesHealth:)`).
+    /// session only clears it, when asked to (`save(_:owesHealth:)`), as `oweHealth(_:)` does.
     public func markInHealth(_ saved: WorkoutSession, as healthID: UUID) throws {
         guard let stored = try storedWorkoutSession(id: saved.id),
               stored.workoutSession == saved

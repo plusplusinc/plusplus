@@ -18,11 +18,11 @@ struct DrawerSnapshotTests {
     /// The place the drawer marks. An open workout marks Workouts, so it draws as `.workouts`.
     private enum Showing: Equatable {
         case workouts
-        case week
+        case routine
         case log
     }
 
-    /// The drawer as `DrawerMenu` lays it out: the title, then Workouts, Week, and Log, one
+    /// The drawer as `DrawerMenu` lays it out: the title, then Workouts, Routine, and Log, one
     /// marked.
     private func menu(showing: Showing) -> some View {
         VStack(alignment: .leading, spacing: Spacing.lg) {
@@ -34,7 +34,7 @@ struct DrawerSnapshotTests {
                 Button("Workouts", systemImage: "checklist") { }
                     .buttonStyle(.drawer(isSelected: showing == .workouts))
                 Button("Routine", systemImage: "calendar") { }
-                    .buttonStyle(.drawer(isSelected: showing == .week))
+                    .buttonStyle(.drawer(isSelected: showing == .routine))
                 Button("Log", systemImage: "book.closed") { }
                     .buttonStyle(.drawer(isSelected: showing == .log))
             }
@@ -46,12 +46,9 @@ struct DrawerSnapshotTests {
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
-    private struct Row: Identifiable {
-        let id = UUID()
-        let name: String
+    private static let rows = ["Goblet squat", "Romanian deadlift"].map {
+        SnapshotRow(title: $0, detail: ["3 × 10 reps", "35 lb"])
     }
-
-    private static let rows = [Row(name: "Goblet squat"), Row(name: "Romanian deadlift")]
 
     /// A workout screen behind, slid aside to its sliver.
     private var workout: some View {
@@ -64,8 +61,7 @@ struct DrawerSnapshotTests {
                 accessibilityHint: "Renames the workout.",
             )
             Rail(Self.rows) { row in
-                RowLabel(title: row.name, detail: ["3 × 10 reps", "35 lb"])
-                    .railRow()
+                RowLabel(row).railRow()
             } end: {
                 FloatingButtonRoom()
             }
@@ -84,15 +80,15 @@ struct DrawerSnapshotTests {
         .frame(height: Self.screenHeight)
     }
 
-    @Test("The drawer open on a workout: Workouts is marked, Week and Log under it")
+    @Test("The drawer open on a workout: Workouts is marked, Routine and Log under it")
     func workoutsShowing() {
         assertThemedSnapshots(of: drawer(showing: .workouts), width: Self.screenWidth)
     }
 
-    @Test("The drawer open on Week: Week is marked, between Workouts and Log")
-    func weekShowing() {
+    @Test("The drawer open on Routine: Routine is marked, between Workouts and Log")
+    func routineShowing() {
         assertThemedSnapshots(
-            of: drawer(showing: .week),
+            of: drawer(showing: .routine),
             width: Self.screenWidth,
             atLargestSize: false,
         )

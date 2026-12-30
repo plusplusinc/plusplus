@@ -6,19 +6,11 @@ import Testing
 /// A relaunch is a second store over the same container: it sees only what was saved. Dates are
 /// explicit, so nothing rests on how fast the test runs.
 @Suite("Store workout sessions")
-struct StoreWorkoutSessionTests {
-    private let container: ModelContainer
+struct StoreWorkoutSessionTests: StoreFixture {
+    let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
-    }
-
-    private static func at(_ seconds: TimeInterval) -> Date {
-        Date(timeIntervalSinceReferenceDate: seconds)
+        container = try .inMemory()
     }
 
     private static func started(_ workout: Workout, at seconds: TimeInterval) -> WorkoutSession {

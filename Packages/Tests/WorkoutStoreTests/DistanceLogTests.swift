@@ -34,7 +34,7 @@ struct DistanceLogTests {
         ))
         #expect(own.workoutSession.sets.first?.numbers == farther)
         #expect(own.workoutSession.sets.first?.plannedNumbers.target == Self.mile)
-        #expect(own.line(of: set.row).map { $0.numbers.lineLabel(locale: Self.locale).full }
+        #expect(own.line(of: set.row).map { $0.label(resting: false, locale: Self.locale).full }
             == ["2", "1"])
     }
 
@@ -65,28 +65,19 @@ struct DistanceLogTests {
         #expect(logged.workoutSession.sets.first?.numbers.target == Self.twoMiles)
     }
 
-    @Test("Log reads a run's distance, its gain, and a set short of its plan")
+    @Test("Log reads a run's distance")
     func log() throws {
         let session = LogFixture.workoutSession(daysAgo: 0, [
             LogFixture.set("running", round: 1, Self.twoMiles),
             LogFixture.set("running", round: 2, Self.mile, planned: Self.twoMiles),
         ])
         let run = try #require(session.loggedExercises(in: DistanceTests.list(.pounds)).first)
-        #expect(run.topSet.numbers.target == Self.twoMiles)
-        #expect(run.offPlan(locale: Self.locale)?.text == "Planned 2\u{a0}mi")
-
-        let mile = TopSet(SetNumbers(target: Self.mile, weight: nil))
-        let gained = run.topSet.change(from: mile)
-        #expect(gained == .up(.distance(Distance(1, .miles))))
-        #expect(mile.change(from: run.topSet) == .down(.distance(Distance(1, .miles))))
-        #expect(mile.change(from: mile) == .same)
-        let timed = TopSet(SetNumbers(target: .time(seconds: 600), weight: nil))
-        #expect(mile.change(from: timed) == .changed)
+        #expect(run.rounds[0].counted.numbers.target == Self.twoMiles)
 
         let metric = try #require(
             session.loggedExercises(in: DistanceTests.list(.kilograms)).first,
         )
-        #expect(metric.topSet.numbers.target.text(locale: Self.locale) == "3.22\u{a0}km")
+        #expect(metric.rounds[0].counted.numbers.target.text(locale: Self.locale) == "3.22\u{a0}km")
     }
 
     @Test("A new row starts at the distance last logged")

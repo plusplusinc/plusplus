@@ -107,11 +107,11 @@ extension TimedSetTests {
         let hold = Self.lead - LiveWorkout.startInHold / 2
         for live in [plank, push] {
             for second in [2, hold] {
-                #expect(WorkoutPhase(resuming: live, at: Self.at(second)) == .countingIn)
+                #expect(LiveWorkoutPhase(resuming: live, at: Self.at(second)) == .countingIn)
                 // Its count is kept, not begun again from the relaunch.
                 #expect(live.beginningCount(at: Self.at(second)) == live.workoutSession)
             }
-            #expect(WorkoutPhase(resuming: live, at: Self.at(Self.lead)) == .running)
+            #expect(LiveWorkoutPhase(resuming: live, at: Self.at(Self.lead)) == .running)
         }
         #expect(plank.timedSet?.startIn(atClock: 2) == Self.lead - 2)
     }
@@ -180,10 +180,10 @@ extension TimedSetTests {
         let live = try #require(arrived.handling(.edited(longer), at: Self.at(24)))
         // The rest was over: the longer one never runs again (`LiveWorkout.keepingRestOver`).
         #expect(live.situation(at: Self.at(24)) == .countingIn(count))
-        var running = WorkoutPhase.running
+        var running = LiveWorkoutPhase.running
         running.settleEdit(on: live, upOn: count.set, from: nil, at: Self.at(24))
         #expect(running == .countingIn, "Its Start in still runs")
-        var countingIn = WorkoutPhase.countingIn
+        var countingIn = LiveWorkoutPhase.countingIn
         let up = Self.at(count.startClock + 1)
         let other = SetCount(set: count.set, startClock: 99)
         countingIn.settleEdit(on: live, upOn: count.set, from: other, at: up)

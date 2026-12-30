@@ -21,15 +21,12 @@ extension StoreUpgradeTests {
 
     /// A store in V21's shape: a created "Cable fly" working chest and shoulders with a cable
     /// machine's nearest kit, timed and per side; bench press customized in every setting; a
-    /// workout of a row of each, in a week plan; a finished session; and one in progress with a
+    /// workout of a row of each, in a routine; a finished session; and one in progress with a
     /// set of each row logged.
     private static func writeV21(at url: URL) throws -> V21Store {
         let ids = V21Store()
         let schema = Schema(versionedSchema: StoreSchemaV21.self)
-        let old = try ModelContainer(
-            for: schema,
-            configurations: ModelConfiguration(schema: schema, url: url),
-        )
+        let old = try StoreFile.open(schema, at: url)
         let context = ModelContext(old)
         writeExercises(ids, in: context)
         writeWorkout(ids, in: context)
@@ -115,11 +112,8 @@ extension StoreUpgradeTests {
     /// groups in particular are read back.
     @Test("A V21 store opens under V22 with every setting kept and no notes, then keeps a note")
     func upgradeBeforeNotes() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let ids = try Self.writeV21(at: url)
 
         let store = try Self.current(at: url)
@@ -155,7 +149,7 @@ extension StoreUpgradeTests {
         #expect(session.sets.map(\.exerciseName) == ["Cable fly", "Flat press"])
         #expect(session.sets.map(\.numbers.target) == [.time(seconds: 40), .time(seconds: 40)])
         #expect(try await store.finishedWorkoutSessions().map(\.id) == [ids.finishedID])
-        #expect(try await store.weekPlan().order == [ids.workoutID])
+        #expect(try await store.routine().order == [ids.workoutID])
 
         // A note on each survives a second open, and changes no setting.
         var noted = created

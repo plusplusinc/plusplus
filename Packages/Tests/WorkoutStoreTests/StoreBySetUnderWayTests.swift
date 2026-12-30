@@ -6,15 +6,11 @@ import Testing
 /// Sets planned to differ, through the store: a workout under way reopened on them, and stored
 /// numbers by set that this build can't use, which read as the rules say and stay as stored.
 @Suite("Workout store plans by set, under way and damaged")
-struct StoreBySetUnderWayTests {
-    private let container: ModelContainer
+struct StoreBySetUnderWayTests: StoreFixture {
+    let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
+        container = try .inMemory()
     }
 
     private static func numbers(_ reps: Int, _ pounds: Double) -> SetNumbers {
