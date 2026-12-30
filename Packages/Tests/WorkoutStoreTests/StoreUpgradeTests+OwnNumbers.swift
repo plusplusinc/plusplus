@@ -22,10 +22,7 @@ extension StoreUpgradeTests {
     private static func writeV20(at url: URL) throws -> V20Store {
         let ids = V20Store()
         let schema = Schema(versionedSchema: StoreSchemaV20.self)
-        let old = try ModelContainer(
-            for: schema,
-            configurations: ModelConfiguration(schema: schema, url: url),
-        )
+        let old = try StoreFile.open(schema, at: url)
         let context = ModelContext(old)
         let workout = StoreSchemaV16.StoredWorkout(id: ids.workoutID)
         workout.name = "Upper"
@@ -81,11 +78,8 @@ extension StoreUpgradeTests {
     /// The test between two people's stored workouts and the update to V21.
     @Test("A V20 store opens under V21 with everything kept and no set's own numbers")
     func upgradeBeforeOwnNumbers() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let ids = try Self.writeV20(at: url)
 
         let store = try Self.current(at: url)

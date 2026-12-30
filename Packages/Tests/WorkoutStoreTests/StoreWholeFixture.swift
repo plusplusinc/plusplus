@@ -137,10 +137,7 @@ extension StoreWholeFixture {
     /// Writes the store at `url`, `sessions` among it.
     func write(_ sessions: [WorkoutSession], at url: URL) throws {
         let schema = Schema(versionedSchema: StoreSchemaV26.self)
-        let old = try ModelContainer(
-            for: schema,
-            configurations: ModelConfiguration(schema: schema, url: url),
-        )
+        let old = try StoreFile.open(schema, at: url)
         let context = ModelContext(old)
         writeExercises(in: context)
         writeWorkouts(in: context)

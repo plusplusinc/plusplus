@@ -15,7 +15,7 @@ struct AppSessionUpcomingTests {
     private let defaults: UserDefaults
 
     init() async throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
+        container = try .inMemory()
         defaults = try #require(UserDefaults(suiteName: "AppSessionUpcomingTests.\(UUID())"))
         for workout in [push, pull] {
             try await Store(modelContainer: container)

@@ -53,10 +53,7 @@ extension StoreUpgradeTests {
     /// then one given +15 s, still running.
     private static func writeV12(at url: URL) throws {
         let schema = Schema(versionedSchema: V12.self)
-        let old = try ModelContainer(
-            for: schema,
-            configurations: ModelConfiguration(schema: schema, url: url),
-        )
+        let old = try StoreFile.open(schema, at: url)
         let context = ModelContext(old)
         let workout = RoutineSchemaV7.StoredRoutine(id: UUID())
         workout.name = "Upgrade"
@@ -96,11 +93,7 @@ extension StoreUpgradeTests {
 
     /// A launch's store: today's shape on a new container over the file.
     static func current(at url: URL) throws -> Store {
-        try Store(modelContainer: ModelContainer(
-            for: Store.schema,
-            migrationPlan: StoreMigrationPlan.self,
-            configurations: ModelConfiguration(schema: Store.schema, url: url),
-        ))
+        try Store(modelContainer: StoreFile.openCurrent(at: url))
     }
 
     /// Expects `writeV12`'s two workout sessions as V12 stored them, with no rest skipped.
@@ -127,11 +120,8 @@ extension StoreUpgradeTests {
     length kept
     """)
     func upgradeMidRestThenSkip() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         try Self.writeV12(at: url)
 
         let finishedBefore: [WorkoutSession]

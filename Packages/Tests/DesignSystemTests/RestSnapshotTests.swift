@@ -16,18 +16,7 @@ import Testing
 struct RestSnapshotTests {
     private static let width: CGFloat = 390
 
-    private struct Row: Identifiable {
-        let id = UUID()
-        let title: String
-        let detail: [String]
-        var focus: RowFocus?
-        var bars: SetProgress?
-        var setRest: SlotCount?
-        var isDone = false
-        var isNextUp = false
-        var rest = RestBlock(stage: .none, length: 0)
-        var restAbove = RestBlock(stage: .none, length: 0)
-    }
+    private typealias Row = SnapshotRow
 
     private static let open = RestBlock(stage: .open, length: 90, state: .held(left: 62))
 
@@ -70,26 +59,12 @@ struct RestSnapshotTests {
             done: Set(rows.filter(\.isDone).map(\.id)),
             restDot: restDot,
         ) { row in
-            LabelWithRest(
-                label: RowLabel(
-                    title: row.title,
-                    detail: row.detail,
-                    focus: row.focus,
-                    bars: row.bars,
-                    setRest: row.setRest,
-                    isDone: row.isDone,
-                    isNextUp: row.isNextUp,
-                ),
-                rest: row.rest,
-                restAbove: row.restAbove,
-            )
-            .railRow()
+            LabelWithRest(label: RowLabel(row), rest: row.rest, restAbove: row.restAbove)
+                .railRow()
         } end: {
             FloatingButtonRoom()
         }
-        .padding(Spacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.pp(.background))
+        .onSnapshotScreen()
     }
 
     private static let figures: [RowFocus.Figure] = [

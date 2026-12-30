@@ -14,13 +14,7 @@ import Testing
 struct VoidSnapshotTests {
     private static let width: CGFloat = 390
 
-    private struct Row: Identifiable {
-        let id = UUID()
-        let title: String
-        let detail: [String]
-        var focus: RowFocus?
-        var bars: SetProgress?
-    }
+    private typealias Row = SnapshotRow
 
     /// A finished exercise, the current one on its second set of three, and one to come: every
     /// rail color, the set bars, and the current exercise's figures.
@@ -38,17 +32,8 @@ struct VoidSnapshotTests {
             bars: SetProgress(done: 1, total: 3, spoken: "1 of 3 sets done"),
         )
         let rows = [finished, current, Row(title: "Incline push-up", detail: ["3 × 10 reps"])]
-        let view = Rail(rows, links: [], current: current.id, done: [finished.id]) { row in
-            RowLabel(title: row.title, detail: row.detail, focus: row.focus, bars: row.bars)
-                .padding(.top, row.focus == nil ? 0 : Spacing.lg)
-                .railRow()
-        } end: {
-            FloatingButtonRoom()
-        }
-        .padding(Spacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.pp(.background))
-        .environment(\.isVoid, true)
+        let view = snapshotRail(rows, done: [finished.id], current: current.id)
+            .environment(\.isVoid, true)
         assertThemedSnapshots(of: view, width: Self.width, atLargestSize: false)
     }
 

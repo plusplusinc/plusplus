@@ -9,16 +9,12 @@ import Testing
 /// saves what is held at once. Saves are counted as the store's history transactions, each a
 /// change CloudKit would send. The beat runs on a `StepClock`.
 @Suite("Workout session, held saves")
-struct AppSessionHeldSaveTests {
-    private let container: ModelContainer
+struct AppSessionHeldSaveTests: StoreFixture {
+    let container: ModelContainer
     private let clock = StepClock()
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
+        container = try .inMemory()
     }
 
     /// How many saves have landed in the store.

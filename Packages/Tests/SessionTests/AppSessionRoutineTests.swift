@@ -9,8 +9,8 @@ import Testing
 /// what is up follows the log, and the workout screen's Add to routine puts a workout last. A
 /// relaunch is a second store over the same container.
 @Suite("Session routine")
-struct AppSessionRoutineTests {
-    private let container: ModelContainer
+struct AppSessionRoutineTests: StoreFixture {
+    let container: ModelContainer
     /// With a row, so it can start.
     let push = Workout(
         name: "Push",
@@ -24,14 +24,10 @@ struct AppSessionRoutineTests {
     )
 
     init() async throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
+        container = try .inMemory()
         for workout in [push, pull] {
             try await relaunch().save(workout, at: Date(timeIntervalSinceReferenceDate: 1))
         }
-    }
-
-    private func relaunch() -> Store {
-        Store(modelContainer: container)
     }
 
     private func session() -> AppSession {

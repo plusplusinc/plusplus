@@ -6,20 +6,14 @@ import Testing
 extension StoreUpgradeTests {
     @Test("A V17 store opens with its workouts and finishes intact and no routine")
     func upgradeBeforeRoutine() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let workoutID = UUID()
         let sessionID = UUID()
 
         do {
             let schema = Schema(versionedSchema: StoreSchemaV17.self)
-            let old = try ModelContainer(
-                for: schema,
-                configurations: ModelConfiguration(schema: schema, url: url),
-            )
+            let old = try StoreFile.open(schema, at: url)
             let context = ModelContext(old)
             let workout = StoreSchemaV16.StoredWorkout(id: workoutID)
             workout.name = "Upper"
@@ -63,20 +57,14 @@ extension StoreUpgradeTests {
 
     @Test("A V18 store opens with its routine intact, on Loop, and takes Shuffle")
     func upgradeBeforeShuffle() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let workoutIDs = [UUID(), UUID()]
         let started = Date(timeIntervalSinceReferenceDate: 100)
 
         do {
             let schema = Schema(versionedSchema: StoreSchemaV18.self)
-            let old = try ModelContainer(
-                for: schema,
-                configurations: ModelConfiguration(schema: schema, url: url),
-            )
+            let old = try StoreFile.open(schema, at: url)
             let context = ModelContext(old)
             for (index, id) in workoutIDs.enumerated() {
                 let workout = StoreSchemaV16.StoredWorkout(id: id)
@@ -120,20 +108,14 @@ extension StoreUpgradeTests {
 
     @Test("A V19 store opens with its routine, Shuffle, and draw intact, its start dropped")
     func upgradeDropsStart() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let workoutIDs = [UUID(), UUID()]
         let roundStart = Date(timeIntervalSinceReferenceDate: 200)
 
         do {
             let schema = Schema(versionedSchema: StoreSchemaV19.self)
-            let old = try ModelContainer(
-                for: schema,
-                configurations: ModelConfiguration(schema: schema, url: url),
-            )
+            let old = try StoreFile.open(schema, at: url)
             let context = ModelContext(old)
             let plan = StoreSchemaV19.StoredWeekPlan(id: UUID())
             plan.trainingDays = "2,5"

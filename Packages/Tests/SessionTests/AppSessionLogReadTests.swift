@@ -17,10 +17,7 @@ struct AppSessionLogReadTests {
     private let deleted: WorkoutSession
 
     init() async throws {
-        store = try Store(modelContainer: WorkoutStoreContainer.make(
-            mode: .inMemory,
-            schema: Store.schema,
-        ))
+        store = try Store(modelContainer: .inMemory())
         let start = Date(timeIntervalSinceReferenceDate: 820_000_000)
         (kept, deleted) = [0, 1].map {
             WorkoutSession(

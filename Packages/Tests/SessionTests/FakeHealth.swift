@@ -232,23 +232,19 @@ final class FakeHealth: Sendable {
 
 /// One in-memory store and one device's defaults, whose sessions are launches of the app over
 /// them.
-struct HealthFixture {
+struct HealthFixture: StoreFixture {
     let container: ModelContainer
     let defaults: UserDefaults
     private let device: DeviceDefaults
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
+        container = try .inMemory()
         device = DeviceDefaults()
         defaults = try #require(UserDefaults(suiteName: device.name))
     }
 
-    static func at(_ seconds: Double) -> Date {
-        Date(timeIntervalSinceReferenceDate: seconds)
-    }
-
     func store() -> Store {
-        Store(modelContainer: container)
+        relaunch()
     }
 
     /// A session as launched over the store, showing `workout`; with `hasStore` false, as when

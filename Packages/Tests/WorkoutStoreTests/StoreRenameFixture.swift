@@ -28,10 +28,7 @@ enum StoreRenameFixture {
     @discardableResult
     static func writeV14(at url: URL, sessions: Int = 2, setsEach: Int = 3) throws -> [String] {
         let schema = Schema(versionedSchema: RoutineSchemaV14.self)
-        let container = try ModelContainer(
-            for: schema,
-            configurations: ModelConfiguration(schema: schema, url: url),
-        )
+        let container = try StoreFile.open(schema, at: url)
         let context = ModelContext(container)
         let workouts = insertWorkouts(in: context)
         insertExercises(in: context)

@@ -16,35 +16,19 @@ import Testing
 struct TimedSetSnapshotTests {
     private static let width: CGFloat = 390
 
-    private struct Row: Identifiable {
-        let id = UUID()
-        let title: String
-        let detail: [String]
-        var focus: RowFocus?
-        var bars: SetProgress?
-        var setRest: SlotCount?
-    }
+    private typealias Row = SnapshotRow
 
     /// The rows over `keys`, at the bottom as the bar puts them.
     private func screen(_ rows: [Row], keys: some View) -> some View {
         VStack(spacing: Spacing.lg) {
             Rail(rows, current: rows.first?.id) { row in
-                RowLabel(
-                    title: row.title,
-                    detail: row.detail,
-                    focus: row.focus,
-                    bars: row.bars,
-                    setRest: row.setRest,
-                )
-                .railRow()
+                RowLabel(row).railRow()
             } end: {
                 EmptyView()
             }
             keys
         }
-        .padding(Spacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.pp(.background))
+        .onSnapshotScreen()
     }
 
     private static func plank(after: RowFocus.After?, side: String? = nil) -> RowFocus {

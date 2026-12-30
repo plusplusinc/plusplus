@@ -15,7 +15,7 @@ struct AppSessionLastNumbersTests {
     private let set = ExercisePlan(sets: 3, target: .reps(8), weight: Weight(45, .pounds))
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
+        container = try .inMemory()
         squat = try #require(Exercise.builtIn(id: "goblet-squat"))
     }
 

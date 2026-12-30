@@ -79,6 +79,67 @@ func assertThemedSnapshots(
     }
 }
 
+/// A workout's row on a rail in a snapshot: what the workout screen gives its label, and the rest
+/// under it or above it.
+struct SnapshotRow: Identifiable {
+    let id = UUID()
+    let title: String
+    let detail: [String]
+    var focus: RowFocus?
+    var bars: SetProgress?
+    var setRest: SlotCount?
+    var isDone = false
+    var isNextUp = false
+    var rest = RestBlock(stage: .none, length: 0)
+    var restAbove = RestBlock(stage: .none, length: 0)
+}
+
+extension RowLabel {
+    init(_ row: SnapshotRow) {
+        self.init(
+            title: row.title,
+            detail: row.detail,
+            focus: row.focus,
+            bars: row.bars,
+            setRest: row.setRest,
+            isDone: row.isDone,
+            isNextUp: row.isNextUp,
+        )
+    }
+}
+
+/// `rows` on the rail as the workout screen composes it, with room at its end for the floating
+/// Add exercise button. A suite whose rail takes more than this, such as a drag or a rest between
+/// rows, builds its own `Rail` from `SnapshotRow` and `onSnapshotScreen()`.
+///
+/// `currentTopSpace` is what the screen puts above the exercise shown with its focus.
+func snapshotRail(
+    _ rows: [SnapshotRow],
+    links: Set<UUID> = [],
+    done: Set<UUID> = [],
+    current: UUID? = nil,
+    isSetHeld: Bool = false,
+    currentTopSpace: CGFloat = Spacing.lg,
+) -> some View {
+    Rail(rows, links: links, current: current, done: done, isSetHeld: isSetHeld) { row in
+        RowLabel(row)
+            .padding(.top, row.focus == nil ? 0 : currentTopSpace)
+            .railRow()
+    } end: {
+        FloatingButtonRoom()
+    }
+    .onSnapshotScreen()
+}
+
+extension View {
+    /// Content as a screen holds it: inset, across the whole width, on the background.
+    func onSnapshotScreen() -> some View {
+        padding(Spacing.md)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.pp(.background))
+    }
+}
+
 /// The test target's root in the source tree: this file's folder, which `Package.swift` copies
 /// `__Snapshots__` from.
 private let targetRoot = URL(filePath: #filePath).deletingLastPathComponent()

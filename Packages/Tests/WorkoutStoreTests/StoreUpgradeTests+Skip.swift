@@ -6,19 +6,13 @@ import Testing
 extension StoreUpgradeTests {
     @Test("A V12 store opens with no rest skipped, a skip's cut kept, then keeps a skip")
     func upgradeBeforeSkip() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let rowID = UUID()
 
         do {
             let schema = Schema(versionedSchema: RoutineSchemaV12.self)
-            let old = try ModelContainer(
-                for: schema,
-                configurations: ModelConfiguration(schema: schema, url: url),
-            )
+            let old = try StoreFile.open(schema, at: url)
             let context = ModelContext(old)
             let workout = RoutineSchemaV7.StoredRoutine(id: UUID())
             workout.editedAt = Date(timeIntervalSinceReferenceDate: 1)
@@ -47,11 +41,7 @@ extension StoreUpgradeTests {
             try context.save()
         }
 
-        let current = try ModelContainer(
-            for: Store.schema,
-            migrationPlan: StoreMigrationPlan.self,
-            configurations: ModelConfiguration(schema: Store.schema, url: url),
-        )
+        let current = try StoreFile.openCurrent(at: url)
         let store = Store(modelContainer: current)
         var workoutSession = try #require(try await store.launch(weightUnit: .pounds)
             .workoutSession)

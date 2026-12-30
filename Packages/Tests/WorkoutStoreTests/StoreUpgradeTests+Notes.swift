@@ -26,10 +26,7 @@ extension StoreUpgradeTests {
     private static func writeV21(at url: URL) throws -> V21Store {
         let ids = V21Store()
         let schema = Schema(versionedSchema: StoreSchemaV21.self)
-        let old = try ModelContainer(
-            for: schema,
-            configurations: ModelConfiguration(schema: schema, url: url),
-        )
+        let old = try StoreFile.open(schema, at: url)
         let context = ModelContext(old)
         writeExercises(ids, in: context)
         writeWorkout(ids, in: context)
@@ -115,11 +112,8 @@ extension StoreUpgradeTests {
     /// groups in particular are read back.
     @Test("A V21 store opens under V22 with every setting kept and no notes, then keeps a note")
     func upgradeBeforeNotes() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let ids = try Self.writeV21(at: url)
 
         let store = try Self.current(at: url)

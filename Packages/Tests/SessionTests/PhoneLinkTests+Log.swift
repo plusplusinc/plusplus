@@ -8,10 +8,7 @@ import Testing
 extension PhoneLinkTests {
     /// A store holding one finished workout session, and that session.
     private static func storeWithFinish() async throws -> (Store, WorkoutSession.ID) {
-        let store = try Store(modelContainer: WorkoutStoreContainer.make(
-            mode: .inMemory,
-            schema: Store.schema,
-        ))
+        let store = try Store(modelContainer: .inMemory())
         let start = Date(timeIntervalSinceReferenceDate: 820_000_000)
         let finished = WorkoutSession(
             workoutID: UUID(),

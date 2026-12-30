@@ -13,8 +13,7 @@ struct AppSessionHeldListTests {
     private let upper = Workout(name: "Upper")
 
     init() async throws {
-        let container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-        store = Store(modelContainer: container)
+        store = try Store(modelContainer: .inMemory())
         try await store.save(lower, at: Date(timeIntervalSinceReferenceDate: 1))
         try await store.save(upper, at: Date(timeIntervalSinceReferenceDate: 2))
     }

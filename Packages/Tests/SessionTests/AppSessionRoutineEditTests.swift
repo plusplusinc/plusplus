@@ -14,7 +14,7 @@ struct AppSessionRoutineEditTests {
     private let legs = Workout(name: "Legs")
 
     init() async throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
+        container = try .inMemory()
         let store = Store(modelContainer: container)
         for workout in [push, pull, legs] {
             try await store.save(workout, at: Date(timeIntervalSinceReferenceDate: 1))

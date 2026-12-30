@@ -6,11 +6,8 @@ import Testing
 extension StoreUpgradeTests {
     @Test("A session's jump, whole or on a side, and one set fewer read back as stored")
     func jumpRelaunches() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let ids = StoreWholeFixture()
         let sessions = ids.sessions()
         try ids.write(sessions, at: url)

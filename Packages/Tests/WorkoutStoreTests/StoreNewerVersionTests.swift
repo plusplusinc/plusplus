@@ -84,11 +84,7 @@ struct StoreNewerVersionTests {
         let folder = try StoreRenameFixture.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let url = folder.appending(path: "PlusPlus.store")
-        let edited = Schema(versionedSchema: EditedSchema.self)
-        _ = try ModelContainer(
-            for: edited,
-            configurations: ModelConfiguration(schema: edited, url: url),
-        )
+        _ = try StoreFile.open(Schema(versionedSchema: EditedSchema.self), at: url)
 
         let error = #expect(throws: (any Error).self) { try Store.open(at: url) }
         #expect(!(error is Store.SavedByNewerVersion))

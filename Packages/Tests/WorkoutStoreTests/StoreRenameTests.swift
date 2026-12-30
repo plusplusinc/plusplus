@@ -70,10 +70,7 @@ struct StoreRenameTests {
         let before: [String]
         do {
             let schema = Schema(versionedSchema: RoutineSchemaV14.self)
-            let old = try ModelContainer(
-                for: schema,
-                configurations: ModelConfiguration(schema: schema, url: url),
-            )
+            let old = try StoreFile.open(schema, at: url)
             let context = ModelContext(old)
             context.insert(Fixture.OldWorkout(id: UUID()))
             let loose = Fixture.OldRow(id: UUID(), exerciseID: "push-up", position: 0)
@@ -106,10 +103,7 @@ struct StoreRenameTests {
         let workoutID = UUID()
         do {
             let schema = Schema(versionedSchema: RoutineSchemaV1.self)
-            let old = try ModelContainer(
-                for: schema,
-                configurations: ModelConfiguration(schema: schema, url: url),
-            )
+            let old = try StoreFile.open(schema, at: url)
             let context = ModelContext(old)
             let workout = RoutineSchemaV1.StoredRoutine(id: workoutID)
             workout.name = "Upper"

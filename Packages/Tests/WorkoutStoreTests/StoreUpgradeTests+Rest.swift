@@ -6,19 +6,13 @@ import Testing
 extension StoreUpgradeTests {
     @Test("A store written before rest opens with every rest automatic, a superset's too")
     func upgradeBeforeRest() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         try Self.writeBeforeWorkoutSessions(to: url)
         do {
             // Touch the store in V6's shape, so the upgrade starts from it.
             let schema = Schema(versionedSchema: RoutineSchemaV6.self)
-            let old = try ModelContainer(
-                for: schema,
-                configurations: ModelConfiguration(schema: schema, url: url),
-            )
+            let old = try StoreFile.open(schema, at: url)
             let context = ModelContext(old)
             let workoutSession = RoutineSchemaV6.StoredWorkout(id: UUID())
             workoutSession.routineName = "Older"
@@ -26,11 +20,7 @@ extension StoreUpgradeTests {
             try context.save()
         }
 
-        let current = try ModelContainer(
-            for: Store.schema,
-            migrationPlan: StoreMigrationPlan.self,
-            configurations: ModelConfiguration(schema: Store.schema, url: url),
-        )
+        let current = try StoreFile.openCurrent(at: url)
         let workouts = try await Store(modelContainer: current)
             .workoutsByRecency(weightUnit: .pounds)
         #expect(workouts.count == 2)
@@ -44,19 +34,13 @@ extension StoreUpgradeTests {
 
     @Test("A V10 store opens its workout's sets with no rest kept, then keeps a rest's clock")
     func upgradeBeforeRestClock() async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
+        let url = try StoreFile.newURL()
+        defer { StoreFile.remove(url) }
         let rowID = UUID()
 
         do {
             let schema = Schema(versionedSchema: RoutineSchemaV10.self)
-            let old = try ModelContainer(
-                for: schema,
-                configurations: ModelConfiguration(schema: schema, url: url),
-            )
+            let old = try StoreFile.open(schema, at: url)
             let context = ModelContext(old)
             let workout = RoutineSchemaV7.StoredRoutine(id: UUID())
             workout.editedAt = Date(timeIntervalSinceReferenceDate: 1)
@@ -83,11 +67,7 @@ extension StoreUpgradeTests {
             try context.save()
         }
 
-        let current = try ModelContainer(
-            for: Store.schema,
-            migrationPlan: StoreMigrationPlan.self,
-            configurations: ModelConfiguration(schema: Store.schema, url: url),
-        )
+        let current = try StoreFile.openCurrent(at: url)
         let store = Store(modelContainer: current)
         var workoutSession = try #require(try await store.launch(weightUnit: .pounds)
             .workoutSession)

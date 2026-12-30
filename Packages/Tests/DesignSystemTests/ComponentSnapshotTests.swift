@@ -12,12 +12,7 @@ struct ComponentSnapshotTests {
     private static let screenWidth: CGFloat = 390
     private static let screenHeight: CGFloat = 844
 
-    /// A row's name and its plan in parts: the sets and reps or time, then the weight.
-    private struct Row: Identifiable {
-        let id = UUID()
-        let title: String
-        let detail: [String]
-    }
+    private typealias Row = SnapshotRow
 
     /// The workout's equipment shows under the title; Start shows once there is a row, with Add
     /// exercise's + floating above it. With no row, "No exercises" shows mid-screen and the + sits
@@ -41,8 +36,7 @@ struct ComponentSnapshotTests {
                 Tags(equipment)
             }
             Rail(rows) { row in
-                RowLabel(title: row.title, detail: row.detail)
-                    .railRow()
+                RowLabel(row).railRow()
             } end: {
                 FloatingButtonRoom()
             }
@@ -119,9 +113,7 @@ struct ComponentSnapshotTests {
                 )
             }
         }
-        .padding(Spacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.pp(.background))
+        .onSnapshotScreen()
         assertThemedSnapshots(of: titles, width: Self.screenWidth)
     }
 
@@ -138,9 +130,7 @@ struct ComponentSnapshotTests {
                 .labelStyle(.iconOnly)
                 .makesSomething()
         }
-        .padding(Spacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.pp(.background))
+        .onSnapshotScreen()
         assertThemedSnapshots(of: row, width: Self.screenWidth)
     }
 
@@ -233,9 +223,7 @@ struct ComponentSnapshotTests {
                 footer: Text(footer),
             )
         }
-        .padding(Spacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.pp(.background))
+        .onSnapshotScreen()
     }
 
     @Test("A sheet's values with every stepper closed, rest tagged Auto")

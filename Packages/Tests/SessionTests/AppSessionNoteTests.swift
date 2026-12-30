@@ -8,19 +8,11 @@ import Testing
 /// costing a count or a rest, and never dropped for a change under way. A relaunch is a second
 /// store over the same container.
 @Suite("Workout session, exercise notes")
-struct AppSessionNoteTests {
+struct AppSessionNoteTests: StoreFixture {
     let container: ModelContainer
 
     init() throws {
-        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
-    }
-
-    func relaunch() -> Store {
-        Store(modelContainer: container)
-    }
-
-    private static func at(_ seconds: Double) -> Date {
-        Date(timeIntervalSinceReferenceDate: seconds)
+        container = try .inMemory()
     }
 
     /// Two timed planks, resting 30 s, and a bench press.

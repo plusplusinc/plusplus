@@ -13,11 +13,7 @@ import Testing
 struct RailSupersetSnapshotTests {
     private static let screenWidth: CGFloat = 390
 
-    private struct Row: Identifiable {
-        let id = UUID()
-        let title: String
-        let detail: [String]
-    }
+    private typealias Row = SnapshotRow
 
     private static let rows = [
         Row(title: "Goblet squat", detail: ["3 × 10 reps", "35 lb"]),
@@ -45,14 +41,11 @@ struct RailSupersetSnapshotTests {
             drag: nil,
             regrouping: regrouping,
         ) { row in
-            RowLabel(title: row.title, detail: row.detail)
-                .railRow()
+            RowLabel(row).railRow()
         } end: {
             FloatingButtonRoom()
         }
-        .padding(Spacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.pp(.background))
+        .onSnapshotScreen()
     }
 
     /// A plain row, a pair, a plain row, and a triple: each superset is its loop alone, no well,

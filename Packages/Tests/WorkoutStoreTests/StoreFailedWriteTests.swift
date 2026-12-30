@@ -9,31 +9,17 @@ import Testing
 /// else, which succeeds, doesn't land the write. A relaunch is a second store over the same file.
 /// The four deletes the app offers are here; the rest in `StoreFailedWriteTests+Saves.swift`.
 @Suite("Workout store, a write that doesn't save")
-final class StoreFailedWriteTests {
-    // A folder of its own, so its removal takes SQLite's files beside the store too.
-    private let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+final class StoreFailedWriteTests: StoreFixture {
     private let url: URL
-    private let container: ModelContainer
+    let container: ModelContainer
 
     init() throws {
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        url = folder.appending(path: "PlusPlus.store")
-        container = try ModelContainer(
-            for: Store.schema,
-            configurations: ModelConfiguration(schema: Store.schema, url: url),
-        )
+        url = try StoreFile.newURL()
+        container = try StoreFile.open(Store.schema, at: url)
     }
 
     deinit {
-        try? FileManager.default.removeItem(at: folder)
-    }
-
-    func relaunch() -> Store {
-        Store(modelContainer: container)
-    }
-
-    static func at(_ seconds: TimeInterval) -> Date {
-        Date(timeIntervalSinceReferenceDate: seconds)
+        StoreFile.remove(url)
     }
 
     /// Refuses every save to the file until `allowSaves()`. A SQLite trigger, set from a

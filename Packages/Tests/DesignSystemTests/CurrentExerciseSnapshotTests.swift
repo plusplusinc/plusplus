@@ -13,29 +13,12 @@ import Testing
 struct CurrentExerciseSnapshotTests {
     private static let width: CGFloat = 390
 
-    private struct Row: Identifiable {
-        let id = UUID()
-        let title: String
-        let detail: [String]
-        var focus: RowFocus?
-        var bars: SetProgress?
-    }
+    private typealias Row = SnapshotRow
 
+    /// `rows`, the first current and at the rail's top, where the screen's space above it is not
+    /// drawn.
     private func rail(_ rows: [Row]) -> some View {
-        Rail(rows, current: rows.first?.id) { row in
-            RowLabel(
-                title: row.title,
-                detail: row.detail,
-                focus: row.focus,
-                bars: row.bars,
-            )
-            .railRow()
-        } end: {
-            FloatingButtonRoom()
-        }
-        .padding(Spacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.pp(.background))
+        snapshotRail(rows, current: rows.first?.id, currentTopSpace: 0)
     }
 
     private let next = Row(title: "Push-up", detail: ["3 × 10 reps"])
