@@ -35,7 +35,7 @@ struct AppSessionNewNamedTests {
     @Test("From Routine, it stays in the order when left with no exercise")
     func fromRoutine() async throws {
         let session = AppSession(workout: saved, store: store, namer: .muscleGroupsOnly)
-        session.setRoutine(Routine(trainingDays: [2], order: [saved.id]))
+        session.setRoutine(Subroutine(trainingDays: [2], order: [saved.id]))
         session.showRoutine()
         await session.startNewInRoutine(named: "Leg day")
         let made = session.current

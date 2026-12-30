@@ -35,7 +35,7 @@ struct WorkoutNext {
     private let days: [Workout.ID: Date]
     private let doneToday: Set<Workout.ID>
     /// The training days, and when each one's workout starts.
-    private let plan: Routine
+    private let plan: Subroutine
     private let now: Date
     private let calendar: Calendar
 
@@ -45,12 +45,11 @@ struct WorkoutNext {
     }
 
     /// The lines from `outlook`, the session's plan as read now.
-    init(_ outlook: Routine.Outlook, of session: AppSession, calendar: Calendar) {
+    init(_ outlook: Subroutine.Outlook, of session: AppSession, calendar: Calendar) {
         let plan = session.routine
         self.plan = plan
-        let isSet = !plan.trainingDays.isEmpty && !plan.order.isEmpty
-        upNext = isSet ? outlook.upNext : nil
-        isWaiting = isSet && upNext == nil
+        upNext = plan.isSet ? outlook.upNext : nil
+        isWaiting = plan.isSet && upNext == nil
         days = upNext == nil ? [:] : outlook.days
         doneToday = upNext == nil ? [] : Set(outlook.doneToday)
         now = session.now()

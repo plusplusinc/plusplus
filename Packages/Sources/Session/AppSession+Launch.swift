@@ -12,7 +12,7 @@ extension AppSession {
     public convenience init(
         launch: Store.Launch,
         today: Date = .now,
-        routine: Routine = Routine(),
+        routine: Subroutine = Subroutine(),
         exercises: ExerciseList = .builtIn,
         store: Store?,
         namer: WorkoutNamer,

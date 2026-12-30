@@ -12,7 +12,7 @@ extension StoreFailedWriteTests {
     func seedRoutine() async throws {
         let store = relaunch()
         // As an older build stored it: no seed.
-        try await store.save(Routine(trainingDays: [2, 4]), at: Self.at(1))
+        try await store.save(Subroutine(trainingDays: [2, 4]), at: Self.at(1))
         try refuseSaves()
         let first = try #require(try await store.routine().seed)
         // Kept pending, the first seed would be read back here.

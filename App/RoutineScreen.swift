@@ -12,7 +12,7 @@ import WorkoutStore
 /// first day first as Log's calendar, today ringed in green outside its circle, each tap the
 /// system switch's light impact, the first and last circles on the cards' outer edges. Then the
 /// workouts, one
-/// row a workout (`OrderRow`), the one next on top (`Routine.rows(finishes:now:calendar:)`):
+/// row a workout (`OrderRow`), the one next on top (`Subroutine.rows(finishes:now:calendar:)`):
 /// with Shuffle off, the loop's order from it, around, the one done last at the bottom; a row
 /// dragged to the top is next until a workout is finished, and a drop that leaves the top alone
 /// keeps it next, so no row moves once dropped; with Shuffle on, each by when it next comes up,
@@ -52,7 +52,7 @@ import WorkoutStore
 /// (`ReorderStack`'s `arriving`). Its "Create workout" adds a new workout to the end and pushes
 /// it to be built (`startNewInRoutine()`); built and brought back, its row enters the same way
 /// once the pop has slid Routine in, the light impact as it lands. Under it, the order: the
-/// system's switch, "Shuffle" (`Routine.Ordering`),
+/// system's switch, "Shuffle" (`Subroutine.Ordering`),
 /// off until turned on (`OrderingSwitch`).
 struct RoutineScreen: View {
     @Bindable var session: AppSession
@@ -91,7 +91,7 @@ struct RoutineScreen: View {
     /// The list as a pushed workout left it, while it covers Routine (`pushes(_:as:holding:)`).
     @State private var held: [Workout]?
     /// Shuffle's turn on or off (`choose(_:)`).
-    @State var shuffleTurn = OrderTurn<Routine.Ordering>()
+    @State var shuffleTurn = OrderTurn<Subroutine.Ordering>()
     @State var isSettingTime = false
     @Environment(\.locale) var locale
     @Environment(\.weightUnit) private var weightUnit

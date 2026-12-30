@@ -128,7 +128,7 @@ struct StoreRoutineTests: StoreFixture {
         }
         try context.save()
         let finishes = [Week.done(Week.push, 23)]
-        func shufflePreview(_ store: Store) async throws -> [Routine.Queued] {
+        func shufflePreview(_ store: Store) async throws -> [Subroutine.Queued] {
             try await store.routine().choosing(.shuffle, finishes: finishes, now: Week.nov(24, 7))
                 .queue(finishes: finishes, now: Week.nov(24), calendar: Week.calendar, count: 7)
         }
@@ -243,7 +243,7 @@ struct StoreRoutineTests: StoreFixture {
     @Test("With no days chosen, launch keeps today's rule")
     func launchWithNoDays() async throws {
         let store = try await seed()
-        try await store.save(Routine(order: Week.plan.order))
+        try await store.save(Subroutine(order: Week.plan.order))
         try await store.openWorkout(Week.legs, at: Week.nov(20))
         #expect(try await launch(on: 25).workout?.id == Week.legs)
     }

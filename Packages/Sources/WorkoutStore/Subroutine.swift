@@ -1,12 +1,12 @@
 import Foundation
 
-/// The days and workouts planned on Routine: the days you train, the workouts, and how their
-/// order comes around, Loop or Shuffle (`Ordering`). On each day you train, the next workout is up,
-/// and a
-/// missed one stays up until it is done (`upNext(finishes:now:calendar:)`). Only these, their
-/// times, and Shuffle's draw are stored; what comes next is worked out each time from them
-/// and the finished workouts, through one function (`coming(after:count:)`).
-public struct Subroutine: Equatable, Sendable {
+/// One part of the routine (`Routine`), planned on Routine: the days you train, the workouts, and
+/// how their order comes around, Loop or Shuffle (`Ordering`). On each day you train, the next
+/// workout is up, and a missed one stays up until it is done (`upNext(finishes:now:calendar:)`).
+/// Only these, its name, the workouts' times, and Shuffle's draw are stored; what comes next is
+/// worked out each time from them and the finished workouts, through one function
+/// (`coming(after:count:)`).
+public struct Subroutine: Identifiable, Equatable, Sendable {
     /// How the workouts' order comes around.
     public enum Ordering: String, Sendable {
         /// In the order listed, around again.
@@ -14,6 +14,11 @@ public struct Subroutine: Equatable, Sendable {
         /// Dealt in a random order, each once a pass, then dealt again (`Shuffle`).
         case shuffle
     }
+
+    public let id: UUID
+
+    /// The name typed for it; empty where none was.
+    public var name: String
 
     /// Calendar weekday numbers, 1 (Sunday) to 7 (Saturday), whatever the week's first day.
     public var trainingDays: Set<Int>
@@ -38,6 +43,8 @@ public struct Subroutine: Equatable, Sendable {
     public var times: WorkoutTimes
 
     public init(
+        id: UUID = UUID(),
+        name: String = "",
         trainingDays: Set<Int> = [],
         order: [Workout.ID] = [],
         ordering: Ordering = .loop,
@@ -45,6 +52,8 @@ public struct Subroutine: Equatable, Sendable {
         shuffle: Shuffle? = nil,
         times: WorkoutTimes = WorkoutTimes(),
     ) {
+        self.id = id
+        self.name = name
         self.trainingDays = trainingDays.filter { (1 ... 7).contains($0) }
         self.order = []
         for id in order where !self.order.contains(id) {
@@ -86,14 +95,14 @@ public struct Subroutine: Equatable, Sendable {
 
     /// The plan with only the workouts in `kept` in its order: a workout deleted drops out.
     public func keeping(_ kept: Set<Workout.ID>) -> Self {
-        Self(
-            trainingDays: trainingDays,
-            order: order.filter(kept.contains),
-            ordering: ordering,
-            seed: seed,
-            shuffle: shuffle,
-            times: times,
-        )
+        var plan = self
+        plan.order = order.filter(kept.contains)
+        return plan
+    }
+
+    /// Whether it schedules anything: a day is chosen and a workout is in the order.
+    public var isSet: Bool {
+        !trainingDays.isEmpty && !order.isEmpty
     }
 
     /// The workout next, whether it is up today, and since which day; nil with no workout in

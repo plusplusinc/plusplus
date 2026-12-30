@@ -51,10 +51,14 @@ extension StoreRoutineTests {
         let seed = try #require(plan.seed)
         let round = try #require((1 ..< 64).first { round in
             var drawn = plan
-            drawn.shuffle = Routine.Shuffle(seed: seed, round: round, roundStart: Week.nov(25, 19))
+            drawn.shuffle = Subroutine.Shuffle(
+                seed: seed,
+                round: round,
+                roundStart: Week.nov(25, 19),
+            )
             return Week.upNext(drawn, finishes, on: 26)?.workoutID != Week.legs
         })
-        plan.shuffle = Routine.Shuffle(seed: seed, round: round, roundStart: Week.nov(25, 19))
+        plan.shuffle = Subroutine.Shuffle(seed: seed, round: round, roundStart: Week.nov(25, 19))
         try await store.save(plan, at: Week.nov(25, 19))
         let shuffled = try #require(Week.upNext(plan, finishes, on: 26)?.workoutID)
         try await store.openWorkout(shuffled, at: Week.nov(26, 9))

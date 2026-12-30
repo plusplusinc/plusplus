@@ -63,7 +63,7 @@ extension AppSession {
     }
 
     /// Puts the order in the order of `ids`, the rows as dropped on Routine, the top one next
-    /// even where they are the order as stored (`Routine.reorder(_:finishes:)`).
+    /// even where they are the order as stored (`Subroutine.reorder(_:finishes:)`).
     public func reorderRoutine(_ ids: [Workout.ID]) {
         editRoutine { [finishes = logFinishes, now = now()] in
             $0.reorder(ids, finishes: finishes, now: now)
@@ -72,7 +72,7 @@ extension AppSession {
 
     /// Takes `workout` out of the order, as Routine's Remove does: with Loop, the rest stay as
     /// they showed, and with Shuffle, the rest of the pass keeps its order
-    /// (`Routine.remove(_:finishes:now:)`).
+    /// (`Subroutine.remove(_:finishes:now:)`).
     public func removeFromRoutine(_ workout: Workout.ID) {
         editRoutine { [finishes = readFinishes, now = now()] in
             $0.remove(workout, finishes: finishes, now: now)
@@ -81,7 +81,7 @@ extension AppSession {
 
     /// Takes a workout just deleted out of the order, as the store has, and stores the rest of
     /// Shuffle's pass as it stood, which the store's own drop doesn't know
-    /// (`Routine.delete(_:finishes:now:)`).
+    /// (`Subroutine.delete(_:finishes:now:)`).
     func dropFromRoutine(_ workout: Workout.ID) {
         editRoutine { [finishes = readFinishes, now = now()] in
             $0.delete(workout, finishes: finishes, now: now)
@@ -90,7 +90,7 @@ extension AppSession {
 
     /// Makes `edit` to the routine, first giving a plan the store never gave a seed, as one
     /// with no store, one kept from then on, so a hold or a draw the edit makes is stored.
-    private func editRoutine(_ edit: (inout Routine) -> Void) {
+    private func editRoutine(_ edit: (inout Subroutine) -> Void) {
         var plan = routine
         plan.giveSeed(.random(in: .min ... .max))
         edit(&plan)
@@ -102,7 +102,7 @@ extension AppSession {
     /// even before the workout itself is stored, so one made on Routine and then built is in the
     /// order after a relaunch, whichever save lands first; the store reads only saved workouts
     /// back. A plan with no seed keeps the one before it, or gets one.
-    func setRoutine(_ plan: Routine) {
+    func setRoutine(_ plan: Subroutine) {
         var plan = plan
         plan.giveSeed(routine.seed ?? .random(in: .min ... .max))
         guard plan != routine else { return }
@@ -117,21 +117,21 @@ extension AppSession {
     }
 
     /// Chooses Loop or Shuffle for the routine's order: Shuffle draws afresh each time it is turned
-    /// on, and Loop goes on from the last finish (`Routine.choose(_:finishes:now:calendar:)`).
+    /// on, and Loop goes on from the last finish (`Subroutine.choose(_:finishes:now:calendar:)`).
     /// A plan with no seed yet is given one first, so the draw is the one stored.
-    public func chooseOrdering(_ ordering: Routine.Ordering) {
+    public func chooseOrdering(_ ordering: Subroutine.Ordering) {
         editRoutine { [finishes = logFinishes, now = now()] in
             $0.choose(ordering, finishes: finishes, now: now)
         }
     }
 
     /// The plan as Routine and the rows' day lines read it now
-    /// (`Routine.outlook(finishes:now:calendar:)`): the schedule, drawn from the plan's stored
+    /// (`Subroutine.outlook(finishes:now:calendar:)`): the schedule, drawn from the plan's stored
     /// seed, reads the same launch after launch. Until the finishes are read, the rows are as
     /// with nothing finished, and nothing is up, scheduled, or done today.
-    public func routineOutlook() -> Routine.Outlook {
+    public func routineOutlook() -> Subroutine.Outlook {
         guard let finishes = readFinishes else {
-            return Routine.Outlook(rows: routine.rows(
+            return Subroutine.Outlook(rows: routine.rows(
                 finishes: [],
                 now: now(),
                 calendar: .current,
@@ -161,7 +161,7 @@ extension AppSession {
 
     /// Puts `workout` at the end of the order, as Routine's Add workout and the workout screen's
     /// Add to routine do: with Loop, the rest stay as they showed, and with Shuffle, it takes a
-    /// random place in the rest of the pass (`Routine.add(_:finishes:now:)`). One in the order
+    /// random place in the rest of the pass (`Subroutine.add(_:finishes:now:)`). One in the order
     /// already stays where it is.
     public func addToRoutine(_ workout: Workout.ID) {
         guard !routine.order.contains(workout) else { return }

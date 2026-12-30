@@ -77,7 +77,7 @@ extension LaunchOptions {
             order.append(workout.id)
         }
         try await store.save(
-            Routine(trainingDays: [2, 3, 5, 6, 7], order: order, times: seededTimes),
+            Subroutine(trainingDays: [2, 3, 5, 6, 7], order: order, times: seededTimes),
             at: edited,
         )
         let done = UserDefaults.standard.string(forKey: "seedRoutineDone") ?? ""

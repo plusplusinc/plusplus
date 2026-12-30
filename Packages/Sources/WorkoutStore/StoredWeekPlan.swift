@@ -6,23 +6,21 @@ typealias StoredWeekPlan = StoreSchemaV31.StoredWeekPlan
 /// compares it with what is on the phone, and refuses a build whose text differs.
 typealias WeekPlan = Subroutine
 
-/// `Subroutine` as its callers still name it, until a routine holds several.
-public typealias Routine = Subroutine
-
 extension StoredWeekPlan {
     /// `shuffleRound` with a seed and no draw: Shuffle never chosen.
     static let noDraw = -1
 
     /// The plan as stored; a day, id, or time this build can't read is left out.
-    var routine: Routine {
+    var subroutine: Subroutine {
         let seed = shuffleSeed.map { UInt64(bitPattern: Int64($0)) }
-        return Routine(
+        return Subroutine(
+            id: id,
             trainingDays: Set(trainingDays.split(separator: ",").compactMap { Int($0) }),
             order: Self.ids(workoutOrder),
-            ordering: Routine.Ordering(rawValue: ordering) ?? .loop,
+            ordering: Subroutine.Ordering(rawValue: ordering) ?? .loop,
             seed: seed,
             shuffle: seed.flatMap { seed in
-                shuffleRound < 0 ? nil : Routine.Shuffle(
+                shuffleRound < 0 ? nil : Subroutine.Shuffle(
                     seed: seed,
                     round: shuffleRound,
                     roundStart: shuffleRoundStart,
@@ -35,7 +33,7 @@ extension StoredWeekPlan {
 
     /// Sets only the fields that changed. A plan with no seed keeps the one stored, and an
     /// ordering, a time, or a choice of times this build can't read stays until it is changed here.
-    func write(_ plan: Routine) {
+    func write(_ plan: Subroutine) {
         update(
             \.trainingDays,
             to: plan.trainingDays.sorted().map(String.init).joined(separator: ","),

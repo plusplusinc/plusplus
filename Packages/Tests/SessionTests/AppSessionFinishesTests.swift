@@ -21,7 +21,7 @@ struct AppSessionFinishesTests {
     /// A store of the four workouts and a log `seed` varies: up to a dozen finishes over the ten
     /// days before now, of workouts in the order or not, some at the same moment, and at times
     /// one still in progress; and a plan over three of them, on some days, by Loop or Shuffle.
-    private static func store(seed: UInt64) async throws -> (Store, Routine) {
+    private static func store(seed: UInt64) async throws -> (Store, Subroutine) {
         var random = Random(seed)
         let store = try Store(modelContainer: .inMemory())
         for workout in workouts {
@@ -48,18 +48,18 @@ struct AppSessionFinishesTests {
             ))
         }
         let days = Set((1 ... 7).filter { _ in random.next(below: 2) == 0 })
-        let plan = Routine(
+        let plan = Subroutine(
             trainingDays: days.isEmpty ? [2] : days,
             order: workouts.prefix(3).map(\.id).shuffled(using: &random),
             seed: UInt64(random.next(below: 1000)),
         )
-        let ordering: Routine.Ordering = random.next(below: 2) == 0 ? .loop : .shuffle
+        let ordering: Subroutine.Ordering = random.next(below: 2) == 0 ? .loop : .shuffle
         return (store, plan.choosing(ordering, finishes: [], now: now.addingTimeInterval(-86400)))
     }
 
     private static func session(
         _ store: Store,
-        _ plan: Routine,
+        _ plan: Subroutine,
         on workout: Workout = Workout(),
     ) -> AppSession {
         let session = AppSession(workout: workout, store: store, namer: .muscleGroupsOnly)

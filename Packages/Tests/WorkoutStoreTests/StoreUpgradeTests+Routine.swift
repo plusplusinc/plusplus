@@ -91,7 +91,8 @@ extension StoreUpgradeTests {
         let store = try Self.current(at: url)
         let plan = try await store.routine()
         let seed = try #require(plan.seed)
-        #expect(plan == Routine(
+        #expect(plan == Subroutine(
+            id: plan.id,
             trainingDays: [2, 5],
             order: workoutIDs,
             seed: seed,

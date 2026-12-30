@@ -45,7 +45,7 @@ final class AppSessionOpeningTests {
     func unreadRoutine() async throws {
         let store = try Store.open(at: url)
         try await store.save(push)
-        try await store.save(Routine(trainingDays: [2, 4], order: [push.id]))
+        try await store.save(Subroutine(trainingDays: [2, 4], order: [push.id]))
         let running = WorkoutSession(workoutID: push.id, workoutName: "Push", startedAt: .now)
         try await store.save(running)
 

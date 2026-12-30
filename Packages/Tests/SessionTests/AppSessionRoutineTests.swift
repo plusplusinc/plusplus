@@ -37,8 +37,8 @@ struct AppSessionRoutineTests: StoreFixture {
     @Test("Each change to the routine is stored, the last landing last")
     func changesStored() async throws {
         let session = session()
-        session.setRoutine(Routine(trainingDays: [2]))
-        session.setRoutine(Routine(trainingDays: [2], order: [push.id]))
+        session.setRoutine(Subroutine(trainingDays: [2]))
+        session.setRoutine(Subroutine(trainingDays: [2], order: [push.id]))
         let before = session.routine
         // A late save of the plan before the last, still on its way behind the saves before it:
         // only the saves' order keeps it from landing over the last, which, sent at once,
@@ -65,7 +65,7 @@ struct AppSessionRoutineTests: StoreFixture {
     @Test("A deleted workout leaves the order on screen and in the store")
     func deleteLeavesOrder() async throws {
         let session = session()
-        session.setRoutine(Routine(trainingDays: [2], order: [push.id, pull.id]))
+        session.setRoutine(Subroutine(trainingDays: [2], order: [push.id, pull.id]))
         await session.routineLanded()
         await session.delete(pull.id)
         #expect(session.routine.order == [push.id])
@@ -77,7 +77,7 @@ struct AppSessionRoutineTests: StoreFixture {
         let legs = Workout(name: "Legs")
         try await relaunch().save(legs, at: Date(timeIntervalSinceReferenceDate: 1))
         let session = session()
-        session.setRoutine(Routine(trainingDays: [2], order: [push.id, pull.id, legs.id]))
+        session.setRoutine(Subroutine(trainingDays: [2], order: [push.id, pull.id, legs.id]))
         await session.routineLanded()
         await session.delete(pull.id)
         #expect(session.routine.order == [push.id, legs.id])
@@ -88,7 +88,7 @@ struct AppSessionRoutineTests: StoreFixture {
     func clearedOpenWorkout() async {
         let cleared = Workout()
         let session = AppSession(workout: cleared, store: relaunch(), namer: .muscleGroupsOnly)
-        session.setRoutine(Routine(trainingDays: [2], order: [cleared.id, push.id]))
+        session.setRoutine(Subroutine(trainingDays: [2], order: [cleared.id, push.id]))
         await session.refreshRecent(weightUnit: .pounds)
         #expect(session.routine.order == [push.id])
     }
@@ -107,7 +107,7 @@ struct AppSessionRoutineTests: StoreFixture {
     @Test("A workout made on Routine goes at the end of the order, and leaves it if left empty")
     func newOnRoutineLeftEmpty() async throws {
         let session = session()
-        session.setRoutine(Routine(trainingDays: [2], order: [push.id]))
+        session.setRoutine(Subroutine(trainingDays: [2], order: [push.id]))
         session.showRoutine()
         await session.startNewInRoutine()
         let made = session.current
@@ -128,7 +128,7 @@ struct AppSessionRoutineTests: StoreFixture {
     @Test("A workout made on Routine and built stays at the end of the order through a relaunch")
     func newOnRoutineBuilt() async throws {
         let session = session()
-        session.setRoutine(Routine(trainingDays: [2], order: [push.id]))
+        session.setRoutine(Subroutine(trainingDays: [2], order: [push.id]))
         session.showRoutine()
         await session.startNewInRoutine()
         // The plan's save, holding the new workout, lands before the workout's first save.
@@ -161,7 +161,7 @@ struct AppSessionRoutineTests: StoreFixture {
             weightUnit: .pounds, now: wednesday, calendar: calendar,
         )
         #expect(launch.workout?.id == push.id)
-        let plan = Routine(trainingDays: [5], order: [pull.id])
+        let plan = Subroutine(trainingDays: [5], order: [pull.id])
         try await relaunch().save(plan)
         let session = AppSession(
             launch: launch,
@@ -253,7 +253,7 @@ struct AppSessionRoutineTests: StoreFixture {
     @Test("What is up waits for the log, and moves on at the finish of the one up")
     func upNextFollowsLog() async {
         let session = session()
-        let everyDay = Routine(trainingDays: Set(1 ... 7), order: [push.id, pull.id])
+        let everyDay = Subroutine(trainingDays: Set(1 ... 7), order: [push.id, pull.id])
         session.setRoutine(everyDay)
         #expect(session.upNext == nil)
         await session.refreshLog()
@@ -267,7 +267,7 @@ struct AppSessionRoutineTests: StoreFixture {
     @Test("Add to routine on the workout screen puts it last, stored, and stays on the workout")
     func addFromWorkoutScreen() async throws {
         let session = session()
-        session.setRoutine(Routine(trainingDays: [2], order: [pull.id]))
+        session.setRoutine(Subroutine(trainingDays: [2], order: [pull.id]))
         let screen = session.screen
         session.addToRoutine(push.id)
         #expect(session.routine.order == [pull.id, push.id])
@@ -279,7 +279,7 @@ struct AppSessionRoutineTests: StoreFixture {
     @Test("Add to routine on a workout already in the order moves nothing")
     func addFromWorkoutScreenInOrder() {
         let session = session()
-        session.setRoutine(Routine(trainingDays: [2], order: [push.id, pull.id]))
+        session.setRoutine(Subroutine(trainingDays: [2], order: [push.id, pull.id]))
         session.addToRoutine(push.id)
         #expect(session.routine.order == [push.id, pull.id])
     }

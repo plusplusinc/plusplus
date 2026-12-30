@@ -48,7 +48,7 @@ struct AppSessionUpcomingTests: StoreFixture {
             calendar: calendar,
             defaults: defaults,
         )
-        session.setRoutine(Routine(
+        session.setRoutine(Subroutine(
             trainingDays: days,
             order: [push.id, pull.id],
             times: WorkoutTimes(.constant, usual: 1439),

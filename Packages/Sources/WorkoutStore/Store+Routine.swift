@@ -4,16 +4,15 @@ import SwiftData
 
 extension Store {
     /// The days and workouts planned on Routine, its order holding only saved workouts; an empty
-    /// plan if none was ever saved. Either way it has Shuffle's seed (`Routine.seed`): a stored
-    /// plan
-    /// without one, from before seeds were stored, is given one here and saved with it, so
+    /// plan if none was ever saved. Either way it has Shuffle's seed (`Subroutine.seed`): a stored
+    /// plan without one, from before seeds were stored, is given one here and saved with it, so
     /// Shuffle's schedule holds from this read on; an empty one is given one to save with its
     /// first change. A seed that doesn't save is logged, and given again at the next read.
-    public func routine() throws -> Routine {
+    public func routine() throws -> Subroutine {
         guard let stored = try storedWeekPlan() else {
-            return Routine(seed: .random(in: .min ... .max))
+            return Subroutine(seed: .random(in: .min ... .max))
         }
-        var plan = stored.routine
+        var plan = stored.subroutine
         if stored.shuffleSeed == nil {
             plan.giveSeed(.random(in: .min ... .max))
             do {
@@ -31,7 +30,7 @@ extension Store {
     /// keeps its place once its own first save lands, before or after this one. `routine()`
     /// reads back only saved workouts, so one never saved, or deleted, shows nowhere.
     public func save(
-        _ routine: Routine,
+        _ routine: Subroutine,
         at now: Date = .now,
         keeping open: Set<Workout.ID> = [],
     ) throws {
@@ -40,10 +39,11 @@ extension Store {
         let stored = try storedWeekPlan()
         try saveOrRollback {
             let target = stored ?? {
-                let new = StoredWeekPlan(id: UUID())
+                let new = StoredWeekPlan(id: routine.id)
                 modelContext.insert(new)
                 return new
             }()
+            target.id = routine.id
             target.write(routine.keeping(saved))
             target.editedAt = now
         }
@@ -71,7 +71,7 @@ extension Store {
     /// Takes a workout deleted out of the stored order, unsaved: the delete's own save takes it.
     func dropFromRoutine(_ id: Workout.ID) throws {
         guard let stored = try storedWeekPlan() else { return }
-        var plan = stored.routine
+        var plan = stored.subroutine
         plan.remove(id)
         stored.write(plan)
     }
@@ -88,7 +88,7 @@ extension Store {
     ) throws -> StoredWorkout? {
         guard let stored = try storedWeekPlan() else { return nil }
         let finishes = try finishes()
-        let plan = stored.routine.keeping(Set(workouts.map(\.id)))
+        let plan = stored.subroutine.keeping(Set(workouts.map(\.id)))
         guard let upNext = plan.upNext(finishes: finishes, now: now, calendar: calendar),
               upNext.upFrom != nil,
               let up = workouts.first(where: { $0.id == upNext.workoutID })

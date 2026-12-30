@@ -160,12 +160,13 @@ extension StoreFailedWriteTests {
 
     @Test("A routine change that fails leaves the plan as it was stored")
     func saveRoutine() async throws {
-        let plan = Routine(trainingDays: [2, 4], seed: 1)
+        let plan = Subroutine(trainingDays: [2, 4], seed: 1)
         let store = relaunch()
         try await store.save(plan, at: Self.at(1))
         try refuseSaves()
         await #expect(throws: (any Error).self) {
-            try await store.save(Routine(trainingDays: [3], seed: 1), at: Self.at(2))
+            let changed = Subroutine(id: plan.id, trainingDays: [3], seed: 1)
+            try await store.save(changed, at: Self.at(2))
         }
         #expect(try await store.routine() == plan)
         let relaunched = try await saveSomethingElse(through: store, at: 3)
