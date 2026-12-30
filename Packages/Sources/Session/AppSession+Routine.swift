@@ -50,6 +50,22 @@ extension AppSession {
         edit(subroutine) { $0.trainingDays.formSymmetricDifference([day]) }
     }
 
+    /// Adds a subroutine with no days and no workouts yet (`Routine.add(seed:)`); its id.
+    public func addSubroutine() -> Subroutine.ID {
+        editRoutine { $0.add(seed: .random(in: .min ... .max)) }
+    }
+
+    /// Takes `subroutine` out of the routine, its workouts staying in Workouts; the only one stays.
+    public func removeSubroutine(_ subroutine: Subroutine.ID) {
+        editRoutine { $0.remove(subroutine) }
+    }
+
+    /// Names `subroutine` as typed; cleared, it has its time's name again
+    /// (`Routine.rename(_:to:)`).
+    public func rename(_ subroutine: Subroutine.ID, to name: String) {
+        editRoutine { $0.rename(subroutine, to: name) }
+    }
+
     /// Sets when `subroutine`'s workouts start.
     public func setTimes(_ times: WorkoutTimes, in subroutine: Subroutine.ID) {
         edit(subroutine) { $0.times = times }
@@ -88,11 +104,12 @@ extension AppSession {
 
     /// Makes `change` to the routine, first giving a subroutine the store never gave a seed, as
     /// one with no store, one kept from then on, so a hold or a draw the change makes is stored.
-    private func editRoutine(_ change: (inout Routine) -> Void) {
+    private func editRoutine<Made>(_ change: (inout Routine) -> Made) -> Made {
         var routine = routine
         routine.editEach { $0.giveSeed(.random(in: .min ... .max)) }
-        change(&routine)
+        let made = change(&routine)
         setRoutine(routine)
+        return made
     }
 
     /// Sets the routine, shown at once and saved after any save before it. Stored with the open

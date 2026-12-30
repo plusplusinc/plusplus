@@ -10,15 +10,35 @@ public struct CutAway: Transition {
 
     public func body(content: Content, phase: TransitionPhase) -> some View {
         content
-            .mask(alignment: .top) {
-                Rectangle()
-                    // Cut at the bottom only: the mask is on at rest too, and a row swiped open
-                    // runs past its margin to the screen's edge.
-                    .padding(.horizontal, -Spacing.md)
-                    .scaleEffect(x: 1, y: phase.isIdentity ? 1 : 0, anchor: .top)
-            }
+            .clipShape(OpenRoom(openness: phase.isIdentity ? 1 : 0))
             .opacity(phase.isIdentity ? 1 : 0)
     }
+}
+
+/// The part of a view its room shows, `openness` of its height from the top down, as wide as the
+/// screen; open, everything the view draws, past its own edges too, as a row swiped open runs to
+/// the screen's edge and a held one is dragged out of its card.
+nonisolated struct OpenRoom: Shape {
+    var openness: CGFloat
+
+    var animatableData: CGFloat {
+        get { openness }
+        set { openness = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        guard openness < 1 else { return Path(rect.insetBy(dx: -Self.past, dy: -Self.past)) }
+        let shown = CGRect(
+            x: rect.minX,
+            y: rect.minY,
+            width: rect.width,
+            height: rect.height * max(openness, 0),
+        )
+        return Path(shown.insetBy(dx: -Spacing.md, dy: 0))
+    }
+
+    /// Farther than anything on a screen is drawn past its own edges.
+    private static let past: CGFloat = 10000
 }
 
 extension Transition where Self == CutAway {

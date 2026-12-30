@@ -2,7 +2,8 @@ import Foundation
 
 /// Everything a person has scheduled: one or more subroutines, each with its own days, times,
 /// and workouts, none ever moving another. What it adds to them is which comes first: the
-/// soonest, and at one time, the one made first. With one subroutine, every answer is that one's.
+/// soonest, and at one time, the one whose card is higher on Routine (`cards`). With one
+/// subroutine, every answer is that one's.
 public struct Routine: Equatable, Sendable {
     /// In the order they were made; never empty.
     public private(set) var subroutines: [Subroutine]
@@ -34,6 +35,22 @@ public struct Routine: Equatable, Sendable {
         }
     }
 
+    /// Adds a subroutine with no days and no workouts, last made, at the first of 7:00 AM, 6:00 PM,
+    /// and noon that no other is at, with `seed` for Shuffle.
+    public mutating func add(seed: UInt64) -> Subroutine.ID {
+        let taken = Set(subroutines.flatMap(\.usedTimes))
+        let time = [7, 18].map { $0 * 60 }.first { !taken.contains($0) } ?? 12 * 60
+        let new = Subroutine(seed: seed, times: WorkoutTimes(usual: time))
+        subroutines.append(new)
+        return new.id
+    }
+
+    /// Takes the subroutine `id` out, its workouts staying saved; the only one stays.
+    public mutating func remove(_ id: Subroutine.ID) {
+        guard subroutines.count > 1 else { return }
+        subroutines.removeAll { $0.id == id }
+    }
+
     /// The routine with only the workouts in `kept` in its orders: a workout deleted drops out.
     public func keeping(_ kept: Set<Workout.ID>) -> Self {
         Self(subroutines.map { $0.keeping(kept) })
@@ -49,7 +66,7 @@ public struct Routine: Equatable, Sendable {
     /// its subroutine's next is a later day's. Nil with nothing scheduled.
     public func next(finishes: [WorkoutFinish], now: Date, calendar: Calendar) -> UpNext? {
         let today = calendar.startOfDay(for: now)
-        let coming = subroutines.compactMap { subroutine -> (upNext: UpNext, startsAt: Date)? in
+        let coming = cards.compactMap { subroutine -> (upNext: UpNext, startsAt: Date)? in
             let up = subroutine.upNext(finishes: finishes, now: now, calendar: calendar)
             guard let up, let upFrom = up.upFrom else { return nil }
             let day = max(upFrom, today)
@@ -92,7 +109,7 @@ public struct Routine: Equatable, Sendable {
         now: Date,
         calendar: Calendar,
     ) -> Subroutine.ID? {
-        let having = subroutines.filter { $0.order.contains(workout) }
+        let having = cards.filter { $0.order.contains(workout) }
         if let started, having.contains(where: { $0.id == started }) {
             return started
         }

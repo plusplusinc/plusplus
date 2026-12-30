@@ -24,11 +24,21 @@ public enum DayPart: Sendable {
 }
 
 extension Subroutine {
-    /// The part of the day of the time most of its training days have, the earliest of those that
-    /// tie; with no day chosen, of the usual time.
+    /// The part of the day it is in, by its `mainTime`.
     public var dayPart: DayPart {
-        let days = Dictionary(grouping: trainingDays.map(times.time(on:))) { $0 }
+        DayPart(at: mainTime)
+    }
+
+    /// The time most of its training days have, the earliest of those that tie; with no day
+    /// chosen, the usual one.
+    var mainTime: Int {
+        let days = Dictionary(grouping: usedTimes) { $0 }
         let most = days.max { ($0.value.count, $1.key) < ($1.value.count, $0.key) }
-        return DayPart(at: most?.key ?? times.usual)
+        return most?.key ?? times.usual
+    }
+
+    /// Each training day's time; with no day chosen, the usual one alone.
+    var usedTimes: [Int] {
+        trainingDays.isEmpty ? [times.usual] : trainingDays.map(times.time(on:))
     }
 }

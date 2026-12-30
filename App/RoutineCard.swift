@@ -3,18 +3,17 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// A subroutine on Routine, in its card (`SubroutineCard`), named by when in the day it is
-/// (`Subroutine.dayPart`): its days, each tap the system switch's light impact, with their times
-/// under them, and its workouts, one row a workout (`SubroutineRow`), the one next on top
-/// (`Subroutine.rows(finishes:now:calendar:)`): with Shuffle off, the loop's order from it,
+/// A subroutine on Routine, in its card (`SubroutineCard`), under its name, typed or by when in
+/// the day it is (`Routine.name(of:)`): its days, each tap the system switch's light impact, with
+/// their times under them, and its workouts, one row a workout (`SubroutineRow`), the one next on
+/// top (`Subroutine.rows(finishes:now:calendar:)`): with Shuffle off, the loop's order from it,
 /// around, the one done last at the bottom; a row dragged to the top is next until a workout is
 /// finished, and a drop that leaves the top alone keeps it next, so no row moves once dropped;
 /// with Shuffle on, each by when it next comes up, one done today at the bottom reading "Done
 /// today" (`WorkoutNext`). Shuffle is offered from three workouts, its switch fading in as the
 /// third enters and out as it is removed; two take turns and drag, as with it off, and a third
 /// brings it back as it was left (`Subroutine.inEffect`). Turning it on shuffles the rows onto a
-/// fresh draw, and
-/// off moves them back to the loop's order (`choose(_:)`).
+/// fresh draw, and off moves them back to the loop's order (`choose(_:)`).
 ///
 /// With a day chosen, each row's last line says when it comes up (`WorkoutNext`): the one up
 /// "Today" in green, missed or not, the rest the day in gray ("Thursday", "Next Wednesday",
@@ -38,10 +37,11 @@ struct RoutineCard: View {
     /// The saved workouts, for the rows.
     let workouts: [Workout.ID: Workout]
     /// An added row's way in, which the page scrolls for.
-    let arrival: RowArrival<Workout.ID, ClosedRange<CGFloat>>
+    let arrival: RowArrival<RoutineScreen.RowID, ClosedRange<CGFloat>>
     let scrollToArrival: (ClosedRange<CGFloat>) -> ContinuousClock.Instant?
     let addWorkout: () -> Void
-    let setTime: () -> Void
+    /// Opens the subroutine's sheet.
+    let customize: () -> Void
 
     /// Shuffle's turn on or off (`choose(_:)`).
     @State private var shuffleTurn = OrderTurn<Subroutine.Ordering>()
@@ -54,11 +54,12 @@ struct RoutineCard: View {
         let outlook = session.outlook(of: subroutine)
         let next = WorkoutNext(outlook, of: subroutine, now: session.now(), calendar: calendar)
         let ordered = outlook.rows.compactMap { workouts[$0] }
-        let arriving = arrival.arriving
+        let row = arrival.arriving
+        let arriving = row?.subroutine == subroutine.id ? row?.workout : nil
         // A row waiting to enter counts only as it enters, so the switch fades in with it.
         let shownCount = ordered.count { $0.id != arriving }
         SubroutineCard(
-            subroutine.dayPart.name,
+            session.routine.name(of: subroutine.id),
             days: DayToggles.week(in: calendar),
             chosen: subroutine.trainingDays,
             today: calendar.component(.weekday, from: session.now()),
@@ -76,7 +77,7 @@ struct RoutineCard: View {
                     session.toggleTrainingDay(day, in: subroutine.id)
                 }
             },
-            open: setTime,
+            open: customize,
             addWorkout: addWorkout,
             rows: { rows(ordered, next: next, arriving: arriving) },
         )
@@ -126,7 +127,11 @@ struct RoutineCard: View {
                         return room.minY ... room.maxY
                     } action: { place in
                         if let place {
-                            arrival.measured(place, of: workout.id, scroll: scrollToArrival)
+                            let row = RoutineScreen.RowID(
+                                workout: workout.id,
+                                subroutine: subroutine.id,
+                            )
+                            arrival.measured(place, of: row, scroll: scrollToArrival)
                         }
                     }
                 },

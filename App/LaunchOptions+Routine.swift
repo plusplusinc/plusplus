@@ -46,6 +46,14 @@ extension LaunchOptions {
         )
     }
 
+    /// `-seedSubroutine morning`, with `-seedRoutine`: a second subroutine, runs at 7:00 AM on
+    /// weekdays.
+    private static var seedsMornings: Bool {
+        UserDefaults.standard.string(forKey: "seedSubroutine") == "morning"
+    }
+
+    private static let runs = ["Easy run", "Intervals by the river", "Long run"]
+
     private static let extraWorkouts: [(String, [String])] = [
         ("Core and carries before work", ["plank", "farmers-carry", "dead-bug"]),
         ("Hotel room circuit", ["push-up", "bodyweight-squat", "glute-bridge"]),
@@ -76,12 +84,27 @@ extension LaunchOptions {
             ids[name] = workout.id
             order.append(workout.id)
         }
-        try await store.save(
-            Routine([
-                Subroutine(trainingDays: [2, 3, 5, 6, 7], order: order, times: seededTimes),
-            ]),
-            at: edited,
-        )
+        var subroutines = [
+            Subroutine(trainingDays: [2, 3, 5, 6, 7], order: order, times: seededTimes),
+        ]
+        if seedsMornings {
+            let runs = runs.map { name in
+                Workout(
+                    name: name,
+                    exercises: Exercise.builtIn(id: "running")
+                        .map { [WorkoutExercise(exercise: $0, weightUnit: weightUnit)] } ?? [],
+                )
+            }
+            for run in runs {
+                try await store.save(run, at: edited)
+            }
+            subroutines.append(Subroutine(
+                trainingDays: Set(2 ... 6),
+                order: runs.map(\.id),
+                times: WorkoutTimes(usual: 7 * 60),
+            ))
+        }
+        try await store.save(Routine(subroutines), at: edited)
         let done = UserDefaults.standard.string(forKey: "seedRoutineDone") ?? ""
         for entry in done.split(separator: ",") {
             let parts = entry.split(separator: "@").map(String.init)

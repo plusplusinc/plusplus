@@ -9,29 +9,44 @@ import WorkoutStore
 /// tall as its rows, and the title goes small into the bar, as on Workouts. It bounces whether or
 /// not the cards fill it, so pulled past its end it always shows a few words there (`PullWords`).
 ///
-/// A card's name and its times open their sheet (`TimeSheet`). "Add workout" opens its own
-/// (`AddWorkoutSheet`), the saved workouts not in the order: a tap adds one to the end and closes
-/// the sheet, with a light impact at the tap, and its row enters plainly
-/// (`enterArriving(added:waitingFor:landsWithImpact:)`): it takes its place unseen as the sheet
-/// starts down, the page scrolls the least that shows that place if it is out of sight, above
-/// the going sheet, then, once the scroll has landed and the sheet has uncovered its place, its
-/// place opens as it fades in, in one move on `.scroll`, the whole row ending in sight
-/// (`ReorderStack`'s `arriving`). Its "Create workout" adds a new workout to the end and pushes
-/// it to be built (`startNewInRoutine(named:in:)`); built and brought back, its row enters the same
-/// way
-/// once the pop has slid Routine in, the light impact as it lands.
+/// The cards go by time of day (`Routine.cards`), one moving as its time does. A card's name and
+/// its times open its sheet (`SubroutineSheet`), and the bar's trailing button what holds for them
+/// all (`RoutineSheet`). "Add subroutine", under them, puts in a card with no days and no workouts
+/// (`addSubroutine()`), and its sheet's Remove takes one out (`removeSubroutine(_:)`).
+///
+/// "Add workout" opens its own (`AddWorkoutSheet`), the saved workouts not in the card's order: a
+/// tap adds one to the end and closes the sheet, with a light impact at the tap, and its row
+/// enters plainly (`enterArriving(added:waitingFor:landsWithImpact:)`): it takes its place unseen
+/// as the sheet starts down, the page scrolls the least that shows that place if it is out of
+/// sight, above the going sheet, then, once the scroll has landed and the sheet has uncovered its
+/// place, its place opens as it fades in, in one move on `.scroll`, the whole row ending in sight
+/// (`ReorderStack`'s `arriving`). Its "Create workout" adds a new workout to the end and pushes it
+/// to be built (`startNewInRoutine(named:in:)`); built and brought back, its row enters the same
+/// way once the pop has slid Routine in, the light impact as it lands.
 struct RoutineScreen: View {
     @Bindable var session: AppSession
     let namer: WorkoutNamer
     /// A pushed workout's finishes, whose impacts play above this screen.
     @Binding var finishBeats: FinishBeats
 
-    @State var isAdding = false
+    enum Sheet: Hashable, Identifiable {
+        case addWorkout(Subroutine.ID)
+        case customize(Subroutine.ID)
+        case routine
+
+        var id: Self {
+            self
+        }
+    }
+
+    @State var sheet: Sheet?
     /// Add workout's height: medium as it opens, full once search or a filter is tapped.
-    @State var addDetent: PresentationDetent = .medium
+    @State private var addDetent: PresentationDetent = .medium
     /// An added row's way in, from taking its place unseen to having entered
     /// (`enterArriving(added:waitingFor:landsWithImpact:)`), by its place on the page.
-    @State var arrival = RowArrival<Workout.ID, ClosedRange<CGFloat>>()
+    @State var arrival = RowArrival<RowID, ClosedRange<CGFloat>>()
+    /// An added subroutine's card's, the same (`addSubroutine()`).
+    @State var cardArrival = RowArrival<Subroutine.ID, ClosedRange<CGFloat>>()
     /// Counts an added row's light impacts: at the tap in Add workout, and as a created
     /// workout's row lands.
     @State var landings = 0
@@ -48,14 +63,8 @@ struct RoutineScreen: View {
     @State private var pushedEnd: EndChoices?
     /// The list as a pushed workout left it, while it covers Routine (`pushes(_:as:holding:)`).
     @State private var held: [Workout]?
-    @State private var isSettingTime = false
     @Environment(\.weightUnit) private var weightUnit
     @Environment(\.accessibilityReduceMotion) var reduceMotion
-
-    /// The routine's one subroutine, which the sheets are about.
-    var subroutine: Subroutine {
-        session.routine.first
-    }
 
     var body: some View {
         NavigationStack {
@@ -130,33 +139,53 @@ struct RoutineScreen: View {
                 ToolbarItem(placement: .topBarLeading) {
                     MenuButton(session: session)
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Reminder and calendar", systemImage: "slider.horizontal.3") {
+                        sheet = .routine
+                    }
+                    .hiddenBehindDrawer()
+                    .accessibilityIdentifier("routine.settings")
+                }
             }
-            .sheet(isPresented: $isAdding) {
-                AddWorkoutSheet(
-                    workouts: session.listed.filter { !subroutine.order.contains($0.id) },
-                    namer: namer,
-                    equipment: session.exercises.equipment,
-                    onAdd: add,
-                    onCreate: create,
-                    onDelete: { await session.delete($0) },
-                    onExpand: { addDetent = .large },
-                )
-                // A fixed set, as Add exercise's.
-                .presentationDetents([.medium, .large], selection: $addDetent)
-                .sheetGround(filled: false)
-            }
-            .sheet(isPresented: $isSettingTime) { TimeSheet(session: session) }
+            .sheet(item: $sheet, content: content)
         }
         .endWorkoutDialog(choosing: $pushedEnd, session: session)
         // Routine left, which a push over it isn't: a created workout's row still waits then.
-        .onDisappear { arrival.stop() }
+        .onDisappear {
+            arrival.stop()
+            cardArrival.stop()
+        }
         .task {
             await session.refreshRecent(weightUnit: weightUnit)
             await session.refreshLog()
         }
     }
 
-    /// The title over a card for each subroutine.
+    @ViewBuilder
+    private func content(of sheet: Sheet) -> some View {
+        switch sheet {
+        case let .addWorkout(id):
+            let order = session.routine[id]?.order ?? []
+            AddWorkoutSheet(
+                workouts: session.listed.filter { !order.contains($0.id) },
+                namer: namer,
+                equipment: session.exercises.equipment,
+                onAdd: { add($0, to: id) },
+                onCreate: { create(named: $0, in: id) },
+                onDelete: { await session.delete($0) },
+                onExpand: { addDetent = .large },
+            )
+            // A fixed set, as Add exercise's.
+            .presentationDetents([.medium, .large], selection: $addDetent)
+            .sheetGround(filled: false)
+        case let .customize(id):
+            SubroutineSheet(session: session, id: id) { removeSubroutine(id) }
+        case .routine:
+            RoutineSheet(session: session)
+        }
+    }
+
+    /// The title over a card for each subroutine, and Add subroutine under them.
     private var cards: some View {
         let workouts = Dictionary(
             session.listed(heldWhilePushed: held).map { ($0.id, $0) },
@@ -170,22 +199,49 @@ struct RoutineScreen: View {
                 .fadesUnderBar()
                 .marksTitle(underBar: $isTitleUnderBar)
                 .padding(.bottom, Spacing.md)
-            ForEach(session.routine.subroutines) { subroutine in
-                RoutineCard(
-                    session: session,
-                    namer: namer,
-                    subroutine: subroutine,
-                    workouts: workouts,
-                    arrival: arrival,
-                    scrollToArrival: scrollToArrival,
-                    addWorkout: {
-                        addDetent = .medium
-                        isAdding = true
-                    },
-                    setTime: { isSettingTime = true },
-                )
+            ForEach(session.routine.cards) { subroutine in
+                card(of: subroutine, workouts: workouts)
+            }
+            AddSubroutineRow(add: addSubroutine)
+                .accessibilityIdentifier("routine.addSubroutine")
+        }
+    }
+
+    /// The card with the room under it, which comes and goes with it.
+    private func card(
+        of subroutine: Subroutine,
+        workouts: [Workout.ID: Workout],
+    ) -> some View {
+        let id = subroutine.id
+        let isArriving = id == cardArrival.arriving
+        return RoutineCard(
+            session: session,
+            namer: namer,
+            subroutine: subroutine,
+            workouts: workouts,
+            arrival: arrival,
+            scrollToArrival: scrollToArrival,
+            addWorkout: {
+                addDetent = .medium
+                sheet = .addWorkout(id)
+            },
+            customize: { sheet = .customize(id) },
+        )
+        .onGeometryChange(for: ClosedRange<CGFloat>?.self) {
+            guard isArriving else { return nil }
+            let room = $0.frame(in: .named(Self.pageSpace))
+            return room.minY ... room.maxY
+        } action: { place in
+            if let place {
+                cardArrival.measured(place, of: id, scroll: scrollToArrival)
             }
         }
+        .padding(.bottom, Spacing.sm + Spacing.xs)
+        .arrivesAsCard(isArriving: isArriving)
+        .transition(.asymmetric(
+            insertion: .identity,
+            removal: reduceMotion ? .fade : AnyTransition(.cutAway),
+        ))
     }
 }
 
