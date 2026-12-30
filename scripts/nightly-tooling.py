@@ -305,7 +305,7 @@ def start_analyzer(folder, main):
 
 
 def unused_code(folder):
-    """The digest's last lines: the declarations and imports nothing uses, a line a file, from the
+    """The digest's last lines: the declarations and the imports nothing uses, a line each, from the
     last list scripts/analyze.sh finished, with the commit it read, or that it found none. First,
     why, when tonight's run failed or was still going, which leaves that list older than its log."""
     build = Path(folder).resolve().parent.parent
@@ -321,14 +321,11 @@ def unused_code(folder):
         commit, *rows = found.read_text(errors="replace").splitlines()
     except (OSError, ValueError) as error:
         return [f"Not checked: unused code ({error})"]
-    files = {}
-    for row in rows:
-        if match := re.match(rf"(?:{re.escape(str(build.parent))}/)?(.+?):(\d+):\d+: .*\(unused_(\w+)\)$", row):
-            path, line, kind = match.groups()
-            files.setdefault((path, kind), []).append(line)
-    count = sum(map(len, files.values()))
-    return lines + [f"Unused code at {commit[:7]}: {count or 'none'} found"] + [
-        f"- {path}: {kind} at line {', '.join(at)}" for (path, kind), at in sorted(files.items())]
+    places = {}
+    for match in filter(None, (re.match(r"(.+?:\d+):\d+: .*\(unused_(\w+)\)$", row) for row in rows)):
+        places.setdefault(match[2], []).append(match[1])
+    lines += [f"Unused {kind}s at {commit[:7]}, {len(at)}: {', '.join(at)}" for kind, at in sorted(places.items())]
+    return lines if places else lines + [f"Unused code at {commit[:7]}: none found"]
 
 
 def start_count(folder):
