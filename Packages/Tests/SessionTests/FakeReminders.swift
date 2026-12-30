@@ -1,5 +1,6 @@
 import Reminders
 import Synchronization
+import WorkoutStore
 
 /// Notifications whose permission is set by the test, and which record each ask and each set of
 /// reminders.
@@ -16,8 +17,8 @@ final class FakeReminders: Sendable {
     let failsNext = Mutex(false)
     /// What the next reads of the permission wait on, one each, answering as it was when asked.
     let holds = Mutex<[Hold]>([])
-    private let taps: AsyncStream<Void>
-    private let tapped: AsyncStream<Void>.Continuation
+    private let taps: AsyncStream<Subroutine.ID?>
+    private let tapped: AsyncStream<Subroutine.ID?>.Continuation
 
     init(_ access: ReminderAccess) {
         self.access = Mutex(access)
@@ -28,8 +29,9 @@ final class FakeReminders: Sendable {
         sets.withLock { $0.last }
     }
 
-    func tap() {
-        tapped.yield()
+    /// Taps a reminder of `subroutine`'s, or with none, one from before a reminder had any.
+    func tap(_ subroutine: Subroutine.ID? = nil) {
+        tapped.yield(subroutine)
     }
 
     var client: ReminderClient {

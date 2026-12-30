@@ -1,0 +1,108 @@
+import Calendars
+import Foundation
+import Reminders
+import SwiftData
+import Testing
+@testable import Session
+@testable import WorkoutStore
+
+/// Lifting and running, both every day at 11:59 PM, on a morning.
+@Suite("Session with two subroutines at the same time")
+struct AppSessionSameTimeTests: StoreFixture {
+    let container: ModelContainer
+    private let push = Self.workout("Push")
+    private let run = Self.workout("Easy run")
+    private let stretch = Self.workout("Stretch")
+    private let lifting: Subroutine
+    private let running: Subroutine
+    private let fake = FakeReminders(.allowed)
+    private let phone = FakeCalendars(.allowed)
+    private let defaults: UserDefaults
+
+    init() async throws {
+        container = try .inMemory()
+        defaults = try #require(UserDefaults(suiteName: "AppSessionSameTimeTests.\(UUID())"))
+        let times = WorkoutTimes(.constant, usual: 1439)
+        lifting = Subroutine(trainingDays: Set(1 ... 7), order: [push.id], seed: 1, times: times)
+        running = Subroutine(trainingDays: Set(1 ... 7), order: [run.id], seed: 2, times: times)
+        for workout in [push, run, stretch] {
+            try await relaunch().save(workout, at: Self.at(1))
+        }
+    }
+
+    private static func workout(_ name: String) -> Workout {
+        Workout(
+            name: name,
+            exercises: Exercise.builtIn(id: "push-up")
+                .map { [WorkoutExercise(exercise: $0, weightUnit: .pounds)] } ?? [],
+        )
+    }
+
+    /// Tuesday, Nov 24, 2026, at `hour`.
+    private static func today(_ hour: Int) -> Date {
+        Calendar.current.date(
+            from: DateComponents(year: 2026, month: 11, day: 24, hour: hour),
+        ) ?? .distantPast
+    }
+
+    private func session(on open: Workout) async -> AppSession {
+        let reminders = WorkoutReminders(client: fake.client, defaults: defaults) { Self.today(6) }
+        await reminders.choose(.tenMinutes)
+        let session = AppSession(
+            workout: open,
+            store: relaunch(),
+            namer: .muscleGroupsOnly,
+            reminders: reminders,
+            calendar: WorkoutCalendar(client: phone.client, defaults: defaults),
+            defaults: defaults,
+        )
+        session.now = { Self.today(6) }
+        session.setRoutine(Routine([lifting, running]))
+        await session.refreshRecent(weightUnit: .pounds)
+        await session.refreshLog()
+        await session.landReminders()
+        return session
+    }
+
+    /// The bodies of today's reminders as they wait, once each change so far has landed.
+    private func reminded(_ session: AppSession) async -> [String]? {
+        await session.landReminders()
+        return fake.waiting?.filter { $0.day == "2026-11-24" }.map(\.body)
+    }
+
+    @Test("Each has its reminder, and one started, discarded, or finished leaves the other's")
+    func reminders() async {
+        let session = await session(on: push)
+        #expect(await reminded(session) == ["Push", "Easy run"])
+        session.start(on: push.id, at: Self.today(6))
+        #expect(await reminded(session) == ["Easy run"])
+        session.discard()
+        #expect(await reminded(session) == ["Push", "Easy run"])
+        session.start(on: push.id, at: Self.today(6))
+        session.finish(at: Self.today(7))
+        #expect(await reminded(session) == ["Easy run"])
+    }
+
+    @Test("A workout in neither takes both of today's reminders while it is in progress")
+    func neither() async {
+        let session = await session(on: stretch)
+        session.start(on: stretch.id, at: Self.today(6))
+        #expect(await reminded(session) == [])
+        session.finish(at: Self.today(7))
+        #expect(await reminded(session) == ["Push", "Easy run"])
+    }
+
+    @Test("A reminder's tap opens its own workout, and one whose subroutine is gone, the next")
+    func taps() async {
+        let session = await session(on: stretch)
+        session.followReminderTaps { false }
+        fake.tap(running.id)
+        #expect(await eventually { session.current.id == run.id })
+        fake.tap(lifting.id)
+        #expect(await eventually { session.current.id == push.id })
+        fake.tap(running.id)
+        #expect(await eventually { session.current.id == run.id })
+        fake.tap(UUID())
+        #expect(await eventually { session.current.id == push.id })
+    }
+}
