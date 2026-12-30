@@ -30,6 +30,7 @@ extension AppSession {
             var started = WorkoutSession(workoutID: id, workoutName: shownName, startedAt: now)
             started.subroutineID = routine.subroutine(
                 counting: id,
+                startedFrom: openedFrom,
                 finishes: logFinishes,
                 now: now,
                 calendar: .current,

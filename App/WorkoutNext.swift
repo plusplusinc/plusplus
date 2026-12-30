@@ -31,12 +31,16 @@ struct WorkoutNext {
     }
 
     private let outlook: Routine.Outlook
+    private let openedFrom: Subroutine.ID?
     private let now: Date
     private let calendar: Calendar
 
-    /// The lines as the session's routine reads now (`AppSession.outlook()`).
-    init(_ session: AppSession, calendar: Calendar) {
+    /// The lines as the session's routine reads now (`AppSession.outlook()`), a workout's its
+    /// soonest turn, or on the screen of one opened from a subroutine, that one's
+    /// (`AppSession.openedFrom`).
+    init(_ session: AppSession, openedFrom: Subroutine.ID? = nil, calendar: Calendar) {
         outlook = session.outlook()
+        self.openedFrom = openedFrom
         now = session.now()
         self.calendar = calendar
     }
@@ -49,6 +53,7 @@ struct WorkoutNext {
         calendar: Calendar,
     ) {
         self.outlook = Routine.Outlook([.init(subroutine, outlook)], calendar: calendar)
+        openedFrom = subroutine.id
         self.now = now
         self.calendar = calendar
     }
@@ -134,6 +139,6 @@ struct WorkoutNext {
 
     /// The subroutine whose turn `id`'s lines say.
     private func turn(of id: Workout.ID) -> Routine.Outlook.Part? {
-        outlook.turn(of: id)
+        outlook.turn(of: id, startedFrom: openedFrom)
     }
 }

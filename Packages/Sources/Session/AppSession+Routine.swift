@@ -29,8 +29,11 @@ extension AppSession {
             return
         }
         // Checked again after the read: a tap meanwhile keeps what it touched.
-        guard case let .workout(read) = launch, launchPick?.id == current.id,
-              read.id != current.id, mayRepick,
+        guard case let .workout(read) = launch, launchPick?.id == current.id, mayRepick
+        else { return }
+        // Yesterday's reminder no longer says which subroutine it is up in today.
+        openedFrom = nil
+        guard read.id != current.id,
               let next = withUnstored([read]).first(where: { $0.id == read.id })
         else { return }
         show(next, on: .workout)
@@ -216,6 +219,7 @@ extension AppSession {
         in subroutine: Subroutine.ID,
     ) async {
         guard await startNew(named: name, pushing: .routineWorkout) else { return }
+        openedFrom = subroutine
         addToRoutine(current.id, in: subroutine)
     }
 

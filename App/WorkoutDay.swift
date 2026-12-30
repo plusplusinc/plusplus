@@ -67,8 +67,10 @@ struct WorkoutDay: View {
         showing shown: WorkoutSession?,
         line: WorkoutNext.Line,
     ) -> WorkoutMenu {
+        // A log over the workout goes back to it as it was opened; from Log, it is opened afresh.
+        let openedFrom = session.logInPlace == nil ? nil : session.openedFrom
         let next = shown == nil ? line.words
-            : WorkoutNext(session, calendar: .current)
+            : WorkoutNext(session, openedFrom: openedFrom, calendar: .current)
             .screenLine(of: workout, locale: locale)?.words ?? .notScheduled
         return WorkoutMenu(
             showing: shown.map { .log($0.id) } ?? .workout,

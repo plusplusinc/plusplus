@@ -2,7 +2,6 @@ import Calendars
 import Foundation
 import Health
 import Observation
-import OSLog
 import Reminders
 import WorkoutStore
 
@@ -144,6 +143,10 @@ public final class AppSession {
     /// The workout launch opened, and the day it did, while it shows untouched: no edit, no
     /// Start, no other workout shown since. A new day may open another (`newDay(weightUnit:)`).
     @ObservationIgnored var launchPick: (id: Workout.ID, day: Date)?
+    /// The subroutine the open workout was opened from, by a row on its card or its reminder: a
+    /// Start counts for it, and the workout screen says its turn, where it has the workout. Nil
+    /// opened from anywhere else, for the workout's soonest turn.
+    public internal(set) var openedFrom: Subroutine.ID?
 
     /// Saving finished workouts to Apple Health.
     public let health: HealthSaving
@@ -311,86 +314,5 @@ public final class AppSession {
         }
         workoutSessionWrites.yield(.write(write))
         onWorkoutChange.forEach { $0(write) }
-    }
-
-    /// Pushes a saved workout onto the Workouts screen, or onto Routine from its order, where back
-    /// returns, or, from `.workout`, at the root, as a launch does; marked opened, so a relaunch
-    /// opens it. The open one shows
-    /// as it is now, edits included, and is marked opened too: after a finish it is still the one
-    /// held. One the store can't read, as with the phone's storage full, opens as it is listed.
-    public func open(
-        _ id: Workout.ID,
-        weightUnit: WeightUnit,
-        from place: Showing = .workouts,
-    ) async {
-        let pushed: Screen = switch place {
-        case .routine: .routineWorkout
-        case .workout: .workout
-        case .workouts, .log: .pushedWorkout
-        }
-        await open(id, weightUnit: weightUnit, on: pushed)
-    }
-
-    /// `open(_:weightUnit:from:)`, on `pushed`.
-    func open(_ id: Workout.ID, weightUnit: WeightUnit, on pushed: Screen) async {
-        guard !isSwitching else { return }
-        guard id != current.id else {
-            show(current, on: pushed)
-            await markOpened(id)
-            return
-        }
-        guard let store else { return }
-        await switchTo(pushing: pushed) {
-            await markOpened(id)
-            let read: Workout?
-            do {
-                read = try await writes.reading {
-                    try await store.workout(id, weightUnit: weightUnit)
-                }
-            } catch {
-                Logger.session.error("The workout didn't load: \(error)")
-                read = saved.first { $0.id == id }
-            }
-            return withUnstored([read].compactMap(\.self)).first { $0.id == id }
-        }
-    }
-
-    private func markOpened(_ id: Workout.ID, at now: Date = .now) async {
-        await writes.land(.save(.opened) { try await $0.openWorkout(id, at: now) })
-    }
-
-    /// Lets the last edit land, then pushes the workout `next` gives, if any. An edit made while
-    /// `next` runs lands before the next workout shows, too. A switch already under way takes
-    /// the tap. Internal so a test can hold `next`.
-    func switchTo(
-        pushing pushed: Screen = .pushedWorkout,
-        _ next: () async -> Workout?,
-    ) async {
-        guard !isSwitching else { return }
-        isSwitching = true
-        defer { isSwitching = false }
-        await finishSaving()
-        let workout = await next()
-        await finishSaving()
-        if let workout {
-            show(workout, on: pushed)
-        }
-    }
-
-    func show(_ workout: Workout, on shown: Screen = .pushedWorkout) {
-        // The workout left stays in the list at its place, before its last save reads back.
-        saved = saved.withOpen(current)
-        // A workout put up during a trip ends it, or its late close would land over the workout.
-        endTrip(showing: .workout)
-        switches += 1
-        launchPick = nil
-        if workout.id != current.id {
-            addExerciseFilter = ExerciseFilter()
-        }
-        opensAddExerciseOnShow = nil
-        // Add exercise goes with the workout it was opened on, as at `popWorkout()`.
-        addExercise = nil
-        current = workout
-        screen = shown
     }
 }

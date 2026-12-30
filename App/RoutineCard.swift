@@ -156,7 +156,14 @@ struct RoutineCard: View {
     ) -> some View {
         row
             .onTapGesture {
-                Task { await session.open(id, weightUnit: weightUnit, from: .routine) }
+                Task {
+                    await session.open(
+                        id,
+                        weightUnit: weightUnit,
+                        from: .routine,
+                        in: subroutine.id,
+                    )
+                }
             }
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("routine.row")
