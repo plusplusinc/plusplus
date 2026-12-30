@@ -6,7 +6,7 @@ paths: ["Packages/Sources/WorkoutStore/**"]
 
 `WorkoutStoreContainer` owns where and how data is stored, not what: it takes a `Schema`.
 
-The store will sync through CloudKit, and CloudKit constrains the schema at runtime, not compile
+The store will sync through CloudKit, which constrains the schema at runtime, not compile
 time. Every `@Model` follows these from the start:
 
 - Every property is optional or has a default value.
@@ -19,13 +19,13 @@ time. Every `@Model` follows these from the start:
 
 `Store` is the one `@ModelActor`, opened by `Store.open` with its own schema, versioned: every
 stored shape shipped so far is a `VersionedSchema` (`RoutineSchemaV1` to `V14`, then
-`StoreSchemaV15` to `V32`), and `StoreMigrationPlan` runs a lightweight stage between each but
+`StoreSchemaV15` to `V33`), and `StoreMigrationPlan` runs a lightweight stage between each but
 the two moving rows to renamed models, since a plain rename drops them silently. Staged
 migration refuses a store whose shape matches none of the plan's versions, so a shipped version
 never changes: a stored change is a new version, a new stage, and a test that opens the last
 shape, written on disk, under it (`StoreUpgradeTests`). Its `Stored…` models are internal:
-`Workout`, a value, crosses the boundary, and the store diffs its rows by id rather than
-replacing them, so a row's identity is stable. A row carries its
+`Workout`, a value, crosses the boundary, and the store diffs its rows by id,
+so a row's identity is stable. A row carries its
 `position`, since a relationship is unordered, and its plan: `sets`, `reps`, `seconds`, or (V30) `distance` (apart,
 so a number keeps its meaning if the measure changes), and `weight`, with
 each unit's raw string. Each is optional; nil is never stored: a row saved
@@ -41,7 +41,7 @@ they count (`SetValues`). Every save stores every row's plan. A row's `supersetI
 joins it to adjacent rows sharing it; a workout is normalized as it loads
 (`normalizeSupersets()`). Writes save through `saveOrRollback(_:)`, which undoes a failed
 one; an actor's context never autosaves. An empty workout is deleted; a save
-marks it edited (`editedAt`). Opening a workout (`openWorkout`) marks it opened (`openedAt`), never edited.
+marks it edited (`editedAt`). Opening one (`openWorkout`) marks it opened (`openedAt`).
 
 `WorkoutSession`, stored as `StoredWorkoutSession`, holds its workout's id, not a relationship, and
 the workout's name as it was, so renaming or deleting the workout leaves it. It has no status:
@@ -49,12 +49,12 @@ its start, the moment it was paused, the seconds paused before, and its end make
 paused, or finished, and its time follows from them, so a relaunch loses none. Since V14 it
 keeps each pause's times (`pauseTimes`), its Health type from Finish, and Health's id. Its sets (`LoggedSet`, stored as `StoredLoggedSet`, a cascade relationship) each
 keep their row's id, exercise id and, since V9, name, round, side (`Side`'s raw string, unknown reading as
-nil), and numbers as done beside the numbers planned, each measure and weight apart as a row's
+nil), and numbers as done beside those planned, each measure and weight apart as a row's
 are, with a `position` for the order logged, (V11) its rest's start and change, (V12) the
 seconds +15 s added (`timeAdded`), and (V13) its rest's skip (`restSkippedAt`); `save(_ workoutSession:)` diffs them by id, as a workout's rows.
-It keeps the count under way (`SetCount`, V12), the current set's own numbers (V21), and a jump (V32).
+It keeps the count under way (`SetCount`, V12), the current set's own numbers (V21), a jump (V32), and the subroutine it counts for (V33).
 Discard and Log's Delete delete it and its sets. Launch's order is `Store.launch`'s doc
-comment. `StoredWeekPlan` holds Routine's days, order, ordering, draw, (V27) the pass carried, and (V31) times;
+comment. Each `StoredWeekPlan` is a subroutine: days, order, ordering, draw, (V27) the pass carried, (V31) times, and (V33) name and `position`;
 `Routine` works out what is up.
 
 A row's `exerciseID` resolves through `ExerciseList`, the customized built-ins (V10) and V8's `StoredExercise`s, each

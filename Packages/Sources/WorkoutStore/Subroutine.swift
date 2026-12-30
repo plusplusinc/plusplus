@@ -113,7 +113,8 @@ public struct Subroutine: Identifiable, Equatable, Sendable {
     /// was done and whether or not it was the one up, and with none done, the first, except
     /// that after a change to the order on Routine the first listed is next until a workout is
     /// finished (`reorder(_:finishes:now:)`); in
-    /// Shuffle, its next pick. Every finish of a workout in the order counts, whenever it was.
+    /// Shuffle, its next pick. Every finish of a workout in the order counts, whenever it was,
+    /// but one stored for another subroutine.
     /// It is up from the first day you train after the day the latest finished began, and stays up
     /// every day you train after, until a workout in the order is finished; with none finished,
     /// from the first day you train, today or later, so a plan never done is never behind. On a
