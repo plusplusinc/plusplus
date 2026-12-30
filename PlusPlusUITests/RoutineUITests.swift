@@ -10,13 +10,13 @@ import XCTest
 /// `nonisolated` because XCTestCase's initializers are; the test drives the UI on the main actor.
 final nonisolated class RoutineUITests: XCTestCase {
     @MainActor
-    func launch(on day: String, done: String, more: [String] = []) -> XCUIApplication {
+    func launch(on day: String, done: String? = nil, more: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
             "-appearance", "dark", "-resetStore", "YES", "-noUIKitAnimations", "YES",
-            "-seedRoutine", "YES", "-today", day, "-seedRoutineDone", done,
-        ] + more
+            "-seedRoutine", "YES", "-today", day,
+        ] + (done.map { ["-seedRoutineDone", $0] } ?? []) + more
         app.launch()
         XCTAssertTrue(app.workoutTitle.appears(within: 10), "No title after launch")
         return app
@@ -79,13 +79,14 @@ final nonisolated class RoutineUITests: XCTestCase {
             let rows = app.buttons.matching(identifier: "routine.row")
             XCTAssertEqual(rows.count, 3, "The empty workout stayed in the order")
         }
-        removeAddAndDelete(in: app)
+        removeAndAdd(in: app)
         setTime(in: app)
         XCTContext.runActivity(named: "Shuffle and the time stay as set after a relaunch") { _ in
             shuffleSurvivesRelaunch(app)
             XCTAssertEqual(app.buttons["routine.time"].value as? String, Self.timesSet)
         }
         shuffleHoldMovesNothing(in: app)
+        delete(in: app)
     }
 
     /// Shuffle's tap reaches the plan, and the plan's Shuffle the store. What it draws is

@@ -5,7 +5,7 @@ import SwiftUI
 import Testing
 @testable import DesignSystem
 
-/// The Time sheet's Calendar card, from plain values.
+/// The Calendar card in Routine's sheet, from plain values.
 @MainActor
 @Suite("The Calendar card, drawn")
 struct CalendarCardSnapshotTests {

@@ -1,6 +1,6 @@
 import XCTest
 
-/// What Routine's swipe, Add workout's tap and hold, and Shuffle's hidden grips reach, and the
+/// What Routine's swipe, Add workout's tap and hold, and a hold under Shuffle reach, and the
 /// Workouts list's day lines, which only the running app shows: the system's swipe actions,
 /// sheet, context menu, and alert, the hold's arbitration, and what VoiceOver reads. What the
 /// plan does with a remove, an add, or a delete is `SubroutineTests`' and
@@ -8,15 +8,16 @@ import XCTest
 @MainActor
 extension RoutineUITests {
     /// From Thursday's Routine with Legs, Pull, and Push in that order and Legs up since
-    /// Tuesday. Leaves Legs and Pull, Push deleted; the rows stay where they showed throughout.
-    func removeAddAndDelete(in app: XCUIApplication) {
-        XCTContext.runActivity(named: "Swiped, Remove takes Pull out of the order") { _ in
+    /// Tuesday. Leaves Legs, Push, and Pull; the rows stay where they showed throughout.
+    func removeAndAdd(in app: XCUIApplication) {
+        XCTContext.runActivity(named: "Swiped, Remove takes Pull out, and Shuffle goes") { _ in
             app.buttons["2, Pull"].swipeOpen()
             let remove = app.buttons["Remove"]
             XCTAssertTrue(remove.appears(), "The swipe showed no Remove")
             remove.tap()
             let left = ["1, Legs", "2, Push"]
             XCTAssertEqual(reading(routineRowLabels(app), becoming: left, within: 2), left)
+            XCTAssertTrue(app.switches["routine.shuffle"].disappears(), "Two still show Shuffle")
         }
         XCTContext.runActivity(named: "On Workouts, each row says when it comes up") { _ in
             app.openDrawer(andTap: "Workouts")
@@ -48,13 +49,19 @@ extension RoutineUITests {
             let order = ["1, Legs", "2, Push", "3, Pull"]
             XCTAssertEqual(reading(routineRowLabels(app), becoming: order, within: 2), order)
         }
+    }
+
+    /// With Legs, Push, and Pull in any order, as Shuffle dealt them. Leaves Legs and Pull, Push
+    /// deleted, in the order they had.
+    func delete(in app: XCUIApplication) {
         XCTContext
             .runActivity(named: "In Add workout, a hold's Delete asks first, then deletes") { _ in
-                app.buttons["2, Push"].swipeOpen()
+                let isPush = NSPredicate(format: "label ENDSWITH ', Push'")
+                app.buttons.matching(isPush).firstMatch.swipeOpen()
                 app.buttons["Remove"].tap()
                 XCTAssertTrue(app.buttons["Remove"].disappears(), "Remove stayed out")
                 app.buttons["routine.add"].tap()
-                let push = addable["Push"]
+                let push = app.buttons.matching(identifier: "routine.addable")["Push"]
                 XCTAssertTrue(push.appears(), "Add workout doesn't list Push once removed")
                 XCTAssertTrue(push.settles(), "Push kept moving as the sheet rose")
                 push.holdForMenu()
@@ -65,8 +72,8 @@ extension RoutineUITests {
                 XCTAssertTrue(push.disappears(), "Push stayed in Add workout")
                 app.buttons["Close"].tap()
                 XCTAssertTrue(app.buttons["Close"].disappears(), "The sheet stayed up")
-                let left = ["1, Legs", "2, Pull"]
-                XCTAssertEqual(reading(routineRowLabels(app), becoming: left, within: 2), left)
+                let left = ["Legs", "Pull"]
+                XCTAssertEqual(routineRowLabels(app).map { String($0.dropFirst(3)) }.sorted(), left)
             }
     }
 
@@ -74,7 +81,7 @@ extension RoutineUITests {
     static let timesSet = ["Monday", "Tuesday", "Thursday", "Friday", "Saturday"]
         .map { "\($0) 7:00\u{A0}AM" }.joined(separator: ", ")
 
-    /// The time under Routine's days, from 6:00 AM to 7:00 AM for them all on its sheet's wheel:
+    /// The time under a card's days, from 6:00 AM to 7:00 AM for them all on its sheet's wheel:
     /// the system's wheel in a sheet that drags too. What a turn reports is `ClockWheelTests`'.
     func setTime(in app: XCUIApplication) {
         XCTContext.runActivity(named: "A time, set on its sheet's wheel, shows by day") { _ in
@@ -94,7 +101,7 @@ extension RoutineUITests {
     func shuffleHoldMovesNothing(in app: XCUIApplication) {
         XCTContext.runActivity(named: "With Shuffle on, a hold and drag moves nothing") { _ in
             let before = routineRowLabels(app)
-            XCTAssertEqual(before.count, 2, "Routine doesn't list two workouts")
+            XCTAssertEqual(before.count, 3, "Routine doesn't list three workouts")
             let rows = app.buttons.matching(identifier: "routine.row")
             rows.element(boundBy: 0).press(forDuration: 0.8, thenDragTo: rows.element(boundBy: 1))
             XCTAssertTrue(
@@ -106,7 +113,7 @@ extension RoutineUITests {
     }
 
     /// Routine's rows' labels, top to bottom.
-    private func routineRowLabels(_ app: XCUIApplication) -> [String] {
+    func routineRowLabels(_ app: XCUIApplication) -> [String] {
         app.snapshots(identified: "routine.row").map(\.label)
     }
 }
