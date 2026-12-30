@@ -292,12 +292,18 @@ public struct Subroutine: Identifiable, Equatable, Sendable {
         return Array(order[start...] + order[..<start])
     }
 
-    /// The finishes the plan counts, oldest first: of workouts in the order now.
+    /// The finishes the plan counts, oldest first: of workouts in the order now, and its own.
     func counted(_ finishes: [WorkoutFinish]) -> [WorkoutFinish] {
         let inOrder = Set(order)
-        return finishes
+        return own(finishes)
             .filter { inOrder.contains($0.workoutID) }
             .sorted { $0.endedAt < $1.endedAt }
+    }
+
+    /// The finishes that aren't another subroutine's: stored for this one, or for none. One
+    /// stored for a subroutine since removed is no other's.
+    func own(_ finishes: [WorkoutFinish]) -> [WorkoutFinish] {
+        finishes.filter { $0.subroutineID == nil || $0.subroutineID == id }
     }
 
     /// The next `count` workouts, in the order they come after the `counted` finishes, as Loop
@@ -338,11 +344,20 @@ public struct WorkoutFinish: Equatable, Sendable {
     public let startedAt: Date
     /// What order it comes in among the others.
     public let endedAt: Date
+    /// The subroutine it counts for (`WorkoutSession.subroutineID`); nil counts for each that
+    /// has its workout.
+    public let subroutineID: Subroutine.ID?
 
-    public init(workoutID: Workout.ID, startedAt: Date, endedAt: Date) {
+    public init(
+        workoutID: Workout.ID,
+        startedAt: Date,
+        endedAt: Date,
+        subroutineID: Subroutine.ID? = nil,
+    ) {
         self.workoutID = workoutID
         self.startedAt = startedAt
         self.endedAt = endedAt
+        self.subroutineID = subroutineID
     }
 }
 
@@ -355,6 +370,7 @@ extension WorkoutLog {
                     workoutID: workoutSession.workoutID,
                     startedAt: workoutSession.startedAt,
                     endedAt: $0,
+                    subroutineID: workoutSession.subroutineID,
                 )
             }
         }

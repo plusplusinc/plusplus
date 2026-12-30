@@ -27,7 +27,14 @@ extension AppSession {
             guard canStart(on: id) else { return }
             saveHeld()
             launchPick = nil
-            change(.save(WorkoutSession(workoutID: id, workoutName: shownName, startedAt: now)))
+            var started = WorkoutSession(workoutID: id, workoutName: shownName, startedAt: now)
+            started.subroutineID = Routine([routine]).subroutine(
+                counting: id,
+                finishes: logFinishes,
+                now: now,
+                calendar: .current,
+            )
+            change(.save(started))
             closeDrawer()
         case let .edited(workout, _):
             // Worked out against the workout before the edit, but stored after it is in place,

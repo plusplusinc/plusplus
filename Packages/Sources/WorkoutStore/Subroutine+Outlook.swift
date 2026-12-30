@@ -31,7 +31,8 @@ extension Subroutine {
     /// (`rows(finishes:now:calendar:)`), the one up (`upNext(finishes:now:calendar:)`), the
     /// first day each comes up in the schedule (`queue(finishes:now:calendar:count:)`, far
     /// enough that each in the order has one, `scheduleReach`), and the workouts finished on
-    /// `now`'s day, in the order or not (`finished(on:finishes:calendar:)`).
+    /// `now`'s day, in the order or not, but for another subroutine's
+    /// (`finished(on:finishes:calendar:)`).
     public func outlook(finishes: [WorkoutFinish], now: Date, calendar: Calendar) -> Outlook {
         let counted = counted(finishes)
         let coming = coming(after: counted, count: scheduleReach)
@@ -46,7 +47,7 @@ extension Subroutine {
             rows: rows(counted: counted, coming: coming, now: now, calendar: calendar),
             upNext: up,
             days: days,
-            doneToday: Self.finished(on: now, finishes: finishes, calendar: calendar),
+            doneToday: Self.finished(on: now, finishes: own(finishes), calendar: calendar),
         )
     }
 }

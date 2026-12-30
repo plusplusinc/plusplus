@@ -13,6 +13,7 @@ extension StoredWorkoutSession {
     func write(_ workoutSession: WorkoutSession) {
         update(\.workoutID, to: workoutSession.workoutID)
         update(\.workoutName, to: workoutSession.workoutName)
+        update(\.subroutineID, to: workoutSession.subroutineID)
         update(\.startedAt, to: workoutSession.startedAt)
         update(\.pausedAt, to: workoutSession.pausedAt)
         update(\.pausedSeconds, to: workoutSession.pausedSeconds)
@@ -121,6 +122,7 @@ extension StoredWorkoutSession {
         )
         workoutSession.healthWorkoutID = healthWorkoutID
         workoutSession.jump = jump
+        workoutSession.subroutineID = subroutineID
         return workoutSession
     }
 }

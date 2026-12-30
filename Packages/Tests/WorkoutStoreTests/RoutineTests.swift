@@ -129,6 +129,29 @@ struct RoutineTests {
             == Week.calendar.startOfDay(for: Week.nov(23)))
     }
 
+    @Test("A run skipped is up the next day, one and not two, and moves no evening")
+    func skipped() {
+        // Two runs, Monday's done, Tuesday's skipped with Tuesday's Pull done.
+        let easy = UUID()
+        var morning = Self.morning
+        morning.add(easy)
+        let finishes = [
+            Week.done(Self.run, 23, 8),
+            Week.done(Week.push, 23),
+            Week.done(Week.pull, 24),
+        ]
+        let coming = Routine([Self.evening, morning]).upcoming(
+            finishes: finishes,
+            now: Week.nov(25),
+            calendar: Week.calendar,
+            minutes: { _ in 0 },
+            name: { _ in "" },
+        )
+        #expect(coming.prefix(3).map(\.startsAt)
+            == [Week.nov(25, 7), Week.nov(26, 7), Week.nov(26, 18)])
+        #expect(coming.prefix(3).map(\.workoutID) == [easy, Self.run, Week.legs])
+    }
+
     @Test("With no day chosen, or no workout, in any of them, nothing is next or set")
     func nothing() {
         let noDays = Subroutine(order: [Week.push])

@@ -39,6 +39,11 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     /// When the person last chose to keep going with it left open (`LeftOpen`); nil for never.
     /// Not in the store: the phone keeps it beside it (`LeftOpenMemory`), and sends it on the link.
     public var keptGoingAt: Date?
+    /// The subroutine its finish counts for, chosen once, at Start
+    /// (`Routine.subroutine(counting:startedFrom:finishes:now:calendar:)`). Nil where none had its
+    /// workout then, and for one from before the store kept it (V33): it counts for each that
+    /// has the workout. Not sent on the link, whose other end has no routine.
+    public var subroutineID: Subroutine.ID?
     /// Its type in Apple Health, worked out at Finish from what was done then; nil while in
     /// progress, and for a workout finished before the store kept it (V14).
     public var healthActivity: HealthActivity?

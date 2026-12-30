@@ -33,7 +33,6 @@ extension StoreUpgradeTests {
         #expect(routine.subroutines == [written])
         #expect(try await store.finishedWorkoutSessions() == [sessions[0], sessions[1]])
         #expect(try await store.launch(weightUnit: .pounds).workoutSession == sessions[2])
-        try Self.expectNoSubroutineCounted(at: url)
 
         try await Self.expectSameUp(store, as: written, once: ids.runningID)
 
@@ -86,13 +85,6 @@ extension StoreUpgradeTests {
         return plan.id
     }
 
-    private static func expectNoSubroutineCounted(at url: URL) throws {
-        let context = try ModelContext(StoreFile.openCurrent(at: url))
-        let sessions = try context.fetch(FetchDescriptor<StoredWorkoutSession>())
-        #expect(sessions.count == 3)
-        #expect(sessions.allSatisfy { $0.subroutineID == nil })
-    }
-
     /// Expects launch, once the workout in progress is discarded, and the two weeks coming to be
     /// what `plan` alone has from the same finishes, on a day you train and on one you don't.
     private static func expectSameUp(
@@ -102,7 +94,7 @@ extension StoreUpgradeTests {
     ) async throws {
         try await store.discardWorkoutSession(running)
         let finishes = try await store.finishes()
-        #expect(finishes.count == 2)
+        #expect(finishes.map(\.subroutineID) == [nil, nil])
         let calendar = RoutineFixture.calendar
         for day in [2.0, 3] {
             let now = StoreWholeFixture.at(day * 86400)

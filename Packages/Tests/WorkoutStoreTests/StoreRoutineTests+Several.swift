@@ -63,6 +63,21 @@ extension StoreRoutineTests {
         #expect(try await launch(on: 24).workout?.id == Week.push)
     }
 
+    @Test("A finish stored for one subroutine reads back so, alone or in the log")
+    func finishReadsBack() async throws {
+        let store = try await seedBoth()
+        var ran = WorkoutSession(
+            workoutID: Self.run.id,
+            workoutName: Self.run.name,
+            startedAt: Week.nov(24, 7),
+        ).finishing(at: Week.nov(24, 8))
+        ran.subroutineID = Self.morning.id
+        try await store.save(ran)
+        #expect(try await relaunch().finishes().map(\.subroutineID) == [Self.morning.id])
+        let log = try await WorkoutLog(workoutSessions: relaunch().finishedWorkoutSessions())
+        #expect(log.finishes.map(\.subroutineID) == [Self.morning.id])
+    }
+
     @Test("A deleted workout leaves every subroutine's stored order")
     func deleteLeavesEach() async throws {
         let store = try await seedBoth()
