@@ -36,7 +36,7 @@ struct AppSessionRoutineEditTests: StoreFixture {
     @Test("A Loop drop made before the log is read keeps the rows as dropped once it is")
     func dropBeforeLogRead() async {
         let session = session()
-        session.setRoutine(Routine(trainingDays: [2], order: [push.id, pull.id, legs.id]))
+        session.setRoutine(Subroutine(trainingDays: [2], order: [push.id, pull.id, legs.id]))
         // Unread, the rows are the order as stored; Legs dragged to the top.
         #expect(session.log == nil)
         session.reorderRoutine([legs.id, push.id, pull.id])
@@ -55,11 +55,11 @@ struct AppSessionRoutineEditTests: StoreFixture {
         for seed in UInt64(0) ..< 12 {
             // Shuffle on from two days ago, so Push, done yesterday, is out of the pass. The draw
             // is made here: turning Shuffle on would never deal Push, Loop's next, first.
-            let plan = Routine(
+            let plan = Subroutine(
                 trainingDays: [2],
                 order: [push.id, pull.id],
                 ordering: .shuffle,
-                shuffle: Routine.Shuffle(seed: seed, round: 1, roundStart: ago(2)),
+                shuffle: Subroutine.Shuffle(seed: seed, round: 1, roundStart: ago(2)),
             )
             let adding = session()
             adding.setRoutine(plan)
@@ -87,7 +87,7 @@ struct AppSessionRoutineEditTests: StoreFixture {
             for workout in workouts {
                 try await store.save(workout)
             }
-            let plan = Routine(
+            let plan = Subroutine(
                 trainingDays: Set(1 ... 7),
                 order: workouts.map(\.id),
                 seed: seed,

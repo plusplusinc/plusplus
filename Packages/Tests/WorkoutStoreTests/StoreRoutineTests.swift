@@ -47,7 +47,7 @@ struct StoreRoutineTests: StoreFixture {
     @Test("A saved routine reads back after a relaunch, days and order")
     func roundTrip() async throws {
         _ = try await seed()
-        #expect(try await relaunch().routine() == Week.plan)
+        #expect(try await relaunch().routine().first == Week.plan)
     }
 
     @Test("The finishes read alone are the log's, in its order, a tie and one in progress included")
@@ -73,7 +73,7 @@ struct StoreRoutineTests: StoreFixture {
         var plan = Week.plan
         plan.choose(.shuffle, finishes: [Week.done(Week.push, 23)], now: Week.nov(24, 7))
         try await store.save(plan)
-        let read = try await relaunch().routine()
+        let read = try await relaunch().routine().first
         #expect(read == plan)
         let next = plan.upNext(
             finishes: [Week.done(Week.push, 23)],
@@ -106,14 +106,15 @@ struct StoreRoutineTests: StoreFixture {
     func clearedAndRebuilt() async throws {
         let store = try await seed()
         try await store.save(Workout(id: push.id, name: ""))
-        #expect(try await relaunch().routine().order == Week.plan.order.filter { $0 != push.id })
+        #expect(try await relaunch().routine().first.order == Week.plan.order
+            .filter { $0 != push.id })
         try await store.save(push)
-        #expect(try await relaunch().routine().order == Week.plan.order)
+        #expect(try await relaunch().routine().first.order == Week.plan.order)
     }
 
     @Test("With none saved, the plan is empty, with a seed for its first save")
     func nonePlanned() async throws {
-        let plan = try await relaunch().routine()
+        let plan = try await relaunch().routine().first
         #expect(plan.trainingDays.isEmpty && plan.order.isEmpty && plan.shuffle == nil)
         #expect(plan.seed != nil)
     }
@@ -128,21 +129,25 @@ struct StoreRoutineTests: StoreFixture {
         }
         try context.save()
         let finishes = [Week.done(Week.push, 23)]
-        func shufflePreview(_ store: Store) async throws -> [Routine.Queued] {
-            try await store.routine().choosing(.shuffle, finishes: finishes, now: Week.nov(24, 7))
-                .queue(finishes: finishes, now: Week.nov(24), calendar: Week.calendar, count: 7)
+        func shufflePreview(_ store: Store) async throws -> [Subroutine.Queued] {
+            try await store.routine().first.choosing(
+                .shuffle,
+                finishes: finishes,
+                now: Week.nov(24, 7),
+            )
+            .queue(finishes: finishes, now: Week.nov(24), calendar: Week.calendar, count: 7)
         }
         let first = try await shufflePreview(relaunch())
-        #expect(try await relaunch().routine().seed != nil)
+        #expect(try await relaunch().routine().first.seed != nil)
         #expect(try await shufflePreview(relaunch()) == first)
-        #expect(try await relaunch().routine().ordering == .loop)
+        #expect(try await relaunch().routine().first.ordering == .loop)
     }
 
     @Test("A deleted workout leaves the stored order, the rest closing up")
     func deleteDropsFromOrder() async throws {
         let store = try await seed()
         try await store.deleteWorkout(Week.pull)
-        #expect(try await relaunch().routine().order == [Week.push, Week.legs])
+        #expect(try await relaunch().routine().first.order == [Week.push, Week.legs])
     }
 
     @Test("Launching on a rest day after a miss opens the missed workout, marked opened")
@@ -200,7 +205,7 @@ struct StoreRoutineTests: StoreFixture {
         // The morning's launch opens Legs, up today, and marks it opened.
         #expect(try await launch(on: 26).workout?.id == Week.legs)
         // On Routine, Pull, done last, is dragged to the top.
-        var plan = try await store.routine()
+        var plan = try await store.routine().first
         plan.reorder(
             [Week.pull, Week.legs, Week.push],
             finishes: [Week.done(Week.push, 23), Week.done(Week.pull, 25)],
@@ -243,7 +248,7 @@ struct StoreRoutineTests: StoreFixture {
     @Test("With no days chosen, launch keeps today's rule")
     func launchWithNoDays() async throws {
         let store = try await seed()
-        try await store.save(Routine(order: Week.plan.order))
+        try await store.save(Subroutine(order: Week.plan.order))
         try await store.openWorkout(Week.legs, at: Week.nov(20))
         #expect(try await launch(on: 25).workout?.id == Week.legs)
     }

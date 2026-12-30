@@ -3,11 +3,11 @@ import SwiftUI
 import WorkoutStore
 
 /// Routine's order: Shuffle, on or off, on the system's switch in a card of its own, as
-/// Settings' switches; off loops (`Routine.Ordering`). One switch, so there is no second option
+/// Settings' switches; off loops (`Subroutine.Ordering`). One switch, so there is no second option
 /// to read as also on, or to tap off. No line under it: the rows rearranging as it turns says
 /// what Shuffle does.
 struct OrderingSwitch: View {
-    @Binding var chosen: Routine.Ordering
+    @Binding var chosen: Subroutine.Ordering
 
     var body: some View {
         Card("Order") {
@@ -26,7 +26,7 @@ struct OrderingSwitch: View {
 }
 
 #Preview {
-    @Previewable @State var chosen = Routine.Ordering.loop
+    @Previewable @State var chosen = Subroutine.Ordering.loop
     OrderingSwitch(chosen: $chosen)
         .padding()
         .background(Color.pp(.background))

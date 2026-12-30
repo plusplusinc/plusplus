@@ -107,9 +107,8 @@ extension AppSession {
         }
         await afterSwitching()
         guard workoutSession == nil, !isHeldStill, rowSheet == nil, addExercise == nil,
-              let upNext, upNext.upFrom != nil
+              let id = upNext?.workoutID
         else { return }
-        let id = upNext.workoutID
         if id != current.id || showing != .workout {
             await open(id, weightUnit: exercises.equipment.appWeightUnit ?? .pounds, from: .workout)
             guard current.id == id, workoutSession == nil else { return }

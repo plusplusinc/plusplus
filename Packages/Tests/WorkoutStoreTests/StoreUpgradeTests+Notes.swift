@@ -149,7 +149,7 @@ extension StoreUpgradeTests {
         #expect(session.sets.map(\.exerciseName) == ["Cable fly", "Flat press"])
         #expect(session.sets.map(\.numbers.target) == [.time(seconds: 40), .time(seconds: 40)])
         #expect(try await store.finishedWorkoutSessions().map(\.id) == [ids.finishedID])
-        #expect(try await store.routine().order == [ids.workoutID])
+        #expect(try await store.routine().first.order == [ids.workoutID])
 
         // A note on each survives a second open, and changes no setting.
         var noted = created

@@ -41,7 +41,7 @@ extension StoreUpgradeTests {
         #expect(workout.name == "Upper")
         #expect(workout.exercises.map(\.exercise.id) == ["push-up"])
         #expect(try await store.finishedWorkoutSessions().map(\.id) == [sessionID])
-        let empty = try await store.routine()
+        let empty = try await store.routine().first
         #expect(empty.trainingDays.isEmpty && empty.order.isEmpty)
         let seed = try #require(empty.seed)
         // And it takes a plan once opened, Loop until Shuffle is chosen, its seed holding.
@@ -49,7 +49,7 @@ extension StoreUpgradeTests {
         plan.trainingDays = [2]
         plan.add(workoutID)
         try await store.save(plan)
-        let read = try await Self.current(at: url).routine()
+        let read = try await Self.current(at: url).routine().first
         #expect(read.order == [workoutID])
         #expect(read.ordering == .loop)
         #expect(read.seed == seed)
@@ -89,9 +89,10 @@ extension StoreUpgradeTests {
         }
 
         let store = try Self.current(at: url)
-        let plan = try await store.routine()
+        let plan = try await store.routine().first
         let seed = try #require(plan.seed)
-        #expect(plan == Routine(
+        #expect(plan == Subroutine(
+            id: plan.id,
             trainingDays: [2, 5],
             order: workoutIDs,
             seed: seed,
@@ -99,11 +100,11 @@ extension StoreUpgradeTests {
         #expect(plan.ordering == .loop)
         #expect(plan.shuffle == nil)
         // The seed given at the first read holds after a relaunch, Shuffle still unchosen.
-        #expect(try await Self.current(at: url).routine() == plan)
+        #expect(try await Self.current(at: url).routine().first == plan)
         var shuffled = plan
         shuffled.choose(.shuffle, finishes: [], now: .now)
         try await store.save(shuffled)
-        #expect(try await store.routine() == shuffled)
+        #expect(try await store.routine().first == shuffled)
     }
 
     @Test("A V19 store opens with its routine, Shuffle, and draw intact, its start dropped")
@@ -130,7 +131,7 @@ extension StoreUpgradeTests {
             try context.save()
         }
 
-        let plan = try await Self.current(at: url).routine()
+        let plan = try await Self.current(at: url).routine().first
         #expect(plan.trainingDays == [2, 5])
         #expect(plan.ordering == .shuffle)
         #expect(plan.seed == 7)

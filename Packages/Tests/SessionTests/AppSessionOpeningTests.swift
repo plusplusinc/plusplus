@@ -45,7 +45,7 @@ final class AppSessionOpeningTests {
     func unreadRoutine() async throws {
         let store = try Store.open(at: url)
         try await store.save(push)
-        try await store.save(Routine(trainingDays: [2, 4], order: [push.id]))
+        try await store.save(Subroutine(trainingDays: [2, 4], order: [push.id]))
         let running = WorkoutSession(workoutID: push.id, workoutName: "Push", startedAt: .now)
         try await store.save(running)
 
@@ -54,8 +54,8 @@ final class AppSessionOpeningTests {
         try execute("ALTER TABLE HIDDEN RENAME TO ZSTOREDWEEKPLAN")
 
         let session = try await open()
-        #expect(session.routine.trainingDays == [2, 4])
-        #expect(session.routine.order == [push.id])
+        #expect(session.routine.first.trainingDays == [2, 4])
+        #expect(session.routine.first.order == [push.id])
         #expect(session.workoutSession?.id == running.id)
     }
 

@@ -128,7 +128,7 @@ extension StoreUpgradeTests {
         let finished = try await store.finishedWorkoutSessions()
         #expect(finished.map(\.id) == [ids.finishedID])
         #expect(finished.first?.sets.map(\.numbers.target) == [.reps(8)])
-        #expect(try await store.routine().order == [ids.workoutID])
+        #expect(try await store.routine().first.order == [ids.workoutID])
 
         // And it keeps sets that differ once saved, through a second open.
         workout.exercises[0].setVariable(true, .target)

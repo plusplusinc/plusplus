@@ -83,6 +83,7 @@ struct PhoneLinkTests {
         let fake = FakeMirror()
         let link = PhoneLink(session: session, mirror: fake.mirror, defaults: defaults)
         let start = Date.now.addingTimeInterval(-30)
+        session.setRoutine(Subroutine(trainingDays: [2], order: [workout.id]))
         session.start(on: workout.id, at: start)
         session.landOnFirstSet(at: start)
         fake.watch.yield(.connected)
@@ -105,6 +106,8 @@ struct PhoneLinkTests {
         #expect(logged.sets.first?.restAdjustment == 15)
         #expect(logged.sets.first?.restSkippedAt != nil)
         #expect(logged.pauses.count == 1)
+        // The subroutine it counts for is the one Start gave it.
+        #expect(logged.subroutineID == session.routine.first.id)
         _ = link
     }
 

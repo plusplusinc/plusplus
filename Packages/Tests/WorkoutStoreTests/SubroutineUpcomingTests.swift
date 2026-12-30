@@ -5,18 +5,21 @@ import WorkoutStore
 /// In `RoutineFixture`'s week: training Monday, Tuesday, Thursday, Friday, and Saturday; Push,
 /// Pull, Legs; Monday is Nov 23, 2026.
 @Suite("The workouts coming, at their times")
-struct RoutineUpcomingTests {
+struct SubroutineUpcomingTests {
     typealias Week = RoutineFixture
 
     /// `RoutineFixture`'s plan at 6:00 PM.
     private static let evenings = plan(WorkoutTimes(.constant, usual: 1080))
 
-    private static func plan(_ times: WorkoutTimes, days: Set<Int> = [2, 3, 5, 6, 7]) -> Routine {
-        Routine(trainingDays: days, order: Week.plan.order, seed: 1, times: times)
+    private static func plan(
+        _ times: WorkoutTimes,
+        days: Set<Int> = [2, 3, 5, 6, 7],
+    ) -> Subroutine {
+        Subroutine(trainingDays: days, order: Week.plan.order, seed: 1, times: times)
     }
 
     private func upcoming(
-        _ plan: Routine,
+        _ plan: Subroutine,
         _ finishes: [WorkoutFinish] = [],
         at now: Date,
         calendar: Calendar = Week.calendar,
@@ -95,7 +98,7 @@ struct RoutineUpcomingTests {
     @Test("No training day, or no workout: none")
     func nothing() {
         #expect(upcoming(Self.plan(WorkoutTimes(), days: []), at: Week.nov(24)).isEmpty)
-        #expect(upcoming(Routine(trainingDays: [3]), at: Week.nov(24)).isEmpty)
+        #expect(upcoming(Subroutine(trainingDays: [3]), at: Week.nov(24)).isEmpty)
     }
 
     /// A day the clocks change in `zone`, a time on it, and the moment it should start.

@@ -13,12 +13,17 @@ extension RoutineScreen {
     /// the move starts (`rollsWords(on:)`). The switch flips at the tap; the plan changes as the
     /// rows move. No haptic: the switch is the tap. With Reduce Motion, all at once: nothing
     /// rises, and the new order crossfades in on `.fade`.
-    func choose(_ ordering: Routine.Ordering) {
+    func choose(_ ordering: Subroutine.Ordering) {
         shuffleTurn.play(
             to: ordering,
             gripsGoFirst: ordering == .shuffle,
             reduceMotion: reduceMotion,
-            choose: session.chooseOrdering,
+            choose: take,
         )
+    }
+
+    /// Stores the `ordering` chosen, as its turn makes the change, or ends unplayed.
+    func take(_ ordering: Subroutine.Ordering) {
+        session.chooseOrdering(ordering, in: subroutine.id)
     }
 }

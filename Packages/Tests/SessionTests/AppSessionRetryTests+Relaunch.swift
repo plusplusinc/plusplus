@@ -144,12 +144,12 @@ extension AppSessionRetryTests {
         session.save(session.current.named("Made on Routine"))
         await session.open(fixture.lower.id, weightUnit: .pounds)
         await session.writesTried()
-        #expect(session.routine.order == [made])
+        #expect(session.routine.first.order == [made])
         await fixture.refuse()
         await session.delete(made)
         await session.writesTried()
         await fixture.allow()
-        #expect(try await fixture.opened().routine.order.isEmpty)
+        #expect(try await fixture.opened().routine.first.order.isEmpty)
     }
 
     @Test(

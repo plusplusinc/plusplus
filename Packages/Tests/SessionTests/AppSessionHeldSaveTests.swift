@@ -163,7 +163,7 @@ struct AppSessionHeldSaveTests: StoreFixture {
         session.toggleTrainingDay(2)
         await session.landWritesForLeaving()
         #expect(try await storedWeight(workout.id) == 61)
-        #expect(try await relaunch().routine().trainingDays == [2])
+        #expect(try await relaunch().routine().first.trainingDays == [2])
         session.holdSaves(false)
     }
 
