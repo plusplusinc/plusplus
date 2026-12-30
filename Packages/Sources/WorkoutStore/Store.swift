@@ -26,8 +26,6 @@ public actor Store {
     /// Returns once every call made on the store before it has run: the queue runs them in turn.
     public func callsLanded() { }
 
-    /// On disk, through `StoreRenameBackup`, which keeps a copy of a store under the old names
-    /// until its rename is checked.
     public static func open(_ mode: StorageMode) throws -> Store {
         switch mode {
         case .local:

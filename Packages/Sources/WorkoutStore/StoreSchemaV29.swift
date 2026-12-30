@@ -1,27 +1,11 @@
 import Foundation
 import SwiftData
 
-/// V28's shape with the unit a piece of equipment weighs in (`EquipmentList.ownWeightUnit(of:)`):
-/// an optional field added to `StoredEquipment`, so a lightweight stage opens a V28 store with
-/// every piece following the app's unit. Only that model is declared again; the rest are V28's.
-enum StoreSchemaV29: VersionedSchema {
-    static let versionIdentifier = Schema.Version(29, 0, 0)
-    static var models: [any PersistentModel.Type] {
-        [
-            StoreSchemaV26.StoredWorkout.self,
-            StoreSchemaV26.StoredWorkoutExercise.self,
-            StoreSchemaV21.StoredWorkoutSession.self,
-            StoreSchemaV21.StoredLoggedSet.self,
-            StoreSchemaV23.StoredExercise.self,
-            StoreSchemaV23.StoredCustomization.self,
-            StoredEquipment.self,
-            StoreSchemaV27.StoredWeekPlan.self,
-            StoreSchemaV28.StoredLastNumbers.self,
-        ]
-    }
-
-    /// A piece of equipment someone created, as V25's, with its unit; or a built-in someone set a
-    /// unit for, which has a row for that alone: its slug and its unit, no name or date.
+/// The model V29 declared that every version since stores. V29 itself no longer opens
+/// (`StoreMigrationPlan`); its name stays because V32 and V33, which never change, use it.
+enum StoreSchemaV29 {
+    /// A piece of equipment someone created; or a built-in someone set a unit for, which has a row
+    /// for that alone: its slug and its unit, no name or date.
     @Model
     final class StoredEquipment {
         /// `Equipment.rawValue`: "equipment:" and a UUID, or a built-in's slug.

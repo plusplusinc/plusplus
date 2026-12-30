@@ -284,6 +284,22 @@ class SchemaGuard(ScratchRepository):
             + "\nextension StoreSchemaV2.StoredThing {\n    var shown: String { name }\n}\n")
         self.assert_passed(self.run_device())
 
+    def test_a_build_without_the_oldest_versions_passes_while_the_newest_matches(self):
+        self.record_this_build()
+        (self.store / "StoreSchemaV1.swift").unlink()
+        self.assert_passed(self.run_device())
+        self.calls.write_text("")
+        self.change_the_model()
+        self.assert_refused(self.run_device(), "lacks its 2.0.0")
+
+    def test_a_build_whose_oldest_version_is_past_the_phones_is_refused(self):
+        self.record_this_build()
+        for name in ("StoreSchemaV1.swift", "StoreSchemaV2.swift"):
+            (self.store / name).unlink()
+        (self.store / "StoreSchemaV3.swift").write_text(
+            "enum StoreSchemaV3 { static let v = Schema.Version(3, 0, 0) }\n")
+        self.assert_refused(self.run_device(), "lacks its 2.0.0")
+
     def test_a_record_without_models_is_checked_by_its_version_alone(self):
         self.record.parent.mkdir()
         self.record.write_text("2.0.0\tmain\n")

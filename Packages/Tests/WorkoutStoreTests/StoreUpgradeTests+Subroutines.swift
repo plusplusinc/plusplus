@@ -3,17 +3,6 @@ import SwiftData
 import Testing
 @testable import WorkoutStore
 
-/// The app's plan as it was before a routine held several subroutines, ending at V32.
-private enum PlanToV32: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] {
-        StoreMigrationPlan.schemas(through: 32)
-    }
-
-    static var stages: [MigrationStage] {
-        StoreMigrationPlan.stages(through: 32)
-    }
-}
-
 extension StoreUpgradeTests {
     @Test(
         "A V32 store's routine opens as one subroutine, as it was and with the same up, then two",
@@ -67,15 +56,15 @@ extension StoreUpgradeTests {
         )
     }
 
-    /// Takes the store at `url` to V32, as the build before subroutines left it, and writes what
-    /// V26's plan had none of: its times, and the rest of Shuffle's pass. Returns the plan's row's
-    /// id.
+    /// Writes into the V32 store at `url` what `StoreWholeFixture`'s plan has none of: its times,
+    /// and the rest of Shuffle's pass. Returns the plan's row's id.
     private static func writeV32(
         _ ordering: Subroutine.Ordering,
         carrying carried: UUID,
         at url: URL,
     ) throws -> UUID {
-        let context = try ModelContext(StoreRenameFixture.open(at: url, plan: PlanToV32.self))
+        let schema = Schema(versionedSchema: StoreSchemaV32.self)
+        let context = try ModelContext(StoreFile.open(schema, at: url))
         let plans = try context.fetch(FetchDescriptor<StoreSchemaV31.StoredWeekPlan>())
         let plan = try #require(plans.count == 1 ? plans[0] : nil)
         plan.ordering = ordering.rawValue

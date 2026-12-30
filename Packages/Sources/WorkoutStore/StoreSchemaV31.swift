@@ -1,26 +1,10 @@
 import Foundation
 import SwiftData
 
-/// V30's shape with the times workouts start (`WorkoutTimes`) on the week plan. Each field is
-/// optional or has a default, so a lightweight stage opens a V30 store with its plan as it was and
-/// no time stored. Only that model is declared again; the rest are V30's.
-enum StoreSchemaV31: VersionedSchema {
-    static let versionIdentifier = Schema.Version(31, 0, 0)
-    static var models: [any PersistentModel.Type] {
-        [
-            StoreSchemaV30.StoredWorkout.self,
-            StoreSchemaV30.StoredWorkoutExercise.self,
-            StoreSchemaV30.StoredWorkoutSession.self,
-            StoreSchemaV30.StoredLoggedSet.self,
-            StoreSchemaV23.StoredExercise.self,
-            StoreSchemaV23.StoredCustomization.self,
-            StoreSchemaV29.StoredEquipment.self,
-            StoredWeekPlan.self,
-            StoreSchemaV30.StoredLastNumbers.self,
-        ]
-    }
-
-    /// The week planned on Routine, as V27's, with its workouts' times.
+/// The model V31 declared that V32 stores. V31 itself no longer opens (`StoreMigrationPlan`); its
+/// name stays because V32, which never changes, uses it.
+enum StoreSchemaV31 {
+    /// The week planned on Routine, with its workouts' times.
     @Model
     final class StoredWeekPlan {
         var id = UUID()

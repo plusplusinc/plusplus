@@ -95,8 +95,9 @@ mkdir -p "$STAGING"
 # checkout's .build/phone-schema records what was installed or linked last: its newest version,
 # its branch, and every version with a hash of its model. A build that doesn't declare each of
 # those versions with the same model is refused, before building, unless PLUSPLUS_OLDER_SCHEMA=1,
-# for when that work was dropped. A record with no hashes, written before they were kept, is
-# checked by its version alone.
+# for when that work was dropped. Versions older than the build's oldest are left out: they were
+# removed once no phone held them, and the newest, the one the phone's store is in, still has to
+# match. A record with no hashes, written before they were kept, is checked by its version alone.
 SCHEMA_RECORD="$MAIN/.build/phone-schema"
 
 # Every Schema.Version the store declares, oldest first, each with a hash of its model, as
@@ -122,10 +123,16 @@ read_schema() {
 
 schema_guard() {
     [ -f "$SCHEMA_RECORD" ] && [ "${PLUSPLUS_OLDER_SCHEMA:-}" != 1 ] || return 0
-    local theirs branch models model missing=""
+    local theirs branch models model version oldest=${SCHEMA%%=*} missing=""
     IFS=$'\t' read -r theirs branch models < "$SCHEMA_RECORD"
     if [ -n "$models" ]; then
         for model in ${models//,/ }; do
+            version=${model%%=*}
+            if [ "$version" != "$theirs" ] && [ "$version" != "$oldest" ] &&
+                [ "$(printf '%s\n%s\n' "$version" "$oldest" | sort -V | head -n 1)" = "$version" ]
+            then
+                continue
+            fi
             [[ ",$SCHEMA," == *",$model,"* ]] || missing=${missing:-${model%%=*}}
         done
     elif [ "$(printf '%s\n%s\n' "$NEWEST" "$theirs" | sort -V | tail -n 1)" != "$NEWEST" ]; then
