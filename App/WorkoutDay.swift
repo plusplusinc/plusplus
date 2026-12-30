@@ -76,8 +76,7 @@ struct WorkoutDay: View {
             showing: shown.map { .log($0.id) } ?? .workout,
             next: next,
             logs: session.logRows(of: workout, showing: shown?.id, locale: locale),
-            addToRoutine: session.routine.first.order.contains(workout) ? nil
-                : { addToRoutine(workout) },
+            adding: adding(workout),
             openWorkout: { shown.map(openWorkout) },
             openRoutine: {
                 session.goToRoutine(voiceOver: voiceOver, reduceMotion: reduceMotion)
@@ -86,15 +85,28 @@ struct WorkoutDay: View {
         )
     }
 
+    /// The subroutines that `workout` can be added to, in the order of their cards.
+    private func adding(_ workout: Workout.ID) -> WorkoutMenu.Adding? {
+        let routine = session.routine
+        let lacking = routine.cards.filter { !$0.order.contains(workout) }
+        guard let first = lacking.first else { return nil }
+        guard routine.subroutines.count > 1 else {
+            return .toRoutine { addToRoutine(workout, in: first.id) }
+        }
+        return .toOne(of: lacking.map { .init(id: $0.id, name: routine.name(of: $0.id)) }) {
+            addToRoutine(workout, in: $0)
+        }
+    }
+
     /// Add to routine, staying where it is (Dave, 2026-12-03): a light impact at the tap, and once
     /// the menu has folded away (`WorkoutScreen.menuGone`) the workout goes last in the order and
     /// the day's words roll from "Not scheduled" to the day it now comes up.
-    private func addToRoutine(_ id: Workout.ID) {
+    private func addToRoutine(_ id: Workout.ID, in subroutine: Subroutine.ID) {
         routineAdds += 1
         Task {
             try? await Task.sleep(for: WorkoutScreen.menuGone, tolerance: .zero)
             withAnimation(reduceMotion ? .fade : .roll) {
-                session.addToRoutine(id, in: session.routine.first.id)
+                session.addToRoutine(id, in: subroutine)
             }
         }
     }
