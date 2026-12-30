@@ -20,8 +20,7 @@ extension StoreUpgradeTests {
             try context.save()
         }
 
-        let current = try StoreFile.openCurrent(at: url)
-        let workouts = try await Store(modelContainer: current)
+        let workouts = try await Self.current(at: url)
             .workoutsByRecency(weightUnit: .pounds)
         #expect(workouts.count == 2)
         for workout in workouts {

@@ -37,8 +37,7 @@ struct StoreUpgradeTests {
             try context.save()
         }
 
-        let current = try StoreFile.openCurrent(at: url)
-        let workout = try #require(try await Store(modelContainer: current)
+        let workout = try #require(try await Self.current(at: url)
             .launch(weightUnit: .pounds).workout)
         let expected = try Exercise.builtIn(named: ["Dumbbell row", "Pigeon stretch"])
         #expect(workout.id == workoutID)
@@ -77,8 +76,7 @@ struct StoreUpgradeTests {
             try context.save()
         }
 
-        let current = try StoreFile.openCurrent(at: url)
-        let workout = try #require(try await Store(modelContainer: current)
+        let workout = try #require(try await Self.current(at: url)
             .launch(weightUnit: .pounds).workout)
         #expect(workout.exercises.map(\.id) == rowIDs)
         #expect(workout.exercises.allSatisfy { $0.supersetID == nil })
@@ -107,8 +105,7 @@ struct StoreUpgradeTests {
             try context.save()
         }
 
-        let current = try StoreFile.openCurrent(at: url)
-        let store = Store(modelContainer: current)
+        let store = try Self.current(at: url)
         #expect(try await store.launch(weightUnit: .pounds).workout?.name == "Newer")
         #expect(try await store.workoutsByRecency(weightUnit: .pounds).map(\.name)
             == ["Newer", "Older"])
@@ -164,11 +161,15 @@ struct StoreUpgradeTests {
             try context.save()
         }
 
-        let current = try StoreFile.openCurrent(at: url)
-        let launch = try await Store(modelContainer: current).launch(weightUnit: .pounds)
+        let launch = try await Self.current(at: url).launch(weightUnit: .pounds)
         #expect(launch.workoutSession?.id == workoutSessionID)
         #expect(launch.workoutSession?.sets == [])
         #expect(launch.workout?.name == "Older")
+    }
+
+    /// A launch's store: today's shape on a new container over the file.
+    static func current(at url: URL) throws -> Store {
+        try Store(modelContainer: StoreFile.openCurrent(at: url))
     }
 
     /// Today's workouts as #91 stored them: two, each with a superset of two rows with plans,

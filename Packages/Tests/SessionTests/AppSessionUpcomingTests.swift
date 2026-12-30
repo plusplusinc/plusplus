@@ -7,8 +7,8 @@ import Testing
 
 /// The workouts coming, as the session keeps them and its reminders follow, and a reminder's tap.
 @Suite("Session upcoming workouts")
-struct AppSessionUpcomingTests {
-    private let container: ModelContainer
+struct AppSessionUpcomingTests: StoreFixture {
+    let container: ModelContainer
     let push = Self.workout("Push")
     let pull = Self.workout("Pull")
     private let fake = FakeReminders(.allowed)
@@ -18,8 +18,7 @@ struct AppSessionUpcomingTests {
         container = try .inMemory()
         defaults = try #require(UserDefaults(suiteName: "AppSessionUpcomingTests.\(UUID())"))
         for workout in [push, pull] {
-            try await Store(modelContainer: container)
-                .save(workout, at: Date(timeIntervalSinceReferenceDate: 1))
+            try await relaunch().save(workout, at: Date(timeIntervalSinceReferenceDate: 1))
         }
     }
 
@@ -43,7 +42,7 @@ struct AppSessionUpcomingTests {
         await reminders.choose(.tenMinutes)
         let session = AppSession(
             workout: open ?? push,
-            store: Store(modelContainer: container),
+            store: relaunch(),
             namer: .muscleGroupsOnly,
             reminders: reminders,
             calendar: calendar,
@@ -205,7 +204,7 @@ struct AppSessionUpcomingTests {
         let times = WorkoutTimes(.variable, usual: 1080, byDay: [7: 540])
         session.setTimes(times)
         await session.routineLanded()
-        let stored = try await Store(modelContainer: container).routine()
+        let stored = try await relaunch().routine()
         #expect(stored.times == times)
     }
 

@@ -109,10 +109,11 @@ extension RowLabel {
 }
 
 /// `rows` on the rail as the workout screen composes it, with room at its end for the floating
-/// Add exercise button. A suite whose rail takes more than this, such as a drag or a rest between
-/// rows, builds its own `Rail` from `SnapshotRow` and `onSnapshotScreen()`.
+/// Add exercise button. A suite whose rail takes more than this, such as a drag or a rest's dot,
+/// builds its own `Rail` from `SnapshotRow` and `onSnapshotScreen()`.
 ///
-/// `currentTopSpace` is what the screen puts above the exercise shown with its focus.
+/// `done` marks the rail's nodes; a row's own `isDone` is its label's. `currentTopSpace` is what
+/// the screen puts above the exercise shown with its focus.
 func snapshotRail(
     _ rows: [SnapshotRow],
     links: Set<UUID> = [],
@@ -122,7 +123,7 @@ func snapshotRail(
     currentTopSpace: CGFloat = Spacing.lg,
 ) -> some View {
     Rail(rows, links: links, current: current, done: done, isSetHeld: isSetHeld) { row in
-        RowLabel(row)
+        LabelWithRest(label: RowLabel(row), rest: row.rest, restAbove: row.restAbove)
             .padding(.top, row.focus == nil ? 0 : currentTopSpace)
             .railRow()
     } end: {

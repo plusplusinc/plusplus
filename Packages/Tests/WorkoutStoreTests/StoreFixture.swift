@@ -29,13 +29,13 @@ extension ModelContainer {
 }
 
 /// A store on disk for one test, in a new folder of its own, so its removal takes SQLite's files
-/// beside the store too:
+/// beside the store too. The folder's path has a space, as the app's `Application Support` does.
 ///
 ///     let url = try StoreFile.newURL()
 ///     defer { StoreFile.remove(url) }
 enum StoreFile {
     static func newURL() throws -> URL {
-        let folder = URL.temporaryDirectory.appending(path: "StoreFile-\(UUID().uuidString)")
+        let folder = URL.temporaryDirectory.appending(path: "Store File-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder.appending(path: "PlusPlus.store")
     }
