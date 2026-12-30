@@ -55,12 +55,8 @@ extension StoreRoutineTests {
     func launchOpensEarlier() async throws {
         let store = try await seedBoth()
         #expect(try await launch(on: 24, hour: 6).workout?.id == Self.run.id)
-        try await store.save(WorkoutSession(
-            workoutID: Self.run.id,
-            workoutName: Self.run.name,
-            startedAt: Week.nov(24, 7),
-        ).finishing(at: Week.nov(24, 8)))
-        #expect(try await launch(on: 24).workout?.id == Week.push)
+        try await finish(Self.run, on: 24, in: store)
+        #expect(try await launch(on: 24, hour: 19).workout?.id == Week.push)
     }
 
     @Test("A finish stored for one subroutine reads back so, alone or in the log")

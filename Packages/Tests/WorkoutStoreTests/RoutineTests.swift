@@ -35,17 +35,18 @@ struct RoutineTests {
     private func upcoming(
         _ routine: Routine,
         _ finishes: [WorkoutFinish] = [],
+        on day: Int = 24,
     ) -> [UpcomingWorkout] {
         routine.upcoming(
             finishes: finishes,
-            now: Week.nov(24),
+            now: Week.nov(day),
             calendar: Week.calendar,
             minutes: { _ in 0 },
             name: { _ in "" },
         )
     }
 
-    @Test("A routine of one gives its next, the workouts coming, and its outlook as its own")
+    @Test("A routine of one gives its next and the workouts coming as its own")
     func one() {
         let finishes = [Week.done(Week.push, 23)]
         let shuffled = Self.evening.choosing(.shuffle, finishes: finishes, now: Week.nov(24, 7))
@@ -53,16 +54,6 @@ struct RoutineTests {
             for day in 24 ... 30 {
                 #expect(next(Routine([plan]), finishes, on: day)
                     == Week.upNext(plan, finishes, on: day))
-                let outlook = plan.outlook(
-                    finishes: finishes,
-                    now: Week.nov(day),
-                    calendar: Week.calendar,
-                )
-                #expect(Routine([plan]).outlook(
-                    finishes: finishes,
-                    now: Week.nov(day),
-                    calendar: Week.calendar,
-                ) == [outlook])
             }
             #expect(upcoming(Routine([plan]), finishes) == plan.upcoming(
                 finishes: finishes,
@@ -140,13 +131,7 @@ struct RoutineTests {
             Week.done(Week.push, 23),
             Week.done(Week.pull, 24),
         ]
-        let coming = Routine([Self.evening, morning]).upcoming(
-            finishes: finishes,
-            now: Week.nov(25),
-            calendar: Week.calendar,
-            minutes: { _ in 0 },
-            name: { _ in "" },
-        )
+        let coming = upcoming(Routine([Self.evening, morning]), finishes, on: 25)
         #expect(coming.prefix(3).map(\.startsAt)
             == [Week.nov(25, 7), Week.nov(26, 7), Week.nov(26, 18)])
         #expect(coming.prefix(3).map(\.workoutID) == [easy, Self.run, Week.legs])

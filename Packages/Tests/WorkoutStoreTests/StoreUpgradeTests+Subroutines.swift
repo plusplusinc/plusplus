@@ -6,11 +6,11 @@ import Testing
 /// The app's plan as it was before a routine held several subroutines, ending at V32.
 private enum PlanToV32: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
-        Array(StoreMigrationPlan.schemas.prefix(32))
+        StoreMigrationPlan.schemas(through: 32)
     }
 
     static var stages: [MigrationStage] {
-        Array(StoreMigrationPlan.stages.prefix(31))
+        StoreMigrationPlan.stages(through: 32)
     }
 }
 

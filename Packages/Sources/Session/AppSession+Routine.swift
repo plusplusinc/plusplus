@@ -98,15 +98,13 @@ extension AppSession {
     /// Sets the routine, shown at once and saved after any save before it. Stored with the open
     /// workout kept in its orders even before the workout itself is stored, so one made on
     /// Routine and then built is in its order after a relaunch, whichever save lands first; the
-    /// store reads only saved workouts back. A subroutine with no seed gets one.
+    /// store reads only saved workouts back.
     func setRoutine(_ changed: Routine) {
-        var changed = changed
-        changed.editEach { $0.giveSeed(.random(in: .min ... .max)) }
         guard changed != routine else { return }
         routine = changed
         let previous = routineSave
         let open = current.id
-        routineSave = Task { [writes, changed] in
+        routineSave = Task { [writes] in
             await previous?.value
             let kept = writes.unstoredWorkouts.union([open])
             await writes.land(.save(.weekPlan) { try await $0.save(changed, keeping: kept) })

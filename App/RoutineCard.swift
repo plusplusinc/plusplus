@@ -53,7 +53,7 @@ struct RoutineCard: View {
     var body: some View {
         let calendar = Calendar.current
         let outlook = session.outlook(of: subroutine)
-        let next = WorkoutNext(outlook, of: session, calendar: calendar)
+        let next = WorkoutNext(outlook, of: subroutine, now: session.now(), calendar: calendar)
         let ordered = outlook.rows.compactMap { workouts[$0] }
         let arriving = arrival.arriving
         // A row waiting to enter counts only as it enters, so the switch fades in with it.

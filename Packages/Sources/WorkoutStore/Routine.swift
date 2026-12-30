@@ -53,7 +53,7 @@ public struct Routine: Equatable, Sendable {
             let up = subroutine.upNext(finishes: finishes, now: now, calendar: calendar)
             guard let up, let upFrom = up.upFrom else { return nil }
             let day = max(upFrom, today)
-            return (up, subroutine.start(on: day, calendar: calendar) ?? day)
+            return (up, subroutine.start(on: day, calendar: calendar))
         }
         return coming.min { $0.startsAt < $1.startsAt }?.upNext
     }
@@ -99,20 +99,9 @@ public struct Routine: Equatable, Sendable {
         guard having.count > 1 else { return having.first?.id }
         let turns = having.map { subroutine in
             let days = subroutine.outlook(finishes: finishes, now: now, calendar: calendar).days
-            let startsAt = days[workout].map {
-                subroutine.start(on: $0, calendar: calendar) ?? $0
-            }
+            let startsAt = days[workout].map { subroutine.start(on: $0, calendar: calendar) }
             return (id: subroutine.id, startsAt: startsAt ?? .distantFuture)
         }
         return turns.min { $0.startsAt < $1.startsAt }?.id
-    }
-
-    /// Each subroutine's outlook (`Subroutine.outlook(finishes:now:calendar:)`), in their order.
-    public func outlook(
-        finishes: [WorkoutFinish],
-        now: Date,
-        calendar: Calendar,
-    ) -> [Subroutine.Outlook] {
-        subroutines.map { $0.outlook(finishes: finishes, now: now, calendar: calendar) }
     }
 }

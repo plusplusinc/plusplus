@@ -30,9 +30,19 @@ enum RoutineFixture {
         )) ?? .now
     }
 
-    /// Finished on Nov `day` at `hour`, begun an hour before.
-    static func done(_ id: UUID, _ day: Int, _ hour: Int = 18) -> WorkoutFinish {
-        WorkoutFinish(workoutID: id, startedAt: nov(day, hour - 1), endedAt: nov(day, hour))
+    /// Finished on Nov `day` at `hour`, begun an hour before, and stored for `subroutine`.
+    static func done(
+        _ id: UUID,
+        _ day: Int,
+        _ hour: Int = 18,
+        for subroutine: UUID? = nil,
+    ) -> WorkoutFinish {
+        WorkoutFinish(
+            workoutID: id,
+            startedAt: nov(day, hour - 1),
+            endedAt: nov(day, hour),
+            subroutineID: subroutine,
+        )
     }
 
     static func upNext(_ finishes: [WorkoutFinish], on day: Int) -> UpNext? {
