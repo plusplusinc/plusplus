@@ -83,6 +83,21 @@ struct AppSessionSameTimeTests: StoreFixture {
         #expect(await reminded(session) == ["Easy run"])
     }
 
+    @Test("A later day's reminder says whose it is, by its name now, unless there is only one")
+    func laterDays() async {
+        let session = await session(on: push)
+        func tomorrow() async -> [String]? {
+            await session.landReminders()
+            return fake.waiting?.filter { $0.day == "2026-11-25" }.map(\.body)
+        }
+        #expect(await tomorrow() == ["Evening: a workout is up", "Evening 2: a workout is up"])
+        session.rename(running.id, to: "Runs")
+        #expect(await tomorrow() == ["Evening: a workout is up", "Runs: a workout is up"])
+        #expect(await reminded(session) == ["Push", "Easy run"])
+        session.removeSubroutine(running.id)
+        #expect(await tomorrow() == ["A workout is up"])
+    }
+
     @Test("Each has its event, and one started, discarded, or finished changes neither's")
     func events() async {
         let session = await session(on: push)

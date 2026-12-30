@@ -76,7 +76,8 @@ public struct Routine: Equatable, Sendable {
     }
 
     /// The workouts coming in the `days` days from `now`'s, each subroutine's
-    /// (`Subroutine.upcoming(finishes:now:calendar:days:minutes:name:)`), by when they start.
+    /// (`Subroutine.upcoming(finishes:now:calendar:days:called:minutes:name:)`), by when they
+    /// start.
     public func upcoming(
         finishes: [WorkoutFinish],
         now: Date,
@@ -91,6 +92,7 @@ public struct Routine: Equatable, Sendable {
                 now: now,
                 calendar: calendar,
                 days: days,
+                called: subroutines.count > 1 ? self.name(of: subroutine.id) : nil,
                 minutes: minutes,
                 name: name,
             )
