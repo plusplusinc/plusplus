@@ -49,7 +49,11 @@ extension StoreUpgradeTests {
             weight: Weight(12.5, .kilograms),
         )
         #expect(try await store.launch(weightUnit: .pounds).workoutSession == running)
-        #expect(try await store.routine().times == WorkoutTimes(.constant, usual: 420, byDay: [:]))
+        #expect(try await store.routine().first.times == WorkoutTimes(
+            .constant,
+            usual: 420,
+            byDay: [:],
+        ))
     }
 
     /// Opens the store at `url` under today's plan, and expects every row there with none of V32's
@@ -69,7 +73,7 @@ extension StoreUpgradeTests {
         #expect(last.allSatisfy {
             $0.heartRateZone == nil && $0.heartRateLow == nil && $0.heartRateHigh == nil
         })
-        let sessions = try context.fetch(FetchDescriptor<StoreSchemaV32.StoredWorkoutSession>())
+        let sessions = try context.fetch(FetchDescriptor<StoredWorkoutSession>())
         #expect(sessions.count == 3)
         #expect(sessions.allSatisfy {
             $0.jumpRowID == nil && $0.jumpRound == nil && $0.jumpSide == nil

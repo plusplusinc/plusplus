@@ -194,7 +194,7 @@ struct AppSessionRetryTests {
         await session.writesTried()
         await fixture.allow()
         await session.landWritesForLeaving()
-        let plan = try await fixture.relaunch().routine()
+        let plan = try await fixture.relaunch().routine().first
         #expect(plan.trainingDays == [2])
         #expect(plan.order == [made])
     }

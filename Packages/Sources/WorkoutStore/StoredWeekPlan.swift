@@ -1,6 +1,6 @@
 import Foundation
 
-typealias StoredWeekPlan = StoreSchemaV31.StoredWeekPlan
+typealias StoredWeekPlan = StoreSchemaV33.StoredWeekPlan
 
 /// `Subroutine` as the shipped schemas name it. Their text never changes: `scripts/device.sh`
 /// compares it with what is on the phone, and refuses a build whose text differs.
@@ -15,6 +15,7 @@ extension StoredWeekPlan {
         let seed = shuffleSeed.map { UInt64(bitPattern: Int64($0)) }
         return Subroutine(
             id: id,
+            name: name,
             trainingDays: Set(trainingDays.split(separator: ",").compactMap { Int($0) }),
             order: Self.ids(workoutOrder),
             ordering: Subroutine.Ordering(rawValue: ordering) ?? .loop,
@@ -34,6 +35,7 @@ extension StoredWeekPlan {
     /// Sets only the fields that changed. A plan with no seed keeps the one stored, and an
     /// ordering, a time, or a choice of times this build can't read stays until it is changed here.
     func write(_ plan: Subroutine) {
+        update(\.name, to: plan.name)
         update(
             \.trainingDays,
             to: plan.trainingDays.sorted().map(String.init).joined(separator: ","),

@@ -32,7 +32,7 @@ extension StoreUpgradeTests {
         let store = try Self.current(at: url)
         try await Self.expectGarage(store.workoutsByRecency(weightUnit: .pounds).last, ids)
         #expect(try await store.finishedWorkoutSessions() == [sessions[0], sessions[1]])
-        var plan = try await store.routine()
+        var plan = try await store.routine().first
         #expect(plan == Subroutine(
             id: plan.id,
             trainingDays: [2, 4, 6],
@@ -57,7 +57,7 @@ extension StoreUpgradeTests {
         ] {
             plan.times = times
             try await store.save(plan)
-            #expect(try await Self.current(at: url).routine() == plan)
+            #expect(try await Self.current(at: url).routine().first == plan)
         }
     }
 }

@@ -112,7 +112,9 @@ extension AppSession {
         routineSave = Task { [writes] in
             await previous?.value
             let kept = writes.unstoredWorkouts.union([open])
-            await writes.land(.save(.weekPlan) { try await $0.save(plan, keeping: kept) })
+            await writes.land(.save(.weekPlan) {
+                try await $0.save(Routine([plan]), keeping: kept)
+            })
         }
     }
 

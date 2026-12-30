@@ -168,9 +168,9 @@ extension StoreFailedWriteTests {
             let changed = Subroutine(id: plan.id, trainingDays: [3], seed: 1)
             try await store.save(changed, at: Self.at(2))
         }
-        #expect(try await store.routine() == plan)
+        #expect(try await store.routine().first == plan)
         let relaunched = try await saveSomethingElse(through: store, at: 3)
-        #expect(try await relaunched.routine() == plan)
+        #expect(try await relaunched.routine().first == plan)
     }
 
     @Test("Emptying the store that fails leaves everything in it")

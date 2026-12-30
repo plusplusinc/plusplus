@@ -58,7 +58,7 @@ extension StoreUpgradeTests {
         try Self.writeV26(at: url)
 
         let store = try Self.current(at: url)
-        let plan = try await store.routine()
+        let plan = try await store.routine().first
         let ids = Self.carriedIDs
         #expect(plan == Subroutine(
             id: plan.id,
@@ -91,6 +91,6 @@ extension StoreUpgradeTests {
         added.add(ids[5], finishes: Self.carriedFinishes, now: RoutineFixture.nov(27, 7))
         #expect(added.shuffle?.carried != nil)
         try await store.save(added)
-        #expect(try await Self.current(at: url).routine() == added)
+        #expect(try await Self.current(at: url).routine().first == added)
     }
 }

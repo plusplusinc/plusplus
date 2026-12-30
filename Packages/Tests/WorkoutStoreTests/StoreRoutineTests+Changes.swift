@@ -23,7 +23,7 @@ extension StoreRoutineTests {
         #expect(try await launch(on: 26).workout?.id == Week.legs)
         let other = Workout(name: "Unwind")
         try await store.save(other, at: Week.nov(16))
-        var plan = try await store.routine()
+        var plan = try await store.routine().first
         plan.add(other.id, finishes: finishes, now: Week.nov(26, 11))
         try await store.save(plan, at: Week.nov(26, 11))
         #expect(try await launch(on: 26, hour: 12).workout?.id == Week.legs)
@@ -34,7 +34,7 @@ extension StoreRoutineTests {
         let store = try await seedDone()
         // Pull, just done, is never Shuffle's first pick.
         try await store.openWorkout(Week.pull, at: Week.nov(26, 9))
-        var plan = try await store.routine()
+        var plan = try await store.routine().first
         plan.choose(.shuffle, finishes: finishes, now: Week.nov(26, 10), calendar: Week.calendar)
         try await store.save(plan, at: Week.nov(26, 10))
         let first = plan.upNext(finishes: finishes, now: Week.nov(26, 11), calendar: Week.calendar)
@@ -45,7 +45,7 @@ extension StoreRoutineTests {
     @Test("Loop turned on, changing what is next, opens its next at launch, over Shuffle's")
     func launchAfterLoopOn() async throws {
         let store = try await seedDone()
-        var plan = try await store.routine()
+        var plan = try await store.routine().first
         plan.choose(.shuffle, finishes: finishes, now: Week.nov(25, 19), calendar: Week.calendar)
         // A draw whose first pick isn't Loop's next, Legs, so turning Loop on changes what is next.
         let seed = try #require(plan.seed)

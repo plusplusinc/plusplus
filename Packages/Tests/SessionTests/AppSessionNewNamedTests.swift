@@ -43,7 +43,7 @@ struct AppSessionNewNamedTests {
         session.popWorkout()
         await session.writesLanded()
         await session.routineLanded()
-        #expect(try await store.routine().order == [saved.id, made.id])
+        #expect(try await store.routine().first.order == [saved.id, made.id])
         #expect(try await store.workout(made.id, weightUnit: .pounds)?.name == "Leg day")
     }
 }

@@ -57,7 +57,7 @@ struct AppSessionRoutineTests: StoreFixture {
         session.setRoutine(changed)
         await late.value
         await session.routineLanded()
-        let stored = try await relaunch().routine()
+        let stored = try await relaunch().routine().first
         #expect(stored.trainingDays == [2, 4])
         #expect(stored.order == [pull.id, push.id])
     }
@@ -69,7 +69,7 @@ struct AppSessionRoutineTests: StoreFixture {
         await session.routineLanded()
         await session.delete(pull.id)
         #expect(session.routine.order == [push.id])
-        #expect(try await relaunch().routine().order == [push.id])
+        #expect(try await relaunch().routine().first.order == [push.id])
     }
 
     @Test("A delete before the list was ever read takes only that workout out of the order")
@@ -81,7 +81,7 @@ struct AppSessionRoutineTests: StoreFixture {
         await session.routineLanded()
         await session.delete(pull.id)
         #expect(session.routine.order == [push.id, legs.id])
-        #expect(try await relaunch().routine().order == [push.id, legs.id])
+        #expect(try await relaunch().routine().first.order == [push.id, legs.id])
     }
 
     @Test("The open workout cleared to nothing leaves the order once the list is read")
@@ -122,7 +122,7 @@ struct AppSessionRoutineTests: StoreFixture {
         #expect(session.routine.order == [push.id])
         await session.writesLanded()
         await session.routineLanded()
-        #expect(try await relaunch().routine().order == [push.id])
+        #expect(try await relaunch().routine().first.order == [push.id])
     }
 
     @Test("A workout made on Routine and built stays at the end of the order through a relaunch")
@@ -141,7 +141,7 @@ struct AppSessionRoutineTests: StoreFixture {
         #expect(session.routine.order == [push.id, built.id])
         await session.writesLanded()
         await session.routineLanded()
-        #expect(try await relaunch().routine().order == [push.id, built.id])
+        #expect(try await relaunch().routine().first.order == [push.id, built.id])
     }
 
     /// Launched on a Wednesday onto Push, the latest edited, with no routine yet; a routine
@@ -273,7 +273,7 @@ struct AppSessionRoutineTests: StoreFixture {
         #expect(session.routine.order == [pull.id, push.id])
         #expect(session.screen == screen)
         await session.routineLanded()
-        #expect(try await relaunch().routine().order == [pull.id, push.id])
+        #expect(try await relaunch().routine().first.order == [pull.id, push.id])
     }
 
     @Test("Add to routine on a workout already in the order moves nothing")

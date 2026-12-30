@@ -14,14 +14,14 @@ extension StoreFailedWriteTests {
         // As an older build stored it: no seed.
         try await store.save(Subroutine(trainingDays: [2, 4]), at: Self.at(1))
         try refuseSaves()
-        let first = try #require(try await store.routine().seed)
+        let first = try #require(try await store.routine().first.seed)
         // Kept pending, the first seed would be read back here.
-        let second = try #require(try await store.routine().seed)
+        let second = try #require(try await store.routine().first.seed)
         #expect(second != first)
         let relaunched = try await saveSomethingElse(through: store, at: 2)
-        let stored = try #require(try await relaunched.routine().seed)
+        let stored = try #require(try await relaunched.routine().first.seed)
         #expect(stored != first && stored != second)
-        #expect(try await relaunch().routine().seed == stored)
+        #expect(try await relaunch().routine().first.seed == stored)
     }
 
     @Test("A launch whose opened mark fails to save still opens the workout up, unmarked")

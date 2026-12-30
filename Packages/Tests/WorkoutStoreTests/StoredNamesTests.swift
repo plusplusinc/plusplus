@@ -142,7 +142,9 @@ struct StoredNamesTests {
             "dayTimes": 31,
             "editedAt": 18,
             "id": 18,
+            "name": 33,
             "ordering": 19,
+            "position": 33,
             "shuffleCarried": 27,
             "shuffleRound": 19,
             "shuffleRoundStart": 19,
@@ -231,6 +233,7 @@ struct StoredNamesTests {
             "pausedSeconds": 15,
             "sets": 15,
             "startedAt": 15,
+            "subroutineID": 33,
             "workoutID": 15,
             "workoutName": 15,
         ],
@@ -295,6 +298,7 @@ extension StoredNamesTests {
         30: StoreSchemaV30.self,
         31: StoreSchemaV31.self,
         32: StoreSchemaV32.self,
+        33: StoreSchemaV33.self,
     ]
 
     /// Every property a version stopped storing, and the last version that stored it.

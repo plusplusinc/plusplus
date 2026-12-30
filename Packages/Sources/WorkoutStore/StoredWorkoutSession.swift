@@ -4,8 +4,8 @@ import SwiftData
 
 /// The stored shape of a time through a workout, `WorkoutSession`, and of its sets. The class
 /// names will be CloudKit record types once sync is on.
-typealias StoredWorkoutSession = StoreSchemaV32.StoredWorkoutSession
-typealias StoredLoggedSet = StoreSchemaV32.StoredLoggedSet
+typealias StoredWorkoutSession = StoreSchemaV33.StoredWorkoutSession
+typealias StoredLoggedSet = StoreSchemaV33.StoredLoggedSet
 
 extension StoredWorkoutSession {
     /// Writes every field, setting only those that differ, so an unchanged session stays clean.
