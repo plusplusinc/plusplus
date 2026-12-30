@@ -4,7 +4,7 @@
     scripts/nightly-tooling.py night                         # tonight's folder, then the script to run
     scripts/nightly-tooling.py begin <night-dir>             # record the session; park and undo what a dead run left
     scripts/nightly-tooling.py usage <night-dir> [<file>]    # exits 1 when a weekly window is at 97%
-    scripts/nightly-tooling.py tally <night-dir>             # the agents' tallies, for the retro and the review
+    scripts/nightly-tooling.py tally <night-dir>             # the agents' tallies, for the retro and the review; starts analyze.sh
     scripts/nightly-tooling.py outcome <night-dir> ran | failed <step> <why>
     scripts/nightly-tooling.py retro <night-dir>             # merge the night's retro PR, or leave it to the day; exits 3 while armed
     scripts/nightly-tooling.py review <night-dir>            # exits 0 when a setup review is due, opening it
@@ -192,7 +192,7 @@ PROTECTED = [
     "*.xctestplan", "Config/*.xcconfig", "*.entitlements", "Packages/Package.swift",
     "*Package.resolved", "Brewfile", "Brewfile.lock.json", "scripts/lint.sh", "scripts/lint-tools.sh",
     "scripts/check-us-english.sh", "scripts/common.sh", ".swiftlint.yml", "*/.swiftlint.yml",
-    ".swiftformat", "*/.swiftformat",
+    ".swiftlint-baseline.json", "scripts/dup.sh", ".swiftformat", "*/.swiftformat",
     # What steers the night's agents and their gates: this script and its helpers, everything in
     # .claude/ (agents, skills, rules, hooks, permissions), the instructions every session loads,
     # and the tools.
@@ -252,6 +252,8 @@ SCRIPT = "scripts/nightly-tooling.py"  # this script, in the main checkout, whic
 WEEKLY_STOP = 97  # percent of a weekly window at which the night skips the retro
 USAGE = "usage.json"  # what the app's usage tool returned, which the night saves
 OUTCOME = "outcome.txt"  # "ran" or "failed: <step>, <why>", which `outcome` writes
+UNUSED = "unused.txt"  # what scripts/analyze.sh found, there only once it has finished
+UNUSED_LOG = "unused.log"  # what it said on the way
 # In the session's own folder: the lead's last line for `decide` or `review-end`, which the lead
 # Writes there, since a line given on the command line may hold what the guard won't pass.
 LAST_LINE = ".build/last-line.txt"
@@ -284,6 +286,43 @@ def release_note(folder):
     except OSError:
         return []
     return [text] if text else []
+
+
+def start_analyzer(folder, main):
+    """Starts scripts/analyze.sh in the main checkout, on its own: it takes longer than a Bash call
+    may, and the digest reads what it left by the night's end. Only for a night's own folder, so a
+    tally tried on another one builds nothing. It never stops the night."""
+    folder, script = Path(folder).resolve(), main / "scripts/analyze.sh"
+    if folder.parent != (main / ".build/retro").resolve():
+        return
+    (folder / UNUSED).unlink(missing_ok=True)
+    try:
+        with open(folder / UNUSED_LOG, "w") as log:
+            subprocess.Popen([str(script), str(folder / UNUSED)], cwd=main, stdin=subprocess.DEVNULL,
+                             stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    except OSError as error:
+        (folder / UNUSED_LOG).write_text(f"{error}\n")
+
+
+def unused_code(folder):
+    """The digest's last lines: the declarations and imports scripts/analyze.sh found nothing uses,
+    a line a file, or that it found none, or that it left no answer. Nothing when it never started."""
+    found, log = Path(folder) / UNUSED, Path(folder) / UNUSED_LOG
+    try:
+        rows = [re.match(r"(.+?):(\d+):\d+: .*\(unused_(\w+)\)$", line) for line in found.read_text().splitlines()]
+    except OSError:
+        if not log.exists():
+            return []
+        said = log.read_text(errors="replace").strip().splitlines()
+        return [f"Not checked: unused code, since its analyzer failed or hadn't finished: "
+                f"{said[-1] if said else 'it said nothing'} ({log})"]
+    files = {}
+    for path, line, kind in (row.groups() for row in rows if row):
+        files.setdefault((path, kind), []).append(line)
+    if not files:
+        return ["Unused code: none found"]
+    return [f"Unused code: {sum(map(len, files.values()))} found"] + [
+        f"- {path}: {kind} at line {', '.join(lines)}" for (path, kind), lines in sorted(files.items())]
 
 
 def start_count(folder):
@@ -2426,7 +2465,7 @@ def night_digest(folder):
         lines.append(f"Setup review: {notes.get('review') or notes.get('review_blocked') or 'no reply'}")
     if notes.get("ended"):
         lines.append(f"{'Ended' if cards else 'No card started'}: {notes['ended']}")
-    return lines
+    return lines + unused_code(folder)
 
 
 def record_outcome(folder, args):
@@ -2592,6 +2631,7 @@ def main(args):
         print(f"Setup review: {end_review(night)}")
     elif command == "tally" and len(rest) == 1:
         tallies(rest[0], now)
+        start_analyzer(rest[0], main_checkout())
     elif command == "hook" and len(rest) == 1:
         hook(rest[0])
     elif command == "pre-push" and len(rest) == 1:

@@ -163,14 +163,15 @@ xcresult() {
     python3 "$ROOT/scripts/xcresult.py" "$@"
 }
 
-# Runs xcodebuild with the shared flags and a result bundle at .build/results/<name>.xcresult.
+# Runs xcodebuild with the shared flags, a result bundle at .build/results/<name>.xcresult, and its
+# whole output, every compiler call in it (scripts/analyze.sh reads them), at <name>.log beside it.
 # On failure, prints one line per diagnostic from the bundle and returns xcodebuild's status.
 # It waits for a build slot, and returns 75 with nothing run when none comes free.
 # PLUSPLUS_NO_BUILD_SLOT=1 before a call that compiles nothing skips the wait.
 #
 #   run_xcodebuild <name> <action> [xcodebuild args...]
 run_xcodebuild() {
-    local bundle="$RESULTS/$1.xcresult"
+    local bundle="$RESULTS/$1.xcresult" log="$RESULTS/$1.log"
     shift
     rm -rf "$bundle"
     local status=0
@@ -186,7 +187,7 @@ run_xcodebuild() {
         -skipMacroValidation \
         -disableAutomaticPackageResolution \
         -onlyUsePackageVersionsFromResolvedFile |
-        beautify || status=$?
+        tee "$log" | beautify || status=$?
     [ "$status" -ne 75 ] || return 75
     if [ "$status" -ne 0 ]; then
         echo "--- xcodebuild $1 failed (exit $status) ---"
