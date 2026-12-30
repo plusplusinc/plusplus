@@ -10,11 +10,13 @@ import WorkoutStore
 /// Thursday", "Up next Wednesday", "Up Wednesday, Dec 16"; one the schedule never reaches,
 /// "Not scheduled"; on Routine alone, one finished today, other than the next, "Done today" in
 /// purple, until the day ends. VoiceOver reads the fuller words: "Up next, since Monday", "Up
-/// Thursday", "Done today". None at all until the routine has a day chosen and a workout in its
-/// order, since
-/// before that nothing is scheduled and the line would say so on every row, and none until the
-/// log is read. The workout screen's line is the one exception (`screenLine(of:)`): it says
-/// "Not scheduled" before a routine is set too, and has the day's time after a day.
+/// Thursday", "Done today". None at all until a subroutine has a day chosen and a workout in its
+/// order, since before that nothing is scheduled and the line would say so on every row, and none
+/// until the log is read. The workout screen's line is the one exception (`screenLine(of:)`): it
+/// says "Not scheduled" before a routine is set too, and has the day's time after a day.
+///
+/// A workout in several subroutines says one turn, the one a Start of it would count for
+/// (`Routine.Outlook.turn(of:startedFrom:)`); on Routine, each card says its own.
 struct WorkoutNext {
     /// A workout's line with the time of its day.
     struct Line {
@@ -28,30 +30,25 @@ struct WorkoutNext {
         }
     }
 
-    /// Nil until a routine is set and the log read.
-    private let upNext: UpNext?
-    /// A routine is set and its log not yet read, so no line can say when.
-    private let isWaiting: Bool
-    private let days: [Workout.ID: Date]
-    private let doneToday: Set<Workout.ID>
-    /// The training days, and when each one's workout starts.
-    private let plan: Subroutine
+    private let outlook: Routine.Outlook
     private let now: Date
     private let calendar: Calendar
 
-    /// The lines as the session's plan reads now (`AppSession.outlook(of:)`).
+    /// The lines as the session's routine reads now (`AppSession.outlook()`).
     init(_ session: AppSession, calendar: Calendar) {
-        let plan = session.routine.first
-        self.init(session.outlook(of: plan), of: plan, now: session.now(), calendar: calendar)
+        outlook = session.outlook()
+        now = session.now()
+        self.calendar = calendar
     }
 
-    /// The lines from `outlook`, `plan` as read at `now`.
-    init(_ outlook: Subroutine.Outlook, of plan: Subroutine, now: Date, calendar: Calendar) {
-        self.plan = plan
-        upNext = plan.isSet ? outlook.upNext : nil
-        isWaiting = plan.isSet && upNext == nil
-        days = upNext == nil ? [:] : outlook.days
-        doneToday = upNext == nil ? [] : Set(outlook.doneToday)
+    /// The lines of one card's rows, from `outlook`, `subroutine` as read at `now`.
+    init(
+        _ outlook: Subroutine.Outlook,
+        of subroutine: Subroutine,
+        now: Date,
+        calendar: Calendar,
+    ) {
+        self.outlook = Routine.Outlook([.init(subroutine, outlook)], calendar: calendar)
         self.now = now
         self.calendar = calendar
     }
@@ -59,7 +56,9 @@ struct WorkoutNext {
     /// The line for `id` on Routine: `line(of:)`, but "Done today" for one finished today, other
     /// than the next, which says why it is at the bottom.
     func routineLine(of id: Workout.ID) -> (next: WorkoutRow.Next, spoken: String)? {
-        if let upNext, upNext.workoutID != id, doneToday.contains(id) {
+        if outlook.saysWhen, let read = turn(of: id)?.outlook,
+           read.upNext?.workoutID != id, read.doneToday.contains(id)
+        {
             return (.doneToday, "Done today")
         }
         return line(of: id)
@@ -69,38 +68,42 @@ struct WorkoutNext {
     /// set. The one up is today's, missed or not; any other, the one up included before its day,
     /// reads the first day the schedule gives it.
     func line(of id: Workout.ID) -> (next: WorkoutRow.Next, spoken: String)? {
-        guard let upNext else { return nil }
-        if upNext.workoutID == id, upNext.isUp {
+        guard outlook.saysWhen else { return nil }
+        let read = turn(of: id)?.outlook
+        if let upNext = read?.upNext, upNext.workoutID == id, upNext.isUp {
             return (.up("Today"), upNext.line(now: now, calendar: calendar) ?? "Up today")
         }
-        guard let day = days[id] else { return (.notScheduled, "Not scheduled") }
+        guard let day = read?.days[id] else { return (.notScheduled, "Not scheduled") }
         return coming(on: day)
     }
 
     /// The workout screen's line for `id`, and its menu's: `line(of:)`, or "Not scheduled" while no
     /// day is chosen or no workout is in the order, since nothing schedules it then. Nil only while
-    /// a
-    /// routine waits for the log, so the line never says "Not scheduled" and then "Today".
+    /// a routine waits for the log, so the line never says "Not scheduled" and then "Today".
     ///
-    /// A day has the time Routine gives it; "Today" only on a training day, since one missed is up
-    /// on days off too.
+    /// A day has the time its subroutine gives it; "Today" only on a training day, since one missed
+    /// is up on days off too.
     func screenLine(of id: Workout.ID, locale: Locale) -> Line? {
-        if let line = line(of: id) {
-            let day = switch line.next {
-            case .up: now
-            case .coming: days[id]
-            case .notScheduled, .doneToday: Date?.none
-            }
-            return timed(line, on: day, locale: locale)
+        guard let line = line(of: id) else {
+            return outlook.isSet ? nil : Line(next: .notScheduled, spoken: "Not scheduled")
         }
-        return isWaiting ? nil : Line(next: .notScheduled, spoken: "Not scheduled")
+        let turn = turn(of: id)
+        let day = switch line.next {
+        case .up: now
+        case .coming: turn?.outlook.days[id]
+        case .notScheduled, .doneToday: Date?.none
+        }
+        guard let day, let time = turn.flatMap({ time(of: $0.subroutine, on: day, locale: locale) })
+        else { return Line(next: line.next, spoken: line.spoken) }
+        return Line(next: line.next, time: time, spoken: "\(line.spoken), \(time)")
     }
 
     /// What starting `id` now would be ahead of, where its line gives a later day than today: how
     /// long until it, "In 2 days", since the line above already names the day, and for VoiceOver
     /// "in 2 days". Nil for one up or not scheduled, which starts as any other.
     func early(for id: Workout.ID, locale: Locale) -> (words: String, spoken: String)? {
-        guard case .coming = line(of: id)?.next, let day = days[id] else { return nil }
+        guard case .coming = line(of: id)?.next, let day = turn(of: id)?.outlook.days[id]
+        else { return nil }
         func ahead(inSentence: Bool) -> String? {
             UpNext.daysAhead(
                 to: day,
@@ -122,21 +125,15 @@ struct WorkoutNext {
         )
     }
 
-    /// `line` with the time `day` has, if any.
-    private func timed(
-        _ line: (next: WorkoutRow.Next, spoken: String),
-        on day: Date?,
-        locale: Locale,
-    ) -> Line {
-        guard let time = day.flatMap({ time(on: $0, locale: locale) })
-        else { return Line(next: line.next, spoken: line.spoken) }
-        return Line(next: line.next, time: time, spoken: "\(line.spoken), \(time)")
+    /// When `subroutine`'s workout on `day` starts, "6 PM" or "6:30 PM"; nil on a day off.
+    private func time(of subroutine: Subroutine, on day: Date, locale: Locale) -> String? {
+        let weekday = calendar.component(.weekday, from: day)
+        guard subroutine.trainingDays.contains(weekday) else { return nil }
+        return ClockTime(minutes: subroutine.times.time(on: weekday), locale: locale).short
     }
 
-    /// When the workout on `day` starts, "6 PM" or "6:30 PM"; nil on a day off.
-    private func time(on day: Date, locale: Locale) -> String? {
-        let weekday = calendar.component(.weekday, from: day)
-        guard plan.trainingDays.contains(weekday) else { return nil }
-        return ClockTime(minutes: plan.times.time(on: weekday), locale: locale).short
+    /// The subroutine whose turn `id`'s lines say.
+    private func turn(of id: Workout.ID) -> Routine.Outlook.Part? {
+        outlook.turn(of: id)
     }
 }

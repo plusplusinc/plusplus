@@ -99,9 +99,8 @@ public struct Routine: Equatable, Sendable {
     }
 
     /// The subroutine a workout started at `now` counts for, chosen once, at Start
-    /// (`WorkoutSession.subroutineID`), as a workout may be in several: the one it was started
-    /// from, where that one has it; else the one whose schedule gives it soonest, a turn today
-    /// at its time today first; with no days on any, the first that has it. Nil with none.
+    /// (`WorkoutSession.subroutineID`), as a workout may be in several: the one whose turn its
+    /// day and time say (`Outlook.turn(of:startedFrom:)`). Nil with none.
     public func subroutine(
         counting workout: Workout.ID,
         startedFrom started: Subroutine.ID? = nil,
@@ -109,16 +108,10 @@ public struct Routine: Equatable, Sendable {
         now: Date,
         calendar: Calendar,
     ) -> Subroutine.ID? {
-        let having = cards.filter { $0.order.contains(workout) }
-        if let started, having.contains(where: { $0.id == started }) {
-            return started
+        let parts = cards.map {
+            Outlook.Part($0, $0.outlook(finishes: finishes, now: now, calendar: calendar))
         }
-        guard having.count > 1 else { return having.first?.id }
-        let turns = having.map { subroutine in
-            let days = subroutine.outlook(finishes: finishes, now: now, calendar: calendar).days
-            let startsAt = days[workout].map { subroutine.start(on: $0, calendar: calendar) }
-            return (id: subroutine.id, startsAt: startsAt ?? .distantFuture)
-        }
-        return turns.min { $0.startsAt < $1.startsAt }?.id
+        return Outlook(parts, calendar: calendar)
+            .turn(of: workout, startedFrom: started)?.subroutine.id
     }
 }
