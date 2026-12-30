@@ -5,13 +5,12 @@ import SwiftUI
 import Testing
 @testable import DesignSystem
 
-/// Routine's rows in a `ReorderStack`, from plain values: at rest, one with more exercises than
-/// two lines hold, which ends "+N", the one up, its line led green, one short, and one waiting,
-/// led gray, on Routine's card; the last held over the second's place, its card raised as a
-/// rail's is; the second waiting to enter, its place shut, and, by itself (`PlainArrival`),
-/// waiting and entered; and a rearrangement as it starts and halfway (`RearrangeLift`,
-/// `LeavingLines`). The
-/// hold, the finger, and the haptics are the phone's; where the gap opens is `RailDragTests`'.
+/// A subroutine's rows in a `ReorderStack` on its card, each with its grip, some with a day line
+/// and some without, so their heights differ: at rest; the last held over the second's place, its
+/// card raised as a rail's is; the second waiting to enter, its place shut, and, by itself
+/// (`PlainArrival`), waiting and entered; and a rearrangement as it starts and halfway
+/// (`RearrangeLift`, `LeavingLines`). The hold, the finger, and the haptics are the phone's; where
+/// the gap opens is `RailDragTests`'.
 @Suite("Reorder stack, drawn")
 struct ReorderStackSnapshotTests {
     private struct Item: Identifiable {
@@ -19,46 +18,21 @@ struct ReorderStackSnapshotTests {
         let title: String
         var next: WorkoutRow.Next?
         let length: String
-        let exercises: [String]
     }
 
     private static let items = [
-        Item(id: 1, title: "Push", length: "45 min", exercises: [
-            "Bench press", "Overhead press", "Incline dumbbell press", "Lateral raise",
-            "Triceps pushdown", "Push-up",
-        ]),
-        Item(id: 2, title: "Pull", next: .up("Today"), length: "40 min", exercises: [
-            "Pull-up", "Barbell row", "Face pull", "Biceps curl",
-        ]),
-        Item(id: 3, title: "Legs", length: "50 min", exercises: ["Back squat"]),
-        Item(
-            id: 4,
-            title: "Core",
-            next: .coming("Thursday"),
-            length: "15 min",
-            exercises: ["Plank"],
-        ),
+        Item(id: 1, title: "Push", length: "45 min"),
+        Item(id: 2, title: "Pull", next: .up("Today"), length: "40 min"),
+        Item(id: 3, title: "Legs", length: "50 min"),
+        Item(id: 4, title: "Core", next: .coming("Thursday"), length: "15 min"),
     ]
 
-    private func row(_ item: Item) -> OrderRow {
-        OrderRow(
-            place: item.id,
-            title: item.title,
-            next: item.next,
-            shape: WorkoutRow.Shape(
-                length: item.length,
-                kind: "Strength",
-                equipment: Array(item.exercises.prefix(2)),
-                segments: [("Chest", 0.6), ("Back", 0.4)],
-                fill: 0.8,
-            ),
-        )
+    private func row(_ item: Item) -> SubroutineRow {
+        SubroutineRow(item.title, place: item.id, length: item.length, next: item.next)
     }
 
-    private func card(_ rows: some View, title: String = "Workouts") -> some View {
-        Card(title) { rows }
-            .padding(Spacing.md)
-            .background(Color.pp(.background))
+    private func card(_ rows: some View) -> some View {
+        Card { rows }.onSnapshotScreen()
     }
 
     private func stack(
@@ -71,7 +45,7 @@ struct ReorderStackSnapshotTests {
         })
     }
 
-    @Test("Rows long, up, short, and waiting, at rest")
+    @Test("At rest, each row over its line")
     func atRest() {
         assertThemedSnapshots(of: stack(), width: 390)
     }
@@ -121,8 +95,8 @@ struct ReorderStackSnapshotTests {
         }
         assertThemedSnapshots(
             of: VStack(spacing: 0) {
-                card(rows(true), title: "Waiting")
-                card(rows(false), title: "Entered")
+                card(rows(true))
+                card(rows(false))
             },
             width: 390,
             atLargestSize: false,

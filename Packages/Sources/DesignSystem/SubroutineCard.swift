@@ -160,7 +160,12 @@ private struct PreviewPage: View {
                 addWorkout: { },
                 rows: {
                     ForEach(workouts, id: \.key) { title, shown in
-                        SubroutineRow(title, length: shown.length, next: shown.next)
+                        SubroutineRow(
+                            title,
+                            place: shuffles ? nil : 1,
+                            length: shown.length,
+                            next: shown.next,
+                        )
                     }
                 },
             )

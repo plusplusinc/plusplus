@@ -4,10 +4,9 @@ import SwiftUI
 /// its length trailing (`NameAndLength`), and close under it, given one, when it is `next`
 /// (`NextLine`). At the accessibility sizes, one column: the name, wrapping, the length, the day.
 ///
-/// With a `place`, a six-dot grip (`DotGrip`) at its leading edge is the sign that it moves, as on
-/// an `OrderRow`. Without one (Shuffle on), the grip fades as its room closes, and back, on
-/// `.railChange` (`GripRoom`), the length staying at the trailing edge; with Reduce Motion, at
-/// once.
+/// With a `place`, a six-dot grip (`DotGrip`) at its leading edge is the sign that it moves.
+/// Without one (Shuffle on), the grip fades as its room closes, and back, on `.railChange`
+/// (`GripRoom`), the length staying at the trailing edge; with Reduce Motion, at once.
 ///
 /// A hold can move it (`ReorderStack`), so it draws as such a row does: the line under it is left
 /// off its held card, and off every row while a new order moves them, back on `.fade` once they
@@ -48,8 +47,7 @@ public struct SubroutineRow: View {
 
     public var body: some View {
         GripRoom(shown: place == nil ? 0 : 1) {
-            GripPlace { DotGrip() }
-                .opacity(place == nil ? 0 : 1)
+            DotGrip().opacity(place == nil ? 0 : 1)
             words
         }
         .animation(reduceMotion ? nil : .railChange, value: place == nil)
