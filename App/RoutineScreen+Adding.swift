@@ -54,7 +54,9 @@ extension RoutineScreen {
             // it; only the row fades in (`ReorderStack`).
             on: reduceMotion ? nil : .scroll,
             for: .seconds(Motion.scroll),
-            isListed: { [session] in session.routine.first.order.contains($0) },
+            isListed: { [session, id = subroutine.id] in
+                session.routine[id]?.order.contains($0) == true
+            },
             scroll: scrollToArrival,
             landed: {
                 if landsWithImpact {

@@ -41,18 +41,18 @@ struct WorkoutNext {
 
     /// The lines as the session's plan reads now (`AppSession.outlook(of:)`).
     init(_ session: AppSession, calendar: Calendar) {
-        self.init(session.outlook(of: session.routine.first), of: session, calendar: calendar)
+        let plan = session.routine.first
+        self.init(session.outlook(of: plan), of: plan, now: session.now(), calendar: calendar)
     }
 
-    /// The lines from `outlook`, the session's plan as read now.
-    init(_ outlook: Subroutine.Outlook, of session: AppSession, calendar: Calendar) {
-        let plan = session.routine.first
+    /// The lines from `outlook`, `plan` as read at `now`.
+    init(_ outlook: Subroutine.Outlook, of plan: Subroutine, now: Date, calendar: Calendar) {
         self.plan = plan
         upNext = plan.isSet ? outlook.upNext : nil
         isWaiting = plan.isSet && upNext == nil
         days = upNext == nil ? [:] : outlook.days
         doneToday = upNext == nil ? [] : Set(outlook.doneToday)
-        now = session.now()
+        self.now = now
         self.calendar = calendar
     }
 

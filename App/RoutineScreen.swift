@@ -50,7 +50,8 @@ import WorkoutStore
 /// the going sheet, then, once the scroll has landed and the sheet has uncovered its place, its
 /// place opens as it fades in, in one move on `.scroll`, the whole row ending in sight
 /// (`ReorderStack`'s `arriving`). Its "Create workout" adds a new workout to the end and pushes
-/// it to be built (`startNewInRoutine()`); built and brought back, its row enters the same way
+/// it to be built (`startNewInRoutine(named:in:)`); built and brought back, its row enters the same
+/// way
 /// once the pop has slid Routine in, the light impact as it lands. Under it, the order: the
 /// system's switch, "Shuffle" (`Subroutine.Ordering`),
 /// off until turned on (`OrderingSwitch`).
@@ -117,7 +118,7 @@ struct RoutineScreen: View {
         let places = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { $1 })
         let arriving = arrival.arriving
         let isMovable = !shuffleTurn.isPlaying && subroutine.ordering == .loop
-        let next = WorkoutNext(outlook, of: session, calendar: calendar)
+        let next = WorkoutNext(outlook, of: subroutine, now: session.now(), calendar: calendar)
         let summaries = Dictionary(
             ordered.compactMap { workout in workout.summary.map { (workout.id, $0) } },
             uniquingKeysWith: { first, _ in first },

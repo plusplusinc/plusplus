@@ -4,8 +4,9 @@ import SwiftData
 /// V32's shape with a routine of several subroutines: a row of the week plan is one, with a name
 /// and a place, and a session keeps the one it counts for. Each field is optional or has a
 /// default, so a lightweight stage opens a V32 store with its plan as it was, the first
-/// subroutine, and every session counting for none. Those two models are declared again, with the
-/// one the session names, `StoredLoggedSet`; the rest are V32's.
+/// subroutine, and every session stored for none, so it counts for each that has its workout.
+/// Those two models are declared again, with the one the session names, `StoredLoggedSet`; the
+/// rest are V32's.
 enum StoreSchemaV33: VersionedSchema {
     static let versionIdentifier = Schema.Version(33, 0, 0)
     static var models: [any PersistentModel.Type] {

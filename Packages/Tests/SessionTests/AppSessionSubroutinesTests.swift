@@ -101,11 +101,9 @@ struct AppSessionSubroutinesTests: StoreFixture {
 
         let finishes = try await relaunch().finishes()
         #expect(finishes.map(\.subroutineID) == [evenings.id])
-        let next = try await relaunch().routine().outlook(
-            finishes: finishes,
-            now: saturday.addingTimeInterval(3600),
-            calendar: .current,
-        ).map { $0.upNext?.workoutID }
+        let next = session.routine.subroutines.map {
+            $0.upNext(finishes: finishes, now: saturday, calendar: .current)?.workoutID
+        }
         #expect(next == [pull.id, push.id])
     }
 }
