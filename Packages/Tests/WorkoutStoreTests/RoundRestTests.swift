@@ -32,6 +32,25 @@ struct RoundRestTests {
         #expect(legs.restAfterRound(of: legs.exercises[1].id) == 180)
     }
 
+    @Test("Chest work and shoulder work rest in full, since a press of the chest loads both")
+    func chestLoadsShoulders() throws {
+        let press = try Self.joined("Overhead press", "Push-up")
+        #expect(press.restAfterRound(of: press.exercises[0].id) == 90)
+        // Someone's own, known only by their groups: a halo and a push-up, 60 s each.
+        let halo = Exercise(created: CreatedExercise(
+            name: "Halo", muscleGroups: [.shoulders], equipment: [.dumbbells], isPerSide: true,
+        ))
+        let pushup = Exercise(created: CreatedExercise(name: "Depth", muscleGroups: [.chest]))
+        var made = Workout(exercises: [halo, pushup].map {
+            WorkoutExercise(exercise: $0, weightUnit: .pounds)
+        })
+        made.join(made.exercises[0].id, .below)
+        #expect(made.restAfterRound(of: made.exercises[0].id) == 60)
+        // A press and a row, for opposing muscles, still rest less.
+        let opposed = try Self.joined("Overhead press", "Inverted row")
+        #expect(opposed.restAfterRound(of: opposed.exercises[0].id) == 30)
+    }
+
     @Test("A plain row has no superset rest")
     func plain() throws {
         let workout = try Self.joined("Push-up", "Plank", "Dumbbell row")

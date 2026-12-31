@@ -98,9 +98,8 @@ extension Workout {
 
     /// The rest after a round when none is set: the longest of the members' own rests, less a
     /// minute for what the others gave its muscles to recover, never under 30 s, or the whole of
-    /// it when two members share a primary muscle, or, where either has no muscles known (one
-    /// someone created), any muscle group; never more than the longest, so a superset of
-    /// stretches rests none.
+    /// it when two members load the same muscle (`Exercise.loadsSameMuscle(as:)`); never more than
+    /// the longest, so a superset of stretches rests none.
     private func derivedRestAfterRound(of id: WorkoutExercise.ID) -> Int {
         guard let row = exercises.first(where: { $0.id == id }) else { return 0 }
         let rows = [row] + partners(of: id)
@@ -108,7 +107,7 @@ extension Workout {
         let members = rows.map(\.exercise)
         let sharesMuscle = members.indices.contains { first in
             members.indices.contains { second in
-                first < second && members[first].sharesMuscle(with: members[second])
+                first < second && members[first].loadsSameMuscle(as: members[second])
             }
         }
         return sharesMuscle ? longest : min(longest, max(longest - 60, 30))
@@ -116,10 +115,26 @@ extension Workout {
 }
 
 extension Exercise {
-    fileprivate func sharesMuscle(with other: Exercise) -> Bool {
+    /// Whether both work one muscle hard enough that neither rests it for the other: by the
+    /// muscles each mostly works, or, where either has none known (one someone created), by
+    /// muscle group. Work for the chest loads the front of the shoulders too, about as hard as
+    /// the chest in a push-up (59% and 64% of maximum, Snarr and Esco 2013,
+    /// https://doi.org/10.2478/hukin-2013-0070), and a superset for one muscle loses volume that
+    /// one for opposing muscles keeps (Zhang et al. 2025,
+    /// https://pmc.ncbi.nlm.nih.gov/articles/PMC12011898/).
+    fileprivate func loadsSameMuscle(as other: Exercise) -> Bool {
         guard !tags.primary.isEmpty, !other.tags.primary.isEmpty else {
-            return !muscleGroups.isDisjoint(with: other.muscleGroups)
+            return !muscleGroups.adding(.shoulders, with: .chest)
+                .isDisjoint(with: other.muscleGroups.adding(.shoulders, with: .chest))
         }
-        return !tags.primary.isDisjoint(with: other.tags.primary)
+        return !tags.primary.adding(.frontDelts, with: .chest)
+            .isDisjoint(with: other.tags.primary.adding(.frontDelts, with: .chest))
+    }
+}
+
+extension Set {
+    /// This set, and `extra` where it holds `element`.
+    fileprivate func adding(_ extra: Element, with element: Element) -> Self {
+        contains(element) ? union([extra]) : self
     }
 }

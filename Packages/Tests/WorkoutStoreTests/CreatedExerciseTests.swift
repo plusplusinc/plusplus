@@ -83,18 +83,20 @@ struct CreatedExerciseTests {
         #expect(Self.exercise(.core).defaultRest(for: .reps(10)) == 45)
     }
 
-    @Test("With several groups it rests as the longest-resting: legs, then chest, back, shoulders")
+    @Test("With several groups it rests as the longest-resting: legs, then chest and back")
     func restOfSeveralGroups() {
         let weighted: Set<Equipment> = [.dumbbells]
         // Any legs: a lower-body compound, 120 s at 10 reps.
         #expect(Self.exercise([.arms, .legs], weighted).defaultRest(for: .reps(10)) == 120)
         #expect(Self.exercise([.shoulders, .legs, .core], weighted).defaultRest(for: .reps(10))
             == 120)
-        // Else any upper-body group: 90 s.
+        // Else any chest or back: 90 s.
         #expect(Self.exercise([.arms, .back], weighted).defaultRest(for: .reps(10)) == 90)
         #expect(Self.exercise([.core, .chest], weighted).defaultRest(for: .reps(10)) == 90)
         // Else single-joint: 60 s.
         #expect(Self.exercise([.arms, .core], weighted).defaultRest(for: .reps(10)) == 60)
+        // A French press, as most shoulder exercises are.
+        #expect(Self.exercise([.shoulders, .arms], weighted).defaultRest(for: .reps(10)) == 60)
         // No weight, one step shorter, as for one group.
         #expect(Self.exercise([.back, .shoulders], [.rings]).defaultRest(for: .reps(10)) == 60)
         #expect(Self.exercise([.legs, .core]).defaultRest(for: .reps(10)) == 90)
