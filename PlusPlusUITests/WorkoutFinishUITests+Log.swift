@@ -83,6 +83,7 @@ extension WorkoutFinishUITests {
             let plank = app.descendants(matching: .any)["finished.exercise"].firstMatch
             XCTAssertTrue(plank.appears(), "The opened workout shows no exercise")
             fixesItsSet(of: plank, in: app)
+            commentsOnIt(plank, in: app)
             turnsIntoTheWorkout(in: app)
             app.tapBack()
             XCTAssertTrue(logged.appears(), "Back did not return to Log")
@@ -169,6 +170,33 @@ extension WorkoutFinishUITests {
         raise()
         confirmSheet(in: app)
         XCTAssertNotEqual(exercise.label, before, "The exercise reads as it did")
+    }
+
+    /// A comment sent from the finished workout's exercise, then swiped away. The swipe is on
+    /// SwiftUI rows in a UIKit scroll view inside a sheet, which only the running app composes;
+    /// what
+    /// each stores is `AppSessionCommentTests`'.
+    private func commentsOnIt(_ exercise: XCUIElement, in app: XCUIApplication) {
+        XCTContext.runActivity(named: "In Log, a comment is sent and swiped away") { _ in
+            XCTAssertTrue(exercise.settles(), "The exercise kept moving")
+            exercise.tap()
+            let card = app.buttons["Comments"]
+            XCTAssertTrue(card.appears(), "The exercise's sheet shows no Comments")
+            XCTAssertTrue(card.settles(), "The sheet kept moving")
+            card.tap()
+            XCTAssertTrue(app.keyboards.element.appears(), "The keyboard stayed down")
+            app.descendants(matching: .any)["comments.field"].typeText("Hips dropped")
+            app.buttons["comments.send"].tap()
+            let comment = app.staticTexts["Now, Hips dropped"]
+            XCTAssertTrue(comment.appears(), "It isn't in the list")
+            XCTAssertTrue(comment.settles(), "The comment kept moving")
+            comment.fullSwipeLeft()
+            XCTAssertTrue(comment.disappears(), "The swipe left the comment there")
+            app.tapBack()
+            XCTAssertEqual(card.value(becoming: "Add"), "Add")
+            app.buttons["Close"].tap()
+            XCTAssertTrue(card.disappears(), "Close left the sheet up")
+        }
     }
 
     private func confirmSheet(in app: XCUIApplication) {
