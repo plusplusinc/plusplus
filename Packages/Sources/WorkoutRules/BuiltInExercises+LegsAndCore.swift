@@ -6,7 +6,7 @@ extension Exercise {
         Self(
             id: "goblet-squat",
             name: "Goblet squat",
-            difficulty: 2,
+            level: 2,
             muscleGroups: [.legs],
             equipment: [.kettlebell],
             plan: .init(sets: 3, target: .reps(10)),
@@ -17,7 +17,7 @@ extension Exercise {
         Self(
             id: "barbell-back-squat",
             name: "Barbell back squat",
-            difficulty: 4,
+            level: 4,
             muscleGroups: [.legs],
             equipment: [.barbell],
             plan: .init(sets: 3, target: .reps(5)),
@@ -27,7 +27,7 @@ extension Exercise {
         Self(
             id: "bulgarian-split-squat",
             name: "Bulgarian split squat",
-            difficulty: 3,
+            level: 3,
             muscleGroups: [.legs],
             equipment: [.dumbbells, .bench],
             plan: .init(sets: 3, target: .reps(10)),
@@ -39,7 +39,7 @@ extension Exercise {
         Self(
             id: "reverse-lunge",
             name: "Reverse lunge",
-            difficulty: 2,
+            level: 2,
             muscleGroups: [.legs],
             equipment: [.dumbbells],
             plan: .init(sets: 3, target: .reps(10)),
@@ -51,7 +51,7 @@ extension Exercise {
         Self(
             id: "step-up",
             name: "Step-up",
-            difficulty: 2,
+            level: 2,
             muscleGroups: [.legs],
             equipment: [.dumbbells, .bench],
             plan: .init(sets: 3, target: .reps(10)),
@@ -63,7 +63,7 @@ extension Exercise {
         Self(
             id: "calf-raise",
             name: "Calf raise",
-            difficulty: 1,
+            level: 1,
             muscleGroups: [.legs],
             equipment: [.dumbbells],
             plan: .init(sets: 3, target: .reps(15)),
@@ -74,7 +74,7 @@ extension Exercise {
         Self(
             id: "romanian-deadlift",
             name: "Romanian deadlift",
-            difficulty: 3,
+            level: 3,
             muscleGroups: [.legs],
             equipment: [.dumbbells],
             plan: .init(sets: 3, target: .reps(10)),
@@ -85,7 +85,7 @@ extension Exercise {
         Self(
             id: "barbell-deadlift",
             name: "Barbell deadlift",
-            difficulty: 4,
+            level: 4,
             muscleGroups: [.legs],
             equipment: [.barbell],
             plan: .init(sets: 3, target: .reps(5)),
@@ -99,7 +99,7 @@ extension Exercise {
         Self(
             id: "kettlebell-swing",
             name: "Kettlebell swing",
-            difficulty: 3,
+            level: 3,
             muscleGroups: [.legs],
             equipment: [.kettlebell],
             plan: .init(sets: 3, target: .reps(15)),
@@ -110,7 +110,7 @@ extension Exercise {
         Self(
             id: "glute-bridge",
             name: "Glute bridge",
-            difficulty: 1,
+            level: 1,
             muscleGroups: [.legs],
             plan: .init(sets: 3, target: .reps(12)),
             tags: .init(.hinge, [.glutes], [.hamstrings]),
@@ -118,7 +118,7 @@ extension Exercise {
         Self(
             id: "balance-board-hold",
             name: "Balance board hold",
-            difficulty: 2,
+            level: 2,
             muscleGroups: [.legs],
             equipment: [.balanceBoard],
             plan: .init(sets: 3, target: .time(seconds: 30)),
@@ -127,7 +127,7 @@ extension Exercise {
         Self(
             id: "kneeling-hip-flexor-stretch",
             name: "Kneeling hip flexor stretch",
-            difficulty: 1,
+            level: 1,
             muscleGroups: [.legs],
             plan: .init(sets: 1, target: .time(seconds: 60)),
             perSide: true,
@@ -136,7 +136,7 @@ extension Exercise {
         Self(
             id: "hamstring-stretch",
             name: "Hamstring stretch",
-            difficulty: 1,
+            level: 1,
             muscleGroups: [.legs],
             plan: .init(sets: 1, target: .time(seconds: 60)),
             perSide: true,
@@ -145,7 +145,7 @@ extension Exercise {
         Self(
             id: "pigeon-stretch",
             name: "Pigeon stretch",
-            difficulty: 2,
+            level: 2,
             muscleGroups: [.legs],
             plan: .init(sets: 1, target: .time(seconds: 60)),
             perSide: true,
@@ -154,7 +154,7 @@ extension Exercise {
         Self(
             id: "calf-stretch",
             name: "Calf stretch",
-            difficulty: 1,
+            level: 1,
             muscleGroups: [.legs],
             plan: .init(sets: 1, target: .time(seconds: 30)),
             perSide: true,
@@ -163,7 +163,7 @@ extension Exercise {
         Self(
             id: "worlds-greatest-stretch",
             name: "World\u{2019}s greatest stretch",
-            difficulty: 2,
+            level: 2,
             muscleGroups: [.legs],
             plan: .init(sets: 1, target: .reps(5)),
             perSide: true,
@@ -173,7 +173,7 @@ extension Exercise {
         Self(
             id: "plank",
             name: "Plank",
-            difficulty: 2,
+            level: 2,
             muscleGroups: [.core],
             plan: .init(sets: 3, target: .time(seconds: 30)),
             tags: .init(.hold, [.abs], [.obliques, .frontDelts]),
@@ -181,7 +181,7 @@ extension Exercise {
         Self(
             id: "side-plank",
             name: "Side plank",
-            difficulty: 2,
+            level: 2,
             muscleGroups: [.core],
             plan: .init(sets: 3, target: .time(seconds: 30)),
             perSide: true,
@@ -190,7 +190,7 @@ extension Exercise {
         Self(
             id: "dead-bug",
             name: "Dead bug",
-            difficulty: 1,
+            level: 1,
             muscleGroups: [.core],
             plan: .init(sets: 3, target: .reps(10)),
             tags: .init(.hold, [.abs], [.hipFlexors]),
@@ -198,7 +198,7 @@ extension Exercise {
         Self(
             id: "hanging-knee-raise",
             name: "Hanging knee raise",
-            difficulty: 3,
+            level: 3,
             muscleGroups: [.core],
             equipment: [.pullUpBar],
             plan: .init(sets: 3, target: .reps(10)),
@@ -207,7 +207,7 @@ extension Exercise {
         Self(
             id: "pallof-press",
             name: "Pallof press",
-            difficulty: 1,
+            level: 1,
             muscleGroups: [.core],
             equipment: [.band],
             plan: .init(sets: 3, target: .reps(10)),
@@ -217,7 +217,7 @@ extension Exercise {
         Self(
             id: "turkish-get-up",
             name: "Turkish get-up",
-            difficulty: 5,
+            level: 5,
             muscleGroups: [.core],
             equipment: [.kettlebell],
             plan: .init(sets: 3, target: .reps(1)),
@@ -229,7 +229,7 @@ extension Exercise {
         Self(
             id: "walking-lunge-alternating",
             name: "Walking lunge",
-            difficulty: 2,
+            level: 2,
             muscleGroups: [.legs],
             equipment: [.dumbbells],
             plan: .init(sets: 3, target: .reps(20)),
@@ -241,7 +241,7 @@ extension Exercise {
         Self(
             id: "bodyweight-squat",
             name: "Bodyweight squat",
-            difficulty: 1,
+            level: 1,
             muscleGroups: [.legs],
             plan: .init(sets: 2, target: .reps(15)),
             tags: .init(.squat, [.quads, .glutes], [.hamstrings]),
@@ -249,7 +249,7 @@ extension Exercise {
         Self(
             id: "inchworm",
             name: "Inchworm",
-            difficulty: 2,
+            level: 2,
             muscleGroups: [.legs],
             plan: .init(sets: 1, target: .reps(8)),
             tags: .init(nil, [.hamstrings], [.abs, .frontDelts], .stretch),
@@ -257,7 +257,7 @@ extension Exercise {
         Self(
             id: "jumping-jacks",
             name: "Jumping jacks",
-            difficulty: 1,
+            level: 1,
             muscleGroups: [.legs],
             plan: .init(sets: 1, target: .time(seconds: 60)),
             tags: .init(nil, [.calves, .quads], [.sideDelts], .conditioning),
@@ -265,7 +265,7 @@ extension Exercise {
         Self(
             id: "jump-rope",
             name: "Jump rope",
-            difficulty: 2,
+            level: 2,
             muscleGroups: [.legs],
             equipment: [.jumpRope],
             plan: .init(sets: 3, target: .time(seconds: 60)),
@@ -276,7 +276,7 @@ extension Exercise {
             // exercise.
             id: "stationary-bike-ride",
             name: "Stationary bike ride",
-            difficulty: 1,
+            level: 1,
             muscleGroups: [.legs],
             equipment: [.exerciseBike],
             plan: .init(sets: 1, target: .time(seconds: 600), rest: .byHand(seconds: 60)),
@@ -286,7 +286,7 @@ extension Exercise {
             // Its rest is set, as the stationary bike's is, and so are the next two's.
             id: runningID,
             name: "Running",
-            difficulty: 3,
+            level: 3,
             muscleGroups: [.legs],
             plan: .coveringGround(rest: .byHand(seconds: 60)),
             tags: .init(nil, [.quads, .hamstrings, .calves], [.glutes], .conditioning),
@@ -294,7 +294,7 @@ extension Exercise {
         Self(
             id: "cycling",
             name: "Cycling",
-            difficulty: 2,
+            level: 2,
             muscleGroups: [.legs],
             equipment: [.bicycle],
             plan: .coveringGround(rest: .byHand(seconds: 60)),
@@ -304,7 +304,7 @@ extension Exercise {
             // The legs drive most of each stroke; the back and arms finish it.
             id: "rowing",
             name: "Rowing",
-            difficulty: 2,
+            level: 2,
             muscleGroups: [.legs],
             equipment: [.rowingMachine],
             plan: .coveringGround(rest: .byHand(seconds: 60)),
@@ -313,7 +313,7 @@ extension Exercise {
         Self(
             id: "burpee",
             name: "Burpee",
-            difficulty: 4,
+            level: 4,
             muscleGroups: [.legs],
             plan: .init(sets: 3, target: .reps(10)),
             tags: .init(nil, [.quads, .chest], [.abs, .triceps], .conditioning),
@@ -322,7 +322,7 @@ extension Exercise {
             // Thrown straight up from a squat: the legs drive it, the arms finish it.
             id: "medicine-ball-toss",
             name: "Medicine ball toss",
-            difficulty: 2,
+            level: 2,
             muscleGroups: [.legs],
             equipment: [.medicineBall],
             plan: .init(sets: 3, target: .reps(10)),
@@ -333,7 +333,7 @@ extension Exercise {
         Self(
             id: "mountain-climber",
             name: "Mountain climber",
-            difficulty: 2,
+            level: 2,
             muscleGroups: [.core],
             plan: .init(sets: 3, target: .time(seconds: 30)),
             tags: .init(nil, [.abs, .hipFlexors], [.frontDelts], .conditioning),

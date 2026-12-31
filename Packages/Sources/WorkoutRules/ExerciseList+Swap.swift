@@ -12,13 +12,13 @@ extension ExerciseList {
     /// none. A created one is in that of the built-in its name holds, right after it: Push-up,
     /// Depth pushup, Decline push-up. A built-in's is by its id, so a customized one keeps its own.
     ///
-    /// Difficulty is its one filter, and leaves it in its own order.
+    /// Level is its one filter, and leaves it in its own order.
     public func progression(
         with exercise: Exercise,
         by filter: ExerciseFilter = ExerciseFilter(),
     ) -> [Exercise] {
         let whole = wholeProgression(with: exercise)
-        return filter.isDifficultyOn ? whole.filter { passesDifficulty($0, in: filter) } : whole
+        return filter.isLevelOn ? whole.filter { passesLevel($0, in: filter) } : whole
     }
 
     private func wholeProgression(with exercise: Exercise) -> [Exercise] {
@@ -77,12 +77,12 @@ public enum SwapView: Hashable, Sendable {
 
 extension ExerciseFilter {
     /// The filter as the list goes from showing one view to showing another, by a tap on their
-    /// control, or by a search starting or ending: Difficulty, which both have, is off in the new
+    /// control, or by a search starting or ending: Level, which both have, is off in the new
     /// one. Carried into a search, it hid the very exercise typed.
     public func moved(from old: SwapView, to new: SwapView) -> Self {
         guard new != old else { return self }
         var moved = self
-        moved.difficulty = Difficulty.scale
+        moved.level = Level.scale
         return moved
     }
 
@@ -90,9 +90,9 @@ extension ExerciseFilter {
     /// (`ExerciseList.swapFilter(for:)`), and until someone changes them, while they are still
     /// those opened for `current`, a search looks past them: an exercise outside them would look
     /// missing, with no Create for a name one has. Nil in Add exercise, and once changed.
-    /// Difficulty, which someone did choose, holds through it.
+    /// Level, which someone did choose, holds through it.
     public func inForce(openedFor current: Exercise.ID?, matching query: String) -> Self {
         current != nil && !ExerciseList.createdName(from: query).isEmpty
-            ? Self(difficulty: difficulty) : self
+            ? Self(level: level) : self
     }
 }

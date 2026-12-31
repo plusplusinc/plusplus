@@ -2,24 +2,24 @@
 /// weight, from 1 to 5: 1, almost anyone can do it; 2, most people can with a little practice; 3
 /// takes some training; 4 takes real strength or skill; 5 takes a long time to work up to.
 ///
-/// Every built-in has one (`Exercise.difficulty`), which customizing it leaves; a created
-/// exercise has that of the built-in its name holds, or none (`ExerciseList.difficulty(of:)`).
-/// The lists filter by a range of them (`ExerciseFilter.difficulty`), and no row shows one.
-public enum Difficulty {
+/// Every built-in has one (`Exercise.level`), which customizing it leaves; a created
+/// exercise has that of the built-in its name holds, or none (`ExerciseList.level(of:)`).
+/// The lists filter by a range of them (`ExerciseFilter.level`), and no row shows one.
+public enum Level {
     public static let scale = 1 ... 5
 
-    /// A range the Difficulty sheet sets in one tap.
+    /// A range the Level sheet sets in one tap.
     public struct Shortcut: Hashable, Sendable {
         public let name: String
         public let range: ClosedRange<Int>
 
         /// It as VoiceOver reads it: "Harder, 3 to 5".
         public var spoken: String {
-            "\(name), \(Difficulty.spoken(range))"
+            "\(name), \(Level.spoken(range))"
         }
     }
 
-    /// The sheet's shortcuts: around the difficulty of the exercise being swapped, easier, the
+    /// The sheet's shortcuts: around the level of the exercise being swapped, easier, the
     /// same, and harder, each only where the scale has some; with none to go by, as in Add
     /// exercise, the scale's own three.
     public static func shortcuts(around current: Int?) -> [Shortcut] {
@@ -60,45 +60,45 @@ public enum Difficulty {
 }
 
 extension ExerciseFilter {
-    public var isDifficultyOn: Bool {
-        difficulty != Difficulty.scale
+    public var isLevelOn: Bool {
+        level != Level.scale
     }
 
-    /// The Difficulty button's words while it is on, its name with them, since a number alone
-    /// says nothing: "Difficulty 3–5", "Difficulty 3".
-    public var difficultyLabel: String? {
-        isDifficultyOn ? "Difficulty \(Difficulty.label(difficulty))" : nil
+    /// The Level button's words while it is on, its name with them, since a number alone
+    /// says nothing: "Level 3–5", "Level 3".
+    public var levelLabel: String? {
+        isLevelOn ? "Level \(Level.label(level))" : nil
     }
 
     /// What VoiceOver reads after the button's name while it is on: "3 to 5", "3".
-    public var difficultySpoken: String? {
-        isDifficultyOn ? Difficulty.spoken(difficulty) : nil
+    public var levelSpoken: String? {
+        isLevelOn ? Level.spoken(level) : nil
     }
 
-    /// Whether the two differ in no filter but Difficulty.
-    public func isSameButDifficulty(as other: Self) -> Bool {
+    /// Whether the two differ in no filter but Level.
+    public func isSameButLevel(as other: Self) -> Bool {
         var one = self
-        one.difficulty = other.difficulty
+        one.level = other.level
         return one == other
     }
 }
 
 extension ExerciseList {
-    /// `exercise`'s difficulty: its own for a built-in, a customized one too; for a created one,
+    /// `exercise`'s level: its own for a built-in, a customized one too; for a created one,
     /// that of the built-in its name holds, 2 for Depth pushup as for Push-up; nil with none.
-    public func difficulty(of exercise: Exercise) -> Int? {
-        exercise.difficulty ?? namesake(of: exercise)?.difficulty
+    public func level(of exercise: Exercise) -> Int? {
+        exercise.level ?? namesake(of: exercise)?.level
     }
 
-    func passesDifficulty(_ exercise: Exercise, in filter: ExerciseFilter) -> Bool {
-        !filter.isDifficultyOn || difficulty(of: exercise).map(filter.difficulty.contains) ?? false
+    func passesLevel(_ exercise: Exercise, in filter: ExerciseFilter) -> Bool {
+        !filter.isLevelOn || level(of: exercise).map(filter.level.contains) ?? false
     }
 
-    /// Those of `exercises` that pass `filter`'s Difficulty, the easiest first and each
-    /// difficulty's in their order; all of them, as they are, while it is off.
+    /// Those of `exercises` that pass `filter`'s Level, the easiest first and each
+    /// level's in their order; all of them, as they are, while it is off.
     func easiestFirst(_ exercises: [Exercise], in filter: ExerciseFilter) -> [Exercise] {
-        guard filter.isDifficultyOn else { return exercises }
-        let rated = Dictionary(grouping: exercises, by: difficulty(of:))
-        return filter.difficulty.flatMap { rated[$0, default: []] }
+        guard filter.isLevelOn else { return exercises }
+        let rated = Dictionary(grouping: exercises, by: level(of:))
+        return filter.level.flatMap { rated[$0, default: []] }
     }
 }

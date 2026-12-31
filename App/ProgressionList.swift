@@ -8,7 +8,7 @@ import WorkoutStore
 ///
 /// Typing searches every exercise from either view, so while something is typed the control and
 /// the list are All exercises'; with the search cleared or closed, both are back as they were,
-/// but for Difficulty, off each time the view changes.
+/// but for Level, off each time the view changes.
 struct Swapping {
     let current: Exercise
     /// The exercise the check is on: `current`, then the one picked; none once one is created.
@@ -17,7 +17,7 @@ struct Swapping {
     let hasProgression: Bool
     /// The view picked.
     @Binding var view: SwapView
-    /// Whether the filters are as the list opened with them, whatever Difficulty is: until one is
+    /// Whether the filters are as the list opened with them, whatever Level is: until one is
     /// changed, `current` is always listed, and a search looks past them
     /// (`ExerciseFilter.inForce`).
     let isFilterAsOpened: Bool
@@ -63,10 +63,10 @@ struct SwapViewChoice: View {
 }
 
 /// A progression, easiest first: its exercises' rows, and nothing else of the full list's. With
-/// none of the difficulties chosen, it says "No exercises", having no Create row to be left with.
-/// It says so where the first row was: centered, as an empty workout's, Difficulty's sheet hid it.
+/// none of the levels chosen, it says "No exercises", having no Create row to be left with.
+/// It says so where the first row was: centered, as an empty workout's, Level's sheet hid it.
 struct ProgressionList: View {
-    /// As narrowed by Difficulty (`ExerciseList.progression(with:by:)`).
+    /// As narrowed by Level (`ExerciseList.progression(with:by:)`).
     let exercises: [Exercise]
     let swapping: Swapping
     let equipment: EquipmentList

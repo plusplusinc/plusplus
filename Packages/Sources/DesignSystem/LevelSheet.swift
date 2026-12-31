@@ -1,12 +1,12 @@
 #if os(iOS)
 import SwiftUI
 
-/// The Difficulty filter's sheet, a chip sheet's frame (`FilterSheetFrame`), laid out as Length's
+/// The Level filter's sheet, a chip sheet's frame (`FilterSheetFrame`), laid out as Length's
 /// is (`LengthSheet`): shortcuts on one row, and under them a slider with two ends
-/// (`RangeSlider`), the difficulty of the exercise being swapped in green on its scale. A shortcut
+/// (`RangeSlider`), the level of the exercise being swapped in green on its scale. A shortcut
 /// sets both ends and lights while they read its range; tapping the lit one turns the filter off,
 /// both ends out to the scale's. Every change applies at once, behind the sheet.
-public struct DifficultySheet: View {
+public struct LevelSheet: View {
     let shortcuts: [String]
     /// Each shortcut's words as VoiceOver reads them, its range with them: "Harder, 3 to 5".
     let spokenShortcuts: [String]
@@ -39,7 +39,7 @@ public struct DifficultySheet: View {
     }
 
     public var body: some View {
-        FilterSheetFrame(title: "Difficulty", onDone: onDone) { controls }
+        FilterSheetFrame(title: "Level", onDone: onDone) { controls }
             .sensoryFeedback(.picked, trigger: range)
     }
 
@@ -68,7 +68,7 @@ public struct DifficultySheet: View {
     @Previewable @State var range = 3 ... 5
     Color.pp(.background)
         .sheet(isPresented: .constant(true)) {
-            DifficultySheet(
+            LevelSheet(
                 shortcuts: ["Easier", "Same", "Harder"],
                 spokenShortcuts: ["Easier, 1", "Same, 2", "Harder, 3 to 5"],
                 lit: range == 3 ... 5 ? 2 : nil,

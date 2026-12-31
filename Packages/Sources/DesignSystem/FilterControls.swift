@@ -30,7 +30,7 @@ private struct FilterCapsule: ViewModifier {
 /// as it moves (a new `Text` showed at its end place while the capsule was still on its way),
 /// cut at the capsule's easing width, so a longer word never runs under the chevron. Words that
 /// stay as only the weight changes don't fade. Nor do words that go on starting with `lead`,
-/// "Difficulty 3–5" to "Difficulty 4–5": they change where they stand, or a finger dragging a
+/// "Level 3–5" to "Level 4–5": they change where they stand, or a finger dragging a
 /// range blinked the whole button at every number.
 public struct FilterLabel: View {
     let text: String

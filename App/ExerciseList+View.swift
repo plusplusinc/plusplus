@@ -5,7 +5,7 @@ import WorkoutStore
 /// Every exercise, built-in and created, A to Z under letter headings, narrowed by search and
 /// by filters: the list Add exercise (`ExercisePicker`) and Swap exercise (`SwapScreen`) show.
 ///
-/// Under the bar, the filters' buttons, Muscle, Kind, Difficulty, and Equipment (`FilterBar`),
+/// Under the bar, the filters' buttons, Muscle, Kind, Level, and Equipment (`FilterBar`),
 /// read and write the host's filter through a binding, so it outlives the list. While one is on,
 /// the list is one list with no letter headings and no index: the matches, in the order
 /// `ExerciseFilter` gives; then Create; then an "Also needs" section for each piece one short of
@@ -141,7 +141,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
             ExerciseFilterSheet(
                 sheet: sheet,
                 filter: announcedFilter,
-                current: swapping.flatMap { exercises.difficulty(of: $0.current) },
+                current: swapping.flatMap { exercises.level(of: $0.current) },
                 equipment: exercises.equipment,
                 onDone: { choosing = nil },
             )
@@ -181,7 +181,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     }
 
     /// The control of a swap's views, whose tap closes a search: the view tapped is what shows,
-    /// all of it, with Difficulty off.
+    /// all of it, with Level off.
     private func viewChoice(of swapping: Swapping) -> Binding<SwapView> {
         let shown = swapping.shown(matching: query)
         return Binding { shown } set: { picked in
@@ -203,7 +203,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     /// match, since a list keeps its scroll as its rows change (`showingTop(of:)`, for a `List`).
     /// At the write, not from a change of the text, which can be skipped. A list at its top
     /// stays there and keeps its rows: a new one at every key doubled a key's work. A swap's
-    /// search that takes the list to its other view, or back, turns Difficulty off with it.
+    /// search that takes the list to its other view, or back, turns Level off with it.
     private var search: Binding<String> {
         Binding { query } set: { changed in
             guard changed != query else { return }
@@ -246,19 +246,19 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     /// after each change: it cannot glance at the list behind a filter's sheet. At the write,
     /// not from a change of the filter, which can be skipped. Every change, Clear, an offer, a
     /// chip, is one `.tapChange` transaction, so the filter buttons move alike on and off.
-    /// Difficulty alone changed leaves the rest as they are, a swap's search looking past them too.
+    /// Level alone changed leaves the rest as they are, a swap's search looking past them too.
     private var announcedFilter: Binding<ExerciseFilter> {
         Binding { filterInForce } set: { changed in
-            let isDifficultyAlone = changed.isSameButDifficulty(as: filterInForce)
-            var kept = isDifficultyAlone ? filter : changed
-            kept.difficulty = changed.difficulty
+            let isLevelAlone = changed.isSameButLevel(as: filterInForce)
+            var kept = isLevelAlone ? filter : changed
+            kept.level = changed.level
             let shown = if let swapping, swapping.shown(matching: query) == .progression {
                 exercises.progression(with: swapping.current, by: kept)
             } else {
                 exercises.filtered(
                     by: kept,
                     matching: query,
-                    openedFor: isDifficultyAlone ? openedFor : nil,
+                    openedFor: isLevelAlone ? openedFor : nil,
                 ).matches
             }
             withAnimation(.filterChange(reduceMotion: reduceMotion)) { filter = kept }

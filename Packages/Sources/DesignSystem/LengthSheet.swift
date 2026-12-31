@@ -79,7 +79,7 @@ public struct LengthSheet: View {
     }
 }
 
-/// The Length and Difficulty sheets' presets as chips, sharing one row that never wraps, its words
+/// The Length and Level sheets' presets as chips, sharing one row that never wraps, its words
 /// shrinking a little before they would; at the accessibility sizes, one per line. VoiceOver
 /// reads each in words (`spoken`), "20 minutes or less", not the "≤" it shows.
 struct PresetChips: View {

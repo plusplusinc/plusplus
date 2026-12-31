@@ -10,9 +10,9 @@ import WorkoutStore
 /// each button's fill and words crossfade and its width eases. No count shows: VoiceOver hears
 /// it with each change (`ExerciseListView.announcedFilter`). Under the buttons, while typed
 /// words name a filter's choice, the offer line (`FilterOfferLine`), whose button turns that
-/// choice on and takes its words out of the search; with no offer, no line. Muscle, Difficulty,
+/// choice on and takes its words out of the search; with no offer, no line. Muscle, Level,
 /// and Equipment open a sheet through `onOpen`; Kind, which takes one at a time, is the
-/// system's menu. Over a progression, Difficulty is the only one, and Clear is its.
+/// system's menu. Over a progression, Level is the only one, and Clear is its.
 ///
 /// VoiceOver reads each button by its filter's name, "Muscle", with what is chosen as its
 /// value, "Chest, Back", and as selected while on: the words drawn change to the choice, and
@@ -35,11 +35,11 @@ struct FilterBar: View {
         let offers = FilterOffer.offers(in: query, given: filter, among: equipment)
         VStack(alignment: .leading, spacing: 0) {
             FilterButtonRow(
-                isOn: isOverProgression ? filter.isDifficultyOn : filter.isOn,
+                isOn: isOverProgression ? filter.isLevelOn : filter.isOn,
                 shows: [filter, isOverProgression] as [AnyHashable],
             ) {
                 if isOverProgression {
-                    filter.difficulty = Difficulty.scale
+                    filter.level = Level.scale
                 } else {
                     filter = ExerciseFilter()
                 }
@@ -51,10 +51,10 @@ struct FilterBar: View {
                         .transition(.opacity)
                 }
                 button(
-                    "Difficulty",
-                    choice: filter.difficultyLabel,
-                    spoken: filter.difficultySpoken,
-                    opens: .difficulty,
+                    "Level",
+                    choice: filter.levelLabel,
+                    spoken: filter.levelSpoken,
+                    opens: .level,
                 )
                 if !isOverProgression {
                     button(
@@ -138,10 +138,10 @@ struct FilterBar: View {
     }
 }
 
-/// A filter that opens a sheet: of chips, for one that takes several choices, or Difficulty's.
+/// A filter that opens a sheet: of chips, for one that takes several choices, or Level's.
 enum FilterSheet: Identifiable {
     case muscle
-    case difficulty
+    case level
     case equipment
 
     var id: Self {
@@ -149,12 +149,12 @@ enum FilterSheet: Identifiable {
     }
 }
 
-/// A filter's sheet: Muscle's and Equipment's of chips, Difficulty's of shortcuts and a slider
-/// (`DifficultySheet`), where the lit shortcut turns the filter off.
+/// A filter's sheet: Muscle's and Equipment's of chips, Level's of shortcuts and a slider
+/// (`LevelSheet`), where the lit shortcut turns the filter off.
 struct ExerciseFilterSheet: View {
     let sheet: FilterSheet
     @Binding var filter: ExerciseFilter
-    /// The difficulty of the exercise being swapped, which Difficulty's shortcuts go around; nil
+    /// The level of the exercise being swapped, which Level's shortcuts go around; nil
     /// in Add exercise, and for one with none.
     let current: Int?
     let equipment: EquipmentList
@@ -170,18 +170,18 @@ struct ExerciseFilterSheet: View {
                 name: \.name,
                 onDone: onDone,
             )
-        case .difficulty:
-            let shortcuts = Difficulty.shortcuts(around: current)
-            DifficultySheet(
+        case .level:
+            let shortcuts = Level.shortcuts(around: current)
+            LevelSheet(
                 shortcuts: shortcuts.map(\.name),
                 spokenShortcuts: shortcuts.map(\.spoken),
-                lit: shortcuts.firstIndex { $0.range == filter.difficulty },
-                scale: Difficulty.scale,
-                range: $filter.difficulty,
+                lit: shortcuts.firstIndex { $0.range == filter.level },
+                scale: Level.scale,
+                range: $filter.level,
                 marked: current,
                 onShortcut: { index in
                     let range = shortcuts[index].range
-                    filter.difficulty = filter.difficulty == range ? Difficulty.scale : range
+                    filter.level = filter.level == range ? Level.scale : range
                 },
                 onDone: onDone,
             )

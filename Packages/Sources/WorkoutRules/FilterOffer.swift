@@ -1,7 +1,7 @@
 import Foundation
 
 /// A choice a search in Add exercise can offer: a muscle group, a kind, or an equipment choice.
-/// Difficulty, a range, is never offered.
+/// Level, a range, is never offered.
 public enum FilterChoice: Hashable, Sendable {
     case muscle(MuscleGroup)
     case kind(ExerciseKind)

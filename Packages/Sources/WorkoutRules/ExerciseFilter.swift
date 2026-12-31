@@ -88,7 +88,7 @@ extension ExerciseTags.Muscle {
 }
 
 /// What Add exercise's list is narrowed by: muscle groups, a kind, and equipment, each off
-/// while empty, and difficulty, off at its whole scale. Every filter that is on must hold, and
+/// while empty, and level, off at its whole scale. Every filter that is on must hold, and
 /// the search with them.
 ///
 /// - Muscle, any of: an exercise shows when it works a chosen group mainly (its own groups, or
@@ -96,32 +96,32 @@ extension ExerciseTags.Muscle {
 ///   group come first, then the rest; in each, those that mainly work a chosen group, then
 ///   those that only do along the way, A to Z.
 /// - Kind, one at a time.
-/// - Difficulty: an exercise's is in the range (`ExerciseList.difficulty(of:)`), so one with none
-///   shows only while it is off. While it is on, the list goes easiest first, each difficulty's
+/// - Level: an exercise's is in the range (`ExerciseList.level(of:)`), so one with none
+///   shows only while it is off. While it is on, the list goes easiest first, each level's
 ///   in the order above.
 /// - Equipment: everything an exercise uses is among the chosen pieces; a bodyweight exercise
 ///   shows only with No equipment chosen.
 public struct ExerciseFilter: Hashable, Sendable {
     public var muscleGroups: Set<MuscleGroup>
     public var kind: ExerciseKind?
-    public var difficulty: ClosedRange<Int>
+    public var level: ClosedRange<Int>
     public var equipment: Set<EquipmentChoice>
 
     public init(
         muscleGroups: Set<MuscleGroup> = [],
         kind: ExerciseKind? = nil,
-        difficulty: ClosedRange<Int> = Difficulty.scale,
+        level: ClosedRange<Int> = Level.scale,
         equipment: Set<EquipmentChoice> = [],
     ) {
         self.muscleGroups = muscleGroups
         self.kind = kind
-        self.difficulty = difficulty
+        self.level = level
         self.equipment = equipment
     }
 
     /// Whether any filter is on.
     public var isOn: Bool {
-        !muscleGroups.isEmpty || kind != nil || isDifficultyOn || !equipment.isEmpty
+        !muscleGroups.isEmpty || kind != nil || isLevelOn || !equipment.isEmpty
     }
 
     /// Chooses `kind`, or clears it when it is the one chosen.
