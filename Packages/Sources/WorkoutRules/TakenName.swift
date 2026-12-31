@@ -55,24 +55,17 @@ extension Sequence {
         guard !letters.isEmpty else { return Array(self) }
         let whole = filter { lettersAndDigits(name($0)).localizedStandardContains(letters) }
         guard whole.isEmpty else { return whole }
-        let asked = words(of: query)
+        let asked = words(of: query) { $0.isWhitespace || $0.isPunctuation }
         return filter { element in
-            let named = words(of: name(element))
-            return asked.allSatisfy { word in
-                named.contains {
-                    $0.range(
-                        of: word,
-                        options: [.anchored, .caseInsensitive, .diacriticInsensitive],
-                    ) != nil
-                }
-            }
+            let name = name(element)
+            // "Push-up" is push, up, and pushup, as it may be typed.
+            let named = words(of: name) { $0.isWhitespace || $0.isPunctuation }
+                + words(of: name, splitAt: \.isWhitespace)
+            return asked.allSatisfy { word in named.contains { $0.hasPrefix(word) } }
         }
     }
 }
 
-/// A text's words, split at spaces and punctuation, by their letters and digits.
-private func words(of text: String) -> [String] {
-    text.split { $0.isWhitespace || $0.isPunctuation }
-        .map { lettersAndDigits(String($0)) }
-        .filter { !$0.isEmpty }
+private func words(of text: String, splitAt isSplit: (Character) -> Bool) -> [String] {
+    text.split(whereSeparator: isSplit).map(FilterOffer.folded).filter { !$0.isEmpty }
 }

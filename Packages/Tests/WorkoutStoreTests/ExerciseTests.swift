@@ -213,6 +213,10 @@ struct ExerciseTests {
         for query in ["forward arm", "Forward arm circles", "forw arm"] {
             #expect(Exercise.builtIn.matching(query).map(\.name) == ["Arm circles forward"])
         }
+        for query in ["pushup ring", "push-up ring", "up ring"] {
+            #expect(Exercise.builtIn.matching(query).map(\.name) == ["Ring push-up"])
+        }
+        #expect(Exercise.builtIn.matching("carry farmers").map(\.name) == ["Farmer\u{2019}s carry"])
         // "Bench press" as typed, so not every name with a word for each.
         #expect(["Press, bench", "Bench press"].matching("bench press") { $0 } == ["Bench press"])
         // Each word starts one of the name's: "orward" starts none.
