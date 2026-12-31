@@ -44,7 +44,6 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
 
     @State private var rulerSteps = RulerSteps()
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// How much larger the type is than at the default size.
     @ScaledMetric(relativeTo: .body) private var typeScale: CGFloat = 1
@@ -196,9 +195,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         }
     }
 
-    /// The stepper under the value, always laid out: the region shows only as much of it as its
-    /// height allows, so nothing draws past its edges, and the stepper, held to its top, fades
-    /// in and out as it opens and closes.
+    /// The stepper under the value.
     private var region: some View {
         VStack(alignment: .leading, spacing: 0) {
             // The header's padding is the room above the controls.
@@ -224,27 +221,17 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
                 }
             }
             if let accessory {
-                // A Settings group's divider: inset to the label, two pixels thick.
-                Rectangle()
-                    .fill(.pp(.separator))
-                    .frame(height: 2 / displayScale)
+                CardSeparator()
                     .padding(.leading, Self.inset)
                 accessory
                     .accessibilityShown(isOpen)
                     .padding(Self.inset)
             }
         }
-        // At its own height even while closed, so nothing in it, and no gap measured from it,
-        // changes as it opens.
-        .fixedSize(horizontal: false, vertical: true)
-        .opacity(isOpen ? 1 : 0)
-        .allowsHitTesting(isOpen)
         // Once for the pair of keys, so a step plays one tick.
         // On the number, not the text, which changes shape as the row opens and shuts.
         .sensoryFeedback(.picked, trigger: changeKey)
-        .frame(maxWidth: .infinity)
-        .frame(height: isOpen ? nil : 0, alignment: .top)
-        .clipped()
+        .opensInPlace(isOpen)
     }
 
     private var keys: some View {

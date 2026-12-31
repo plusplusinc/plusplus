@@ -1,58 +1,50 @@
 import SwiftUI
 
-/// One of Settings' two looks as iOS's Display & Brightness draws its own: a tiny phone of the
-/// workout screen in that look (`TinyPhone`), drawn in it whatever the app is in, its name under
-/// it, and under the name a round mark, filled with Checklist's check on the chosen one, empty
-/// on the other. The chosen phone is also outlined in the page's active color (`accent`). The
-/// mark and the outline crossfade on `.tapChange`. `isVoid` draws the dark phone in Void's
-/// colors, so the picture shows what the person will get. VoiceOver reads one button:
-/// the name, selected when chosen.
-public struct AppearancePicture: View {
-    private let appearance: Appearance
-    private let isChosen: Bool
-    private let isVoid: Bool
-    private let action: () -> Void
+/// One of the three things Appearance is set to, as iOS's Display & Brightness draws its own two:
+/// a tiny phone of the workout screen in that look (`TinyPhone`), drawn in it whatever the app is
+/// in, its name under it. Automatic's is Light on its leading half and Dark on its trailing one.
+/// The chosen phone is outlined in the page's active color (`accent`), which crossfades on
+/// `.tapChange`. `isVoid` draws what is dark in Void's colors, so the picture shows what the
+/// person will get. VoiceOver reads one button: the name, selected when chosen, and what
+/// Automatic does as its hint.
+struct AppearancePicture: View {
+    let choice: AppearanceChoice
+    let isChosen: Bool
+    let isVoid: Bool
+    let action: () -> Void
 
-    public init(
-        _ appearance: Appearance,
+    init(
+        _ choice: AppearanceChoice,
         isChosen: Bool,
         isVoid: Bool,
         action: @escaping () -> Void,
     ) {
-        self.appearance = appearance
+        self.choice = choice
         self.isChosen = isChosen
         self.isVoid = isVoid
         self.action = action
     }
 
-    public var body: some View {
+    var body: some View {
         Button(action: action) {
             VStack(spacing: Spacing.sm) {
-                TinyPhone(appearance, isVoid: isVoid, isOutlined: isChosen)
-                Text(appearance.name)
+                TinyPhone(choice, isVoid: isVoid, isOutlined: isChosen)
+                Text(choice.name)
                     .font(.ppRowDetail)
                     .foregroundStyle(.pp(.textPrimary))
-                ZStack {
-                    Image(systemName: "circle")
-                        .foregroundStyle(Color.pp(.textSecondary))
-                        .opacity(isChosen ? 0 : 1)
-                    Image(systemName: "checkmark.circle.fill")
-                        .checkOnAccent()
-                        .opacity(isChosen ? 1 : 0)
-                }
-                .font(.ppCheckMark)
             }
             .animation(.tapChange, value: isChosen)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(appearance.name)
+        .accessibilityLabel(choice.name)
+        .accessibilityHint(choice == .automatic ? "Follows your phone's light or dark" : "")
         .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
     }
 }
 
-/// A small picture of the workout screen, in `appearance`'s look whatever the page's: a
+/// A small picture of the workout screen, in `choice`'s look whatever the page's: a
 /// phone-shaped rounded rectangle in `background` with a `separator` edge, so it shows on any
 /// card; inside, from the top, the current exercise's dot in the active color (`accent`), a bar
 /// for its name (`textPrimary`), its three set bars, one done (`done`) and two to come
@@ -65,31 +57,31 @@ public struct AppearancePicture: View {
 struct TinyPhone: View {
     static let largest = DynamicTypeSize.xxxLarge
 
-    let appearance: Appearance
+    let choice: AppearanceChoice
     let isVoid: Bool
     let isOutlined: Bool
 
-    init(_ appearance: Appearance, isVoid: Bool, isOutlined: Bool) {
-        self.appearance = appearance
+    init(_ choice: AppearanceChoice, isVoid: Bool, isOutlined: Bool) {
+        self.choice = choice
         self.isVoid = isVoid
         self.isOutlined = isOutlined
     }
 
     var body: some View {
-        Picture(appearance: appearance, isVoid: isVoid, isOutlined: isOutlined)
+        Picture(choice: choice, isVoid: isVoid, isOutlined: isOutlined)
             .dynamicTypeSize(...Self.largest)
     }
 }
 
 /// `TinyPhone`, at the text size around it.
 private struct Picture: View {
-    let appearance: Appearance
+    let choice: AppearanceChoice
     let isVoid: Bool
     let isOutlined: Bool
 
-    /// Two across a card on a 375-point phone at the largest size it grows to, with room
+    /// Three across a card on a 375-point phone at the largest size it grows to, with room
     /// between.
-    @ScaledMetric(relativeTo: .body) private var width: CGFloat = 76
+    @ScaledMetric(relativeTo: .body) private var width: CGFloat = 62
 
     /// Points at a width of 44; `scale` turns them into this width's.
     private enum Base {
@@ -119,22 +111,30 @@ private struct Picture: View {
     var body: some View {
         let corner = Base.corner * scale
         let room = Self.outline + Self.outlineGap
-        phone(corner: corner)
-            .environment(\.colorScheme, appearance.colorScheme)
-            .environment(\.isVoid, isVoid)
-            // A picture of the workout screen, so in its screen's look on a sheet too.
-            .environment(\.isOnSheet, false)
-            .accessibilityIgnoresInvertColors()
-            .padding(room)
-            .overlay {
-                RoundedRectangle(cornerRadius: corner + room, style: .continuous)
-                    .strokeBorder(.pp(.accent), lineWidth: Self.outline)
-                    .opacity(isOutlined ? 1 : 0)
+        ZStack {
+            switch choice {
+            case .light: phone(.light, corner: corner)
+            case .dark: phone(.dark, corner: corner)
+            case .automatic:
+                // A point past the middle, under the dark half: ending where that starts, both
+                // soft on a fraction of a pixel, the card showed between them.
+                phone(.light, corner: corner)
+                    .mask(alignment: .leading) { Rectangle().frame(width: width / 2 + 1) }
+                phone(.dark, corner: corner)
+                    .mask(alignment: .trailing) { Rectangle().frame(width: width / 2) }
             }
-            .accessibilityHidden(true)
+        }
+        .accessibilityIgnoresInvertColors()
+        .padding(room)
+        .overlay {
+            RoundedRectangle(cornerRadius: corner + room, style: .continuous)
+                .strokeBorder(.pp(.accent), lineWidth: Self.outline)
+                .opacity(isOutlined ? 1 : 0)
+        }
+        .accessibilityHidden(true)
     }
 
-    private func phone(corner: CGFloat) -> some View {
+    private func phone(_ appearance: Appearance, corner: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
         return VStack(alignment: .leading, spacing: Base.gap * scale) {
             Circle()
@@ -157,6 +157,10 @@ private struct Picture: View {
         .frame(width: width, height: Base.height * scale, alignment: .topLeading)
         .background(shape.fill(.pp(.background)))
         .overlay(shape.strokeBorder(.pp(.separator), lineWidth: Base.edge))
+        .environment(\.colorScheme, appearance.colorScheme)
+        .environment(\.isVoid, isVoid)
+        // A picture of the workout screen, so in its screen's look on a sheet too.
+        .environment(\.isOnSheet, false)
     }
 
     private func setBar(_ token: ColorToken) -> some View {
@@ -169,7 +173,8 @@ private struct Picture: View {
 
 #Preview {
     HStack(spacing: Spacing.xl) {
-        AppearancePicture(.light, isChosen: false, isVoid: false) { }
+        AppearancePicture(.automatic, isChosen: false, isVoid: true) { }
+        AppearancePicture(.light, isChosen: false, isVoid: true) { }
         AppearancePicture(.dark, isChosen: true, isVoid: true) { }
     }
     .padding(Spacing.md)

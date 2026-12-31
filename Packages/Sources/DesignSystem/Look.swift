@@ -56,23 +56,39 @@ public final class Look {
         isAutomatic || appearance == .dark
     }
 
-    /// The look in effect, given the phone's own (nil before it is read).
-    public func shown(phone: ColorScheme?) -> Appearance {
-        guard isAutomatic else { return appearance }
-        return phone.map(Appearance.init) ?? appearance
-    }
-
-    /// A picture's tap: that look, held, as iOS's own pictures turn Automatic off.
-    public func choose(_ chosen: Appearance) {
-        appearance = chosen
-        isAutomatic = false
-    }
-
-    /// Automatic's switch. Turned off, the look in effect stays, as iOS's does.
-    public func setAutomatic(_ isOn: Bool, phone: ColorScheme?) {
-        if !isOn {
-            appearance = shown(phone: phone)
+    /// What Appearance is set to in Settings.
+    public var choice: AppearanceChoice {
+        guard !isAutomatic else { return .automatic }
+        return switch appearance {
+        case .light: .light
+        case .dark: .dark
         }
-        isAutomatic = isOn
+    }
+
+    /// Light and Dark hold that look. Automatic follows the phone, and leaves the look last held
+    /// as it was.
+    public func choose(_ choice: AppearanceChoice) {
+        switch choice {
+        case .automatic: break
+        case .light: appearance = .light
+        case .dark: appearance = .dark
+        }
+        isAutomatic = choice == .automatic
+    }
+}
+
+/// The three things Appearance is set to in Settings, over the two values `Look` stores: a look
+/// held, or the phone's own followed.
+public nonisolated enum AppearanceChoice: CaseIterable, Sendable {
+    case automatic
+    case light
+    case dark
+
+    public var name: String {
+        switch self {
+        case .automatic: String(localized: "Automatic")
+        case .light: String(localized: "Light")
+        case .dark: String(localized: "Dark")
+        }
     }
 }
