@@ -320,7 +320,7 @@ extension Customization {
     /// The customization with `piece` taken off its equipment, recomputed against how the
     /// built-in shipped, so one left as shipped drops it from what changed; nil once nothing
     /// is changed. Unchanged when it doesn't name the piece.
-    func removing(_ piece: Equipment) -> Self? {
+    package func removing(_ piece: Equipment) -> Self? {
         guard settings.equipment.contains(piece) else { return self }
         let removed: Self
         if changed.contains(.equipment), let shipped = Exercise.builtIn(id: exerciseID) {

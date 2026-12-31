@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// What a timed set stores when the workout is finished over it, and the time of day a log
 /// stores: a count's end when it ran out unseen, the tap's moment otherwise.

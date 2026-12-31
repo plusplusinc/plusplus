@@ -1,5 +1,5 @@
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The rules of a value that is one number for every set or one for each (`SetValues`), asked
 /// through a row.

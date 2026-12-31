@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The key during a rest: Skip rest and +15 s in its place, between sets, between exercises, and
 /// after a superset's round, and which beats of the rest they change it in.

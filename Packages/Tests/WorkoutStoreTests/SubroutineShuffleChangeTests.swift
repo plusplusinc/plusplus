@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import WorkoutStore
+import WorkoutRules
 
 extension Seeded {
     /// `count` ids: drawn too, since a workout's id is part of its deal.

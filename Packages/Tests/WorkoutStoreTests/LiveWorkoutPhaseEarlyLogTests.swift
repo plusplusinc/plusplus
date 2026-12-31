@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The beat after a tap on "Log early", its log stored and its key filling: what is drawn and
 /// taken through it, and what follows. That its log is kept, whatever comes, is

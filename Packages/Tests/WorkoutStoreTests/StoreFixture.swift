@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// What a suite over a saved store starts from: a container of its own, and a relaunch, which is a

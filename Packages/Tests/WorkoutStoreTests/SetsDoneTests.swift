@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// "Sets done": what is done plus what is left, a left and right pair one set, the same on the
 /// phone, the Watch, and in Log.

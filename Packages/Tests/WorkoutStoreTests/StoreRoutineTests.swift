@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// The routine as stored, and launch with it: the week of `RoutineFixture`, a relaunch a second

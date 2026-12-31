@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A rest over stays over through an edit to the plan (`LiveWorkoutEvent.edited`): up on a set, or
 /// coming up to one, an edit that would make the rest after the last set logged longer than the

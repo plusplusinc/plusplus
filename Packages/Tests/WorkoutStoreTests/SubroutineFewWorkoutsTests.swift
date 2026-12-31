@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import WorkoutStore
+import WorkoutRules
 
 /// Shuffle chosen with too few workouts for it: the choice kept, Loop in effect, and the turn made
 /// as a workout taken out leaves too few or one added makes enough.

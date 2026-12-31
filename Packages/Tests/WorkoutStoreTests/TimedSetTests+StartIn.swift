@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 extension TimedSetTests {
     @Test("A reps set's Start in counts through its hold; logged, the next set begins none")

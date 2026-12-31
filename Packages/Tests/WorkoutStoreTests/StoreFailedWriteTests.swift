@@ -2,6 +2,7 @@ import Foundation
 import SQLite3
 import SwiftData
 import Testing
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// Each write in the store, when its save fails, is undone in the store that tried it: the call

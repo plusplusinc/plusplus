@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Taking a logged set back: which set is next, and what of its log goes.
 @Suite("Un-log a set")

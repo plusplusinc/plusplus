@@ -1,5 +1,5 @@
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The A to Z list's letter headings, which the section index lists.
 @Suite("Exercise sections")

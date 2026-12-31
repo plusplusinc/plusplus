@@ -26,21 +26,23 @@ one of its sentences false.
 ## Architecture
 
 The Xcode project is a thin shell. Code lives in one local Swift package, `Packages/`, whose
-targets are the layers. A target cannot import what it does not list, so the compiler enforces
-the arrows; SwiftLint custom rules catch the imports and idioms it cannot.
+targets are the layers. A target imports only what it lists: the compiler refuses
+a cycle, and SwiftLint rules catch other imports and idioms.
 
 ```
 App ──> DesignSystem ──> ColorTokens   (SwiftUI, no domain code)
  ├────> Session ──> WorkoutStore   (the open workout, observable; no UI)
- │         ├────> Health ──> WorkoutStore   (HealthKit)
- │         ├────> Reminders ──> WorkoutStore   (notifications)
- │         └────> Calendars ──> WorkoutStore   (EventKit)
+ │         ├────> Health ──> WorkoutRules   (HealthKit)
+ │         ├────> Reminders ──> WorkoutRules   (notifications)
+ │         └────> Calendars ──> WorkoutRules   (EventKit)
  ├────> Health, Reminders, Calendars
- └────> WorkoutStore ──> LiveActivity   (domain types, SwiftData, naming; no UI)
+ └────> WorkoutStore ──> WorkoutRules   (SwiftData)
+WorkoutRules ──> LiveActivity   (domain types, rules, naming; no UI)
 WorkoutActivity ──> ColorTokens, LiveActivity   (the widget)
 ```
 
-`Session`, `Health`, `Reminders`, and `Calendars` ship in the `WorkoutStore` product.
+The `WorkoutStore` product ships `Session`, `Health`, `Reminders`, and `Calendars`, and re-exports
+`WorkoutRules`.
 
 **These arrows are the rule.** New code goes in the lowest layer that can
 hold it, and a new layer gets a target when it has code. Nothing imports `App`.

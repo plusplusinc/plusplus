@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The set whose turn it is, stepped on its own sheet before its log: held for that set alone,
 /// logged at, and dropped where an edit leaves it without a set or a fit.

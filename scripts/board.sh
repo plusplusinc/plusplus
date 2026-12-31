@@ -24,7 +24,8 @@
 # `state` refuse empty input rather than blank the card. `state`
 # takes the section's content without its heading and replaces everything from `## State` to
 # the end of the body, State being the last section, or appends the section when there is none.
-# `body` refuses a body that is only a State section, which would drop the rest of the card.
+# `body` refuses a body that is only a State section, which would drop the rest of the card, and
+# a body with no State section keeps the card's, saying so: `state` is what replaces it.
 # `state` refuses to replace the State of an In Progress card that names one session
 # (`session_...`) with a State that names another: two sessions would lead one card. `--take`
 # says the first session has ended and this one takes the card over. `status` to In Progress
@@ -397,6 +398,16 @@ case "$command" in
             exit 1
         fi
         draft_card "$1"
+        # A body is often the card as `show` prints it with its State cut off, to change a line
+        # above it. Written as it stands, that would drop the State with the session it names.
+        if ! grep -qE '^## State[[:space:]]*$' <<< "$body"; then
+            kept=$(jq -r '.[0].content.body // ""
+                | (capture("(\\A|\r?\n)(?<state>## State[ \t\r]*(\n[\\s\\S]*)?)\\z").state) // ""' <<< "$card")
+            if [[ $kept =~ [^[:space:]] ]]; then
+                body="$body"$'\n\n'"$kept"
+                echo "kept $1's State, which this body leaves out; state <item-id> replaces it" >&2
+            fi
+        fi
         edit_draft "$draft" -f body="$body"
         ;;
     title)

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// An edit while the screen rests, or at rest after the last set: the phase settles where the
 /// workout now puts it (`LiveWorkoutPhase.settleEdit(on:from:at:)`), the rule a relaunch opens on.

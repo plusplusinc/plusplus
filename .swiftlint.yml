@@ -89,8 +89,8 @@ cyclomatic_complexity:
 
 force_unwrapping: error
 
-# Architecture rules from CLAUDE.md that are pure pattern matches. The compiler enforces the
-# dependency graph between targets; these catch the imports and idioms it cannot.
+# Architecture rules from CLAUDE.md that are pure pattern matches. The compiler refuses a
+# cycle between targets; these catch the other imports and idioms.
 custom_rules:
   whole_scroll_geometry:
     name: "Whole scroll geometry"
@@ -104,15 +104,27 @@ custom_rules:
     severity: error
   workout_store_imports:
     name: "WorkoutStore imports"
-    included: "Packages/Sources/(WorkoutStore|LiveActivity)/.*"
+    included: "Packages/Sources/(WorkoutStore|WorkoutRules|LiveActivity)/.*"
     regex: '^import (SwiftUI|UIKit)\b'
-    message: "WorkoutStore and LiveActivity have no UI dependencies"
+    message: "WorkoutStore, WorkoutRules, and LiveActivity have no UI dependencies"
+    severity: error
+  swift_data_imports:
+    name: "SwiftData imports"
+    excluded: "Packages/(Sources/WorkoutStore|Tests)/.*"
+    regex: '^import (SwiftData|CoreData)\b'
+    message: "Only the WorkoutStore target talks to SwiftData; everything else uses Store's values"
     severity: error
   session_imports:
     name: "Session imports"
     included: "Packages/Sources/Session/.*"
     regex: '^import (SwiftUI|UIKit|DesignSystem)\b'
     message: "Session holds state over the store, with no UI framework"
+    severity: error
+  store_imports:
+    name: "Store imports"
+    included: "Packages/Sources/(Health|Reminders|Calendars)/.*"
+    regex: '^import (WorkoutStore|Session)\b'
+    message: "Health, Reminders, and Calendars take WorkoutRules' values, never the store"
     severity: error
   health_kit_imports:
     name: "HealthKit imports"
@@ -137,7 +149,7 @@ custom_rules:
   design_system_imports:
     name: "DesignSystem imports"
     included: "Packages/Sources/DesignSystem/.*"
-    regex: '^import (WorkoutStore|Session)\b'
+    regex: '^import (WorkoutRules|WorkoutStore|Session)\b'
     message: "DesignSystem never imports domain code; components take strings and numbers"
     severity: error
   fixed_font_size:

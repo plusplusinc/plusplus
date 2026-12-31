@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Each built-in's parts, set by hand: how a set is measured with its default, what it holds,
 /// and whether it is per side.

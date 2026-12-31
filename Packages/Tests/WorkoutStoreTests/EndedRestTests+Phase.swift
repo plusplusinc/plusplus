@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 extension EndedRestTests {
     @Test("A rest an edit put away reads as not skipped on the screen; one Skip cut, as skipped")

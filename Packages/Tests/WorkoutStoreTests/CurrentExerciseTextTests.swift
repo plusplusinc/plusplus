@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// How the current exercise reads: its set, and its numbers apart from their units.
 @Suite("Current exercise text")

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Joining a whole superset to the next, by the join action.
 extension WorkoutSupersetTests {

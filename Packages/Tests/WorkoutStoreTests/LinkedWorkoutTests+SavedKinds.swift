@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The rest of what the build before a set could carry its own numbers sent and saved, as that
 /// build wrote it (`main` at #359) into `Fixtures/WireV1`: every action it had, a state whose

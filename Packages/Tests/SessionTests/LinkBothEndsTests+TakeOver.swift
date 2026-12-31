@@ -3,6 +3,7 @@ import Health
 import Synchronization
 import Testing
 @testable import Session
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// The Watch's workout session stopping while the workout runs, as another app's workout ends

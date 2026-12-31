@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A side of a set put right on its own: the other side and the count of sets stay, and what
 /// reads the pair follows its lesser side.

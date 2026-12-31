@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// JSON written by the build before a set could carry its own numbers, in `Fixtures/WireV1`,
 /// kept as it was written: a message from a Watch or phone on that build, and a copy the Watch

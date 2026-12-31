@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// An exercise's kind as Customize sets it: a created exercise of a kind, or a built-in

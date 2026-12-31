@@ -1,5 +1,5 @@
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A built-in's customization as a value: what it keeps, what it derives, what it leaves as
 /// shipped, and how it reads in the exercise list.

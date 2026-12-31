@@ -257,7 +257,7 @@ extension [WorkoutExercise] {
     /// of its own; at least two rows, so a run of one goes plain; and one round count, its first
     /// row's, and one rest, its first row's or, where that is automatic, the first member's set
     /// by hand. A plain row has no superset's rest.
-    mutating func normalizeSupersets() {
+    package mutating func normalizeSupersets() {
         var seen = Set<UUID>()
         var start = startIndex
         while start < endIndex {

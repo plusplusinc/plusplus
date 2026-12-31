@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Sets added to an exercise jumped to once it is done, with another up: they wait their turn.
 @Suite("Edits once a jump is done")

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A set's own numbers on both devices: logged and changed on either, the same on the other.
 extension LinkedWorkoutTests {

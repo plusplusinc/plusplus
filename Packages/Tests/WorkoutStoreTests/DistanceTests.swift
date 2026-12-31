@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Sets planned and logged by distance: how far reads, steps, starts, rests, and is estimated.
 @Suite("Distance")

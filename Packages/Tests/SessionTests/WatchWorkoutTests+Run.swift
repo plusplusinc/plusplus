@@ -3,6 +3,7 @@ import Health
 import Synchronization
 import Testing
 @testable import Session
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// The workout session runs as the workout's time starts, not at Start, so the system's workout

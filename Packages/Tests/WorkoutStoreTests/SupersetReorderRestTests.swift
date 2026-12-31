@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The rest after a superset's member when a reorder mid-round brings it up twice in a row.
 @Suite("Superset rest after a reorder")

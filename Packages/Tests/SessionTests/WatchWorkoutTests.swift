@@ -3,6 +3,7 @@ import Health
 import Synchronization
 import Testing
 @testable import Session
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// The workout on the Watch: its taps, what it keeps on disk, and what it plays on the wrist.

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// What's next with no rest after a set, a timed set run out with the app asleep, a rest before
 /// another exercise, and the edges: a deleted exercise, unequal supersets, an hour-long set.

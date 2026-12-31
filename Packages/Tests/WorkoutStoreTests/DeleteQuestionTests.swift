@@ -1,5 +1,5 @@
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// What Delete asks before a created exercise goes: the open workout named first when it uses
 /// the exercise, the others counted after it; otherwise every workout counted, as before.

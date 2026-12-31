@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Logging sets: which set comes next, how far each row is, and what a logged set keeps.
 @Suite("Workout logging")

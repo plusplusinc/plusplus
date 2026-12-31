@@ -1,5 +1,5 @@
 import Foundation
-import WorkoutStore
+import WorkoutRules
 
 /// How long before a workout its reminder comes; off until chosen. Stored as its minutes.
 public enum ReminderLead: Int, CaseIterable, Sendable {

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import WorkoutStore
+import WorkoutRules
 
 /// Shuffle's rows on Routine over many seeds: every workout listed wherever the pass stands, the
 /// one next on top, and a first draw that changes what shows.

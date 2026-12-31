@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The weight a set's right side is up at: its left's, as done, until a person sets its own or the
 /// exercise is planned at another.

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The Watch's set page, read from each fixture the boards draw, in US English.
 @Suite("Watch face")

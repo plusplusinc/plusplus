@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// End and then Finish on the wrist out of reach, heard after the phone's own Finish: End's
 /// pause begins at the moment its Finish ends the workout (`EndAsk`).

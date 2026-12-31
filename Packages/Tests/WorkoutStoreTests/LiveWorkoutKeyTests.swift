@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The key at the bottom: what it says and what a tap on it does, one row per case, from the
 /// workout as stored and as drawn, the phase, and where the current exercise is.

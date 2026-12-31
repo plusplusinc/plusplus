@@ -38,7 +38,7 @@ public struct SetOwnNumbers: Equatable, Sendable {
         target.measure == planned.measure && !planned.isTime
     }
 
-    var isEmpty: Bool {
+    package var isEmpty: Bool {
         target == nil && weight == nil
     }
 

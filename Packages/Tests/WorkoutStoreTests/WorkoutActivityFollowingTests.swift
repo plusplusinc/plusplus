@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Resting before a timed set, the Live Activity carries the set's count as the screen will
 /// begin it once the rest moves on, so the card starts it on its own with the app asleep.

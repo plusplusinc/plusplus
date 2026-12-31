@@ -116,20 +116,3 @@ public enum EquipmentProperty: String, Sendable {
     /// It holds a weight, as a sandbag or a weight vest does.
     case weight
 }
-
-extension Set<Equipment> {
-    /// Raw values joined by commas: the built-ins in shipped order, then created ones by raw
-    /// value, so an exercise using only built-ins stores what it always has. A string, not an
-    /// array, which SwiftData would store, and CloudKit sync, as opaque bytes.
-    var stored: String {
-        let builtIn = Equipment.builtIn.filter(contains)
-        let others = subtracting(builtIn).map(\.rawValue).sorted()
-        return (builtIn.map(\.rawValue) + others).joined(separator: ",")
-    }
-
-    /// Every piece `stored` names, known to this build or not: a list leaves out the ones it
-    /// doesn't have (`ExerciseList`), and a save writes them back as they were.
-    init(stored: String) {
-        self.init(stored.split(separator: ",").map { Equipment(rawValue: String($0)) })
-    }
-}

@@ -28,7 +28,7 @@ extension [Workout] {
     /// view; one not in it yet goes first. An id the order repeats keeps its first place.
     public func held(in order: [Workout.ID]) -> [Workout] {
         let place = Dictionary(order.enumerated().map { ($1, $0) }) { first, _ in
-            Logger.storage.error("An order held a workout twice: kept in its first place")
+            Logger.rules.error("An order held a workout twice: kept in its first place")
             return first
         }
         return enumerated()

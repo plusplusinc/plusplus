@@ -2,6 +2,14 @@ import Foundation
 
 typealias StoredCustomization = StoreSchemaV23.StoredCustomization
 
+extension Customization {
+    /// No change to `shipped`, its settings held as it shipped: what a row kept for a note alone
+    /// stores, so whatever reads its settings without `changed` reads the built-in's own.
+    init(unchanged shipped: Exercise) {
+        self.init(exerciseID: shipped.id, settings: shipped.settings, changed: [])
+    }
+}
+
 extension StoredCustomization {
     /// The customization as set. A setting this build can't read, from a newer version (an
     /// unknown kind or measure, or muscle groups none of which it knows), reads as shipped; an

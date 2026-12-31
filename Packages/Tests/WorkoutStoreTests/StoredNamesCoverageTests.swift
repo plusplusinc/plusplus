@@ -1,5 +1,6 @@
 import SwiftData
 import Testing
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// `StoredNamesTests` pins each version by hand and stays untouched by code renames, so it can't

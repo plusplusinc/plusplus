@@ -2,6 +2,7 @@ import Foundation
 import Health
 import Testing
 @testable import Session
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// Apple's sheet for attaching heart rate, brought up by itself for someone already syncing:
