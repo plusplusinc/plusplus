@@ -63,7 +63,8 @@ struct ReorderStackSnapshotTests {
 
     @Test("The last row held over the second's place, raised on its card")
     func held() {
-        let held = ReorderHold(lifted: 4, home: 0, origin: .end, slot: .before(2))
+        var held = ReorderHold(lifted: 4, home: 0, origin: .end)
+        held.slot = .before(2)
         assertThemedSnapshots(of: stack(drag: ReorderDrag(held: held, cardOffset: 12)), width: 390)
     }
 
