@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The rounded fill a `ValueRow` sits on, and the inset of everything in it; the note above a
-/// sheet's rows (`NoteCard`) sits on the same, so the two read as one stack.
+/// The rounded fill a `ValueRow` sits on, and the inset of everything in it; the cues above a
+/// sheet's rows (`CuesCard`) sit on the same, so the two read as one stack.
 enum ValueRowFill {
     static let inset = Spacing.md
     /// The controls' own inset, at which a key's corners are concentric with the fill's.
