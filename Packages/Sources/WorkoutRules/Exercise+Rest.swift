@@ -58,13 +58,13 @@ enum RestKind: Int, Sendable {
         }
     }
 
-    /// For an exercise known only by its groups, the longest-resting of them: any legs as a
-    /// lower-body compound; else any of chest, back, and shoulders as an upper-body one; else
-    /// (arms, core) single-joint.
+    /// For an exercise known only by its groups, the longest-resting of them, each as most
+    /// built-ins of that group rest: any legs as a lower-body compound; else any chest or back as
+    /// an upper-body one; else (shoulders, arms, core) single-joint.
     init(groups: Set<MuscleGroup>) {
         if groups.contains(.legs) {
             self = .lowerCompound
-        } else if !groups.isDisjoint(with: [.chest, .back, .shoulders]) {
+        } else if !groups.isDisjoint(with: [.chest, .back]) {
             self = .upperCompound
         } else {
             self = .singleJoint
