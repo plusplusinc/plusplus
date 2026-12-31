@@ -9,7 +9,7 @@ import WorkoutStore
 /// The app's launch, once for the process and with no view: opens the store, and, on what it
 /// holds, makes the session, the link to the Watch, and the workout's Live Activity. So a workout
 /// in progress is the app's, whichever way iOS started it: the Watch starts it in the background,
-/// where nothing promises a view is built. `WorkoutLauncher` opens a scene on the session.
+/// where no one looks. `WorkoutLauncher` opens a scene on the session, once out of there.
 @Observable
 final class AppLaunch {
     let namer: WorkoutNamer
@@ -25,10 +25,9 @@ final class AppLaunch {
     /// The try under way, or the one that opened the session; nil before the first, and once one
     /// has failed.
     @ObservationIgnored private var opening: Task<AppSession?, Never>?
-    /// Whether a try has opened the session.
-    @ObservationIgnored private var isOpen = false
-    /// Whether a scene has asked for the session: until one has, no one sees the workout.
-    @ObservationIgnored private var hasScene = false
+    /// Whether the session was made out of the background and no scene shows it yet: the first to
+    /// has missed nothing.
+    @ObservationIgnored private var isFresh = false
 
     init(
         namer: WorkoutNamer,
@@ -51,15 +50,15 @@ final class AppLaunch {
     }
 
     /// The session for a scene opening, caught up with the time since it was made: nil once the
-    /// try has failed. A launch that failed with no scene, as in the background on a phone not
-    /// unlocked since it restarted, is no try the scene saw: it gets one of its own. `isLate`: the
-    /// session was made before the scene asked, so the scene also does what coming back does.
+    /// try has failed. A launch that failed before the scene asked, as in the background on a phone
+    /// not unlocked since it restarted, is no try the scene saw: it gets one of its own. `isLate`:
+    /// the session was made in the background, or for a scene before this one, so the scene also
+    /// does what coming back does.
     func openScene(after earlierTries: Int) async -> (session: AppSession, isLate: Bool)? {
-        hasScene = true
-        let isLate = isOpen
         guard let session = await start(after: earlierTries).value else { return nil }
+        defer { isFresh = false }
         session.catchUp()
-        return (session, isLate)
+        return (session, isLate: !isFresh)
     }
 
     /// One try: everything the first frame shows is read before it returns the session, and the
@@ -80,8 +79,10 @@ final class AppLaunch {
             await session.refreshFinishes()
         }
         // A timed set that ran out while the app was away is logged, before the Watch or the Lock
-        // Screen hears of the workout. With a scene waiting, the next set's count begins with it.
-        if hasScene {
+        // Screen hears of the workout. The next set's count begins with it, except in the
+        // background, where no one would see it start.
+        isFresh = UIApplication.shared.applicationState != .background
+        if isFresh {
             session.catchUp()
         } else {
             session.catchUpUnseen()
@@ -107,7 +108,6 @@ final class AppLaunch {
             await session.reminders.refresh()
             session.calendar.refresh()
         }
-        isOpen = true
         return session
     }
 

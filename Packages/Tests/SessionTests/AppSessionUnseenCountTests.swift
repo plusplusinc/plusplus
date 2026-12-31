@@ -4,9 +4,8 @@ import Testing
 @testable import Session
 @testable import WorkoutStore
 
-/// A timed set's count in a workout launched with no scene, as in the background, and a scene
-/// opened on it later.
-@Suite("Workout session, launched with no scene")
+/// A timed set's count in a workout launched in the background, and opened later.
+@Suite("Workout session, launched in the background")
 struct AppSessionUnseenCountTests: StoreFixture {
     let container: ModelContainer
 
@@ -39,7 +38,7 @@ struct AppSessionUnseenCountTests: StoreFixture {
     }
 
     @Test("""
-    A rest over, just now or a while ago, begins no count: a scene opened well past where it \
+    A rest over, just now or a while ago, begins no count: the app opened well past where it \
     would have run out logs nothing, and opens on a fresh Start in
     """, arguments: [81.5, 100])
     func restOver(launchedAt launch: Double) async throws {
@@ -51,7 +50,7 @@ struct AppSessionUnseenCountTests: StoreFixture {
         #expect(session.live?.countStage(at: Self.at(400)) == .startIn)
     }
 
-    @Test("A count the Watch began meanwhile is logged at its end as a scene opens")
+    @Test("A count the Watch began meanwhile is logged at its end as the app is opened")
     func watchCount() async throws {
         let session = try await relaunched()
         session.catchUpUnseen(at: Self.at(100))

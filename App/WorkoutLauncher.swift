@@ -16,7 +16,8 @@ struct WorkoutLauncher: View {
     /// A finish's two impacts, held here so they outlive the workout screen.
     @State private var finishBeats = FinishBeats()
     /// Whether the app has been in the background since it was last active, so the Watch is
-    /// asked for what it holds as it comes back.
+    /// asked for what it holds as it comes back; and whether this scene has left it yet, which
+    /// opening the session waits for.
     @State private var sceneReturn = SceneReturn()
     /// The launch's tries this scene has asked for: Try again raises it, which runs the launch
     /// again.
@@ -81,8 +82,8 @@ struct WorkoutLauncher: View {
                     await session.health.refreshHeartRateZones()
                 }
             }
-            // From the phase it opens in where a return is owed, as on a session made before this
-            // scene: with the scene active by then, no change follows.
+            // From the phase it opens in where a return is owed, as after a launch in the
+            // background: with the scene active by then, no change follows.
             .onChange(of: scenePhase, initial: sceneReturn.wasInBackground) { _, phase in
                 // Fed every phase, the background included, or it never knows the app left.
                 let comesBack = sceneReturn.comesBack(at: phase)
@@ -129,9 +130,10 @@ struct WorkoutLauncher: View {
                         tryAgain()
                     }
                 }
-                .task(id: tries) {
-                    guard let opened = await launch.openScene(after: tries) else {
-                        failedTry = tries
+                .task(id: tryDue) { [tryDue] in
+                    guard let tryDue else { return }
+                    guard let opened = await launch.openScene(after: tryDue) else {
+                        failedTry = tryDue
                         return
                     }
                     if opened.isLate {
@@ -141,6 +143,12 @@ struct WorkoutLauncher: View {
                 }
         }
     }
+
+    /// The try to ask the launch for: none until out of the background, where a launch builds this
+    /// view with no one looking. Opening the session begins the count due, and the workout screen
+    /// then runs the workout on. Its task captures it, or the run for none would find the scene out
+    /// by then, and ask too.
+    private var tryDue: Int? { sceneReturn.hasLeftBackground ? tries : nil }
 
     /// Runs the launch again, once the last try has failed.
     private func tryAgain() {

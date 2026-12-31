@@ -35,4 +35,17 @@ struct SceneReturnTests {
         #expect(answers([.background, .inactive, .active, .inactive, .active])
             == [false, false, true, false, false])
     }
+
+    @Test("""
+    A scene built in the background hasn't left it until its first phase after, and has for good \
+    then, a trip Home included
+    """)
+    func leavesBackground() {
+        var sceneReturn = SceneReturn()
+        let left = [ScenePhase.background, .inactive, .active, .background].map {
+            _ = sceneReturn.comesBack(at: $0)
+            return sceneReturn.hasLeftBackground
+        }
+        #expect(left == [false, true, true, true])
+    }
 }
