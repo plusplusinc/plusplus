@@ -1,5 +1,5 @@
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// An edit made over a copy of a plan, as a ruler's drag in a sheet is, landing on the plan as
 /// it stands (`ExercisePlan.merging(_:since:)`).

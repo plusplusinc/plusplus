@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The Watch's copy of the workout, the actions both devices apply, and the link's messages.
 @Suite("Linked workout")

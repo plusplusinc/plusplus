@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// A row's numbers by set, saved with the workout and read back.

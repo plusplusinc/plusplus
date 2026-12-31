@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// What a created exercise works as, from the five settings it was made with.
 @Suite("Created exercises")

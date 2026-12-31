@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// How a plan reads on its row and to VoiceOver. "\u{00A0}" is the no-break space
 /// between a number and its unit.

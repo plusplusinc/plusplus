@@ -68,7 +68,7 @@ of the types that draw it, with its timings in named constants. Change them with
 - Logging a set and moving on to the next exercise: `WorkoutScreen+Logging.swift` (`play(_:leadingTo:)`,
   the one entry that shows a stored log), `SetMotion`, `RailPulse`, `SetBeat` in `RailRow.swift`.
   Where a workout is and what a log leads to are `LiveWorkout`'s, and where the screen is in
-  showing a log `LiveWorkoutPhase`'s, both in `WorkoutStore`; its timed beats run on the screen's
+  showing a log `LiveWorkoutPhase`'s, both in `WorkoutRules`; its timed beats run on the screen's
   `SequenceTask`.
 - Heart rate: `HeartRateButton`, `HeartMark`, `HeartRateCard`; a ride's target, `HeartRateBar`, `HeartRateTargetRow`.
 - Rests: `WorkoutScreen+Resting.swift`, `+RestDrawn.swift`, `RestBlock`, `SlotCount`, `LiveWorkoutRest`. "Start in"

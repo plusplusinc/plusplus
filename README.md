@@ -37,7 +37,8 @@ scripts/lint.sh --fix    # SwiftFormat, SwiftLint, US English
 | Path | What lives there |
 | --- | --- |
 | `App/` | Entry point and screens. |
-| `Packages/Sources/WorkoutStore` | Exercises and other domain types; the SwiftData container and storage modes. |
+| `Packages/Sources/WorkoutRules` | Exercises, workouts, and other domain types, and the rules a workout runs by. |
+| `Packages/Sources/WorkoutStore` | The SwiftData store that keeps them. |
 | `Packages/Sources/DesignSystem` | Design tokens and shared components. SwiftUI only, no domain knowledge. |
 | `Config/` | Every build setting, as xcconfig. Nothing lives in the pbxproj. |
 | `scripts/` | Build, test, lint, and run, shared by humans, agents, and CI. |

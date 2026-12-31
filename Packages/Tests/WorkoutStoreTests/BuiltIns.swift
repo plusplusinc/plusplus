@@ -1,5 +1,5 @@
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 extension Exercise {
     /// The built-in exercise named `name`; a failed requirement when there is none.

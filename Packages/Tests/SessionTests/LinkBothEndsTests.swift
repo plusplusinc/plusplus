@@ -3,6 +3,7 @@ import Health
 import Synchronization
 import Testing
 @testable import Session
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// A phone and a Watch running one workout over a `LinkWire`: what each holds after the other

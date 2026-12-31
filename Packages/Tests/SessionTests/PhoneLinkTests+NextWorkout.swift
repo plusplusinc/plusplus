@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import Session
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// The Watch numbers its actions from 1 in each workout, so the phone keeps the highest applied

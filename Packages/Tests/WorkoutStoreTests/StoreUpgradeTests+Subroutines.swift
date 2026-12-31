@@ -1,18 +1,8 @@
 import Foundation
 import SwiftData
 import Testing
+@testable import WorkoutRules
 @testable import WorkoutStore
-
-/// The app's plan as it was before a routine held several subroutines, ending at V32.
-private enum PlanToV32: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] {
-        StoreMigrationPlan.schemas(through: 32)
-    }
-
-    static var stages: [MigrationStage] {
-        StoreMigrationPlan.stages(through: 32)
-    }
-}
 
 extension StoreUpgradeTests {
     @Test(
@@ -28,7 +18,7 @@ extension StoreUpgradeTests {
         let rowID = try Self.writeV32(ordering, carrying: ids.shortID, at: url)
         let written = Self.written(ordering, id: rowID, ids)
 
-        let store = try Self.current(at: url)
+        let store = try Store.open(at: url)
         let routine = try await store.routine()
         #expect(routine.subroutines == [written])
         #expect(try await store.finishedWorkoutSessions() == [sessions[0], sessions[1]])
@@ -41,7 +31,7 @@ extension StoreUpgradeTests {
         named.name = "Strength, evenings"
         let second = Subroutine(trainingDays: [2, 3], order: [ids.garageID], seed: 5)
         try await store.save(Routine([named, second]))
-        #expect(try await Self.current(at: url).routine() == Routine([named, second]))
+        #expect(try await Store.open(at: url).routine() == Routine([named, second]))
     }
 
     /// The routine `writeV32(_:carrying:at:)` leaves, as the build before read it.
@@ -67,15 +57,15 @@ extension StoreUpgradeTests {
         )
     }
 
-    /// Takes the store at `url` to V32, as the build before subroutines left it, and writes what
-    /// V26's plan had none of: its times, and the rest of Shuffle's pass. Returns the plan's row's
-    /// id.
+    /// Writes into the V32 store at `url` what `StoreWholeFixture`'s plan has none of: its times,
+    /// and the rest of Shuffle's pass. Returns the plan's row's id.
     private static func writeV32(
         _ ordering: Subroutine.Ordering,
         carrying carried: UUID,
         at url: URL,
     ) throws -> UUID {
-        let context = try ModelContext(StoreRenameFixture.open(at: url, plan: PlanToV32.self))
+        let schema = Schema(versionedSchema: StoreSchemaV32.self)
+        let context = try ModelContext(StoreFile.open(schema, at: url))
         let plans = try context.fetch(FetchDescriptor<StoreSchemaV31.StoredWeekPlan>())
         let plan = try #require(plans.count == 1 ? plans[0] : nil)
         plan.ordering = ordering.rawValue

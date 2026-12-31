@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A set done a side at a time, its sides' numbers changed while the workout runs.
 extension SetNumbersTests {

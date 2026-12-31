@@ -1,5 +1,6 @@
 import SwiftData
 import Testing
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// `StoredNamesTests` pins each version by hand and stays untouched by code renames, so it can't
@@ -11,7 +12,7 @@ struct StoredNamesCoverageTests {
     func planMatchesPin() {
         let opened = StoreMigrationPlan.schemas.map { $0.versionIdentifier }
         #expect(
-            opened == (1 ... 33).map { Schema.Version($0, 0, 0) },
+            opened == (32 ... 33).map { Schema.Version($0, 0, 0) },
             "Pin the new version's names in StoredNamesTests, then add it here",
         )
     }

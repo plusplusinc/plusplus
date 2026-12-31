@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import WorkoutStore
+import WorkoutRules
 
 /// Which subroutine a finish counts for, a run in both of `RoutineTests`' subroutines: in the
 /// evenings after Push, Pull, and Legs.

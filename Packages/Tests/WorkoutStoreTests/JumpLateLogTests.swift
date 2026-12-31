@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A set of the exercise left, logged on the Watch before it heard of a jump on the phone, and
 /// heard with nothing logged since: kept at its own time, and nothing else changes.

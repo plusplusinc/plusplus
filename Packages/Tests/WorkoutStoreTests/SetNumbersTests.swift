@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A set done at numbers of its own: logged at them, and a logged set's changed after, each
 /// through the event both devices handle, never touching the row's plan.

@@ -3,6 +3,7 @@ import Health
 import SwiftData
 import Testing
 @testable import Session
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// The Watch's sets heard after the phone's Finish join the finished workout as if heard in

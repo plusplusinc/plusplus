@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The rest of the store's writes, each refused: the call throws, a read right after returns what
 /// was stored before, and the next save, of something else, lands only that.

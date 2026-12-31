@@ -1,5 +1,5 @@
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 @Suite("Filter offers")
 struct FilterOfferTests {

@@ -1,6 +1,6 @@
 import Foundation
 import HealthKit
-import WorkoutStore
+import WorkoutRules
 
 /// Heart rate from Health and its zones, all the app reads there but its own workouts.
 extension HealthClient {

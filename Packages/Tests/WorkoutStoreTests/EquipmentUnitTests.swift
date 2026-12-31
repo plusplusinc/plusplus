@@ -1,5 +1,5 @@
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Which unit an exercise weighs in: its equipment's own, else the app's.
 @Suite("Equipment's own unit")

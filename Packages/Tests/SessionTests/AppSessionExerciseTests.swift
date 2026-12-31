@@ -2,6 +2,7 @@ import Foundation
 import SwiftData
 import Testing
 @testable import Session
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// The session's list of exercises, and the order it stores a created one in. A relaunch is a

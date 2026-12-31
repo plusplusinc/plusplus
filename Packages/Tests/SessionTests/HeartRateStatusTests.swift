@@ -3,6 +3,7 @@ import Health
 import Synchronization
 import Testing
 @testable import Session
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 @Suite("Heart rate status")

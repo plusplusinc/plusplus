@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// What a suite over a saved store starts from: a container of its own, and a relaunch, which is a
@@ -57,15 +58,6 @@ enum StoreFile {
         try ModelContainer(
             for: schema,
             configurations: ModelConfiguration(schema: schema, url: url),
-        )
-    }
-
-    /// The store at `url` migrated to today's shape.
-    static func openCurrent(at url: URL) throws -> ModelContainer {
-        try ModelContainer(
-            for: Store.schema,
-            migrationPlan: StoreMigrationPlan.self,
-            configurations: ModelConfiguration(schema: Store.schema, url: url),
         )
     }
 }

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// How an exercise reads in a finished workout's list: what was done, folded up where its sets
 /// are alike.

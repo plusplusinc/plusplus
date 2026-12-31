@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A row's rest after each set: its default from the planned reps and the kind of exercise,
 /// following the reps while automatic, and staying put once set by hand.

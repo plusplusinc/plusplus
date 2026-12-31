@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The events with a rule of their own in `LiveWorkout.handling(_:at:)`: time passing, and an
 /// edit. A tap is `applying(_:at:)`'s, held by its own tests and the walk.

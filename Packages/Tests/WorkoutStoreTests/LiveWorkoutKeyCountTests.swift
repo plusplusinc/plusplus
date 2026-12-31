@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The key on a timed set: none during "Start in", "Log early" with +15 s while it counts, and
 /// the log its end makes, all from the phase.

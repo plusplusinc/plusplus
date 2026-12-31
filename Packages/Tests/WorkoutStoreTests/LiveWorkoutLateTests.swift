@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The Watch's taps heard late by the phone, as from out of reach: a Continue ends only the
 /// pause its device saw, and what the wrist did before the phone's Finish joins the finished

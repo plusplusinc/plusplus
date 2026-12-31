@@ -17,11 +17,11 @@ time. Every `@Model` follows these from the start:
   here: write it only where the stored one reads differently (`update(_:to:unreadAs:)`,
   `Set.stored(over:)`, `PlanNumbers.reads`).
 
-`Store` is the one `@ModelActor`, opened by `Store.open` with its own schema, versioned: every
-stored shape shipped so far is a `VersionedSchema` (`RoutineSchemaV1` to `V14`, then
-`StoreSchemaV15` to `V33`), and `StoreMigrationPlan` runs a lightweight stage between each but
-the two moving rows to renamed models, since a plain rename drops them silently. Staged
-migration refuses a store whose shape matches none of the plan's versions, so a shipped version
+`Store` is the one `@ModelActor`, opened by `Store.open` with its own schema, versioned: each
+stored shape a phone may hold is a `VersionedSchema` (`StoreSchemaV32` and `V33`; older ones are
+gone, but rows first stored under them remain, so their nils still have to read), with a
+lightweight stage between in `StoreMigrationPlan`; a renamed model needs its rows moved, as #311
+did, since a plain rename drops them silently. Staged migration refuses a store whose shape matches none of the plan's versions, so a shipped version
 never changes: a stored change is a new version, a new stage, and a test that opens the last
 shape, written on disk, under it (`StoreUpgradeTests`). Its `Stored…` models are internal:
 `Workout`, a value, crosses the boundary, and the store diffs its rows by id,
@@ -57,8 +57,8 @@ Discard and Log's Delete delete it and its sets. Launch's order is `Store.launch
 comment. Each `StoredWeekPlan` is a subroutine: days, order, ordering, draw, (V27) the pass carried, (V31) times, and (V33) name and `position`;
 `Routine` works out what is up.
 
-A row's `exerciseID` resolves through `ExerciseList`, the customized built-ins (V10) and V8's `StoredExercise`s, each
+A row's `exerciseID` resolves through `ExerciseList`, the customized built-ins (V10) and the `StoredExercise`s, each
 with a `note` (V22) that Clear keeps and a `kind` (V23); a row
 it can't resolve is left out, and kept by saves. `deleteExercise` removes its rows too.
-V28's `StoredLastNumbers` holds what an exercise was last set at, for its next add (`LastNumbers`).
-V24's `StoredEquipment`: the person's pieces, with (V25) a `property`, and (V29) any own `weightUnit`.
+`StoredLastNumbers` holds what an exercise was last set at, for its next add (`LastNumbers`).
+`StoredEquipment`: the person's pieces, with (V25) a `property`, and (V29) any own `weightUnit`.

@@ -1,5 +1,5 @@
 import Foundation
-import WorkoutStore
+import WorkoutRules
 
 /// What the link between the phone and the Watch reports.
 public enum MirrorEvent: Equatable, Sendable {

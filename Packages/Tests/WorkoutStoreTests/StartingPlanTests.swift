@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Where an exercise added to a workout starts, from what it was last set at and the row it was
 /// last logged on. Which of the two an add finds is `AppSessionLastNumbersTests`'.

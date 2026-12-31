@@ -1,7 +1,7 @@
 import Foundation
 import HealthKit
 import OSLog
-import WorkoutStore
+import WorkoutRules
 
 extension HealthClient {
     /// Apple Health on this device, through one store ("You need only a single HealthKit store

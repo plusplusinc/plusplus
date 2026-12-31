@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A count's +15 s through the other device's start and a log, and the rest after a count that
 /// ran out.

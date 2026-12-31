@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// How a part reads in the exercise's sheet with its row open: every number in the shape its
 /// ruler keeps, over a line for each set.

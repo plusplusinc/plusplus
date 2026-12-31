@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A timed set still counting when the workout is finished is logged at the time done, but says
 /// nothing of what the exercise is next started at.

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A ride followed second by second, against the rule worked out afresh each time
 /// (`HeartRateStandingTests`).

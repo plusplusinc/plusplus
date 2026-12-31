@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Every situation a workout reaches, against every event at a range of moments, through
 /// `LiveWorkout.handling(_:at:)`: each result is one the transition table allows, a tap is the

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 @Suite("Log's weeks: from the first workout's week to this week, a day per square")
 struct LogWeeksTests {

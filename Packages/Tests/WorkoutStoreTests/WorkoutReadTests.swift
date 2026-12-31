@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// A workout read through changed exercises in memory reads as the store reads it back, so one

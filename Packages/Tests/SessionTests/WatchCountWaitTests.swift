@@ -2,6 +2,7 @@ import Foundation
 import Health
 import Testing
 @testable import Session
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// The Watch's wait for the phone to begin a set's count (`WatchWorkout.countGrace`), over a

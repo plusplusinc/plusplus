@@ -1,5 +1,5 @@
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// What a piece of someone's own with weight gives the exercises that use it.
 @Suite("Own equipment's weight")

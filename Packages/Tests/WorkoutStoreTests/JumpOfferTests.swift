@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Which exercises a workout offers a jump to, which list their sets in their sheets, and which
 /// bars are filled once an earlier set is taken back.

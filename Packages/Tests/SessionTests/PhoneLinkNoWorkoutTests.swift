@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import Session
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// A Watch connecting while the phone runs no workout hears one stated "no workout" end, under

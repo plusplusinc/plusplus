@@ -1,5 +1,5 @@
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The Workouts list's filters over a workout's summary.
 @Suite("Workout filter")

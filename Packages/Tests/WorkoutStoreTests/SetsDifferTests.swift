@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A workout whose sets are planned to differ, wherever a set's numbers are read: each set comes
 /// up and logs at its own, on the phone, the Watch, and the Lock Screen.

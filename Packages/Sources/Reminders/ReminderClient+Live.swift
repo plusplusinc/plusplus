@@ -1,6 +1,6 @@
 import Foundation
 import UserNotifications
-import WorkoutStore
+import WorkoutRules
 
 extension ReminderClient {
     /// The system's notifications.

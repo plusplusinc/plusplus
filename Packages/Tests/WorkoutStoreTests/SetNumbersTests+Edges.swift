@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A change to a logged set's numbers at the edges: the set after it, a superset's round, and
 /// a timed set logged early.

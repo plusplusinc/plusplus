@@ -7,7 +7,11 @@ extension Store {
     /// The store in the file at `url`, as `open(.local)` opens it.
     static func open(at url: URL) throws -> Store {
         do {
-            return try Store(modelContainer: StoreRenameBackup.open(at: url))
+            return try Store(modelContainer: WorkoutStoreContainer.make(
+                at: url,
+                schema: schema,
+                migrationPlan: StoreMigrationPlan.self,
+            ))
         } catch let error as SwiftDataError where error == .unknownDataStoreSchema {
             guard isSavedPastThisVersion(at: url) else { throw error }
             throw SavedByNewerVersion()

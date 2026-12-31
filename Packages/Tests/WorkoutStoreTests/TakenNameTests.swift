@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// One table of names, run through exercises and equipment alike, so the two can never disagree
 /// on whether a typed name is taken.

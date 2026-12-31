@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 extension LiveWorkoutPhaseTests {
     static let workoutSession = WorkoutSession(workoutID: UUID(), workoutName: "", startedAt: .now)

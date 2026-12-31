@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import WorkoutStore
+import WorkoutRules
 
 /// Routine's cards: their names, and one added, last, or removed.
 @Suite("Routine's cards")

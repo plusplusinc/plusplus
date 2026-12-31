@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// What a finished workout keeps for Apple Health, read back by a relaunch: a second store over
