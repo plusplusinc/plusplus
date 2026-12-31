@@ -48,8 +48,10 @@ struct WorkoutDay: View {
                 workoutSession.map { .init(done: $0.dayText(locale: locale)) } ?? .init(line.next),
                 detail: workoutSession == nil ? line.time : deleted?.length
                     .shortLength(locale: locale),
-                spoken: deleted?.spokenLogLine(locale: locale)
-                    ?? workoutSession?.spokenDay(locale: locale) ?? line.spoken,
+                spoken: [
+                    workoutSession?.spokenDay(locale: locale) ?? line.spoken,
+                    deleted?.length.spokenLength(locale: locale),
+                ].compactMap(\.self).joined(separator: ", "),
                 // Its rows only while they can be opened.
                 menu: workout.map {
                     isShown ? menu(of: $0, showing: workoutSession, line: line)
