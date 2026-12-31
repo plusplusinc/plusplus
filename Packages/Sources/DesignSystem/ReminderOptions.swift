@@ -97,9 +97,9 @@ public struct ReminderPicture: View {
     @ScaledMetric(relativeTo: .subheadline) private var iconSize: CGFloat = 36
 
     public init(title: String, name: String, time: String) {
-        self.title = title
+        self.title = title.withWholeSpaces
         self.name = name
-        self.time = time
+        self.time = time.withWholeSpaces
     }
 
     public var body: some View {
@@ -172,13 +172,7 @@ public struct ReminderPicture: View {
                     isOn: isOn,
                     isOpen: true,
                     minutes: lead,
-                    ruler: ValueRuler(
-                        value: Double(lead),
-                        range: 1 ... 49,
-                        tick: 1,
-                        medium: 5,
-                        major: 10,
-                    ) { lead = Int($0) },
+                    ruler: .minutes(lead, range: 1 ... 49) { lead = $0 },
                     canDecrease: lead > 1,
                     canIncrease: lead < 49,
                     onStep: { lead += $0 == .increase ? 1 : -1 },

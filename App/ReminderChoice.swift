@@ -19,8 +19,11 @@ struct ReminderChoice: View {
 
     var body: some View {
         let isRefused = reminders.status == .refused
-        let isOn = reminders.isShownOn && !isRefused
+        let isOn = reminders.isShownOn
         let lead = reminders.lead
+        let step = { (key: StepKey) in
+            _ = lead.stepped(by: StepDirection(key)).map(reminders.choose)
+        }
         SettingRow(
             "Reminders",
             value: isOn ? Self.title(of: lead) : "Off",
@@ -29,6 +32,7 @@ struct ReminderChoice: View {
             isOn: isRefused ? nil : Binding(get: { reminders.isShownOn }, set: choose),
             isOpen: isOpen,
             onToggle: onToggle,
+            onStep: step,
         ) {
             ReminderOptions(
                 next: reminders.next.flatMap(picture),
@@ -40,9 +44,7 @@ struct ReminderChoice: View {
                 },
                 canDecrease: lead.stepped(by: .down) != nil,
                 canIncrease: lead.stepped(by: .up) != nil,
-                onStep: { key in
-                    lead.stepped(by: StepDirection(key)).map(reminders.choose)
-                },
+                onStep: step,
                 isRefused: isRefused,
                 openSettings: {
                     URL(string: UIApplication.openNotificationSettingsURLString).map { openURL($0) }
@@ -66,18 +68,10 @@ struct ReminderChoice: View {
     private func picture(of reminder: Reminder) -> ReminderPicture? {
         Calendar.current.date(from: reminder.at).map { date in
             ReminderPicture(
-                title: Self.spaced(reminder.title),
+                title: reminder.title,
                 name: reminder.body,
-                time: Self.spaced(
-                    date.formatted(.dateTime.weekday(.abbreviated).hour().minute()),
-                ),
+                time: date.formatted(.dateTime.weekday(.abbreviated).hour().minute()),
             )
         }
-    }
-
-    /// A whole space before "AM", as `ClockTime` has: the system's narrow one all but closes
-    /// beside SF Mono's digits.
-    private static func spaced(_ text: String) -> String {
-        text.replacing("\u{202F}", with: "\u{A0}")
     }
 }

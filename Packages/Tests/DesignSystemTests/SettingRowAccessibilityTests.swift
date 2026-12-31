@@ -47,9 +47,24 @@ struct SettingRowAccessibilityTests {
         }
     }
 
+    @Test("Swiping up and down on a row with a time steps it, only while it is on")
+    func swipesStep() throws {
+        for isOn in [true, false] {
+            var steps: [StepKey] = []
+            let row = row(isOpen: true, isOn: isOn, onStep: { steps.append($0) }, onToggle: { })
+            let element = try #require(
+                AccessibilityTree.nodes(of: row).first { $0.accessibilityLabel == "Reminders" },
+            )
+            element.accessibilityIncrement()
+            element.accessibilityDecrement()
+            #expect(steps == (isOn ? [.increase, .decrease] : []))
+        }
+    }
+
     private func row(
         isOpen: Bool,
         isOn: Bool = true,
+        onStep: ((StepKey) -> Void)? = nil,
         onToggle: @escaping () -> Void,
     ) -> some View {
         SettingRow(
@@ -60,6 +75,7 @@ struct SettingRowAccessibilityTests {
             isOn: .constant(isOn),
             isOpen: isOpen,
             onToggle: onToggle,
+            onStep: onStep,
         ) {
             Button("Earlier") { }
                 .dimmedWhileOff(!isOn)

@@ -10,7 +10,8 @@ import SwiftUI
 /// value's place while it is open, a second element to VoiceOver. Off, what it opens to stays as
 /// it is, dimmed (`dimmedWhileOff(_:)`), so the switch moves nothing. Where that sets a number, as
 /// a reminder's time (`dial`), it reads beside the switch, dimmed with the rest, its digits rolling
-/// by the way it went as a `ValueRow`'s do.
+/// by the way it went as a `ValueRow`'s do, and while it is on, VoiceOver steps it by swiping up
+/// and down on the row (`onStep`).
 public struct SettingRow<Content: View>: View {
     private let title: String
     private let value: String
@@ -19,6 +20,7 @@ public struct SettingRow<Content: View>: View {
     private let isOn: Binding<Bool>?
     private let isOpen: Bool
     private let onToggle: () -> Void
+    private let onStep: ((StepKey) -> Void)?
     private let content: Content
     /// The switch's, with the room to a value beside it.
     @State private var switchWidth: CGFloat = 0
@@ -33,6 +35,7 @@ public struct SettingRow<Content: View>: View {
         isOn: Binding<Bool>? = nil,
         isOpen: Bool,
         onToggle: @escaping () -> Void,
+        onStep: ((StepKey) -> Void)? = nil,
         @ViewBuilder content: () -> Content,
     ) {
         self.title = title
@@ -42,6 +45,7 @@ public struct SettingRow<Content: View>: View {
         self.isOn = isOn
         self.isOpen = isOpen
         self.onToggle = onToggle
+        self.onStep = onStep
         self.content = content()
     }
 
@@ -108,6 +112,12 @@ public struct SettingRow<Content: View>: View {
         .accessibilityValue(isOpen ? "\(value), expanded" : "\(value), collapsed")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { onToggle() }
+        .adjusts(onStep.map { step in
+            { key in
+                guard !isOff else { return }
+                withAnimation(.quickChange) { step(key) }
+            }
+        })
     }
 
     private func toggle(_ isOn: Binding<Bool>) -> some View {
@@ -126,6 +136,24 @@ public struct SettingRow<Content: View>: View {
 }
 
 extension View {
+    /// VoiceOver's swipe up and down, `step`'s; without it, the view isn't read as adjustable. A
+    /// row
+    /// has one or not for good: the branch is another view.
+    @ViewBuilder
+    fileprivate func adjusts(_ step: ((StepKey) -> Void)?) -> some View {
+        if let step {
+            accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: step(.increase)
+                case .decrement: step(.decrease)
+                @unknown default: break
+                }
+            }
+        } else {
+            self
+        }
+    }
+
     /// What a setting opens to while its switch is off (`SettingRow`): in place, a third as strong,
     /// and out of reach, which VoiceOver reads as dimmed.
     func dimmedWhileOff(_ isOff: Bool) -> some View {
