@@ -188,11 +188,7 @@ struct AppSessionRoutineTests: StoreFixture {
     func newDayStartsOnWatch() async throws {
         let session = try await newDayAfterLaunch { _ in }
         let fake = PhoneLinkTests.FakeMirror()
-        let link = try PhoneLink(
-            session: session,
-            mirror: fake.mirror,
-            defaults: #require(UserDefaults(suiteName: "AppSessionRoutineTests.\(UUID())")),
-        )
+        let link = PhoneLink(session: session, mirror: fake.mirror, defaults: MemoryDefaults())
         session.start(on: pull.id)
         #expect(session.workoutSession?.workoutID == pull.id)
         #expect(await eventually { fake.opened.withLock { $0 } == 1 })
