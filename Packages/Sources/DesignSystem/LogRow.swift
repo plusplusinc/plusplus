@@ -40,10 +40,9 @@ public struct LogRow: View {
             SpacedParts.text(detail, stacked: dynamicTypeSize.isAccessibilitySize) ?? "",
             font: .ppRowDetailNumber,
         )
-        if isToday, let day = detail.first {
-            let end = line.index(line.startIndex, offsetByCharacters: day.count)
-            line[line.startIndex ..< end].font = .ppRowDetail.weight(.semibold)
-            line[line.startIndex ..< end].foregroundColor = .pp(.textPrimary)
+        if isToday, let day = detail.first, let range = line.range(of: day) {
+            line[range].font = .ppRowDetail.weight(.semibold)
+            line[range].foregroundColor = .pp(.textPrimary)
         }
         return line
     }
