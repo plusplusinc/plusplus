@@ -45,8 +45,8 @@ extension AppSession {
     /// Whether the workout screen shows at rest, as a launch left it: no workout in progress,
     /// no switch under way, no sheet open, and no log in its place.
     private var mayRepick: Bool {
-        screen == .workout && workoutSession == nil && !isSwitching && addExercise == nil
-            && rowSheet == nil && logInPlace == nil
+        screen == .workout && workoutSession == nil && !isSwitching && !isSheetOpen
+            && logInPlace == nil
     }
 
     /// Chooses `day`, a calendar weekday number, as a day you train in `subroutine`, or clears it
@@ -91,6 +91,28 @@ extension AppSession {
     public func removeFromRoutine(_ workout: Workout.ID, in subroutine: Subroutine.ID) {
         edit(subroutine) { [finishes = readFinishes, now = now()] in
             $0.remove(workout, finishes: finishes, now: now)
+        }
+    }
+
+    /// Moves `workout` out of `source`'s order and into `target`'s, as a drag from one card into
+    /// another on Routine does, in one change and one save, so it is never stored in neither:
+    /// where it was dropped among `target`'s `rows`, or where Shuffle deals it
+    /// (`Routine.move(_:from:to:droppedAs:finishes:now:calendar:)`).
+    public func moveInRoutine(
+        _ workout: Workout.ID,
+        from source: Subroutine.ID,
+        to target: Subroutine.ID,
+        droppedAs rows: [Workout.ID]? = nil,
+    ) {
+        editRoutine { [finishes = readFinishes, now = now()] in
+            $0.move(
+                workout,
+                from: source,
+                to: target,
+                droppedAs: rows,
+                finishes: finishes,
+                now: now,
+            )
         }
     }
 

@@ -106,20 +106,20 @@ extension LiveWorkoutUITests {
                 XCTAssertEqual(reps.value as? String, "6 reps", "The set's change reached the plan")
                 // The note, written in its own sheet on the real keyboard; Return starts a new
                 // line and keeps writing, and the checkmark saves it with the line it left trimmed.
-                let note = app.textViews["Note"]
-                app.buttons["Note"].tap()
+                let note = app.textViews["Cues"]
+                app.buttons["Cues"].tap()
                 XCTAssertTrue(app.keyboards.element.appears(), "A tap on the note wrote nothing")
-                let save = app.buttons["noteSheet.save"]
+                let save = app.buttons["cuesSheet.save"]
                 XCTAssertFalse(save.isEnabled, "The checkmark was on with nothing written")
                 note.typeText("Seat on 4\n")
                 XCTAssertEqual(note.value(becoming: "Seat on 4\n"), "Seat on 4\n")
                 XCTAssertTrue(app.keyboards.element.exists, "Return ended the writing")
-                app.buttons["noteSheet.save"].tap()
+                app.buttons["cuesSheet.save"].tap()
                 XCTAssertTrue(note.disappears(), "The checkmark left the note's sheet up")
                 app.buttons["Close"].tap()
                 XCTAssertTrue(reps.disappears(), "Close left the exercise's sheet up")
                 XCTAssertTrue(
-                    app.buttons["Note, Seat on 4"].appears(),
+                    app.buttons["Cues, Seat on 4"].appears(),
                     "The note is not under the current exercise's name",
                 )
             }
@@ -132,23 +132,23 @@ extension LiveWorkoutUITests {
     func aNoteKeepsItsLines(in app: XCUIApplication) {
         XCTContext
             .runActivity(named: "A note keeps its lines by the checkmark; × asks first") { _ in
-                let note = app.textViews["Note"]
+                let note = app.textViews["Cues"]
                 let keyboard = app.keyboards.element
-                app.buttons["Note, Seat on 4"].tap()
+                app.buttons["Cues, Seat on 4"].tap()
                 XCTAssertTrue(keyboard.appears(), "A tap on the note wrote nothing")
                 // An empty line, then a second paragraph.
                 note.typeText("\n\nlow")
                 XCTAssertEqual(note.value(becoming: "Seat on 4\n\nlow"), "Seat on 4\n\nlow")
-                app.buttons["noteSheet.save"].tap()
+                app.buttons["cuesSheet.save"].tap()
                 XCTAssertTrue(note.disappears(), "The checkmark left the note's sheet up")
-                let card = app.buttons["Note"]
+                let card = app.buttons["Cues"]
                 XCTAssertEqual(card.value(becoming: "Seat on 4\n\nlow"), "Seat on 4\n\nlow")
 
                 card.tap()
                 XCTAssertTrue(keyboard.appears(), "A tap on the note wrote nothing")
                 note.typeText("er")
                 XCTAssertEqual(note.value(becoming: "Seat on 4\n\nlower"), "Seat on 4\n\nlower")
-                app.buttons["noteSheet.discard"].tap()
+                app.buttons["cuesSheet.discard"].tap()
                 let discard = app.buttons["Discard Changes"]
                 XCTAssertTrue(discard.appears(), "The × closed a changed note without asking")
                 discard.tap()
@@ -157,7 +157,7 @@ extension LiveWorkoutUITests {
                 app.buttons["Close"].tap()
                 XCTAssertTrue(card.disappears(), "Close left the exercise's sheet up")
                 XCTAssertTrue(
-                    app.buttons["Note, Seat on 4\n\nlow"].appears(),
+                    app.buttons["Cues, Seat on 4\n\nlow"].appears(),
                     "The saved note is not under the name, its lines kept",
                 )
             }

@@ -1,16 +1,15 @@
 #if os(iOS)
 import SwiftUI
 
-/// The note being written, in a sheet of its own over the exercise's, titled "Notes".
+/// The cues being written, in a sheet of their own over the exercise's, titled "Cues".
 ///
 /// The words fill the sheet in plain body text, primary, with iOS's caret in the text's color;
-/// an empty note reads "Add a note" in the secondary gray, as the note card does, where the
-/// words will start. The keyboard is up as it opens. Return starts a new line, as in Notes. The
-/// checkmark at the top right, off until the words differ from the note it opened on, saves them
-/// as written and closes; the × at the top left throws them away and closes, asking first
-/// ("Discard Changes" or "Keep Editing") once they differ. While they differ, a drag down doesn't
-/// close it, so nothing goes unasked.
-public struct NoteSheet: View {
+/// with none it reads "Add a cue" in the secondary gray, where the words will start. The keyboard
+/// is up as it opens. Return starts a new line, as in Notes. The checkmark at the top right, off
+/// until the words differ from the ones it opened on, saves them as written and closes; the × at
+/// the top left throws them away and closes, asking first ("Discard Changes" or "Keep Editing")
+/// once they differ. While they differ, a drag down doesn't close it, so nothing goes unasked.
+public struct CuesSheet: View {
     private let original: String
     private let onSave: (String) -> Void
     @State private var draft: String
@@ -18,16 +17,16 @@ public struct NoteSheet: View {
     @FocusState private var isFocused: Bool
     @Environment(\.dismiss) private var dismiss
 
-    static let title = "Notes"
+    private static let placeholder = "Add a cue"
 
     /// Inside its text container: where a `TextEditor`'s first line starts, so the placeholder
     /// sits where the words will.
     private static let textInset = EdgeInsets(top: 8, leading: 5, bottom: 0, trailing: 5)
 
-    public init(note: String, onSave: @escaping (String) -> Void) {
-        original = note
+    public init(text: String, onSave: @escaping (String) -> Void) {
+        original = text
         self.onSave = onSave
-        _draft = State(initialValue: note)
+        _draft = State(initialValue: text)
     }
 
     private var isChanged: Bool {
@@ -42,11 +41,11 @@ public struct NoteSheet: View {
                 .tint(.pp(.textPrimary))
                 .scrollContentBackground(.hidden)
                 .focused($isFocused)
-                .accessibilityLabel(NoteCard.label)
+                .accessibilityLabel(CuesCard.label)
                 .overlay(alignment: .topLeading) {
-                    Text(NoteCard.placeholder)
+                    Text(Self.placeholder)
                         .font(.ppNote)
-                        .foregroundStyle(.pp(NoteCard.ink))
+                        .foregroundStyle(.pp(CuesCard.ink))
                         .padding(Self.textInset)
                         .opacity(draft.isEmpty ? 1 : 0)
                         .allowsHitTesting(false)
@@ -56,12 +55,12 @@ public struct NoteSheet: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .headerGround()
                 .background(Color.pp(.background))
-                .navigationTitle(Self.title)
+                .navigationTitle(CuesCard.label)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(role: .close, action: discard)
-                            .accessibilityIdentifier("noteSheet.discard")
+                            .accessibilityIdentifier("cuesSheet.discard")
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         SaveButton {
@@ -69,13 +68,13 @@ public struct NoteSheet: View {
                             dismiss()
                         }
                         .disabled(!isChanged)
-                        .accessibilityIdentifier("noteSheet.save")
+                        .accessibilityIdentifier("cuesSheet.save")
                     }
                 }
         }
         // Outside the stack: iOS draws a popover pointing at the view this is on.
         .confirmationDialog(
-            "Discard changes to this note?",
+            "Discard changes to these cues?",
             isPresented: $asksToDiscard,
         ) {
             Button("Discard Changes", role: .destructive) { dismiss() }
@@ -98,7 +97,7 @@ public struct NoteSheet: View {
 #Preview {
     Color.pp(.background)
         .sheet(isPresented: .constant(true)) {
-            NoteSheet(note: "Seat on 4, elbows tucked\nPause two seconds at the bottom") { _ in }
+            CuesSheet(text: "Seat on 4, elbows tucked\nPause two seconds at the bottom") { _ in }
         }
 }
 #endif

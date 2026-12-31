@@ -22,17 +22,22 @@ import WorkoutStore
 /// first day chosen or the last cleared opens or closes the lines' room, and the times', as they
 /// fade, on the same.
 ///
-/// While Shuffle is off, each of two or more rows has a grip, the sign that it moves
-/// (`SubroutineRow`); a workout alone has none, and a hold does nothing.
+/// While Shuffle is off, each row has a grip, the sign that it moves (`SubroutineRow`), but for a
+/// workout alone in the only subroutine, which has nowhere to go: a hold there does nothing.
 ///
 /// A row tapped pushes its workout on the workout screen, back returning here, as a Workouts row
 /// does there. A row held anywhere lifts and drags to a new place in its card as an exercise does
-/// on the workout screen (`ReorderStack`), the page scrolling under it at the screen's edges, and
-/// lets go without opening; while Shuffle is on, the order does nothing, so a hold moves nothing.
+/// on the workout screen (`ReorderStack`), or into another subroutine's (`Routine.move`), the
+/// page scrolling under it at the screen's edges, and lets go without opening. Over a subroutine
+/// that has the workout already no gap opens, and it goes back; over one with Shuffle on, the
+/// gap opens under the last row, and the shuffle deals its place (`Subroutine.taking(_:)`).
+/// While its own card's Shuffle is on, the order does nothing, so a hold moves nothing.
 /// VoiceOver reads a row as a button that opens the workout and moves it with Move up and Move
-/// down, saying which workout it passed. Swiped left it shows a gray Remove, as the workout stays
-/// in Workouts: tapped, the row fades out quickly and what is below closes the gap on `.snappy`,
-/// as a Workouts row's delete does.
+/// down, saying which workout it passed, and, for each subroutine that would take it, "Move to"
+/// that one, saying "Moved to" it (`RoutineScreen.move(_:from:to:)`), by its name and, where two
+/// would read alike, its card's number too (`Routine.spokenName(of:among:)`). Swiped left it shows
+/// a gray Remove, as the workout stays in Workouts: tapped, the row fades out quickly and what is
+/// below closes the gap on `.snappy`, as a Workouts row's delete does.
 struct RoutineCard: View {
     let session: AppSession
     let namer: WorkoutNamer
@@ -41,9 +46,13 @@ struct RoutineCard: View {
     let name: String
     /// The saved workouts, for the rows.
     let workouts: [Workout.ID: Workout]
+    /// The page's drag, which a hold on a row starts.
+    let drag: ReorderDrag<Subroutine.ID, Workout.ID>
     /// An added row's way in, which the page scrolls for.
     let arrival: RowArrival<RoutineScreen.RowID, ClosedRange<CGFloat>>
     let scrollToArrival: (ClosedRange<CGFloat>) -> ContinuousClock.Instant?
+    /// Moves a workout to another subroutine, for VoiceOver.
+    let move: (Workout.ID, Subroutine.ID) -> Void
     let addWorkout: () -> Void
     /// Opens its times to set.
     let setTime: () -> Void
@@ -65,7 +74,11 @@ struct RoutineCard: View {
         let row = arrival.arriving
         let arriving = row?.subroutine == subroutine.id ? row?.workout : nil
         // A row waiting to enter counts only as it enters.
-        let shownCount = ordered.count { $0.id != arriving }
+        let shown = ordered.map(\.id).filter { $0 != arriving }
+        let shownCount = shown.count
+        // Two or more leave one behind; of one or none, the drag says whether a row or its gap
+        // shows, read only then so its moves don't draw every card.
+        let hasRows = shownCount > 1 || drag.placeCount(of: shown, in: subroutine.id) > 0
         SubroutineCard(
             name,
             days: DayToggles.week(in: calendar),
@@ -85,7 +98,7 @@ struct RoutineCard: View {
                     session.toggleTrainingDay(day, in: subroutine.id)
                 }
             },
-            hasRows: shownCount > 0,
+            hasRows: hasRows,
             setTime: setTime,
             rename: rename,
             delete: delete,
@@ -102,9 +115,11 @@ struct RoutineCard: View {
         next: WorkoutNext,
         arriving: Workout.ID?,
     ) -> some View {
-        // One alone has nowhere to go: the first's grip comes as a second enters.
-        let isMovable = !shuffleTurn.isPlaying && subroutine.inEffect == .loop
-            && shownCount > 1
+        // The only subroutine is the one with no `delete`: there, the first workout's grip comes
+        // as a second enters. Read so, not from the routine, a deleted card's row keeps its grip
+        // as the card goes.
+        let isMovable = !shuffleTurn.isPlaying
+            && subroutine.rowsMove(showing: shownCount, besideOthers: delete != nil)
         let places = Dictionary(
             ordered.enumerated().map { ($1.id, $0) },
             uniquingKeysWith: { $1 },
@@ -114,21 +129,20 @@ struct RoutineCard: View {
         return ZStack {
             ReorderStack(
                 ordered,
+                id: subroutine.id,
+                drag: drag,
                 isMovable: isMovable,
                 isRearranging: shuffleTurn.isMoving,
                 arriving: arriving,
                 onMove: reorder,
                 row: { workout in
                     let place = places[workout.id] ?? 0
-                    let line = next.routineLine(of: workout.id)
                     actions(
-                        on: SubroutineRow(
-                            namer.listedName(of: workout),
+                        on: RoutineRow(
+                            workout: workout,
+                            name: namer.listedName(of: workout),
                             place: isMovable ? place + 1 : nil,
-                            length: workout.length,
-                            spokenLength: workout.estimate?.spokenLength(locale: locale),
-                            next: line?.next,
-                            spokenNext: line?.spoken,
+                            next: next,
                         ),
                         of: workout.id,
                         at: place,
@@ -161,7 +175,7 @@ struct RoutineCard: View {
     /// exercise row's does: the hold's UIKit press, once it begins, cancels the tap, and a swipe
     /// is a drag, which a tap never takes.
     private func actions(
-        on row: SubroutineRow,
+        on row: RoutineRow,
         of id: Workout.ID,
         at place: Int,
         in movable: [Workout],
@@ -179,13 +193,23 @@ struct RoutineCard: View {
             }
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("routine.row")
-            // None where it would do nothing: at an end, with one row, or while Shuffle is on.
+            // None where it would do nothing: at an end, to a subroutine that has it, or, as a
+            // hold does nothing then, while Shuffle is on.
             .accessibilityActions {
-                if !movable.isEmpty, place > 0 {
-                    Button("Move up") { step(movable, at: place, wentUp: true) }
-                }
-                if place + 1 < movable.count {
-                    Button("Move down") { step(movable, at: place, wentUp: false) }
+                if !movable.isEmpty {
+                    if place > 0 {
+                        Button("Move up") { step(movable, at: place, wentUp: true) }
+                    }
+                    if place + 1 < movable.count {
+                        Button("Move down") { step(movable, at: place, wentUp: false) }
+                    }
+                    let routine = session.routine
+                    let others = routine.destinations(for: id, from: subroutine.id)
+                    ForEach(others, id: \.self) { other in
+                        Button("Move to \(routine.spokenName(of: other, among: others))") {
+                            move(id, other)
+                        }
+                    }
                 }
             }
             // The system draws a swiped action `WorkoutsScreen.swipeInset` from the end of the
@@ -202,6 +226,28 @@ struct RoutineCard: View {
 
     /// How far a row's swipe reaches past its content into the card's inset.
     private static let swipeRoom = Spacing.md - WorkoutsScreen.swipeInset
+}
+
+/// A workout's row as its card shows it, and as the page does while it is held.
+struct RoutineRow: View {
+    let workout: Workout
+    let name: String
+    /// Its number in an order a hold moves it in, nil where none does.
+    let place: Int?
+    let next: WorkoutNext
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let line = next.routineLine(of: workout.id)
+        SubroutineRow(
+            name,
+            place: place,
+            length: workout.length,
+            spokenLength: workout.estimate?.spokenLength(locale: locale),
+            next: line?.next,
+            spokenNext: line?.spoken,
+        )
+    }
 }
 
 extension RoutineCard {

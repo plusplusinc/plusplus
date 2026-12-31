@@ -17,7 +17,7 @@ extension AppSession {
             let shown: Screen = switch screen {
             case .routine, .routineWorkout: .routine
             case let .loggedWorkout(id): .workoutSession(id)
-            default: .workouts
+            case .workout, .workouts, .pushedWorkout, .log, .workoutSession: .workouts
             }
             show(Workout(), on: shown)
         }

@@ -74,8 +74,7 @@ public struct SubroutineCard<Rows: View>: View {
             }
             .padding(.bottom, times.isEmpty ? Spacing.md : Spacing.sm)
             .overlay(alignment: .bottom) { fullLine.opacity(hasRows ? 1 : 0) }
-            // Over both full lines, which a held row's card can reach.
-            rows.zIndex(1)
+            rows
             AddWorkoutRow(add: addWorkout)
                 .overlay(alignment: .top) { fullLine }
         }
