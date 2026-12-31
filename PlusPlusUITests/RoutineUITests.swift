@@ -173,6 +173,7 @@ final nonisolated class RoutineUITests: XCTestCase {
             line.tap()
             let add = app.buttons["Add to routine"]
             XCTAssertTrue(add.appears(), "The line opened no Add to routine")
+            XCTAssertTrue(app.staticTexts["5 min"].exists, "The menu isn't headed by the length")
             add.tap()
             // Legs is up today, Thursday; Push, Pull, then Core follow on the training days.
             let monday = "Up Monday, 6\u{A0}AM"
@@ -192,7 +193,7 @@ final nonisolated class RoutineUITests: XCTestCase {
             app.openDrawer(andTap: "Workouts")
             app.listedWorkout(named: "Legs").tap()
             XCTAssertEqual(app.workoutTitle.value(becoming: "Legs"), "Legs")
-            let today = "Up today, 6\u{A0}AM, 25 minutes"
+            let today = "Up today, 6\u{A0}AM"
             XCTAssertEqual(line.label(becoming: today), today)
             line.tap()
             let routine = app.buttons["Routine"]

@@ -56,7 +56,7 @@ extension RoutineUITests {
             XCTAssertTrue(app.buttons["Lunch break"].appears(), "No Lunch break to add to")
             app.buttons["New subroutine"].tap()
             // After the three runs, on weekdays: Thursday, Friday, Monday, then Tuesday.
-            let tuesday = "Up Tuesday, 7\u{A0}AM, 5 minutes"
+            let tuesday = "Up Tuesday, 7\u{A0}AM"
             XCTAssertEqual(line.label(becoming: tuesday), tuesday)
         }
         XCTContext.runActivity(named: "A relaunch brings back the cards, name, and order") { _ in
