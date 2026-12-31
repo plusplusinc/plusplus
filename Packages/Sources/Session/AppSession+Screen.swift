@@ -220,7 +220,7 @@ extension AppSession {
             screen = .routine
             leaveRoutineIfEmpty()
         case let .loggedWorkout(id): screen = .workoutSession(id)
-        default: return
+        case .workout, .workouts, .routine, .log, .workoutSession: return
         }
         opensAddExerciseOnShow = nil
         addExercise = nil
