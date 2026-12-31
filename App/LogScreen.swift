@@ -222,7 +222,7 @@ struct LogScreen: View {
         Binding {
             switch session.screen {
             case let .workoutSession(id), let .loggedWorkout(id): id
-            default: nil
+            case .workout, .workouts, .pushedWorkout, .routine, .routineWorkout, .log: nil
             }
         } set: { id in
             if let id {

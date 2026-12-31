@@ -22,7 +22,8 @@ extension AppSession {
         case .loggedWorkout where workoutSession == nil:
             popWorkout()
             screen = .log
-        default: break
+        case .loggedWorkout, .workout, .workouts, .pushedWorkout, .routine, .routineWorkout, .log:
+            break
         }
     }
 

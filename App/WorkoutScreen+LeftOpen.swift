@@ -40,8 +40,7 @@ extension WorkoutScreen {
         guard let workoutSession = session.workoutSession else { return nil }
         return LeftOpenWatch(
             workoutSession: workoutSession,
-            canAsk: editing == nil && session.addExercise == nil
-                && endChoices.wrappedValue == nil,
+            canAsk: !session.isSheetOpen && endChoices.wrappedValue == nil,
         )
     }
 
