@@ -235,13 +235,10 @@ final class FakeHealth: Sendable {
 /// them.
 struct HealthFixture: StoreFixture {
     let container: ModelContainer
-    let defaults: UserDefaults
-    private let device: DeviceDefaults
+    let defaults: UserDefaults = MemoryDefaults()
 
     init() throws {
         container = try .inMemory()
-        device = DeviceDefaults()
-        defaults = try #require(UserDefaults(suiteName: device.name))
     }
 
     func store() -> Store {
@@ -281,15 +278,6 @@ struct HealthFixture: StoreFixture {
         ).finishing(at: Self.at(end))
         try await store().save(finished)
         return finished
-    }
-}
-
-/// A defaults domain of the test's own, on disk as a device's is, removed once the test is done.
-private final class DeviceDefaults: Sendable {
-    let name = "HealthFixture.\(UUID().uuidString)"
-
-    deinit {
-        UserDefaults(suiteName: name)?.removePersistentDomain(forName: name)
     }
 }
 
