@@ -58,6 +58,7 @@ struct PlusPlusApp: App {
                 .environment(\.isVoid, look.isVoid)
                 .environment(look)
                 .modifier(AppWeightUnit())
+                .measuresScreenWidth()
                 #if DEBUG
                 // The public value can't be set; its underscored twin is what it reads.
                 .transformEnvironment(\._accessibilityReduceMotion) { reduces in
