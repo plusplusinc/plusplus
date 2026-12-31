@@ -1,32 +1,17 @@
 import Foundation
 import SwiftData
 
-/// V22's shape with an exercise's kind (`ExerciseSettings.kind`): a field added, with a
-/// default, to a created exercise and to a built-in's customization, so a lightweight stage
-/// opens a V22 store with every created exercise Strength and no customization changing a kind.
-/// Both are declared again, their fields V22's; neither has a relationship, so nothing else is.
-enum StoreSchemaV23: VersionedSchema {
-    static let versionIdentifier = Schema.Version(23, 0, 0)
-    static var models: [any PersistentModel.Type] {
-        [
-            StoreSchemaV16.StoredWorkout.self,
-            StoreSchemaV16.StoredWorkoutExercise.self,
-            StoreSchemaV21.StoredWorkoutSession.self,
-            StoreSchemaV21.StoredLoggedSet.self,
-            StoredExercise.self,
-            StoredCustomization.self,
-            StoreSchemaV20.StoredWeekPlan.self,
-        ]
-    }
-
-    /// An exercise someone created, as V22's, with its kind.
+/// The two models V23 declared that every version since stores. V23 itself no longer opens
+/// (`StoreMigrationPlan`); its name stays because V32 and V33, which never change, use it.
+enum StoreSchemaV23 {
+    /// An exercise someone created.
     @Model
     final class StoredExercise {
         /// The id a row stores, `CreatedExercise.id`.
         var id = ""
         var name = ""
         /// `MuscleGroup`'s raw values, joined by commas in declaration order, as `equipment`'s
-        /// are. V15's rename, kept as it was so the stage reads the same column.
+        /// are. The original name is part of the shape as shipped, so it stays.
         @Attribute(originalName: "muscleGroup")
         var muscleGroups = ""
         /// `Equipment`'s raw values, joined by commas in display order (`Set.stored`).
@@ -45,8 +30,7 @@ enum StoreSchemaV23: VersionedSchema {
         }
     }
 
-    /// A built-in's customization, as V22's, with its kind, which counts only while `changed`
-    /// names it.
+    /// A built-in's customization. Its kind counts only while `changed` names it.
     @Model
     final class StoredCustomization {
         /// The built-in's slug.

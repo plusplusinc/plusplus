@@ -4,11 +4,7 @@ import SwiftUI
 /// the app launches, so the first frame already shows it: the look chosen (`appearance`, light
 /// or dark), whether it follows the phone instead (`isAutomatic`), and whether dark is true
 /// black (`isVoid`). A new install, with nothing stored, follows the phone; a change to any part
-/// stores all three, so a store with only some of them, as earlier builds left, was held to a
-/// look, and stays held. A stored look that names none reads as `Appearance.initial`. Values stored
-/// by earlier builds read as the same choice: the four
-/// appearances (light, dark, auto, black-belt) before the switches, and the Void switch
-/// under its earlier key (`legacyVoidKey`).
+/// stores all three. A stored look that names none reads as `Appearance.initial`.
 @Observable
 public final class Look {
     public var appearance: Appearance {
@@ -29,36 +25,17 @@ public final class Look {
     nonisolated static let appearanceKey = "appearance"
     nonisolated static let automaticKey = "appearance-automatic"
     nonisolated static let voidKey = "void"
-    /// Where earlier builds kept the Void switch.
-    nonisolated static let legacyVoidKey = "black-belt"
     /// Every key the look is stored under, for a reset.
-    public static let keys = [appearanceKey, automaticKey, voidKey, legacyVoidKey]
+    public static let keys = [appearanceKey, automaticKey, voidKey]
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        let stored = defaults.string(forKey: Self.appearanceKey)
+        appearance = defaults.string(forKey: Self.appearanceKey)
+            .flatMap(Appearance.init(rawValue:)) ?? .initial
+        // Any part stored is a choice made, so only a new install follows the phone unasked.
         let hasChoice = Self.keys.contains { defaults.object(forKey: $0) != nil }
-        var automatic = hasChoice ? defaults.bool(forKey: Self.automaticKey) : true
-        let hasLegacy = defaults.object(forKey: Self.legacyVoidKey) != nil
-        var void = defaults.object(forKey: Self.voidKey) == nil
-            ? defaults.bool(forKey: Self.legacyVoidKey)
-            : defaults.bool(forKey: Self.voidKey)
-        switch stored {
-        case "auto":
-            automatic = true
-            appearance = .dark
-        case "black-belt":
-            void = true
-            appearance = .dark
-        default:
-            appearance = stored.flatMap(Appearance.init(rawValue:)) ?? .initial
-        }
-        isAutomatic = automatic
-        isVoid = void
-        if (stored != nil && stored != appearance.rawValue) || hasLegacy {
-            save()
-            defaults.removeObject(forKey: Self.legacyVoidKey)
-        }
+        isAutomatic = hasChoice ? defaults.bool(forKey: Self.automaticKey) : true
+        isVoid = defaults.bool(forKey: Self.voidKey)
     }
 
     private func save() {

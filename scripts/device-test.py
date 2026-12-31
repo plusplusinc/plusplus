@@ -245,10 +245,13 @@ class SchemaGuard(ScratchRepository):
         del self.env["PLUSPLUS_OLDER_SCHEMA"]
 
     def record_this_build(self):
-        versions = self.run_device("--schema").stdout.split()
-        self.assertEqual([v.split("=")[0] for v in versions], ["1.0.0", "2.0.0"])
+        models = self.run_device("--schema").stdout.split()
+        borrowed = [m for m in models if m.startswith("Store")]
+        versions = [m for m in models if m not in borrowed]
+        self.assertEqual(versions[-1].split("=")[0], "2.0.0")
         self.record.parent.mkdir(exist_ok=True)
-        self.record.write_text(f"2.0.0\tother-branch\t{','.join(versions)}\n")
+        self.record.write_text(
+            f"2.0.0\tother-branch\t{','.join(versions)}\n{','.join(borrowed)}\n")
 
     def change_the_model(self):
         (self.store / "StoreSchemaV2.swift").write_text(
@@ -282,6 +285,34 @@ class SchemaGuard(ScratchRepository):
         (self.store / "StoreSchemaV2.swift").write_text(
             MODEL.replace("    @Model", "\n    // Why it is shaped so.\n    @Model")
             + "\nextension StoreSchemaV2.StoredThing {\n    var shown: String { name }\n}\n")
+        self.assert_passed(self.run_device())
+
+    def test_a_build_without_the_oldest_versions_passes_while_the_newest_matches(self):
+        self.record_this_build()
+        (self.store / "StoreSchemaV1.swift").unlink()
+        self.assert_passed(self.run_device())
+        self.calls.write_text("")
+        self.change_the_model()
+        self.assert_refused(self.run_device(), "lacks its 2.0.0")
+
+    def test_a_build_whose_oldest_version_is_past_the_phones_is_refused(self):
+        self.record_this_build()
+        for name in ("StoreSchemaV1.swift", "StoreSchemaV2.swift"):
+            (self.store / name).unlink()
+        (self.store / "StoreSchemaV3.swift").write_text(
+            "enum StoreSchemaV3 { static let v = Schema.Version(3, 0, 0) }\n")
+        self.assert_refused(self.run_device(), "lacks its 2.0.0")
+
+    def test_a_changed_model_borrowed_from_a_removed_version_is_refused(self):
+        holder = self.store / "StoreSchemaV1.swift"
+        holder.write_text("enum StoreSchemaV1 {\n    class StoredThing {}\n}\n")
+        self.record_this_build()
+        self.assert_passed(self.run_device())
+        self.calls.write_text("")
+        holder.write_text("enum StoreSchemaV1 {\n    class StoredThing { var note = 1 }\n}\n")
+        self.assert_refused(self.run_device(), "lacks its StoreSchemaV1")
+        # Gone from this build: the version that borrowed it is checked instead.
+        holder.unlink()
         self.assert_passed(self.run_device())
 
     def test_a_record_without_models_is_checked_by_its_version_alone(self):
@@ -439,7 +470,7 @@ class PhonesData(ScratchRepository):
         self.assertEqual(list(self.backups.iterdir()), [])
 
     def test_only_the_store_the_app_uses_is_backed_up(self):
-        self.env["KEPT_AT"] = "Application Support/PlusPlus-before-rename"
+        self.env["KEPT_AT"] = "Application Support/Elsewhere"
         self.assert_refused(self.run_device(), 65, "there is no PlusPlus.store where it keeps one")
 
     def test_a_store_it_cannot_read_after_the_install_is_no_pass(self):

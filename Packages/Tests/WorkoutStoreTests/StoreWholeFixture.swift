@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 @testable import WorkoutStore
 
-/// A store in V26's shape holding one of everything the app stores, all of it made up: two
+/// A store in V32's shape holding one of everything the app stores, all of it made up: two
 /// pieces of equipment, two created exercises, a built-in renamed and one with a note, two
 /// workouts, a routine on Shuffle, two finished sessions, and one in progress.
 struct StoreWholeFixture {
@@ -132,11 +132,11 @@ struct StoreWholeFixture {
     }
 }
 
-/// Writing it, field by field, under V26's models alone.
+/// Writing it, field by field, under V32's models alone.
 extension StoreWholeFixture {
     /// Writes the store at `url`, `sessions` among it.
     func write(_ sessions: [WorkoutSession], at url: URL) throws {
-        let schema = Schema(versionedSchema: StoreSchemaV26.self)
+        let schema = Schema(versionedSchema: StoreSchemaV32.self)
         let old = try StoreFile.open(schema, at: url)
         let context = ModelContext(old)
         writeExercises(in: context)
@@ -144,7 +144,7 @@ extension StoreWholeFixture {
         for session in sessions {
             write(session, in: context)
         }
-        let plan = StoreSchemaV20.StoredWeekPlan(id: UUID())
+        let plan = StoreSchemaV31.StoredWeekPlan(id: UUID())
         plan.trainingDays = "2,4,6"
         plan.workoutOrder = [garageID, shortID].map(\.uuidString).joined(separator: ",")
         plan.editedAt = Self.at(40)
@@ -159,7 +159,7 @@ extension StoreWholeFixture {
     /// The pieces, the created exercises, a built-in renamed, and a built-in with a note.
     private func writeExercises(in context: ModelContext) {
         for (id, name, property) in [(sandbag, "Sandbag", "weight"), (sliders, "Sliders", nil)] {
-            let piece = StoreSchemaV25.StoredEquipment(id: id.rawValue)
+            let piece = StoreSchemaV29.StoredEquipment(id: id.rawValue)
             piece.name = name
             piece.createdAt = Self.at(1)
             piece.property = property
@@ -196,18 +196,18 @@ extension StoreWholeFixture {
     /// in pounds on a round's rest set by hand; a timed carry of the sandbag with its own rest;
     /// a lunge a side at a time. And the short one: a plank whose times differ.
     private func writeWorkouts(in context: ModelContext) {
-        let garage = StoreSchemaV26.StoredWorkout(id: garageID)
+        let garage = StoreSchemaV32.StoredWorkout(id: garageID)
         garage.name = Self.garageName
         garage.editedAt = Self.at(20)
         garage.openedAt = Self.at(21)
         context.insert(garage)
-        let short = StoreSchemaV26.StoredWorkout(id: shortID)
+        let short = StoreSchemaV32.StoredWorkout(id: shortID)
         short.name = Self.shortName
         short.editedAt = Self.at(30)
         context.insert(short)
         let placed = [(bench, garage, 0), (curl, garage, 1), (carry, garage, 2), (lunge, garage, 3)]
         let rows = (placed + [(plank, short, 0)]).map { row, workout, position in
-            let stored = StoreSchemaV26.StoredWorkoutExercise(
+            let stored = StoreSchemaV32.StoredWorkoutExercise(
                 id: row.id,
                 exerciseID: row.exercise,
                 position: position,
@@ -235,9 +235,9 @@ extension StoreWholeFixture {
         (rows[4].setSeconds, rows[4].isSecondsVariable) = ([45, 40, 30], true)
     }
 
-    /// `session` and its sets, as V26's build stored them.
+    /// `session` and its sets, as V32's build stored them.
     private func write(_ session: WorkoutSession, in context: ModelContext) {
-        let stored = StoreSchemaV21.StoredWorkoutSession(id: session.id)
+        let stored = StoreSchemaV32.StoredWorkoutSession(id: session.id)
         stored.workoutID = session.workoutID
         stored.workoutName = session.workoutName
         stored.startedAt = session.startedAt
@@ -252,7 +252,7 @@ extension StoreWholeFixture {
         stored.countAdded = session.count?.added ?? 0
         context.insert(stored)
         for (position, logged) in session.sets.enumerated() {
-            let set = StoreSchemaV21.StoredLoggedSet(id: logged.id)
+            let set = StoreSchemaV32.StoredLoggedSet(id: logged.id)
             set.rowID = logged.row
             set.exerciseID = logged.exerciseID
             set.exerciseName = logged.exerciseName
