@@ -28,8 +28,8 @@ nonisolated struct ReorderHold<StackID: Hashable, RowID: Hashable>: Equatable {
     let home: StackID
     /// The slot it was lifted from, where dropping it changes nothing.
     let origin: RailSlot<RowID>
-    /// How tall it was there, as its gap is anywhere.
-    let height: CGFloat
+    /// How tall it is there, as its gap is anywhere.
+    var height: CGFloat
     /// How far below the row's top the finger holds it.
     let grab: CGFloat
     /// The stack its card is over.
@@ -148,11 +148,15 @@ nonisolated enum ReorderItem<RowID: Hashable>: Hashable {
 /// Where a page's stacks were as a row was lifted, from which where they are at any moment of its
 /// drag is worked out: the stack it came from is shorter by its height while its gap is in
 /// another, that one taller, and what is under each as far up or down. Worked out and not
-/// measured, since a measure mid-motion is of where a stack is on its way to.
+/// measured, since what is measured has the drag's own gap in it, part open mid-motion. Rows that
+/// grow or shrink under the hold move it too (`resized(to:)`), by their heights, which the gap
+/// doesn't change.
 nonisolated struct ReorderLayout<StackID: Hashable> {
     struct Stack {
         /// The top of its rows, on the page.
         var top: CGFloat
+        /// How tall its rows are together, the held row with them.
+        var height: CGFloat
         /// Where on the page a card is over it, if it says (`reorderZone(_:for:)`).
         var zone: ClosedRange<CGFloat>?
     }
@@ -161,6 +165,26 @@ nonisolated struct ReorderLayout<StackID: Hashable> {
 
     init(_ stacks: [StackID: Stack] = [:]) {
         self.stacks = stacks
+    }
+
+    /// This with each stack's rows as tall together as `height` says: its zone as much taller, and
+    /// what is under it as far down.
+    func resized(to height: (StackID) -> CGFloat) -> Self {
+        let grown = stacks.map { (top: $1.top, by: height($0) - $1.height) }
+        var resized = self
+        for (id, stack) in stacks {
+            let down = grown.filter { $0.top < stack.top }.map(\.by).reduce(0, +)
+            let height = height(id)
+            resized.stacks[id] = Stack(
+                top: stack.top + down,
+                height: height,
+                zone: stack.zone.map {
+                    let top = $0.lowerBound + down
+                    return top ... max($0.upperBound + down + height - stack.height, top)
+                },
+            )
+        }
+        return resized
     }
 
     /// How far down `stack` is from where it was.
@@ -222,6 +246,11 @@ final nonisolated class ReorderPlace<RowID: Hashable> {
     /// Where on the page a card is over the stack (`reorderZone(_:for:)`): nil while it isn't
     /// there.
     var zone: ClosedRange<CGFloat>?
+
+    /// How tall its rows are together, the held row with them, wherever its gap is.
+    var height: CGFloat {
+        ids.map { heights[$0] ?? 0 }.reduce(0, +)
+    }
 
     /// The slots `lifted` could take, their gaps' tops in the stack's own space.
     func candidates(lifting lifted: RowID) -> [RailDrag.Candidate<RowID>] {

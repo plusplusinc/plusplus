@@ -159,12 +159,9 @@ public struct ReorderStack<Data: RandomAccessCollection, StackID: Hashable, Row:
             // In the gap, the row is on the card.
             .opacity(isLifted ? 0 : 1)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
-                let place = drag.place(of: id)
-                let isNew = place.heights[element.id] != height
-                place.heights[element.id] = height
-                if drag.held != nil {
-                    drag.measured()
-                } else if isNew {
+                let isNew = drag.place(of: id).heights[element.id] != height
+                drag.measured(height, of: element.id, in: id)
+                if drag.held == nil, isNew {
                     resized += 1
                 }
             }

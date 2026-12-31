@@ -279,3 +279,43 @@ struct ReorderDragTests {
         #expect(page.drag.held == nil)
     }
 }
+
+/// Rows that change under a hold, as Routine's day lines come once the log is read.
+extension ReorderDragTests {
+    @Test("Rows growing under a hold move the stacks under them, for its gap and its drop")
+    func rowsGrow() {
+        // The second's rows start at 300, the first shorter by the row held, and at 320 with 20
+        // more in row 1.
+        let page = Page().lift().move(to: 375)
+        page.drag.measured(70, of: 1, in: .home)
+        page.move(to: 360)
+        #expect(page.shows(.next) == [nil, 4, 5])
+        // The first is 60 to 270 now, and was to 250.
+        page.move(to: 265)
+        #expect(page.drag.held?.over == .home)
+        page.move(to: 360)
+        page.letGo()
+        #expect(page.drag.cardTop == 320)
+
+        // Gone again, everything is back.
+        let shrunk = Page().lift().move(to: 375)
+        shrunk.drag.measured(70, of: 1, in: .home)
+        shrunk.drag.measured(50, of: 1, in: .home)
+        shrunk.letGo()
+        #expect(shrunk.drag.cardTop == 350)
+    }
+
+    @Test("The held row growing makes its gap as much taller, wherever that is")
+    func heldRowGrows() {
+        let page = Page().lift().move(to: 375)
+        page.drag.measured(70, of: 2, in: .home)
+        #expect(page.drag.held?.height == 70)
+        page.letGo()
+        #expect(page.drag.cardTop == 350)
+        // At home, the card's middle is at 322, and the first is 60 to 320 now.
+        let still = Page().lift()
+        still.drag.measured(70, of: 2, in: .home)
+        still.move(to: 312)
+        #expect(still.drag.held?.over == .home)
+    }
+}

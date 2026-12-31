@@ -38,7 +38,12 @@ public final class ReorderDrag<StackID: Hashable, RowID: Hashable> {
 
     @ObservationIgnored private var places: [StackID: ReorderPlace<RowID>] = [:]
     /// Where the page's stacks were as the row was lifted.
-    @ObservationIgnored private var layout = ReorderLayout<StackID>()
+    @ObservationIgnored private var liftedLayout = ReorderLayout<StackID>()
+    /// Where they are, but for the gap: moved by what their rows have grown or shrunk since.
+    private var layout: ReorderLayout<StackID> {
+        liftedLayout.resized { place(of: $0).height }
+    }
+
     /// What scrolls the page for the row held, and whether its motion is dropped, as the stack it
     /// was lifted from has them.
     @ObservationIgnored private var edges: RailEdges?
@@ -80,6 +85,15 @@ public final class ReorderDrag<StackID: Hashable, RowID: Hashable> {
         }
     }
 
+    /// `row` of `stack` was measured `height` tall, which the held row's gap is at once.
+    func measured(_ height: CGFloat, of row: RowID, in stack: StackID) {
+        place(of: stack).heights[row] = height
+        if let held = inFinger(row, of: stack), held.height != height {
+            self.held?.height = height
+        }
+        measured()
+    }
+
     /// Where the card's top is on the page: under the finger, or, for a moment drawn, placed from
     /// its gap.
     func cardY(of held: Hold) -> CGFloat {
@@ -109,8 +123,8 @@ public final class ReorderDrag<StackID: Hashable, RowID: Hashable> {
         ) else { return }
         self.edges = edges
         self.reduceMotion = reduceMotion
-        layout = ReorderLayout(places.mapValues {
-            ReorderLayout.Stack(top: $0.frame.minY, zone: $0.zone)
+        liftedLayout = ReorderLayout(places.mapValues {
+            ReorderLayout.Stack(top: $0.frame.minY, height: $0.height, zone: $0.zone)
         })
         let top = place.frame.minY + place.gapTop(lifting: row, at: origin)
         cardTop = top
@@ -213,6 +227,8 @@ public final class ReorderDrag<StackID: Hashable, RowID: Hashable> {
     /// stack it is over, in one transaction. A drop plays no haptic, as on a rail.
     private func settle(_ released: Hold, goingBack: Bool, onMove: ([RowID]) -> Void) {
         let settling = goingBack ? released.back : released.dropped
+        // As it is with the row still in its own stack: landed, its height moves to the other's.
+        let layout = layout
         withAnimation(reduceMotion ? nil : goingBack ? .railChange : .nudge) {
             let landed = land(settling, onMove: onMove)
             let place = place(of: landed.over)
