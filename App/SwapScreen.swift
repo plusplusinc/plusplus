@@ -7,10 +7,8 @@ import WorkoutStore
 struct ExerciseSwap: Hashable {
     private let id = UUID()
     let exercises: ExerciseList
-    /// The row's exercise, which the list leaves out.
+    /// The row's exercise, which the list leaves out until a search finds it.
     let current: Exercise
-    /// The exercises most like it, for the list's top.
-    let similar: [Exercise]
     let onPick: (Exercise) -> Void
     /// Stores the exercise, then gives it the row.
     let onCreate: (CreatedExercise) async -> Void
@@ -23,7 +21,6 @@ struct ExerciseSwap: Hashable {
     ) {
         self.current = current
         self.exercises = exercises
-        similar = exercises.similar(to: current)
         self.onPick = onPick
         self.onCreate = onCreate
     }
@@ -38,27 +35,34 @@ struct ExerciseSwap: Hashable {
 }
 
 /// The exercise sheet's Swap exercise…, pushed inside it under the system's back button: Add
-/// exercise's list (`ExerciseListView`), with the exercises most like the row's at its top
-/// (`SimilarExercises`). Its filters start off at each opening, apart from Add exercise's, which
-/// stay on: one would hide the similar ones.
+/// exercise's list (`ExerciseListView`), opening at each swap with the row's exercise's muscle
+/// groups and kind on in its filters (`ExerciseList.swapFilter(for:)`), so it shows the exercises
+/// like it, and Clear shows them all. A search looks through every exercise until those filters
+/// are changed. They are apart from Add exercise's, which stay as they were.
 ///
 /// A tap, or Create, gives the row that exercise and goes back to the sheet, now the new
-/// exercise's. Create with nothing typed names it "New exercise", to rename in Customize.
+/// exercise's; a tap on the row's own, which a search finds, only goes back. Create with nothing
+/// typed names it "New exercise", to rename in Customize.
 struct SwapScreen: View {
     let swap: ExerciseSwap
     /// Goes back to the sheet, the row swapped.
     let onSwapped: () -> Void
 
-    @State private var filter = ExerciseFilter()
+    @State private var filter: ExerciseFilter
     /// A second tap as the list slides away picks nothing.
     @State private var isPicked = false
     @Environment(\.expandSheet) private var expandSheet
 
+    init(swap: ExerciseSwap, onSwapped: @escaping () -> Void) {
+        self.swap = swap
+        self.onSwapped = onSwapped
+        _filter = State(initialValue: swap.exercises.swapFilter(for: swap.current))
+    }
+
     var body: some View {
         ExerciseListView(
             exercises: swap.exercises,
-            leavingOut: swap.current.id,
-            similar: swap.similar,
+            swapping: swap.current,
             filter: $filter,
             onTap: { exercise in
                 guard !isPicked else { return }

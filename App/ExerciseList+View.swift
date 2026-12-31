@@ -3,8 +3,7 @@ import SwiftUI
 import WorkoutStore
 
 /// Every exercise, built-in and created, A to Z under letter headings, narrowed by search and
-/// by filters: the list Add exercise (`ExercisePicker`) and Swap exercise (`SwapScreen`) show,
-/// the latter with the exercises like the one swapped at its top (`SimilarExercises`).
+/// by filters: the list Add exercise (`ExercisePicker`) and Swap exercise (`SwapScreen`) show.
 ///
 /// Under the bar, the filters' buttons, Muscle, Kind, and Equipment (`FilterBar`), read and
 /// write the host's filter through a binding, so it outlives the list. While one is on, the
@@ -43,10 +42,9 @@ import WorkoutStore
 /// host.
 struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     let exercises: ExerciseList
-    /// The exercise the list leaves out: the one being swapped.
-    let leavingOut: Exercise.ID?
-    /// Those to pick from first, over the letters while no search or filter is on.
-    let similar: [Exercise]
+    /// The exercise being swapped, which changes what shows
+    /// (`ExerciseList.filtered(by:matching:swapping:)`); nil in Add exercise.
+    let swapping: Exercise?
     /// What a tap on a row does.
     let onTap: (Exercise) -> Void
     /// What else a row does, on its row: Add exercise's hold menu.
@@ -81,8 +79,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
 
     init(
         exercises: ExerciseList,
-        leavingOut: Exercise.ID? = nil,
-        similar: [Exercise] = [],
+        swapping: Exercise? = nil,
         filter: Binding<ExerciseFilter>,
         onTap: @escaping (Exercise) -> Void,
         rowActions: @escaping (Exercise) -> RowActions,
@@ -93,8 +90,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         onCreate: @escaping (CreatedExercise, _ needsName: Bool) async -> Void,
     ) {
         self.exercises = exercises
-        self.leavingOut = leavingOut
-        self.similar = similar
+        self.swapping = swapping
         _filter = filter
         self.onTap = onTap
         self.rowActions = rowActions
@@ -159,7 +155,8 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     }
 
     private func filtered(by filter: ExerciseFilter) -> FilteredExercises {
-        exercises.filtered(by: filter, matching: query, besides: leavingOut)
+        swapping.map { exercises.filtered(by: filter, matching: query, swapping: $0) }
+            ?? exercises.filtered(by: filter, matching: query)
     }
 
     /// The search's text, each change to it also showing the list from its top, on the first
@@ -239,7 +236,22 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                     }
                 }
             } else {
-                lettered(filtered.matches)
+                // With no filter on, the matches are the search's alone.
+                ForEach(filtered.matches.lettered()) { section in
+                    Section {
+                        ForEach(section.exercises, content: row)
+                    } header: {
+                        Text(section.letter)
+                            .font(.ppRowDetail)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(.pp(.textSecondary))
+                            .modifier(PinnedHeading())
+                    }
+                    .indexLabel(section.letter, isShown: showsIndex)
+                }
+                if exercises.offersCreate(for: query) {
+                    createRow(isFirst: filtered.matches.isEmpty)
+                }
             }
         }
         .listStyle(.plain)
@@ -271,26 +283,6 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         .containerBackground(Color.pp(.background), for: .navigation)
     }
 
-    /// The list with no filter on, when the matches are the search's alone: with nothing typed,
-    /// the similar ones first.
-    @ViewBuilder
-    private func lettered(_ matches: [Exercise]) -> some View {
-        if !similar.isEmpty, query.isEmpty {
-            SimilarExercises(exercises: similar, equipment: exercises.equipment, onTap: onTap)
-        }
-        ForEach(matches.lettered()) { section in
-            Section {
-                ForEach(section.exercises, content: row)
-            } header: {
-                ExerciseListHeading(title: section.letter)
-            }
-            .indexLabel(section.letter, isShown: showsIndex)
-        }
-        if exercises.offersCreate(for: query) {
-            createRow(isFirst: matches.isEmpty)
-        }
-    }
-
     /// Not under a filter's sheet either: the sheet floats clear of the screen's edges, and the
     /// index's letters showed down its side.
     private var showsIndex: Bool {
@@ -298,10 +290,15 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     }
 
     private func row(_ exercise: Exercise) -> some View {
-        ExerciseRow(exercise: exercise, equipment: exercises.equipment, onTap: onTap)
-            .modifier(rowActions(exercise))
-            .listRowBackground(Color.pp(.background))
-            .accessibilityIdentifier("exercises.row")
+        Button {
+            UIApplication.shared.dropKeyboard()
+            onTap(exercise)
+        } label: {
+            RowLabel(title: exercise.name, detail: exercises.equipment.line(of: exercise.equipment))
+        }
+        .modifier(rowActions(exercise))
+        .listRowBackground(Color.pp(.background))
+        .accessibilityIdentifier("exercises.row")
     }
 
     /// Create: with something typed, Create "…" makes an exercise of that name; with nothing
@@ -362,6 +359,21 @@ extension View {
         } else {
             self
         }
+    }
+}
+
+/// A heading's ground as it pins under the filters, the list's width, so the rows go under it as
+/// they do under the filters and never show through its words.
+private struct PinnedHeading: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                Color.pp(.background)
+                    .padding(.horizontal, -Spacing.xl)
+                    .padding(.top, -Spacing.md)
+                    .padding(.bottom, -Spacing.sm)
+            }
     }
 }
 
