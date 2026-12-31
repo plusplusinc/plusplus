@@ -5,15 +5,14 @@ import WorkoutStore
 /// Every exercise, built-in and created, A to Z under letter headings, narrowed by search and
 /// by filters: the list Add exercise (`ExercisePicker`) and Swap exercise (`SwapScreen`) show.
 ///
-/// Under the bar, the filters' buttons, Muscle, Kind, and Equipment (`FilterBar`), read and
-/// write the host's filter through a binding, so it outlives the list. While one is on, the
-/// list is one list with no letter headings and no index: the matches, those that work
-/// every chosen muscle group first (`ExerciseFilter`); then Create; then an "Also
-/// needs" section for each piece one short of the chosen equipment, headed by a button that adds
-/// it (`NeedsHeader`).
+/// Under the bar, the filters' buttons, Muscle, Kind, Difficulty, and Equipment (`FilterBar`),
+/// read and write the host's filter through a binding, so it outlives the list. While one is on,
+/// the list is one list with no letter headings and no index: the matches, in the order
+/// `ExerciseFilter` gives; then Create; then an "Also needs" section for each piece one short of
+/// the chosen equipment, headed by a button that adds it (`NeedsHeader`).
 /// The first row has no line over it, where it would rule off the buttons. Each change puts
-/// the list back at its top and tells VoiceOver the count. Muscle and Equipment choose in a
-/// sheet of chips (`ChipSheet`), applied with each tap.
+/// the list back at its top and tells VoiceOver the count. All but Kind choose in a sheet
+/// (`ExerciseFilterSheet`), applied with each tap.
 ///
 /// Down the trailing edge, the system's section index lists the letters that have an exercise
 /// (`lettered()`), in green; a tap on one jumps to its heading, and a drag along it scrubs
@@ -56,7 +55,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     let barLeading: BarLeading
     /// The bar's room for the system's back button on a pushed list (`BarSearch.leadingRoom`).
     let leadingRoom: CGFloat
-    /// Runs as search opens, or Muscle's or Equipment's button is tapped, in the tap's own
+    /// Runs as search opens, or a filter's button that opens a sheet is tapped, in the tap's own
     /// transaction, so what it changes moves with the field or the filter: Add exercise's sheet
     /// goes to full height.
     var onExpand: () -> Void = { }
@@ -67,7 +66,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     /// What the list is narrowed by, the host's: in Add exercise, the open workout's kept filter
     /// (`AppSession.addExerciseFilter`), so it is on again at the next opening until cleared.
     @Binding var filter: ExerciseFilter
-    /// The filter whose sheet of chips is up.
+    /// The filter whose sheet is up.
     @State private var choosing: FilterSheet?
     @State private var query = ""
     @State private var searchPhase = BarSearchPhase.closed
@@ -109,10 +108,12 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         ZStack {
             if let swapping, shown == .progression {
                 ProgressionList(
+                    exercises: exercises.progression(with: swapping.current, by: filter),
                     swapping: swapping,
                     equipment: exercises.equipment,
                     onTap: onTap,
                 )
+                .id(filter)
             } else {
                 list(exercises.filtered(by: filter, matching: query, openedFor: openedFor))
             }
@@ -130,19 +131,17 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         .headerGround()
         .safeAreaBar(edge: .top) {
             VStack(spacing: 0) {
-                if let swapping, !swapping.progression.isEmpty {
+                if let swapping, swapping.hasProgression {
                     SwapViewChoice(selection: viewChoice(of: swapping), picked: swapping.view)
                 }
-                if shown == .all {
-                    filterBar
-                        .transition(.opacity)
-                }
+                filterBar(isOverProgression: shown == .progression)
             }
         }
         .sheet(item: $choosing) { sheet in
-            FilterChips(
+            ExerciseFilterSheet(
                 sheet: sheet,
                 filter: announcedFilter,
+                current: swapping.flatMap { exercises.difficulty(of: $0.current) },
                 equipment: exercises.equipment,
                 onDone: { choosing = nil },
             )
@@ -157,9 +156,10 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         ))
     }
 
-    private var filterBar: some View {
+    private func filterBar(isOverProgression: Bool) -> some View {
         FilterBar(
             filter: announcedFilter,
+            isOverProgression: isOverProgression,
             equipment: exercises.equipment,
             onOpen: open,
             query: query,
@@ -184,7 +184,8 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         swapping.flatMap { $0.isFilterAsOpened ? $0.current.id : nil }
     }
 
-    /// The control of a swap's views, whose tap closes a search: the view tapped is what shows.
+    /// The control of a swap's views, whose tap closes a search: the view tapped is what shows,
+    /// all of it, with Difficulty off.
     private func viewChoice(of swapping: Swapping) -> Binding<SwapView> {
         let shown = swapping.shown(isSearching: isSearching)
         return Binding { shown } set: { picked in
@@ -195,6 +196,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
             }
             withAnimation(.filterChange(reduceMotion: reduceMotion)) {
                 swapping.view = picked
+                filter.difficulty = Difficulty.scale
                 query = ""
                 searchPhase = .closed
             }
@@ -216,9 +218,9 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         }
     }
 
-    /// A tap on a filter that opens a sheet of chips, Muscle or Equipment, takes Add exercise to
-    /// full height, as search does (decided 2026-11-22), so the chips sit over the list, which
-    /// shows above them narrowing with each tap.
+    /// A tap on a filter that opens a sheet, all but Kind, takes Add exercise to full height, as
+    /// search does (decided 2026-11-22), so the sheet sits over the list, which shows above it
+    /// narrowing with each tap.
     private func open(_ sheet: FilterSheet) {
         UIApplication.shared.dropKeyboard()
         onExpand()
@@ -241,14 +243,26 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     }
 
     /// The filter, written through one place, which tells VoiceOver how many exercises show
-    /// after each change: it cannot glance at the list behind a sheet of chips. At the write,
+    /// after each change: it cannot glance at the list behind a filter's sheet. At the write,
     /// not from a change of the filter, which can be skipped. Every change, Clear, an offer, a
     /// chip, is one `.tapChange` transaction, so the filter buttons move alike on and off.
+    /// Difficulty alone changed leaves the rest as they are, a swap's search looking past them too.
     private var announcedFilter: Binding<ExerciseFilter> {
         Binding { filterInForce } set: { changed in
-            withAnimation(.filterChange(reduceMotion: reduceMotion)) { filter = changed }
-            let count = exercises.filtered(by: changed, matching: query).matches.count
-            AccessibilityNotification.Announcement(FilterBar.countText(count)).post()
+            let isDifficultyAlone = changed.isSameButDifficulty(as: filterInForce)
+            var kept = isDifficultyAlone ? filter : changed
+            kept.difficulty = changed.difficulty
+            let shown = if let swapping, swapping.shown(isSearching: isSearching) == .progression {
+                exercises.progression(with: swapping.current, by: kept)
+            } else {
+                exercises.filtered(
+                    by: kept,
+                    matching: query,
+                    openedFor: isDifficultyAlone ? openedFor : nil,
+                ).matches
+            }
+            withAnimation(.filterChange(reduceMotion: reduceMotion)) { filter = kept }
+            AccessibilityNotification.Announcement(FilterBar.countText(shown.count)).post()
         }
     }
 
@@ -304,19 +318,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         // from a change: a `List` takes none from a scroll position, and one through its proxy is
         // lost as the index goes in the same update.
         .id([filter, top.resets] as [AnyHashable])
-        // From the keyboard's start up to the end of its way down: the index fits itself to the
-        // list's room, which follows the keyboard, and shown meanwhile it squashed to a third of
-        // its height and grew back.
-        .onReceive(NotificationCenter.default.publisher(
-            for: UIResponder.keyboardWillShowNotification,
-        )) { _ in
-            isKeyboardUp = true
-        }
-        .onReceive(NotificationCenter.default.publisher(
-            for: UIResponder.keyboardDidHideNotification,
-        )) { _ in
-            isKeyboardUp = false
-        }
+        .readsKeyboard(isUp: $isKeyboardUp)
         // The index takes the tint: green, as in the design, rather than the system's blue,
         // which in this app marks something arriving.
         .tint(.pp(.accentThin))
@@ -372,13 +374,6 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         .listRowSeparator(.hidden, edges: isFirst ? .all : .bottom)
         .accessibilityIdentifier("picker.create")
     }
-}
-
-/// Whether the list is scrolled from its top, and how many searches have put it back there. Not
-/// observed: a scroll draws nothing from it, and a reset goes with the search's own change.
-private final class ListTop {
-    var isScrolled = false
-    var resets = 0
 }
 
 #Preview {

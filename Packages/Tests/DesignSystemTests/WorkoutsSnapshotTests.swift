@@ -176,7 +176,7 @@ struct WorkoutsSnapshotTests {
     @Test("Length's presets: one row of three at 375 pt, 20–40 min lit; stacked at AX5")
     func lengthPresets() {
         assertThemedSnapshots(
-            of: LengthPresets(
+            of: PresetChips(
                 presets: ["≤ 20 min", "20–40 min", "≥ 40 min"],
                 spoken: ["20 minutes or less", "20 to 40 minutes", "40 minutes or more"],
                 lit: 1,

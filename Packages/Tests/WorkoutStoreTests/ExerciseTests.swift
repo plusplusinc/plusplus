@@ -150,6 +150,7 @@ struct ExerciseTests {
         #expect(Exercise(
             id: "a",
             name: "A",
+            difficulty: nil,
             muscleGroups: [.chest],
             equipment: [.bench, .dumbbells],
             plan: plan,
@@ -158,6 +159,7 @@ struct ExerciseTests {
         #expect(Exercise(
             id: "b",
             name: "B",
+            difficulty: nil,
             muscleGroups: [.chest],
             equipment: [.rings, .band, .kettlebell],
             plan: plan,

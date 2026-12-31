@@ -53,7 +53,7 @@ public struct LengthSheet: View {
     public var body: some View {
         FilterSheetFrame(title: "Length", onDone: onDone) {
             VStack(alignment: .leading, spacing: Spacing.sm) {
-                LengthPresets(
+                PresetChips(
                     presets: presets,
                     spoken: spokenPresets,
                     lit: lit,
@@ -79,10 +79,10 @@ public struct LengthSheet: View {
     }
 }
 
-/// The Length sheet's presets as chips, each a third of one row that never wraps, its words
+/// The Length and Difficulty sheets' presets as chips, sharing one row that never wraps, its words
 /// shrinking a little before they would; at the accessibility sizes, one per line. VoiceOver
 /// reads each in words (`spoken`), "20 minutes or less", not the "≤" it shows.
-struct LengthPresets: View {
+struct PresetChips: View {
     let presets: [String]
     let spoken: [String]
     let lit: Int?

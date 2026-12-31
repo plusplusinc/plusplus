@@ -93,6 +93,7 @@ extension Exercise {
         self.init(
             id: created.id,
             name: created.name,
+            difficulty: nil,
             muscleGroups: created.muscleGroups,
             equipment: created.equipment,
             plan: Self.derivedPlan(created.measure),

@@ -20,13 +20,13 @@ struct Swapping {
     let current: Exercise
     /// The exercise the check is on: `current`, then the one picked; none once one is created.
     let checked: Exercise.ID?
-    /// Easiest first (`ExerciseList.progression(with:)`); empty for an exercise with none, whose
-    /// list has one view and no control.
-    let progression: [Exercise]
+    /// Not for an exercise with none, whose list has one view and no control.
+    let hasProgression: Bool
     /// The view picked.
     @Binding var view: SwapView
-    /// Whether the filters are as the list opened with them: until one is changed, `current` is
-    /// always listed, and a search looks past them (`ExerciseFilter.inForce`).
+    /// Whether the filters are as the list opened with them, whatever Difficulty is: until one is
+    /// changed, `current` is always listed, and a search looks past them
+    /// (`ExerciseFilter.inForce`).
     let isFilterAsOpened: Bool
 
     func check(on exercise: Exercise.ID) -> ExerciseListRow.Check {
@@ -35,7 +35,7 @@ struct Swapping {
 
     /// The view showing, given whether something is typed.
     func shown(isSearching: Bool) -> SwapView {
-        isSearching || progression.isEmpty ? .all : view
+        isSearching || !hasProgression ? .all : view
     }
 }
 
@@ -59,14 +59,17 @@ struct SwapViewChoice: View {
     }
 }
 
-/// A progression, easiest first: its exercises' rows, and nothing else of the full list's.
+/// A progression, easiest first: its exercises' rows, and nothing else of the full list's. With
+/// none of the difficulties chosen, it says "No exercises", having no Create row to be left with.
 struct ProgressionList: View {
+    /// As narrowed by Difficulty (`ExerciseList.progression(with:by:)`).
+    let exercises: [Exercise]
     let swapping: Swapping
     let equipment: EquipmentList
     let onTap: (Exercise) -> Void
 
     var body: some View {
-        List(swapping.progression) { exercise in
+        List(exercises) { exercise in
             ExerciseListRow(
                 exercise: exercise,
                 equipment: equipment,
@@ -74,9 +77,10 @@ struct ProgressionList: View {
                 onTap: { onTap(exercise) },
             )
             .listRowSeparator(
-                exercise.id == swapping.progression.first?.id ? .hidden : .automatic,
+                exercise.id == exercises.first?.id ? .hidden : .automatic,
                 edges: .top,
             )
         }
+        .emptyNote("No exercises", isEmpty: exercises.isEmpty)
     }
 }

@@ -6,7 +6,7 @@ extension Exercise {
     /// movement, then primary muscles, then secondary ones, then kind when it isn't strength.
     /// Each has only the plan parts that apply to it, set by hand rather than read from its
     /// equipment: its measure and default sets, reps, or time, what it holds, and whether it is
-    /// done per side.
+    /// done per side. Its difficulty is by `Difficulty`'s scale.
     public static let builtIn: [Self] = (upperBody + legsAndCore)
         .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
 
@@ -18,6 +18,7 @@ extension Exercise {
         Self(
             id: "walking-lunge",
             name: "Walking lunge",
+            difficulty: 2,
             muscleGroups: [.legs],
             equipment: [.dumbbells],
             plan: .init(sets: 3, target: .reps(10)),
@@ -43,6 +44,7 @@ extension Exercise {
         Self(
             id: "push-up",
             name: "Push-up",
+            difficulty: 2,
             muscleGroups: [.chest],
             plan: .init(sets: 3, target: .reps(10)),
             tags: .init(.push, [.chest, .triceps], [.frontDelts, .abs]),
@@ -50,6 +52,7 @@ extension Exercise {
         Self(
             id: "ring-push-up",
             name: "Ring push-up",
+            difficulty: 4,
             muscleGroups: [.chest],
             equipment: [.rings],
             plan: .init(sets: 3, target: .reps(10)),
@@ -58,6 +61,7 @@ extension Exercise {
         Self(
             id: "incline-push-up",
             name: "Incline push-up",
+            difficulty: 1,
             muscleGroups: [.chest],
             equipment: [.bench],
             plan: .init(sets: 3, target: .reps(10)),
@@ -66,6 +70,7 @@ extension Exercise {
         Self(
             id: "decline-push-up",
             name: "Decline push-up",
+            difficulty: 3,
             muscleGroups: [.chest],
             equipment: [.bench],
             plan: .init(sets: 3, target: .reps(10)),
@@ -74,6 +79,7 @@ extension Exercise {
         Self(
             id: "dumbbell-bench-press",
             name: "Dumbbell bench press",
+            difficulty: 2,
             muscleGroups: [.chest],
             equipment: [.dumbbells, .bench],
             plan: .init(sets: 3, target: .reps(10)),
@@ -84,6 +90,7 @@ extension Exercise {
         Self(
             id: "incline-dumbbell-press",
             name: "Incline dumbbell press",
+            difficulty: 2,
             muscleGroups: [.chest],
             equipment: [.dumbbells, .bench],
             plan: .init(sets: 3, target: .reps(10)),
@@ -94,6 +101,7 @@ extension Exercise {
         Self(
             id: "barbell-bench-press",
             name: "Barbell bench press",
+            difficulty: 3,
             muscleGroups: [.chest],
             equipment: [.barbell, .bench],
             plan: .init(sets: 3, target: .reps(5)),
@@ -103,6 +111,7 @@ extension Exercise {
         Self(
             id: "ring-dip",
             name: "Ring dip",
+            difficulty: 5,
             muscleGroups: [.chest],
             equipment: [.rings],
             plan: .init(sets: 3, target: .reps(8)),
@@ -111,6 +120,7 @@ extension Exercise {
         Self(
             id: "doorway-chest-stretch",
             name: "Doorway chest stretch",
+            difficulty: 1,
             muscleGroups: [.chest],
             plan: .init(sets: 1, target: .time(seconds: 60)),
             tags: .init(nil, [.chest], [.frontDelts], .stretch),
@@ -119,6 +129,7 @@ extension Exercise {
         Self(
             id: "pull-up",
             name: "Pull-up",
+            difficulty: 4,
             muscleGroups: [.back],
             equipment: [.pullUpBar],
             plan: .init(sets: 3, target: .reps(6)),
@@ -127,6 +138,7 @@ extension Exercise {
         Self(
             id: "chin-up",
             name: "Chin-up",
+            difficulty: 4,
             muscleGroups: [.back],
             equipment: [.pullUpBar],
             plan: .init(sets: 3, target: .reps(6)),
@@ -135,6 +147,7 @@ extension Exercise {
         Self(
             id: "inverted-row",
             name: "Inverted row",
+            difficulty: 2,
             muscleGroups: [.back],
             equipment: [.rings],
             plan: .init(sets: 3, target: .reps(10)),
@@ -143,6 +156,7 @@ extension Exercise {
         Self(
             id: "dumbbell-row",
             name: "Dumbbell row",
+            difficulty: 2,
             muscleGroups: [.back],
             equipment: [.dumbbells, .bench],
             plan: .init(sets: 3, target: .reps(10)),
@@ -154,6 +168,7 @@ extension Exercise {
         Self(
             id: "barbell-row",
             name: "Barbell row",
+            difficulty: 3,
             muscleGroups: [.back],
             equipment: [.barbell],
             plan: .init(sets: 3, target: .reps(8)),
@@ -163,6 +178,7 @@ extension Exercise {
         Self(
             id: "dead-hang",
             name: "Dead hang",
+            difficulty: 2,
             muscleGroups: [.back],
             equipment: [.pullUpBar],
             plan: .init(sets: 3, target: .time(seconds: 30)),
@@ -173,6 +189,7 @@ extension Exercise {
         Self(
             id: "farmers-carry",
             name: "Farmer\u{2019}s carry",
+            difficulty: 2,
             muscleGroups: [.back],
             equipment: [.dumbbells],
             plan: .init(sets: 3, target: .time(seconds: 30)),
@@ -183,6 +200,7 @@ extension Exercise {
         Self(
             id: "childs-pose",
             name: "Child\u{2019}s pose",
+            difficulty: 1,
             muscleGroups: [.back],
             plan: .init(sets: 1, target: .time(seconds: 60)),
             tags: .init(nil, [.lats, .lowerBack], [.glutes], .stretch),
@@ -190,6 +208,7 @@ extension Exercise {
         Self(
             id: "cat-cow",
             name: "Cat-cow",
+            difficulty: 1,
             muscleGroups: [.back],
             plan: .init(sets: 1, target: .reps(10)),
             tags: .init(nil, [.lowerBack, .upperBack], [.abs], .stretch),
@@ -197,6 +216,7 @@ extension Exercise {
         Self(
             id: "thoracic-rotation",
             name: "Thoracic rotation",
+            difficulty: 1,
             muscleGroups: [.back],
             plan: .init(sets: 1, target: .reps(10)),
             perSide: true,
@@ -206,6 +226,7 @@ extension Exercise {
         Self(
             id: "overhead-press",
             name: "Overhead press",
+            difficulty: 2,
             muscleGroups: [.shoulders],
             equipment: [.dumbbells],
             plan: .init(sets: 3, target: .reps(10)),
@@ -216,6 +237,7 @@ extension Exercise {
         Self(
             id: "barbell-overhead-press",
             name: "Barbell overhead press",
+            difficulty: 3,
             muscleGroups: [.shoulders],
             equipment: [.barbell],
             plan: .init(sets: 3, target: .reps(5)),
@@ -225,6 +247,7 @@ extension Exercise {
         Self(
             id: "lateral-raise",
             name: "Lateral raise",
+            difficulty: 1,
             muscleGroups: [.shoulders],
             equipment: [.dumbbells],
             plan: .init(sets: 3, target: .reps(12)),
@@ -235,6 +258,7 @@ extension Exercise {
         Self(
             id: "waiter-carry",
             name: "Waiter carry",
+            difficulty: 2,
             muscleGroups: [.shoulders],
             equipment: [.dumbbells],
             plan: .init(sets: 3, target: .time(seconds: 30)),
@@ -246,6 +270,7 @@ extension Exercise {
         Self(
             id: "face-pull",
             name: "Face pull",
+            difficulty: 1,
             muscleGroups: [.shoulders],
             equipment: [.band],
             plan: .init(sets: 3, target: .reps(15)),
@@ -254,6 +279,7 @@ extension Exercise {
         Self(
             id: "incline-reverse-fly",
             name: "Incline reverse fly",
+            difficulty: 2,
             muscleGroups: [.shoulders],
             equipment: [.dumbbells, .bench],
             plan: .init(sets: 3, target: .reps(12)),
@@ -264,6 +290,7 @@ extension Exercise {
         Self(
             id: "band-external-rotation",
             name: "Band external rotation",
+            difficulty: 1,
             muscleGroups: [.shoulders],
             equipment: [.band],
             plan: .init(sets: 2, target: .reps(15)),
@@ -273,6 +300,7 @@ extension Exercise {
         Self(
             id: "band-internal-rotation",
             name: "Band internal rotation",
+            difficulty: 1,
             muscleGroups: [.shoulders],
             equipment: [.band],
             plan: .init(sets: 2, target: .reps(15)),
@@ -282,6 +310,7 @@ extension Exercise {
         Self(
             id: "forward-arm-circles",
             name: "Forward arm circles",
+            difficulty: 1,
             muscleGroups: [.shoulders],
             plan: .init(sets: 1, target: .time(seconds: 30)),
             tags: .init(nil, [.sideDelts, .frontDelts], [.rearDelts], .stretch),
@@ -289,6 +318,7 @@ extension Exercise {
         Self(
             id: "backward-arm-circles",
             name: "Backward arm circles",
+            difficulty: 1,
             muscleGroups: [.shoulders],
             plan: .init(sets: 1, target: .time(seconds: 30)),
             tags: .init(nil, [.sideDelts, .rearDelts], [.frontDelts], .stretch),
@@ -296,6 +326,7 @@ extension Exercise {
         Self(
             id: "band-pull-apart",
             name: "Band pull-apart",
+            difficulty: 1,
             muscleGroups: [.shoulders],
             equipment: [.band],
             plan: .init(sets: 3, target: .reps(15)),
@@ -304,6 +335,7 @@ extension Exercise {
         Self(
             id: "cross-body-shoulder-stretch",
             name: "Cross-body shoulder stretch",
+            difficulty: 1,
             muscleGroups: [.shoulders],
             plan: .init(sets: 1, target: .time(seconds: 30)),
             perSide: true,
@@ -312,6 +344,7 @@ extension Exercise {
         Self(
             id: "band-shoulder-dislocate",
             name: "Band shoulder dislocate",
+            difficulty: 2,
             muscleGroups: [.shoulders],
             equipment: [.band],
             plan: .init(sets: 1, target: .reps(10)),
@@ -321,6 +354,7 @@ extension Exercise {
         Self(
             id: "biceps-curl",
             name: "Biceps curl",
+            difficulty: 1,
             muscleGroups: [.arms],
             equipment: [.dumbbells],
             plan: .init(sets: 3, target: .reps(12)),
@@ -331,6 +365,7 @@ extension Exercise {
         Self(
             id: "hammer-curl",
             name: "Hammer curl",
+            difficulty: 1,
             muscleGroups: [.arms],
             equipment: [.dumbbells],
             plan: .init(sets: 3, target: .reps(12)),
@@ -341,6 +376,7 @@ extension Exercise {
         Self(
             id: "triceps-extension",
             name: "Triceps extension",
+            difficulty: 1,
             muscleGroups: [.arms],
             equipment: [.dumbbells],
             plan: .init(sets: 3, target: .reps(12)),

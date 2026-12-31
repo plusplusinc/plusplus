@@ -41,7 +41,8 @@ struct ExerciseSwap: Hashable {
 /// exercise's list (`ExerciseListView`), opening at each swap with the row's exercise's muscle
 /// groups and kind on in its filters (`ExerciseList.swapFilter(for:)`), so it shows the exercises
 /// like it, and Clear shows them all. A search looks through every exercise until those filters
-/// are changed. They are apart from Add exercise's, which stay as they were.
+/// are changed. They are apart from Add exercise's, which stay as they were. Difficulty is in both
+/// views, the progression's one filter, and going to the other view turns it off.
 ///
 /// The row's own exercise is checked wherever it is listed, and a tap on it does nothing. A tap on
 /// another, or Create, gives the row that exercise at once, and shows it in beats: the check moves
@@ -89,11 +90,14 @@ struct SwapScreen: View {
         }
     }
 
-    /// The filters as someone changes them, which a search from Progression can: they are All
-    /// exercises', so the list stays there.
+    /// The filters as someone changes them, which a search from Progression can. All but
+    /// Difficulty are All exercises', so the list stays there, no longer as it opened; Difficulty
+    /// is in both views, and changes neither.
     private var changedFilter: Binding<ExerciseFilter> {
         Binding { filter } set: { changed in
+            let isDifficultyAlone = changed.isSameButDifficulty(as: filter)
             filter = changed
+            guard !isDifficultyAlone else { return }
             isFilterAsOpened = false
             view = .all
         }
@@ -105,7 +109,7 @@ struct SwapScreen: View {
             swapping: Swapping(
                 current: swap.current,
                 checked: checked,
-                progression: swap.exercises.progression(with: swap.current),
+                hasProgression: !swap.exercises.progression(with: swap.current).isEmpty,
                 view: $view,
                 isFilterAsOpened: isFilterAsOpened,
             ),
