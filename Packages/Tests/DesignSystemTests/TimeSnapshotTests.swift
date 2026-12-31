@@ -5,8 +5,8 @@ import SwiftUI
 import Testing
 @testable import DesignSystem
 
-/// When workouts start, from plain values: the times under Routine's days, and the Time sheet's
-/// cards.
+/// When workouts start, from plain values: the times under a subroutine's days, the day tiles of
+/// its sheet, and the reminder's card in Routine's.
 @MainActor
 @Suite("Workout times, drawn")
 struct TimeSnapshotTests {
@@ -19,22 +19,21 @@ struct TimeSnapshotTests {
         return DayToggles.week(in: calendar)
     }()
 
-    /// The days' toggles over `times`, in minutes after midnight, as on Routine, but on a band
-    /// that shows the room they take.
+    /// The days' toggles over `times`, in minutes after midnight, as a subroutine's card has them.
     private func days(_ times: [Int: Int], locale: Locale = Self.us) -> some View {
-        VStack(spacing: Spacing.sm) {
+        VStack(spacing: Spacing.xs) {
             DayToggles(days: Self.week, chosen: Set(times.keys), today: 5) { _ in }
             DayTimes(
                 days: Self.week,
                 times: times.mapValues { ClockTime(minutes: $0, locale: locale) },
             ) { }
-                .background(Color.pp(.surface))
         }
+        .padding(.vertical, Spacing.sm)
         .environment(\.locale, locale)
     }
 
-    private func page(_ content: some View) -> some View {
-        content.padding(Spacing.md).background(Color.pp(.background))
+    private func onCard(_ content: some View) -> some View {
+        Card { content }.onSnapshotScreen()
     }
 
     /// A tile for each day, the first picked, on the card's fill. Not the whole Time card: drawn
@@ -67,20 +66,19 @@ struct TimeSnapshotTests {
         content.padding(Spacing.md).sheetGround()
     }
 
-    @Test("Times centered under their days, none under a day off, and with none on, as much room")
+    @Test("Times centered under their days, none under a day off, on a 24-hour clock too")
     func underDays() {
-        let rows = VStack(spacing: Spacing.lg) {
+        let rows = VStack(spacing: Spacing.md) {
             days([2: 1080, 3: 420, 5: 1080, 6: 1080, 7: 540])
-            days([:])
             days([2: 1080, 3: 420], locale: Locale(identifier: "en_GB"))
         }
-        assertThemedSnapshots(of: page(rows), width: Self.width, includingLight: true)
+        assertThemedSnapshots(of: onCard(rows), width: Self.width, includingLight: true)
     }
 
     @Test("Seven of the widest time fit the narrowest phone, apart, one size with a short one")
     func sevenOnTheNarrowest() {
         let widest = Dictionary(uniqueKeysWithValues: (1 ... 7).map { ($0, $0 == 7 ? 540 : 775) })
-        assertThemedSnapshots(of: page(days(widest)), width: 375)
+        assertThemedSnapshots(of: onCard(days(widest)), width: 375)
     }
 
     @Test("A tile a day, the picked one filled, seven to a line or three")
@@ -98,7 +96,7 @@ struct TimeSnapshotTests {
         assertThemedSnapshots(of: onSheet(cards), width: Self.width, includingLight: true)
     }
 
-    @Test("VoiceOver reads the times as one button, each day by full name, and with none, nothing")
+    @Test("VoiceOver reads the times as one button, each day by full name")
     func timesSpoken() throws {
         let times = days([3: 420, 7: 540]).frame(width: Self.width)
         let node = try #require(
@@ -107,8 +105,6 @@ struct TimeSnapshotTests {
         #expect(node.accessibilityTraits.contains(.button))
         #expect(node.accessibilityValue?.replacing("\u{A0}", with: " ")
             == "Tuesday 7:00 AM, Saturday 9:00 AM")
-        let none = try AccessibilityTree.nodes(of: days([:]).frame(width: Self.width))
-        #expect(!none.contains { $0.accessibilityLabel == "Time" })
     }
 
     @Test("VoiceOver reads a tile as its day and time, the picked one selected")

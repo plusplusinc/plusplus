@@ -137,10 +137,8 @@ extension WorkoutScreen {
 
     /// The line as the routine reads now, kept for while it is away.
     private var workedOutNextLine: WorkoutNext.Line? {
-        let line = WorkoutNext(session, calendar: .current).screenLine(
-            of: workout.id,
-            locale: locale,
-        )
+        let line = WorkoutNext(session, openedFrom: session.openedFrom, calendar: .current)
+            .screenLine(of: workout.id, locale: locale)
         keptNextLine.line = line
         return line
     }

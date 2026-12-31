@@ -57,11 +57,11 @@ struct ClockText: View {
     }
 }
 
-/// Under Routine's day toggles, when each training day's workout starts (`ClockText`), centered
-/// under its circle, with nothing under a day off. It is one button, at least 44 pt tall, that
-/// opens the times' sheet. With no training day it is only its room, nothing to tap or for
-/// VoiceOver to land on: it stands as tall whatever it shows, so a time comes and goes, fading, and
-/// nothing moves.
+/// Under a subroutine's day toggles, when each training day's workout starts (`ClockText`),
+/// centered under its circle, with nothing under a day off. It is one button, at least 44 pt
+/// tall, that opens them to set. It stands as tall whatever it shows, so a time comes
+/// and goes, fading, and nothing moves; with no training day its card leaves it out
+/// (`SubroutineCard`).
 ///
 /// The times grow with the text only as far as seven across allow, as the circles do; held, the
 /// button shows them large. VoiceOver reads each day with its time.
@@ -104,9 +104,6 @@ public struct DayTimes: View {
         .accessibilityLabel("Time")
         .accessibilityValue(spoken)
         .accessibilityShowsLargeContentViewer { Text(spoken) }
-        // Not `disabled`, which would dim the last time at once as it fades.
-        .allowsHitTesting(!times.isEmpty)
-        .accessibilityShown(!times.isEmpty)
     }
 
     private var spoken: String {
@@ -126,10 +123,9 @@ public struct DayTimes: View {
                 $0[$1] = ClockTime(minutes: $1 == 3 ? ClockText.widest : 1080, locale: .current)
             },
         ) { }
-        DayTimes(days: days, times: [:]) { }
     }
     .padding(Spacing.md)
     .frame(maxHeight: .infinity)
-    .background(Color.pp(.background))
+    .background(Color.pp(.well))
 }
 #endif

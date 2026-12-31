@@ -22,14 +22,6 @@ struct AppSessionUpcomingTests: StoreFixture {
         }
     }
 
-    private static func workout(_ name: String) -> Workout {
-        Workout(
-            name: name,
-            exercises: Exercise.builtIn(id: "push-up")
-                .map { [WorkoutExercise(exercise: $0, weightUnit: .pounds)] } ?? [],
-        )
-    }
-
     /// Every day, or `days`, at one minute to midnight, Push then Pull, a reminder ten minutes
     /// before. `clock` is what the reminders go by.
     func session(

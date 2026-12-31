@@ -68,6 +68,36 @@ extension RoutineTests {
         #expect(counting(in: routine, after: finishes) == Self.long.id)
     }
 
+    @Test("A workout's day is its turn's, whichever subroutine it is in, once finishes are read")
+    func turnsDay() {
+        func outlook(_ routine: Routine, isRead: Bool = true) -> Routine.Outlook {
+            Routine.Outlook(routine.subroutines.map { subroutine in
+                .init(subroutine, isRead ? subroutine.outlook(
+                    finishes: [Week.done(Week.push, 23)],
+                    now: Week.nov(24),
+                    calendar: Week.calendar,
+                ) : Subroutine.Outlook(rows: subroutine.order))
+            }, calendar: Week.calendar)
+        }
+        func day(_ workout: UUID, from started: UUID? = nil) -> Date? {
+            outlook(Self.shared).turn(of: workout, startedFrom: started)?.outlook.days[workout]
+        }
+        let days = [24, 27].map { Week.calendar.startOfDay(for: Week.nov($0)) }
+        #expect(day(Week.pull) == days[0])
+        #expect(day(Self.run) == days[0])
+        // The evenings' run is after Tuesday's Pull and Thursday's Legs.
+        #expect(day(Self.run, from: Self.long.id) == days[1])
+        #expect(day(UUID()) == nil)
+
+        #expect(outlook(Self.shared).saysWhen)
+        #expect(outlook(Self.shared, isRead: false).isSet)
+        #expect(!outlook(Self.shared, isRead: false).saysWhen)
+        // One with no days says nothing alone, and doesn't quiet another.
+        let noDays = Subroutine(order: [Week.push])
+        #expect(!outlook(Routine([noDays])).saysWhen)
+        #expect(outlook(Routine([noDays, Self.morning])).saysWhen)
+    }
+
     @Test("With no days on any that has it, it counts for the first; with none having it, none")
     func noDays() {
         let first = Subroutine(order: [Week.push, Self.run])

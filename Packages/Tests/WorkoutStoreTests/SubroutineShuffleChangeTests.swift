@@ -183,14 +183,15 @@ struct SubroutineShuffleChangeTests {
             for step in 0 ..< 24 {
                 let order = walk.plan.order
                 let changes = step > 0 && step.isMultiple(of: 4)
-                if changes, !unused.isEmpty, order.count < 3 || Bool.random(using: &draws) {
+                // Never under three, which take turns (`SubroutineFewWorkoutsTests`).
+                if changes, !unused.isEmpty, order.count < 4 || Bool.random(using: &draws) {
                     let added = unused.removeFirst()
                     walk.plan.add(added, finishes: walk.finishes, now: Week.nov(walk.day, 7))
                     let next = walk.coming(walk.rest.count + 1)
                     #expect(next.contains(added), "run \(run), step \(step)")
                     #expect(next.filter { $0 != added } == walk.rest, "run \(run), step \(step)")
                     walk.rest = next
-                } else if changes, order.count > 2 {
+                } else if changes, order.count > 3 {
                     let removed = order.randomElement(using: &draws) ?? order[0]
                     walk.plan.remove(removed, finishes: walk.finishes, now: Week.nov(walk.day, 7))
                     unused.append(removed)

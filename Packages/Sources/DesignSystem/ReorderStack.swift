@@ -26,7 +26,8 @@ import SwiftUI
 /// The lines between the rows belong to the places, not the rows: as the move starts the rows
 /// leave theirs off and the stack fades them where they were (`LeavingLines`), and once the rows
 /// have landed their lines fade back in, so no line travels or is half covered
-/// (`isRearranging`). With Reduce Motion it is never on.
+/// (`isRearranging`). With Reduce Motion it is never on. The last row shown has no line, whichever
+/// it is as a drag moves the gap (`isLastRow`).
 ///
 /// Where the gap opens is `RailDrag`'s arithmetic, with no groups.
 public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
@@ -97,10 +98,13 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
         // Only a rearrangement reads them, and none starts while a row is held.
         let tops = drag == nil ? tops(of: rows) : [:]
         let starts = startTops
+        // A row waiting to enter is last only as it enters.
+        let last = rows.last { $0.id != arriving }?.id
         RailStack {
             ForEach(rows) { item in
                 let isArriving = item.id == arriving
                 row(item)
+                    .environment(\.isLastRow, item.id == last)
                     // In the gap, the row is on the card.
                     .opacity(item.id == drag?.lifted ? 0 : 1)
                     .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
@@ -160,9 +164,11 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
         .overlay(alignment: .top) {
             if let drag, let cardY {
                 card(drag, at: cardY)
+                    .environment(\.isLastRow, drag.lifted == last)
             }
         }
         .coordinateSpace(.named(RailDrag.space))
+        .preference(key: HoldsRow.self, value: drag != nil)
         // Torn down mid-hold, the list stops scrolling for it.
         .onDisappear {
             if drag != nil {
@@ -214,13 +220,14 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
         rearrangedFrom.map { tops(inOrder: $0.order) } ?? settledTops.byID
     }
 
-    /// Where the lines between the rows were before a rearrangement: under each row's place
-    /// where it started (`starts`), but the last.
+    /// Where the lines under the rows were before a rearrangement: under each row's place where it
+    /// started (`starts`), but the last.
     private func settledLines(of rows: [Data.Element], from starts: [RowID: CGFloat]) -> [CGFloat] {
-        let bottoms = rows.compactMap { item in
+        rows.compactMap { item in
             starts[item.id].map { $0 + (heights.byID[item.id] ?? 0) }
         }
-        return Array(bottoms.sorted().dropLast())
+        .sorted()
+        .dropLast()
     }
 
     private func candidates(lifting lifted: RowID) -> [RailDrag.Candidate<RowID>] {
@@ -318,7 +325,9 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
     private func card(_ drag: RailDragState<RowID>, at y: CGFloat) -> some View {
         if let item = data.first(where: { $0.id == drag.lifted }) {
             row(item)
-                .environment(\.onCard, true)
+                // Let go, it takes back its line and fill as the card lowers, or they would
+                // appear in one frame as the row takes the card's place.
+                .environment(\.onCard, !drag.isReleased)
                 // As tall as in the rows, not as tall as the stack it is over.
                 .fixedSize(horizontal: false, vertical: true)
                 .modifier(PlainCardLook(

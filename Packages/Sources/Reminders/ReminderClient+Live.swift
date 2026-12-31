@@ -1,5 +1,6 @@
 import Foundation
 import UserNotifications
+import WorkoutStore
 
 extension ReminderClient {
     /// The system's notifications.
@@ -19,14 +20,13 @@ extension ReminderClient {
         },
         replace: { reminders in
             let center = UNUserNotificationCenter.current()
-            let requests = reminders.map(request)
-            let kept = Set(requests.map(\.identifier))
-            let stale = await center.pendingNotificationRequests().map(\.identifier)
-                .filter { $0.hasPrefix(prefix) && !kept.contains($0) }
-            center.removePendingNotificationRequests(withIdentifiers: stale)
-            for request in requests {
+            let pending = await center.pendingNotificationRequests().map(\.identifier)
+            center.removePendingNotificationRequests(
+                withIdentifiers: reminders.stale(among: pending),
+            )
+            for reminder in reminders {
                 // One already waiting under its identifier is replaced.
-                try await center.add(request)
+                try await center.add(request(reminder))
             }
         },
         taps: delegate.taps,
@@ -41,15 +41,17 @@ extension ReminderClient {
     /// Kept here, since the center holds it weakly.
     private static let delegate = ReminderDelegate()
 
-    fileprivate static let prefix = "workout-reminder."
+    /// Where a request keeps its reminder's subroutine, for its tap.
+    fileprivate static let subroutineKey = "subroutine"
 
     private static func request(_ reminder: Reminder) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = reminder.title
         content.body = reminder.body
         content.sound = .default
+        content.userInfo = [subroutineKey: reminder.subroutineID.uuidString]
         return UNNotificationRequest(
-            identifier: prefix + reminder.day,
+            identifier: reminder.identifier,
             content: content,
             trigger: UNCalendarNotificationTrigger(dateMatching: reminder.at, repeats: false),
         )
@@ -57,8 +59,8 @@ extension ReminderClient {
 }
 
 private final class ReminderDelegate: NSObject, UNUserNotificationCenterDelegate, Sendable {
-    let taps: AsyncStream<Void>
-    private let tapped: AsyncStream<Void>.Continuation
+    let taps: AsyncStream<Subroutine.ID?>
+    private let tapped: AsyncStream<Subroutine.ID?>.Continuation
 
     override init() {
         (taps, tapped) = AsyncStream.makeStream()
@@ -82,10 +84,12 @@ private final class ReminderDelegate: NSObject, UNUserNotificationCenterDelegate
         didReceive response: UNNotificationResponse,
         withCompletionHandler done: @escaping () -> Void,
     ) {
+        let request = response.notification.request
         if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
-           response.notification.request.identifier.hasPrefix(ReminderClient.prefix)
+           request.identifier.hasPrefix(Reminder.prefix)
         {
-            tapped.yield()
+            let subroutine = request.content.userInfo[ReminderClient.subroutineKey] as? String
+            tapped.yield(subroutine.flatMap(UUID.init))
         }
         done()
     }

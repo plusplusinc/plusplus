@@ -2,14 +2,15 @@ import Foundation
 
 /// Everything a person has scheduled: one or more subroutines, each with its own days, times,
 /// and workouts, none ever moving another. What it adds to them is which comes first: the
-/// soonest, and at one time, the one made first. With one subroutine, every answer is that one's.
+/// soonest, and at one time, the one made first, whose card is higher on Routine. With one
+/// subroutine, every answer is that one's.
 public struct Routine: Equatable, Sendable {
     /// In the order they were made; never empty.
     public private(set) var subroutines: [Subroutine]
 
-    /// A routine of `subroutines`, or with none, of one new and empty.
+    /// A routine of `subroutines`, or with none, of one empty, named "Main".
     public init(_ subroutines: [Subroutine] = []) {
-        self.subroutines = subroutines.isEmpty ? [Subroutine()] : subroutines
+        self.subroutines = subroutines.isEmpty ? [Subroutine(name: Self.mainName)] : subroutines
     }
 
     /// The one made first.
@@ -32,6 +33,28 @@ public struct Routine: Equatable, Sendable {
         for index in subroutines.indices {
             change(&subroutines[index])
         }
+    }
+
+    /// Adds a subroutine with no days and no workouts, last made, at the first of 7:00 AM, 6:00 PM,
+    /// and noon that no other is at, named "New subroutine", with `seed` for Shuffle.
+    public mutating func add(seed: UInt64) -> Subroutine.ID {
+        keepNames()
+        let taken = Set(subroutines.flatMap(\.usedTimes))
+        let time = [7, 18].map { $0 * 60 }.first { !taken.contains($0) } ?? 12 * 60
+        let new = Subroutine(
+            name: Self.newName,
+            seed: seed,
+            times: WorkoutTimes(usual: time),
+        )
+        subroutines.append(new)
+        return new.id
+    }
+
+    /// Deletes the subroutine `id`, its workouts staying saved; the only one stays.
+    public mutating func delete(_ id: Subroutine.ID) {
+        guard subroutines.count > 1 else { return }
+        keepNames()
+        subroutines.removeAll { $0.id == id }
     }
 
     /// The routine with only the workouts in `kept` in its orders: a workout deleted drops out.
@@ -59,7 +82,8 @@ public struct Routine: Equatable, Sendable {
     }
 
     /// The workouts coming in the `days` days from `now`'s, each subroutine's
-    /// (`Subroutine.upcoming(finishes:now:calendar:days:minutes:name:)`), by when they start.
+    /// (`Subroutine.upcoming(finishes:now:calendar:days:called:minutes:name:)`), by when they
+    /// start.
     public func upcoming(
         finishes: [WorkoutFinish],
         now: Date,
@@ -74,6 +98,7 @@ public struct Routine: Equatable, Sendable {
                 now: now,
                 calendar: calendar,
                 days: days,
+                called: subroutines.count > 1 ? self.name(of: subroutine.id) : nil,
                 minutes: minutes,
                 name: name,
             )
@@ -82,9 +107,8 @@ public struct Routine: Equatable, Sendable {
     }
 
     /// The subroutine a workout started at `now` counts for, chosen once, at Start
-    /// (`WorkoutSession.subroutineID`), as a workout may be in several: the one it was started
-    /// from, where that one has it; else the one whose schedule gives it soonest, a turn today
-    /// at its time today first; with no days on any, the first that has it. Nil with none.
+    /// (`WorkoutSession.subroutineID`), as a workout may be in several: the one whose turn its
+    /// day and time say (`Outlook.turn(of:startedFrom:)`). Nil with none.
     public func subroutine(
         counting workout: Workout.ID,
         startedFrom started: Subroutine.ID? = nil,
@@ -92,16 +116,10 @@ public struct Routine: Equatable, Sendable {
         now: Date,
         calendar: Calendar,
     ) -> Subroutine.ID? {
-        let having = subroutines.filter { $0.order.contains(workout) }
-        if let started, having.contains(where: { $0.id == started }) {
-            return started
+        let parts = subroutines.map {
+            Outlook.Part($0, $0.outlook(finishes: finishes, now: now, calendar: calendar))
         }
-        guard having.count > 1 else { return having.first?.id }
-        let turns = having.map { subroutine in
-            let days = subroutine.outlook(finishes: finishes, now: now, calendar: calendar).days
-            let startsAt = days[workout].map { subroutine.start(on: $0, calendar: calendar) }
-            return (id: subroutine.id, startsAt: startsAt ?? .distantFuture)
-        }
-        return turns.min { $0.startsAt < $1.startsAt }?.id
+        return Outlook(parts, calendar: calendar)
+            .turn(of: workout, startedFrom: started)?.subroutine.id
     }
 }

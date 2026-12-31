@@ -28,9 +28,14 @@ extension AppSession {
             Logger.session.error("The workout up didn't load at a new day: \(error)")
             return
         }
-        // Checked again after the read: a tap meanwhile keeps what it touched.
+        // Checked again after the read: a tap meanwhile keeps what it touched, and a reminder's
+        // tap what it opened.
         guard case let .workout(read) = launch, launchPick?.id == current.id,
-              read.id != current.id, mayRepick,
+              launchPick?.day == pick.day, mayRepick
+        else { return }
+        // Yesterday's reminder no longer says which subroutine it is up in today.
+        openedFrom = nil
+        guard read.id != current.id,
               let next = withUnstored([read]).first(where: { $0.id == read.id })
         else { return }
         show(next, on: .workout)
@@ -50,6 +55,23 @@ extension AppSession {
         edit(subroutine) { $0.trainingDays.formSymmetricDifference([day]) }
     }
 
+    /// Adds a subroutine with no days and no workouts yet (`Routine.add(seed:)`); its id.
+    public func addSubroutine() -> Subroutine.ID {
+        editRoutine { $0.add(seed: .random(in: .min ... .max)) }
+    }
+
+    /// Deletes `subroutine`, its workouts staying in Workouts; the only one stays.
+    public func deleteSubroutine(_ subroutine: Subroutine.ID) {
+        // Before the first goes, as those events would then be taken for the next one's.
+        calendar.markWritten(first: routine.first.id)
+        editRoutine { $0.delete(subroutine) }
+    }
+
+    /// Names `subroutine` as typed, unless that is blank (`Routine.rename(_:to:)`).
+    public func rename(_ subroutine: Subroutine.ID, to name: String) {
+        editRoutine { $0.rename(subroutine, to: name) }
+    }
+
     /// Sets when `subroutine`'s workouts start.
     public func setTimes(_ times: WorkoutTimes, in subroutine: Subroutine.ID) {
         edit(subroutine) { $0.times = times }
@@ -65,7 +87,7 @@ extension AppSession {
 
     /// Takes `workout` out of `subroutine`'s order, as Routine's Remove does: with Loop, the rest
     /// stay as they showed, and with Shuffle, the rest of the pass keeps its order
-    /// (`Subroutine.remove(_:finishes:now:)`).
+    /// (`Subroutine.remove(_:finishes:now:calendar:)`).
     public func removeFromRoutine(_ workout: Workout.ID, in subroutine: Subroutine.ID) {
         edit(subroutine) { [finishes = readFinishes, now = now()] in
             $0.remove(workout, finishes: finishes, now: now)
@@ -88,11 +110,12 @@ extension AppSession {
 
     /// Makes `change` to the routine, first giving a subroutine the store never gave a seed, as
     /// one with no store, one kept from then on, so a hold or a draw the change makes is stored.
-    private func editRoutine(_ change: (inout Routine) -> Void) {
+    private func editRoutine<Made>(_ change: (inout Routine) -> Made) -> Made {
         var routine = routine
         routine.editEach { $0.giveSeed(.random(in: .min ... .max)) }
-        change(&routine)
+        let made = change(&routine)
         setRoutine(routine)
+        return made
     }
 
     /// Sets the routine, shown at once and saved after any save before it. Stored with the open
@@ -135,10 +158,21 @@ extension AppSession {
         return subroutine.outlook(finishes: finishes, now: now(), calendar: .current)
     }
 
+    /// Every subroutine as `outlook(of:)` reads it, for the workout screen's day and Workouts'
+    /// rows.
+    public func outlook() -> Routine.Outlook {
+        Routine.Outlook(routine.subroutines.map { .init($0, outlook(of: $0)) }, calendar: .current)
+    }
+
     /// The workout the routine has next, and whether it is up today, from the finished workouts
     /// (`Routine.next(finishes:now:calendar:)`); nil until the finishes are read, and with
     /// nothing scheduled.
     public var upNext: UpNext? {
+        next(in: routine)
+    }
+
+    /// `upNext` for `routine`, all of it or a part.
+    func next(in routine: Routine) -> UpNext? {
         guard let finishes = readFinishes else { return nil }
         return routine.next(finishes: finishes, now: now(), calendar: .current)
     }
@@ -157,7 +191,8 @@ extension AppSession {
 
     /// Puts `workout` at the end of `subroutine`'s order, as Routine's Add workout and the workout
     /// screen's Add to routine do: with Loop, the rest stay as they showed, and with Shuffle, it
-    /// takes a random place in the rest of the pass (`Subroutine.add(_:finishes:now:)`). One in
+    /// takes a random place in the rest of the pass (`Subroutine.add(_:finishes:now:calendar:)`).
+    /// One in
     /// the order already stays where it is.
     public func addToRoutine(_ workout: Workout.ID, in subroutine: Subroutine.ID) {
         edit(subroutine) { [finishes = readFinishes, now = now()] in
@@ -188,15 +223,25 @@ extension AppSession {
         in subroutine: Subroutine.ID,
     ) async {
         guard await startNew(named: name, pushing: .routineWorkout) else { return }
+        openedFrom = subroutine
+        let before = routine
         addToRoutine(current.id, in: subroutine)
+        madeInRoutine = (before, routine)
     }
 
     /// Takes the open workout out of every order if it is empty, as it is left from Routine:
-    /// never stored, it has no row to show there.
+    /// never stored, it has no row to show there. With nothing else changed since it was made
+    /// there, the routine goes back to as it was, a drag's hold too, which a third workout's turn
+    /// to Shuffle drops.
     func leaveRoutineIfEmpty() {
+        let made = madeInRoutine
+        madeInRoutine = nil
         guard current.holdsNothing,
               routine.subroutines.contains(where: { $0.order.contains(current.id) })
         else { return }
+        if let made, made.after == routine {
+            return setRoutine(made.before)
+        }
         editRoutine { [id = current.id, finishes = readFinishes, now = now()] in
             $0.editEach { $0.remove(id, finishes: finishes, now: now) }
         }

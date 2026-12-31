@@ -20,6 +20,15 @@ extension StoreFixture {
     static func at(_ seconds: TimeInterval) -> Date {
         Date(timeIntervalSinceReferenceDate: seconds)
     }
+
+    /// A workout of push-ups, for a suite that tells its workouts apart by name.
+    static func workout(_ name: String) -> Workout {
+        Workout(
+            name: name,
+            exercises: Exercise.builtIn(id: "push-up")
+                .map { [WorkoutExercise(exercise: $0, weightUnit: .pounds)] } ?? [],
+        )
+    }
 }
 
 extension Store {

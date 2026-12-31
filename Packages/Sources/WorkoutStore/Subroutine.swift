@@ -17,7 +17,8 @@ public struct Subroutine: Identifiable, Equatable, Sendable {
 
     public let id: UUID
 
-    /// The name typed for it; empty where none was.
+    /// Its name; empty for one from before each was given one as it was made
+    /// (`Routine.name(of:)`).
     public var name: String
 
     /// Calendar weekday numbers, 1 (Sunday) to 7 (Saturday), whatever the week's first day.
@@ -26,8 +27,18 @@ public struct Subroutine: Identifiable, Equatable, Sendable {
     /// Saved workouts' ids, each at most once, in the order listed.
     public private(set) var order: [Workout.ID]
 
-    /// Loop until Shuffle is chosen (`choose(_:finishes:)`).
+    /// The ordering chosen: Loop until Shuffle is (`choose(_:finishes:now:calendar:)`). What comes
+    /// next goes by the one in effect (`inEffect`).
     public internal(set) var ordering: Ordering
+
+    /// The fewest workouts Shuffle is for: two only take turns.
+    public static let fewestShuffled = 3
+
+    /// The ordering the workouts come around in now: the one chosen, but Loop while there are
+    /// fewer than `fewestShuffled`, the choice kept for when there are enough again.
+    public var inEffect: Ordering {
+        order.count < Self.fewestShuffled ? .loop : ordering
+    }
 
     /// What Shuffle draws from, before it is ever chosen too, so the schedule choosing it
     /// gives is the same launch after launch. A plan gets one as the store first reads it, or
@@ -35,7 +46,7 @@ public struct Subroutine: Identifiable, Equatable, Sendable {
     public private(set) var seed: UInt64?
 
     /// Shuffle's draw, from the first time Shuffle was chosen or the order changed on Routine:
-    /// while Shuffle is chosen, what comes next; while Loop is, its start holds the first listed
+    /// while Shuffle is in effect, what comes next; while Loop is, its start holds the first listed
     /// next until a workout is finished (`heldFirst(after:)`). Nil before.
     public internal(set) var shuffle: Shuffle?
 
@@ -87,16 +98,22 @@ public struct Subroutine: Identifiable, Equatable, Sendable {
         }
     }
 
-    /// Takes `id` out of the order, the rest closing up, as a workout deleted leaves it. Nothing
-    /// else changes: Routine's remove is `remove(_:finishes:now:)`.
+    /// Takes `id` out of the order, the rest closing up, as a workout deleted leaves it
+    /// (`keeping(_:)`): Routine's remove is `remove(_:finishes:now:)`.
     public mutating func remove(_ id: Workout.ID) {
-        order.removeAll { $0 == id }
+        self = keeping(Set(order).subtracting([id]))
     }
 
-    /// The plan with only the workouts in `kept` in its order: a workout deleted drops out.
+    /// The plan with only the workouts in `kept` in its order: a workout deleted drops out. Where
+    /// that leaves too few for the Shuffle chosen, the draw's start goes, or it would hold the
+    /// first listed next (`heldFirst(after:)`), even the one just done: the one after the last
+    /// finished is next.
     public func keeping(_ kept: Set<Workout.ID>) -> Self {
         var plan = self
         plan.order = order.filter(kept.contains)
+        if plan.inEffect != inEffect, let seed {
+            plan.shuffle = holdDraw(from: nil, seed: seed)
+        }
         return plan
     }
 
@@ -241,7 +258,7 @@ public struct Subroutine: Identifiable, Equatable, Sendable {
 
     /// `rows(finishes:now:calendar:)` from the `counted` finishes.
     func rows(counted: [WorkoutFinish], now: Date, calendar: Calendar) -> [Workout.ID] {
-        let isShuffled = ordering == .shuffle && shuffle != nil
+        let isShuffled = inEffect == .shuffle && shuffle != nil
         return rows(
             counted: counted,
             coming: coming(after: counted, count: isShuffled ? scheduleReach : 1),
@@ -258,7 +275,7 @@ public struct Subroutine: Identifiable, Equatable, Sendable {
         now: Date,
         calendar: Calendar,
     ) -> [Workout.ID] {
-        guard ordering == .shuffle, shuffle != nil else { return loopRows(next: coming.first) }
+        guard inEffect == .shuffle, shuffle != nil else { return loopRows(next: coming.first) }
         var rows: [Workout.ID] = []
         for id in coming where !rows.contains(id) {
             rows.append(id)
@@ -302,7 +319,7 @@ public struct Subroutine: Identifiable, Equatable, Sendable {
     }
 
     /// The finishes that aren't another subroutine's: stored for this one, or for none. One
-    /// stored for a subroutine since removed is no other's.
+    /// stored for a subroutine since deleted is no other's.
     func own(_ finishes: [WorkoutFinish]) -> [WorkoutFinish] {
         finishes.filter { $0.subroutineID == nil || $0.subroutineID == id }
     }
@@ -312,7 +329,7 @@ public struct Subroutine: Identifiable, Equatable, Sendable {
     /// read this. Empty with no workout in the order.
     func coming(after counted: [WorkoutFinish], count: Int) -> [Workout.ID] {
         guard !order.isEmpty else { return [] }
-        if ordering == .shuffle, let shuffle {
+        if inEffect == .shuffle, let shuffle {
             return shuffle.coming(in: order, after: counted, count: count)
         }
         // The one after the last done; to have only the one up move the order on, this is

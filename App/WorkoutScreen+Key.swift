@@ -58,7 +58,8 @@ extension WorkoutScreen {
     /// then in a tab on the key's top, "In 2 days" (`WorkoutNext.early(for:locale:)`). It starts
     /// the same.
     private func startKey(isOut: Bool) -> some View {
-        let early = WorkoutNext(session, calendar: .current).early(for: workout.id, locale: locale)
+        let early = WorkoutNext(session, openedFrom: session.openedFrom, calendar: .current)
+            .early(for: workout.id, locale: locale)
         let words = early == nil
             ? String(localized: "Start") : String(localized: "Start early")
         return Button {

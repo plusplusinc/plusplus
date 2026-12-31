@@ -46,4 +46,23 @@ struct AppSessionNewNamedTests {
         #expect(try await store.routine().first.order == [saved.id, made.id])
         #expect(try await store.workout(made.id, weightUnit: .pounds)?.name == "Leg day")
     }
+
+    @Test("A third made on Routine and left empty leaves a drag's hold under Shuffle as it was")
+    func leftEmptyKeepsHold() async {
+        let session = AppSession(workout: saved, store: store, namer: .muscleGroupsOnly)
+        session.showRoutine()
+        let id = session.routine.first.id
+        let other = UUID()
+        session.addToRoutine(other, in: id)
+        session.addToRoutine(saved.id, in: id)
+        session.chooseOrdering(.shuffle, in: id)
+        for order in [[saved.id, other], [other, saved.id]] {
+            session.reorderRoutine(order, in: id)
+            let before = session.routine
+            await session.startNewInRoutine(in: id)
+            #expect(session.routine.first.inEffect == .shuffle)
+            session.popWorkout()
+            #expect(session.routine == before)
+        }
+    }
 }
