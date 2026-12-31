@@ -50,6 +50,10 @@ final class ListOnKeyboardController: UIViewController, UIScrollViewDelegate {
     private let bar: UIHostingController<AnyView>
     private let scroll = UIScrollView()
     private lazy var barHeight = bar.view.heightAnchor.constraint(equalToConstant: 0)
+    private lazy var barBottom = bar.view.bottomAnchor
+        .constraint(equalTo: view.keyboardLayoutGuide.topAnchor)
+    /// Where the keyboard last said it was going, on the screen.
+    private var keyboard: (frame: CGRect, screen: UIScreen)?
     /// The width the list and the bar were last measured at; nil once either has changed since.
     private var measuredWidth: CGFloat?
     /// Whether the list stays at its end: until a finger scrolls it off, and again once one
@@ -76,6 +80,12 @@ final class ListOnKeyboardController: UIViewController, UIScrollViewDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(keyboardWillMove),
+            name: UIResponder.keyboardWillChangeFrameNotification,
+            object: nil,
+        )
         scroll.delegate = self
         scroll.alwaysBounceVertical = true
         scroll.keyboardDismissMode = .interactive
@@ -91,9 +101,26 @@ final class ListOnKeyboardController: UIViewController, UIScrollViewDelegate {
         NSLayoutConstraint.activate([
             bar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             bar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            bar.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            barBottom,
             barHeight,
         ])
+    }
+
+    /// How far under the view's own keyboard guide the keyboard is. That guide never goes below
+    /// the view's safe area, and a screen pushed as the keyboard lifts its sheet from medium to
+    /// large keeps the medium height until the push ends: the bar rode 48 pt over the keyboard,
+    /// then dropped onto it in one frame.
+    private var keyboardDrop: CGFloat {
+        guard let (frame, screen) = keyboard, frame.minY < screen.bounds.height else { return 0 }
+        let top = view.convert(frame, from: screen.coordinateSpace).minY
+        return max(0, top - view.keyboardLayoutGuide.layoutFrame.minY)
+    }
+
+    @objc private func keyboardWillMove(_ note: Notification) {
+        guard let screen = note.object as? UIScreen,
+              let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+        else { return }
+        keyboard = (frame, screen)
     }
 
     private func add(_ part: UIHostingController<AnyView>, to parent: UIView) {
@@ -115,6 +142,11 @@ final class ListOnKeyboardController: UIViewController, UIScrollViewDelegate {
     /// Runs in the keyboard's own animation as that moves the bar, so the list moves in it too.
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        let drop = keyboardDrop
+        if barBottom.constant != drop {
+            barBottom.constant = drop
+            view.layoutIfNeeded()
+        }
         let grew = layOutList()
         scroll.frame = view.bounds
         let room = UIEdgeInsets(
