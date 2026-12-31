@@ -221,51 +221,6 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
         }
     }
 
-    private func roundRestRow(
-        _ part: SheetPart,
-        isOpen: Bool,
-        onToggle: @escaping () -> Void,
-    ) -> some View {
-        let auto = isAuto(part)
-        return ValueRow(
-            label: "Rest",
-            note: note(on: part),
-            // While its ruler shows, both its units, as `PlanValueRow` says.
-            value: rounds.map { _ in
-                RowValue(WorkoutExercise.restParts(
-                    Int(number(of: part)),
-                    dialed: isOpen,
-                    locale: locale,
-                ))
-            } ?? "",
-            number: number(of: part),
-            tag: auto == nil ? nil : "Auto",
-            showsTag: auto?.wrappedValue == true,
-            spokenValue: rounds?.spoken() ?? "",
-            isOpen: isOpen,
-            canDecrease: rounds?.canStep(.down) ?? false,
-            canIncrease: rounds?.canStep(.up) ?? false,
-            onToggle: onToggle,
-            onStep: stepRoundRest,
-            ruler: rounds.map { rounds in
-                ValueRuler.time(
-                    Int(number(of: part)),
-                    range: WorkoutExercise.restRange,
-                    locale: locale,
-                    set: { seconds in
-                        let stored = Int(rounds.seconds())
-                        if let seconds = roundRestHold.change(seconds, stored: stored) {
-                            rounds.set(seconds)
-                        }
-                    },
-                )
-                .onMotionChange(rulerMoved)
-            },
-            accessory: auto.map(autoSwitch),
-            footer: auto.map { restFooter(isAuto: $0.wrappedValue, of: part) },
-        )
-    }
-
     /// Opens or closes a part's stepper. Once one has opened, the sheet scrolls only as far as
     /// it takes to show the whole row, its keys below its edge included, so a row in view stays
     /// put.
