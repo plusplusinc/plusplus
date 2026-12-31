@@ -21,6 +21,8 @@ import UIKit
 /// height it had before it is given its new one, and an animation shows that step. The list keeps
 /// its rows at its top through one taken out (`FromTheTop`).
 struct ListOnKeyboard<List: View, Bar: View>: UIViewControllerRepresentable {
+    /// Runs once it is on screen: pushed, as the push ends.
+    let onAppeared: () -> Void
     @ViewBuilder let list: List
     @ViewBuilder let bar: Bar
 
@@ -32,6 +34,7 @@ struct ListOnKeyboard<List: View, Bar: View>: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: ListOnKeyboardController, context: Context) {
+        controller.onAppeared = onAppeared
         controller.reduceMotion = context.environment.accessibilityReduceMotion
         controller.show(
             list: part(FromTheTop { list }, in: context),
@@ -72,6 +75,7 @@ private struct FromTheTop: Layout {
 }
 
 final class ListOnKeyboardController: UIViewController, UIScrollViewDelegate {
+    var onAppeared: () -> Void = { }
     var reduceMotion = false
 
     private let list: UIHostingController<AnyView>
@@ -164,6 +168,11 @@ final class ListOnKeyboardController: UIViewController, UIScrollViewDelegate {
         part.view.backgroundColor = .clear
         parent.addSubview(part.view)
         part.didMove(toParent: self)
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        onAppeared()
     }
 
     override func viewWillLayoutSubviews() {

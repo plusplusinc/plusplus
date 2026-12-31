@@ -37,9 +37,11 @@ private struct ExerciseCommentsScreen: View {
     let session: AppSession
     let finished: WorkoutSession.ID?
 
+    @Environment(\.fitPage) private var fitPage
+
     var body: some View {
         WrittenComments(comments: session.comments[id]) { comments in
-            CommentLog(comments, draft: draft) {
+            CommentLog(comments, draft: draft, onPushed: fitPage?.expand) {
                 session.comment(draft.wrappedValue, on: id, in: finished)
             } onDelete: { comment in
                 session.deleteComment(comment, on: id)

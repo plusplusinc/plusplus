@@ -14,40 +14,56 @@ public struct CommentLog: View {
     /// nil until they are read, for the moment that can take.
     private let comments: [WrittenComment]?
     @Binding private var draft: String
+    private let onPushed: (() -> Void)?
     private let onSend: () -> Void
     private let onDelete: (WrittenComment.ID) -> Void
 
     /// Whether it has shown any, so deleting the last doesn't bring the keyboard up.
     @State private var hasShownSome = false
+    @State private var isPushed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// `onPushed` is for one in a sheet that can be shorter than medium, to grow it as the push
+    /// ends; with none yet, the keyboard then waits for that too. Until a push ends the system
+    /// cuts the screen off at the height it set off with, and the field on the keyboard was under
+    /// that; and in a sheet too short for the keyboard, the field jumped as the keyboard came up.
     public init(
         _ comments: [WrittenComment]?,
         draft: Binding<String>,
+        onPushed: (() -> Void)? = nil,
         onSend: @escaping () -> Void,
         onDelete: @escaping (WrittenComment.ID) -> Void,
     ) {
         self.comments = comments
         _draft = draft
+        self.onPushed = onPushed
         self.onSend = onSend
         self.onDelete = onDelete
     }
 
     public var body: some View {
-        ListOnKeyboard {
-            CommentList(comments: comments ?? []) { id in
-                withAnimation(reduceMotion ? nil : .snappy) { onDelete(id) }
-            }
-        } bar: {
-            CommentField(
-                text: $draft,
-                opensWriting: comments?.isEmpty == true && !hasShownSome,
-                onSend: onSend,
-            )
-            .padding(.horizontal, Spacing.md)
-            .padding(.vertical, Spacing.sm)
-            .background(alignment: .top) { fieldGround }
-        }
+        ListOnKeyboard(
+            onAppeared: {
+                onPushed?()
+                isPushed = true
+            },
+            list: {
+                CommentList(comments: comments ?? []) { id in
+                    withAnimation(reduceMotion ? nil : .snappy) { onDelete(id) }
+                }
+            },
+            bar: {
+                CommentField(
+                    text: $draft,
+                    opensWriting: comments?.isEmpty == true && !hasShownSome
+                        && (isPushed || onPushed == nil),
+                    onSend: onSend,
+                )
+                .padding(.horizontal, Spacing.md)
+                .padding(.vertical, Spacing.sm)
+                .background(alignment: .top) { fieldGround }
+            },
+        )
         .onChange(of: comments?.isEmpty == false, initial: true) { _, isSome in
             if isSome {
                 hasShownSome = true

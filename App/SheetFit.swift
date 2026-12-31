@@ -44,9 +44,10 @@ private nonisolated struct SheetRoom: Equatable {
 /// with. Close drops them. A drag down doesn't close the sheet while there are any: where changes
 /// are kept as they are made, it means done.
 ///
-/// While its content shows a page of its own, pushed over it (`showsPage`), the sheet is no
-/// shorter than the system's medium, and goes to large with the keyboard or a drag, as the
-/// exercise's own sheet does; back from it, it fits its content again.
+/// While its content shows a page of its own, pushed over it (`showsPage`), the sheet goes to
+/// large with the keyboard or a drag, as the exercise's own sheet does, and grows to the system's
+/// medium once the page calls `fitPage`, as its push ends: grown with the push, the page's foot
+/// rode up with the sheet, then dropped. Back from it, it fits its content again.
 struct FittingSheet<Content: View>: View {
     let title: String
     /// Smaller, under the title.
@@ -94,7 +95,9 @@ struct FittingSheet<Content: View>: View {
             }
             .onChange(of: showsPage) {
                 isLarge = false
-                fit(showsPage ? [contentHeight, medium].compactMap(\.self).max() : contentHeight)
+                if !showsPage {
+                    fit(contentHeight)
+                }
             }
             .headerGround()
             .background(Color.pp(.background))
@@ -135,6 +138,9 @@ struct FittingSheet<Content: View>: View {
                 }
             }
         }
+        .environment(\.fitPage, SheetExpansion {
+            fit([contentHeight, medium].compactMap(\.self).max())
+        })
         .interactiveDismissDisabled(confirming?.isChanged == true)
         .onGeometryChange(for: SheetRoom.self, of: SheetRoom.init) { room = $0 }
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { medium = medium ?? $0 }
@@ -172,6 +178,11 @@ struct FittingSheet<Content: View>: View {
             }
         }
     }
+}
+
+extension EnvironmentValues {
+    /// Grows a `FittingSheet` for the page pushed over its content; nil in a sheet that needn't.
+    @Entry var fitPage: SheetExpansion?
 }
 
 /// The height as drawn, which the animation runs from the old one to the new one. Until it is
