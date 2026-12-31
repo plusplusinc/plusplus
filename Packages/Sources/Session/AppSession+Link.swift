@@ -5,14 +5,18 @@ import WorkoutStore
 /// The Watch's actions on the phone: each sent as a tap's is (`send(_:at:)`), by the same rule
 /// the Watch ran (`LiveWorkout.applying`), at the wrist's own time.
 extension AppSession {
-    /// An action from the Watch: handed to the workout screen when one shows, so it plays as a
-    /// tap would, else sent here.
+    /// An action from the Watch, stored here once, at `date`, whether a workout screen shows or
+    /// not. One that does shows it as it stores it (`ShownScreen.showAction`), so the change is in
+    /// its own transaction; if it leaves the storing, it is done after.
     public func receive(_ action: LiveWorkoutAction, at date: Date) {
-        if let shownScreen {
-            shownScreen.play(action, date)
-        } else {
+        var isStored = false
+        func store() {
+            guard !isStored else { return }
+            isStored = true
             send(.did(action), at: date)
         }
+        shownScreen?.showAction(action, store)
+        store()
     }
 
     /// The Watch's heart rate, for the workout screen to show; not another workout's, nor one
