@@ -36,6 +36,10 @@ extension WorkoutDrawerUITests {
             app.exerciseRows.element(boundBy: 0).tap()
             openSwap()
             XCTAssertTrue(progression.isSelected, "Push-up's list didn't open on its progression")
+            // Not a button, as a tap on it does nothing.
+            let current = app.otherElements.matching(identifier: "exercises.row").firstMatch
+            XCTAssertEqual(current.label, "Push-up", "The exercise swapped isn't marked")
+            XCTAssertTrue(current.isSelected, "VoiceOver isn't told which exercise it is")
             app.search(for: "pullup")
             XCTAssertTrue(app.pickerRows["Pull-up, Pull-up bar"].appears(), "No Pull-up found")
             XCTAssertTrue(app.buttons["All exercises"].isSelected, "A search stayed Progression's")
