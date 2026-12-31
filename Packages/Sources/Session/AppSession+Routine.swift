@@ -94,6 +94,28 @@ extension AppSession {
         }
     }
 
+    /// Moves `workout` out of `source`'s order and into `target`'s, as a drag from one card into
+    /// another on Routine does, in one change and one save, so it is never stored in neither:
+    /// where it was dropped among `target`'s `rows`, or where Shuffle deals it
+    /// (`Routine.move(_:from:to:droppedAs:finishes:now:calendar:)`).
+    public func moveInRoutine(
+        _ workout: Workout.ID,
+        from source: Subroutine.ID,
+        to target: Subroutine.ID,
+        droppedAs rows: [Workout.ID]? = nil,
+    ) {
+        editRoutine { [finishes = readFinishes, now = now()] in
+            $0.move(
+                workout,
+                from: source,
+                to: target,
+                droppedAs: rows,
+                finishes: finishes,
+                now: now,
+            )
+        }
+    }
+
     /// Takes a workout just deleted out of every order, as the store has, and stores the rest of
     /// Shuffle's pass as it stood, which the store's own drop doesn't know
     /// (`Subroutine.delete(_:finishes:now:)`).

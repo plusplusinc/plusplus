@@ -1,0 +1,34 @@
+import Foundation
+
+/// A workout dragged from one subroutine into another.
+extension Routine {
+    /// Moves `workout` out of the subroutine `source` and into `target`, in one change: `source`
+    /// is left as Routine's remove leaves it (`Subroutine.remove(_:finishes:now:calendar:)`), and
+    /// `target` takes it where it was dropped among its `rows`, or, given none, as an added one
+    /// (`Subroutine.add(_:droppedAs:finishes:now:calendar:)`). Nothing changes where they are the
+    /// same one, `source` doesn't have it, or `target` does already. Its finishes stay with the
+    /// subroutine they were stored for.
+    public mutating func move(
+        _ workout: Workout.ID,
+        from source: Subroutine.ID,
+        to target: Subroutine.ID,
+        droppedAs rows: [Workout.ID]? = nil,
+        finishes: [WorkoutFinish]?,
+        now: Date,
+        calendar: Calendar = .current,
+    ) {
+        guard source != target, self[source]?.order.contains(workout) == true,
+              self[target]?.order.contains(workout) == false
+        else { return }
+        edit(source) { $0.remove(workout, finishes: finishes, now: now, calendar: calendar) }
+        edit(target) {
+            $0.add(
+                workout,
+                droppedAs: rows,
+                finishes: finishes,
+                now: now,
+                calendar: calendar,
+            )
+        }
+    }
+}

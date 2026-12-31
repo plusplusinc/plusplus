@@ -28,6 +28,23 @@ extension Subroutine {
         changeOrder(finishes, now: now, calendar: calendar) { $0.add(id) }
     }
 
+    /// A workout dragged in from another subroutine: `add(_:finishes:now:calendar:)`, then, with
+    /// Loop, the order as dropped, `rows`, its top one next (`reorder(_:finishes:now:)`). With
+    /// Shuffle, or where it makes enough for the Shuffle chosen, it goes where that deals it,
+    /// wherever it was dropped.
+    mutating func add(
+        _ id: Workout.ID,
+        droppedAs rows: [Workout.ID]?,
+        finishes: [WorkoutFinish]?,
+        now: Date,
+        calendar: Calendar,
+    ) {
+        add(id, finishes: finishes, now: now, calendar: calendar)
+        if let rows, inEffect == .loop {
+            reorder(rows, finishes: finishes ?? [], now: now)
+        }
+    }
+
     /// Routine's remove: `id` out of the order. With Loop, the rest stay as they showed, the top
     /// one held next (`reorder(_:finishes:now:)`); with Shuffle, the rest of the pass keeps its
     /// order, but for `finishes` nil, as `add(_:finishes:now:calendar:)`. Where it leaves too few
