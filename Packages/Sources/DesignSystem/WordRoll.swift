@@ -43,6 +43,46 @@ extension View {
     }
 }
 
+/// A row's words, its name or its detail line, which roll to another subject's in their own place
+/// as `rollsWords(on:)` does, for words that can stand on several lines, over and under others:
+/// both go up by the height of the words going, so ones on two lines and on one never cross, and
+/// they are cut off at the lines' top and bottom, as a counter's window does, so neither crosses
+/// what is above or below.
+struct RollingLines<Words: View>: View {
+    let subject: String?
+    @ViewBuilder let words: () -> Words
+
+    /// The words' height as they stand, which the next ones in come up by.
+    @State private var height: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            words()
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
+                .id(subject)
+                .transition(transition)
+        }
+        .clipShape(LinesClip())
+    }
+
+    private var transition: AnyTransition {
+        reduceMotion
+            ? .opacity.animation(.fade)
+            : .asymmetric(insertion: .offset(y: height), removal: .offset(y: -height))
+            .combined(with: .opacity)
+            .animation(.roll)
+    }
+
+    /// Open at the sides: the box takes the new words' width as they come in, and wider ones
+    /// going were cut off at their end.
+    private struct LinesClip: Shape {
+        nonisolated func path(in rect: CGRect) -> Path {
+            Path(rect.insetBy(dx: -10000, dy: 0))
+        }
+    }
+}
+
 #Preview {
     struct Rolling: View {
         @State private var step = 0

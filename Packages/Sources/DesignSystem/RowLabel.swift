@@ -25,6 +25,9 @@ import SwiftUI
 /// (`nextGrowth`).
 public struct RowLabel: View {
     private let title: String
+    /// What the row is of: given another in an animation, as a swap gives it another exercise,
+    /// its name and detail line roll to the new ones in their place (`rollsWords(on:)`).
+    private let subject: String?
     private let detail: [String]
     private let spokenDetail: String?
     private let focus: RowFocus?
@@ -60,6 +63,7 @@ public struct RowLabel: View {
 
     public init(
         title: String,
+        subject: String? = nil,
         detail: [String],
         spokenDetail: String? = nil,
         focus: RowFocus? = nil,
@@ -74,6 +78,7 @@ public struct RowLabel: View {
         self.isDone = isDone
         self.isNextUp = isNextUp
         self.title = title
+        self.subject = subject
         self.detail = detail
         self.spokenDetail = spokenDetail
         self.focus = focus
@@ -125,6 +130,7 @@ public struct RowLabel: View {
         return VStack(alignment: .leading, spacing: Spacing.xxs) {
             GrowingName(
                 title: title,
+                subject: subject,
                 growth: nameGrowth,
                 color: isDone ? .textSecondary : .textPrimary,
             )
@@ -191,12 +197,14 @@ public struct RowLabel: View {
     private func lines(_ detailText: String?) -> some View {
         ZStack(alignment: .topLeading) {
             if let detailText {
-                Text(AttributedString.monoNumbers(
-                    detailText,
-                    font: .ppRowDetailNumber,
-                ))
-                .font(.ppRowDetail)
-                .foregroundStyle(.pp(isDone ? Self.doneDetailInk : .textSecondary))
+                RollingLines(subject: subject) {
+                    Text(AttributedString.monoNumbers(
+                        detailText,
+                        font: .ppRowDetailNumber,
+                    ))
+                    .font(.ppRowDetail)
+                    .foregroundStyle(.pp(isDone ? Self.doneDetailInk : .textSecondary))
+                }
                 // Never over the progress line: back once it has gone, and gone as the name
                 // starts to grow, before the progress line comes in.
                 .opacity(showsDetail ? 1 : 0)

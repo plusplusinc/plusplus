@@ -23,6 +23,9 @@ import SwiftUI
 /// on the baseline alone, it kept a row's height above it and sat low on the large name.
 struct GrowingName: View, Animatable {
     let title: String
+    /// What the name is of. Changed in an animation, the old name rolls to the new in its place
+    /// (`rollsWords(on:)`); a rename, of the same thing, does not roll.
+    var subject: String?
     var growth: CGFloat
     /// `textSecondary` on a finished exercise, so what is current reads brightest.
     var color: ColorToken = .textPrimary
@@ -41,14 +44,14 @@ struct GrowingName: View, Animatable {
         let drawing = Drawing(growth: growth, ratio: ratio, sizes: sizes)
         let lines = breaks.lines(of: title)
         GrowingNameLayout(growth: growth, letterScale: drawing.smallScale) {
-            name(lines, .ppRowTitle)
+            RollingLines(subject: subject) { name(lines, .ppRowTitle) }
                 .scaleEffect(drawing.smallScale, anchor: .topLeading)
                 .opacity(1 - drawing.largeOpacity)
                 // Outside the scale, so the bounds are the name's as laid out.
                 .anchorPreference(key: NameBounds.self, value: .bounds) {
                     NameBounds.Value(small: $0)
                 }
-            name(lines, .ppCurrentTitle)
+            RollingLines(subject: subject) { name(lines, .ppCurrentTitle) }
                 .overlay(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
                     Color.clear
                         .frame(width: 0, height: capHeight)

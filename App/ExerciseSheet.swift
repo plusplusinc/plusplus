@@ -11,7 +11,7 @@ import WorkoutStore
 /// lift and as it comes to rest, not on every tick. The More menu
 /// holds Jump to here, in a workout with somewhere to go (`onJump`); Swap exercise…, while a set
 /// is left to do, which pushes the list to pick another from inside the sheet at full height
-/// (`SwapScreen`), and a pick comes back to the sheet at its old height, on the new exercise;
+/// (`SwapScreen`), back coming to the sheet at its old height and a pick closing it;
 /// Customize…, which pushes the exercise's Customize form inside the sheet (its back
 /// chevron returns to the sheet, the change showing), and Remove. Each opening starts afresh,
 /// on the row's values, even one asked for as the last sheet goes down; after Create, the new
@@ -121,11 +121,7 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
                 customize()
             }
             .navigationDestination(item: Binding { swapping } set: { if $0 == nil { endSwap() } }) {
-                SwapScreen(swap: $0) {
-                    open = nil
-                    savedNote = nil
-                    endSwap()
-                }
+                SwapScreen(swap: $0) { dismiss() } onRefused: { endSwap() }
             }
             .toolbar {
                 // A long name wraps to a second line, its two lines about the same length,

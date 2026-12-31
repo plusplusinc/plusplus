@@ -332,7 +332,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         ExerciseListRow(
             exercise: exercise,
             equipment: exercises.equipment,
-            isSwapped: exercise.id == swapping?.current.id,
+            check: swapping?.check(on: exercise.id) ?? .none,
             onTap: { onTap(exercise) },
         )
         .modifier(rowActions(exercise))

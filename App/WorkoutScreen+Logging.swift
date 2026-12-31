@@ -16,7 +16,7 @@ extension WorkoutScreen {
     var shown: LiveWorkout? {
         let workoutSession = session.workoutSession ?? phase.drawnWorkoutSession
         return workoutSession
-            .map { LiveWorkout(workout: workout, workoutSession: $0).hiding(phase.hidden) }
+            .map { LiveWorkout(workout: drawnWorkout, workoutSession: $0).hiding(phase.hidden) }
     }
 
     /// While a step to another exercise, or past the last set, plays: rows' heights are
@@ -125,6 +125,7 @@ extension WorkoutScreen {
             ? set.map { focus(of: item, on: $0, after: parts?.after) } : nil
         return RowLabel(
             title: item.exercise.name,
+            subject: item.exercise.id,
             detail: item.detailParts(locale: locale),
             spokenDetail: item.spokenDetail(locale: locale),
             focus: focus,
@@ -199,6 +200,8 @@ extension WorkoutScreen {
     /// run to 0 in the shift's transaction. After the last set, the row closes as the list
     /// settles on its end and the key becomes Finish workout.
     func play(_ set: PlannedSet, leadingTo step: LiveWorkout.Step) {
+        // A swap still to show is drawn from the tap: the set was the new exercise's.
+        swapHold = nil
         let rests = live?.rests(after: set, leadingTo: step) ?? false
         // In the tap's own transaction, as the stored log is: entered with animations disabled,
         // the last set's room went at once, the list jumping to its top. A mark too: entered on

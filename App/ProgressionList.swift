@@ -18,6 +18,8 @@ enum SwapView: Hashable {
 /// the list are All exercises'; with the search cleared or closed, both are back as they were.
 struct Swapping {
     let current: Exercise
+    /// The exercise the check is on: `current`, then the one picked; none once one is created.
+    let checked: Exercise.ID?
     /// Easiest first (`ExerciseList.progression(with:)`); empty for an exercise with none, whose
     /// list has one view and no control.
     let progression: [Exercise]
@@ -26,6 +28,10 @@ struct Swapping {
     /// Whether the filters are as the list opened with them: until one is changed, `current` is
     /// always listed, and a search looks past them (`ExerciseFilter.inForce`).
     let isFilterAsOpened: Bool
+
+    func check(on exercise: Exercise.ID) -> ExerciseListRow.Check {
+        exercise == checked ? .on : .off
+    }
 
     /// The view showing, given whether something is typed.
     func shown(isSearching: Bool) -> SwapView {
@@ -64,7 +70,7 @@ struct ProgressionList: View {
             ExerciseListRow(
                 exercise: exercise,
                 equipment: equipment,
-                isSwapped: exercise.id == swapping.current.id,
+                check: swapping.check(on: exercise.id),
                 onTap: { onTap(exercise) },
             )
             .listRowSeparator(

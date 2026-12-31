@@ -32,6 +32,21 @@ struct WorkoutSwapTests {
         #expect(before.rowsSwapped(in: workout) == [row.id])
     }
 
+    @Test("Drawn as it was, the row reads as before the swap, and nothing else moves back")
+    func drawnAsItWas() throws {
+        var workout = try Workout(exercises: [.builtIn("Push-up"), .builtIn("Plank")])
+        let before = workout
+        try workout.swap(before.exercises[0].id, for: .builtIn("Pull-up"), in: .builtIn)
+        workout.exercises[1].plan.sets = 5
+        let drawn = workout.drawing(before.exercises[0])
+        #expect(drawn.exercises[0] == before.exercises[0])
+        #expect(drawn.exercises[1].plan.sets == 5)
+        #expect(workout.drawing(nil) == workout)
+        // Removed meanwhile, it stays gone.
+        workout.remove(before.exercises[0].id)
+        #expect(workout.drawing(before.exercises[0]) == workout)
+    }
+
     @Test("VoiceOver hears what became what")
     func announcement() {
         #expect(swapAnnouncement(from: "Push-up", to: "Decline push-up")

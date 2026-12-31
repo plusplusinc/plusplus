@@ -18,6 +18,17 @@ extension Workout {
         exercises[index] = exercises[index].swapped(for: start, in: equipment)
     }
 
+    /// The workout with `row` in place of the row with its id, as a screen draws it that has yet
+    /// to show the swap that row had. The workout as it is with none, or once the row is gone.
+    public func drawing(_ row: WorkoutExercise?) -> Self {
+        guard let row, let index = exercises.firstIndex(where: { $0.id == row.id }) else {
+            return self
+        }
+        var drawn = self
+        drawn.exercises[index] = row
+        return drawn
+    }
+
     /// The rows an edit that made this workout `edited` put another exercise in.
     func rowsSwapped(in edited: Workout) -> Set<WorkoutExercise.ID> {
         let before = Dictionary(

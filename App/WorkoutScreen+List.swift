@@ -16,7 +16,9 @@ extension WorkoutScreen {
             isOn: shown != nil || isStarting,
             growing: growingID(in: shown, current: currentID),
             comingUp: comingUp,
+            swapped: swapHold?.row.id,
         )
+        let drawn = drawnWorkout
         let underBar = underBarCut
         let captionInPlace = captionInPlace(in: shown, current: currentID, rows: rows)
         return ScrollView {
@@ -27,16 +29,16 @@ extension WorkoutScreen {
                     title(suggesting: generatedName)
                     underTitle
                     Rail(
-                        workout.exercises,
-                        links: workout.joinedToNext,
-                        doneOnce: workout.doneOnce,
+                        drawn.exercises,
+                        links: drawn.joinedToNext,
+                        doneOnce: drawn.doneOnce,
                         arriving: arriving,
                         current: litID,
                         done: shown?.finishedRows ?? [],
                         isSetHeld: heldSet != nil,
                         pulse: railPulse,
                         restDot: restDotRow,
-                        isMoving: isMovingOn,
+                        isMoving: isMovingOn || swapHold != nil,
                         onMove: move,
                         regroup: regroup,
                     ) { item in
@@ -106,6 +108,7 @@ extension WorkoutScreen {
         .onScrollGeometryChange(for: Bool.self, of: Self.endIsInView(of:)) { isEndInView = $1 }
         .onScrollGeometryChange(for: ScrollExtent.self, of: ScrollExtent.init) { old, new in
             listScroll.y = new.scrolledY
+            rowFrames.extent = new
             scrollBeat.listMoved(to: new, asked: scrollPosition)
             // Back from past the top, where the key's role was held.
             if old.scrolledY < 0, new.scrolledY >= 0 {

@@ -34,6 +34,7 @@ extension WorkoutScreen {
             }
             // The whole row, its insets included, as the rail stacks it.
             .reportingFrame(tracking.isOn) { rowFrames.tops[item.id] = $0.minY }
+            .reportingFrame(item.id == tracking.swapped) { rowFrames.swapped = $0 }
             .contentShape(.rect)
             .onTapGesture {
                 guard item.id != entering else { return }
@@ -87,6 +88,7 @@ extension WorkoutScreen {
     func rowElement(_ label: some View, of id: WorkoutExercise.ID) -> some View {
         label
             .accessibilityAddTraits(.isButton)
+            .accessibilityFocused($focusedRow, equals: id)
             .accessibilityValue(supersetValue(id))
             // None where it would do nothing: at an end, or with one row. None logs a set, on the
             // current exercise either: the key logs.
@@ -209,11 +211,19 @@ struct RowTracking {
     let placing: WorkoutExercise.ID?
     /// The row about to become current (`WorkoutScreen.comingUp`).
     let comingUp: WorkoutExercise.ID?
+    /// The row swapped and not yet drawn so, whose frame the scroll to it reads (`SwapHold`).
+    let swapped: WorkoutExercise.ID?
 
-    init(isOn: Bool, growing: WorkoutExercise.ID?, comingUp: WorkoutExercise.ID?) {
+    init(
+        isOn: Bool,
+        growing: WorkoutExercise.ID?,
+        comingUp: WorkoutExercise.ID?,
+        swapped: WorkoutExercise.ID?,
+    ) {
         self.isOn = isOn
         placing = isOn ? growing : nil
         self.comingUp = comingUp
+        self.swapped = swapped
     }
 
     /// Whether row `id` swipes to its Remove: not the current one, nor the one about to be.

@@ -57,7 +57,7 @@ extension WorkoutScreen {
     }
 
     private var equipmentNames: [String] {
-        session.exercises.equipment.names(of: workout.exercises.map(\.exercise).equipment)
+        session.exercises.equipment.names(of: drawnWorkout.exercises.map(\.exercise).equipment)
     }
 
     /// What the workout needs, every piece named, each in a tight rectangle (`Tags`),
@@ -114,7 +114,7 @@ extension WorkoutScreen {
     /// row's detail is (`SpacedParts`): the menu has nowhere to go mid-workout, and with nothing
     /// there it read as something missing (Dave, 2026-12-03).
     private func setsAndLength(_ sets: String) -> some View {
-        let parts = [sets, workout.length].compactMap(\.self)
+        let parts = [sets, drawnWorkout.length].compactMap(\.self)
         let isStacked = dynamicTypeSize.isAccessibilitySize
         return Text(AttributedString.monoNumbers(
             SpacedParts.text(parts, stacked: isStacked) ?? sets,

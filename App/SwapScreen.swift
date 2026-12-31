@@ -9,15 +9,16 @@ struct ExerciseSwap: Hashable {
     let exercises: ExerciseList
     /// The row's exercise, marked in the list.
     let current: Exercise
-    let onPick: (Exercise) -> Void
-    /// Stores the exercise, then gives it the row.
-    let onCreate: (CreatedExercise) async -> Void
+    /// Gives the row the exercise, saved at once, and says whether it could.
+    let onPick: (Exercise) -> Bool
+    /// Stores the exercise, then gives it the row, and says whether it could.
+    let onCreate: (CreatedExercise) async -> Bool
 
     init(
         of current: Exercise,
         in exercises: ExerciseList,
-        onPick: @escaping (Exercise) -> Void,
-        onCreate: @escaping (CreatedExercise) async -> Void,
+        onPick: @escaping (Exercise) -> Bool,
+        onCreate: @escaping (CreatedExercise) async -> Bool,
     ) {
         self.current = current
         self.exercises = exercises
@@ -42,25 +43,50 @@ struct ExerciseSwap: Hashable {
 /// like it, and Clear shows them all. A search looks through every exercise until those filters
 /// are changed. They are apart from Add exercise's, which stay as they were.
 ///
-/// The row's own exercise is marked wherever it is listed, and a tap on it does nothing. A tap on
-/// another, or Create, gives the row that exercise and goes back to the sheet, now the new
-/// exercise's. Create with nothing typed names it "New exercise", to rename in Customize.
+/// The row's own exercise is checked wherever it is listed, and a tap on it does nothing. A tap on
+/// another, or Create, gives the row that exercise at once, and shows it in beats: the check moves
+/// to the one picked, with a haptic, and rests there (`WorkoutScreen.swapPicked`); then the whole
+/// sheet closes, and the workout's row, still named as it was, turns to the new exercise
+/// (`WorkoutScreen.showSwap()`). Create with nothing typed names it "New exercise", to rename in
+/// Customize.
 struct SwapScreen: View {
     let swap: ExerciseSwap
-    /// Goes back to the sheet, the row swapped.
+    /// Closes the sheet, the row swapped and the check seen moving.
     let onSwapped: () -> Void
+    /// Goes back to the sheet, the row as it was: its last set was logged on the Watch meanwhile,
+    /// or the exercise picked is being deleted.
+    let onRefused: () -> Void
 
     @State private var filter: ExerciseFilter
     @State private var isFilterAsOpened = true
     @State private var view = SwapView.progression
-    /// A second tap as the list slides away picks nothing.
+    /// The exercise checked. A created one is not in the list, so the check only leaves the old.
+    @State private var checked: Exercise.ID?
+    /// From a pick or Create on, a second tap picks nothing.
     @State private var isPicked = false
     @Environment(\.expandSheet) private var expandSheet
 
-    init(swap: ExerciseSwap, onSwapped: @escaping () -> Void) {
+    init(
+        swap: ExerciseSwap,
+        onSwapped: @escaping () -> Void,
+        onRefused: @escaping () -> Void,
+    ) {
         self.swap = swap
         self.onSwapped = onSwapped
+        self.onRefused = onRefused
         _filter = State(initialValue: swap.exercises.swapFilter(for: swap.current))
+        _checked = State(initialValue: swap.current.id)
+    }
+
+    /// Moves the check to `picked`, off the list for one just created, and closes once it has
+    /// been seen.
+    private func finish(with picked: Exercise.ID?) {
+        let tapped = ContinuousClock.now
+        withAnimation(.fade) { checked = picked }
+        Task {
+            try? await beat(until: tapped + WorkoutScreen.swapPicked)
+            onSwapped()
+        }
     }
 
     /// The filters as someone changes them, which a search from Progression can: they are All
@@ -78,6 +104,7 @@ struct SwapScreen: View {
             exercises: swap.exercises,
             swapping: Swapping(
                 current: swap.current,
+                checked: checked,
                 progression: swap.exercises.progression(with: swap.current),
                 view: $view,
                 isFilterAsOpened: isFilterAsOpened,
@@ -86,8 +113,8 @@ struct SwapScreen: View {
             onTap: { exercise in
                 guard !isPicked else { return }
                 isPicked = true
-                swap.onPick(exercise)
-                onSwapped()
+                guard swap.onPick(exercise) else { return onRefused() }
+                finish(with: exercise.id)
             },
             rowActions: { _ in EmptyModifier() },
             barTitle: "Swap exercise",
@@ -97,10 +124,11 @@ struct SwapScreen: View {
             onCreate: { created, _ in
                 guard !isPicked else { return }
                 isPicked = true
-                await swap.onCreate(created)
-                onSwapped()
+                guard await swap.onCreate(created) else { return onRefused() }
+                finish(with: nil)
             },
         )
+        .sensoryFeedback(.picked, trigger: checked)
         .navigationTitle("Swap exercise")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -113,10 +141,10 @@ struct SwapScreen: View {
                 swap: ExerciseSwap(
                     of: exercise,
                     in: .builtIn,
-                    onPick: { _ in },
-                    onCreate: { _ in },
+                    onPick: { _ in true },
+                    onCreate: { _ in true },
                 ),
-            ) { }
+            ) { } onRefused: { }
         }
     }
 }

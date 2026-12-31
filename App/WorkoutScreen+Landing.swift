@@ -1,3 +1,4 @@
+import DesignSystem
 import SwiftUI
 import WorkoutStore
 
@@ -40,4 +41,7 @@ final class RowFrames {
     var restingPitch: [WorkoutExercise.ID: CGFloat] = [:]
     /// The height of the rest under each row, open or not.
     var restHeights: [WorkoutExercise.ID: CGFloat] = [:]
+    /// The row just swapped, until its new exercise shows, and the list as scrolled.
+    var swapped: CGRect?
+    var extent: ScrollExtent?
 }
