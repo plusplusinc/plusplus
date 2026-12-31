@@ -49,6 +49,17 @@ final class StoreWrites {
         await inTurn { await self.make(write, waits: waits) }
     }
 
+    /// Sends `write`, its turn taken before this returns, for a caller with nothing to do once it
+    /// lands.
+    func send(_ write: StoreWrite) {
+        _ = takeTurn { await self.make(write, waits: true) }
+    }
+
+    /// Returns once everything sent before has landed, or been refused.
+    func turnsTaken() async {
+        await turn?.value
+    }
+
     /// Makes every write waiting again now, the beat starting over if any is refused.
     func retryNow() async {
         wait = Self.firstWait
@@ -121,6 +132,12 @@ final class StoreWrites {
     private func inTurn<Result: Sendable>(
         _ work: @escaping () async -> Result,
     ) async -> Result {
+        await takeTurn(work).value
+    }
+
+    private func takeTurn<Result: Sendable>(
+        _ work: @escaping () async -> Result,
+    ) -> Task<Result, Never> {
         let before = turn
         let mine = Task {
             await before?.value
@@ -129,13 +146,16 @@ final class StoreWrites {
             return result
         }
         turn = Task { _ = await mine.value }
-        return await mine.value
+        return mine
     }
 
     private func make(_ sent: StoreWrite, waits: Bool) async -> Bool {
         if sent.isDelete {
             gone.insert(sent.key)
-        } else if gone.contains(sent.key) {
+        } else if !gone.isDisjoint(with: sent.goesWith) {
+            // A comment its exercise's delete overtook while it waited. What else is gone waits
+            // no more itself: only its delete can, under its key.
+            waiting.removeAll { $0.key == sent.key && !$0.isDelete }
             return true
         }
         let older = waiting.first { $0.key == sent.key }

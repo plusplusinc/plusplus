@@ -8,6 +8,8 @@ enum StoreWrite {
     case workoutSession(WorkoutSession, owesHealth: Bool = false)
     /// Log's Delete, which the store refuses for one it has in progress.
     case deleteWorkoutSession(WorkoutSession.ID)
+    /// A comment on an exercise, which goes with the exercise if that is deleted first.
+    case comment(ExerciseComment)
     /// Any other save, its values worked out before it is sent, so made again it stores the same.
     case save(Key, (Store) async throws -> Void)
     /// Deletes whatever is stored of it: for a workout session, Discard.
@@ -26,6 +28,7 @@ enum StoreWrite {
         /// A built-in's customization, and its note, stored apart.
         case customization(Exercise.ID)
         case note(Exercise.ID)
+        case comment(ExerciseComment.ID)
         /// A piece of equipment, by its raw value.
         case equipment(String)
     }
@@ -35,7 +38,17 @@ enum StoreWrite {
         case let .workout(save): .workout(save.workout.id)
         case let .workoutSession(workoutSession, _): .workoutSession(workoutSession.id)
         case let .deleteWorkoutSession(id): .workoutSession(id)
+        case let .comment(comment): .comment(comment.id)
         case let .save(key, _), let .delete(key): key
+        }
+    }
+
+    /// What a delete of drops this write: what it is of, and for a comment, its exercise.
+    var goesWith: Set<Key> {
+        if case let .comment(comment) = self {
+            [key, .exercise(comment.exerciseID)]
+        } else {
+            [key]
         }
     }
 
@@ -43,7 +56,7 @@ enum StoreWrite {
     var isDelete: Bool {
         switch self {
         case .delete, .deleteWorkoutSession: true
-        case .workout, .workoutSession, .save: false
+        case .workout, .workoutSession, .comment, .save: false
         }
     }
 
@@ -71,13 +84,15 @@ enum StoreWrite {
         case let .workoutSession(workoutSession, owesHealth):
             try await store.save(workoutSession, owesHealth: owesHealth)
         case let .deleteWorkoutSession(id): try await store.deleteWorkoutSession(id)
+        case let .comment(comment): try await store.save(comment)
         case let .save(_, save): try await save(store)
         case let .delete(.workout(id)): try await store.deleteWorkout(id)
         case let .delete(.workoutSession(id)): try await store.discardWorkoutSession(id)
         case let .delete(.exercise(id)): try await store.deleteExercise(id)
         case let .delete(.equipment(id)):
             try await store.deleteEquipment(Equipment(rawValue: id))
-        case .delete(.opened), .delete(.weekPlan), .delete(.customization), .delete(.note): break
+        case .delete(.opened), .delete(.weekPlan), .delete(.customization), .delete(.note),
+             .delete(.comment): break
         }
     }
 }
