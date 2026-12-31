@@ -133,7 +133,11 @@ extension WorkoutSession {
         guard let latest = sets.reversed().filter({ $0.exerciseID == exercise })
             .max(by: { $0.loggedAt < $1.loggedAt })
         else { return nil }
-        let byRound = Dictionary(grouping: sets.filter { $0.row == latest.row }, by: \.round)
+        // The row can have done another exercise too, swapped partway (`Workout.swap(_:for:in:)`).
+        let byRound = Dictionary(
+            grouping: sets.filter { $0.row == latest.row && $0.exerciseID == exercise },
+            by: \.round,
+        )
         return LoggedRow(
             row: latest.row,
             rounds: byRound.map { LoggedRound(round: $0.key, sides: $0.value) }

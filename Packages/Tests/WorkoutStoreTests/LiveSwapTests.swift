@@ -75,6 +75,65 @@ struct LiveSwapTests {
     }
 }
 
+// MARK: - What was done
+
+extension LiveSwapTests {
+    @Test("The rounds done as other exercises read by each, and none once swapped back")
+    func doneAsOthers() throws {
+        let live = try JumpFixture.live(Workout(exercises: [JumpFixture.row("Push-up", sets: 4)]))
+            .logged(2)
+        let row = live.workout.exercises[0].id
+        #expect(live.doneAsOthers(in: row).isEmpty)
+        let once = try live.swapped(0, for: "Incline push-up", at: 300)
+        #expect(once.doneAsOthers(in: row).map(\.name) == ["Push-up"])
+        #expect(once.doneAsOthers(in: row).map(\.rounds) == [[1, 2]])
+        let twice = try once.logged(at: 310).swapped(0, for: "Decline push-up", at: 400)
+        #expect(twice.doneAsOthers(in: row).map(\.name) == ["Push-up", "Incline push-up"])
+        #expect(twice.doneAsOthers(in: row).map(\.rounds) == [[1, 2], [3]])
+        let back = try live.swapped(0, for: "Incline push-up", at: 300)
+            .swapped(0, for: "Push-up", at: 310)
+        #expect(back.doneAsOthers(in: row).isEmpty)
+    }
+
+    @Test("A set done before is put right as the exercise it was, with its weight, or with none")
+    func editableAsDone() throws {
+        let weighted = try JumpFixture.plain().logged(1).swapped(0, for: "Push-up", at: 300)
+        let first = weighted.planned(0, 1)
+        #expect(weighted.doneAsAnother(first)?.exerciseName == "Barbell bench press")
+        #expect(weighted.doneAsAnother(weighted.planned(0, 2)) == nil)
+        let set = try #require(weighted.editableAsDone(first, in: .builtIn))
+        #expect(set.row.exercise.name == "Barbell bench press")
+        #expect(set.parts == [.target, .weight])
+        // A change made there is taken.
+        let changed = weighted.did(
+            .change(first, to: SetNumbers(target: .reps(4), weight: Weight(100, .pounds))),
+            at: 310,
+        )
+        #expect(changed.workoutSession.sets.first?.numbers
+            == SetNumbers(target: .reps(4), weight: Weight(100, .pounds)))
+        #expect(changed.workout == weighted.workout)
+
+        let plain = try JumpFixture.plain().logged(3)
+            .swapped(1, for: "Barbell bench press", at: 400)
+        let push = plain.planned(1, 1)
+        #expect(plain.editableAsDone(push, in: .builtIn)?.parts == [.target])
+        #expect(plain.editableAsDone(plain.planned(0, 1), in: .builtIn) == nil)
+    }
+
+    @Test("Of a set done a side at a time, the side done before the swap is the old exercise's")
+    func halfDone() throws {
+        let live = try JumpFixture.sides().logged(1)
+            .swapped(0, for: "Dumbbell row", at: 300).logged(at: 310)
+        let row = live.workout.exercises[0].id
+        #expect(live.workoutSession.sets.map(\.planned)
+            == [live.planned(0, 1, .left), live.planned(0, 1, .right)])
+        #expect(live.doneAsOthers(in: row).map(\.rounds) == [[1]])
+        #expect(live.editableAsDone(live.planned(0, 1, .left), in: .builtIn)?.id
+            == live.planned(0, 1, .left))
+        #expect(live.editableAsDone(live.planned(0, 1, .right), in: .builtIn) == nil)
+    }
+}
+
 // MARK: - Rests
 
 extension LiveSwapTests {

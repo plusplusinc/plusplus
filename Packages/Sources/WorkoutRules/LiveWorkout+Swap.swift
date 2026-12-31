@@ -1,7 +1,56 @@
 import Foundation
 
+/// Rounds of a row logged as an exercise it no longer is.
+public struct DoneAsOther: Equatable, Sendable {
+    public let exerciseID: Exercise.ID
+    /// The name they were logged with, as Log reads it.
+    public let name: String
+    /// In the order logged. One done a side at a time can be in another exercise's too.
+    public internal(set) var rounds: [Int]
+}
+
 /// A workout under way whose row was given another exercise (`Workout.swap(_:for:in:)`).
 extension LiveWorkout {
+    /// `set` as logged, where it, or with no side a side of it, was done as an exercise its row
+    /// no longer is; nil for one done as the row's own, not logged, or of a row gone.
+    public func doneAsAnother(_ set: PlannedSet) -> LoggedSet? {
+        guard let row = row(of: set) else { return nil }
+        return workoutSession.loggedSets(doing: set).first { $0.exerciseID != row.exercise.id }
+    }
+
+    /// The rounds of `row` done as other exercises than it is now, each exercise once, in the
+    /// order first logged. Empty for a row never swapped, swapped back, or gone.
+    public func doneAsOthers(in row: WorkoutExercise.ID) -> [DoneAsOther] {
+        guard let exercise = workout.exercises.first(where: { $0.id == row })?.exercise
+        else { return [] }
+        return workoutSession.sets.filter { $0.row == row && $0.exerciseID != exercise.id }
+            .reduce(into: []) { others, set in
+                guard let index = others.firstIndex(where: { $0.exerciseID == set.exerciseID })
+                else {
+                    others.append(DoneAsOther(
+                        exerciseID: set.exerciseID,
+                        name: set.exerciseName ?? "Exercise",
+                        rounds: [set.round],
+                    ))
+                    return
+                }
+                if !others[index].rounds.contains(set.round) {
+                    others[index].rounds.append(set.round)
+                }
+            }
+    }
+
+    /// `set`, one its sheet steps (`setsToStep(in:)`), done as another exercise than its row's
+    /// now, to put right by the exercise it was done as, as Log does (`ReviewedSet.editable`):
+    /// that one's weight, or none. Nil for one not done as another, or where nothing can be put
+    /// right, as with that exercise deleted.
+    public func editableAsDone(_ set: PlannedSet, in list: ExerciseList) -> EditableSet? {
+        guard let done = doneAsAnother(set) else { return nil }
+        return workoutSession.loggedExercises(in: list)
+            .first { $0.id == done.exerciseID }?
+            .sets().lazy.flatMap(\.editable).first { $0.id == set }
+    }
+
     /// Whether `row` can be given another exercise: while it has a set left for that to be done.
     public func offersSwap(of row: WorkoutExercise.ID) -> Bool {
         !finishedRows.contains(row)
