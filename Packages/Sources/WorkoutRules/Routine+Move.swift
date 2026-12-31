@@ -15,8 +15,9 @@ extension Subroutine {
     /// What it would do with `workout`, moved into it.
     public func taking(_ workout: Workout.ID) -> Taking {
         guard !order.contains(workout) else { return .refused }
-        return ordering == .shuffle && order.count + 1 >= Self.fewestShuffled
-            ? .shuffled : .placed
+        var taken = self
+        taken.add(workout)
+        return taken.inEffect == .shuffle ? .shuffled : .placed
     }
 
     /// Whether a hold moves its workouts, `count` of them showing: with Shuffle off, two or more

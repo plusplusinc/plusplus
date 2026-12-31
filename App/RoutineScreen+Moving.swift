@@ -11,8 +11,14 @@ extension RoutineScreen {
     }
 
     /// What `subroutine`'s card does with a row held over it from another: none for a workout it
-    /// has already, and, where Shuffle deals the place, one gap under its last row.
-    func entry(of id: Workout.ID, into subroutine: Subroutine.ID) -> ReorderEntry {
+    /// has already, and, where Shuffle deals the place, one gap under its last row. Static, as
+    /// `cross` is: the drag keeps what it is given, and the screen, which owns the drag, would
+    /// never be let go.
+    static func entry(
+        of id: Workout.ID,
+        into subroutine: Subroutine.ID,
+        in session: AppSession,
+    ) -> ReorderEntry {
         switch session.routine[subroutine]?.taking(id) {
         case .placed: .placed
         case .shuffled: .last
@@ -22,7 +28,10 @@ extension RoutineScreen {
 
     /// Moves a workout dropped in another card there, and gives that card's rows as they now
     /// show: as dropped, or as Shuffle deals them.
-    func cross(_ crossing: ReorderCrossing<Subroutine.ID, Workout.ID>) -> [Workout.ID] {
+    static func cross(
+        _ crossing: ReorderCrossing<Subroutine.ID, Workout.ID>,
+        in session: AppSession,
+    ) -> [Workout.ID] {
         session.moveInRoutine(
             crossing.row,
             from: crossing.from,

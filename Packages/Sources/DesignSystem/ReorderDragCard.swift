@@ -30,12 +30,7 @@ extension View {
         _ drag: ReorderDrag<StackID, some Hashable>,
         for id: StackID,
     ) -> some View {
-        onGeometryChange(for: ClosedRange<CGFloat>.self) {
-            let frame = $0.frame(in: .named(RailDrag.space))
-            return frame.minY ... frame.maxY
-        } action: { zone in
-            drag.place(of: id).zone = zone
-        }
+        reportingFrame { drag.place(of: id).zone = $0.minY ... $0.maxY }
     }
 }
 

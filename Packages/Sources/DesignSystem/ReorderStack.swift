@@ -130,9 +130,7 @@ public struct ReorderStack<Data: RandomAccessCollection, StackID: Hashable, Row:
                 .transition(.identity)
             }
         }
-        .onGeometryChange(for: CGRect.self) {
-            $0.frame(in: .named(RailDrag.space))
-        } action: { frame in
+        .reportingFrame { frame in
             drag.place(of: id).frame = frame
             drag.measured()
         }

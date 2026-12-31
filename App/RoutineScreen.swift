@@ -81,8 +81,8 @@ struct RoutineScreen: View {
                         drag,
                         among: session.routine.subroutines.map(\.id),
                         card: heldRow,
-                        entry: entry,
-                        onCross: cross,
+                        entry: { [session] in Self.entry(of: $0, into: $1, in: session) },
+                        onCross: { [session] in Self.cross($0, in: session) },
                     )
             }
             .scrollPosition($pagePosition)
