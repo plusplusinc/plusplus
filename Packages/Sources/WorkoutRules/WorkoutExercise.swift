@@ -4,7 +4,9 @@ import Foundation
 /// more than once, each row its own, and keeps a row the same row across launches.
 public struct WorkoutExercise: Identifiable, Equatable, Sendable {
     public let id: UUID
-    public let exercise: Exercise
+    /// What the row is of. A swap puts another in its place, the row staying the same row
+    /// (`Workout.swap(_:for:in:)`).
+    public internal(set) var exercise: Exercise
     /// This row's values, its own: one workout's edit never changes another's. It starts at the
     /// ones its exercise was last used at (`Exercise.startingPlan(in:lastSet:lastLogged:on:)`).
     public var plan: ExercisePlan
