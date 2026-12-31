@@ -54,10 +54,6 @@ struct TimeSnapshotTests {
             .environment(\.locale, Self.us)
     }
 
-    private func onSheet(_ content: some View) -> some View {
-        content.padding(Spacing.md).sheetGround()
-    }
-
     @Test("Times centered under their days, none under a day off, on a 24-hour clock too")
     func underDays() {
         let rows = VStack(spacing: Spacing.md) {
@@ -75,7 +71,7 @@ struct TimeSnapshotTests {
 
     @Test("A tile a day, the picked one filled, seven to a line or three")
     func tiles() {
-        assertThemedSnapshots(of: onSheet(dayTiles), width: 375, includingLight: true)
+        assertThemedSnapshots(of: dayTiles.onSnapshotSheet(), width: 375, includingLight: true)
     }
 
     @Test("VoiceOver reads the times as one button, each day by full name")

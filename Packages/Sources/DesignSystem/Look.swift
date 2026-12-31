@@ -50,12 +50,6 @@ public final class Look {
         isAutomatic ? nil : appearance.colorScheme
     }
 
-    /// Whether the Void switch can do anything: the app can be dark, Dark held or
-    /// Automatic on.
-    public var offersVoid: Bool {
-        isAutomatic || appearance == .dark
-    }
-
     /// What Appearance is set to in Settings.
     public var choice: AppearanceChoice {
         guard !isAutomatic else { return .automatic }

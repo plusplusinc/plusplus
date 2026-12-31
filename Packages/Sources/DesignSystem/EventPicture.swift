@@ -8,7 +8,7 @@ public struct EventPicture: View {
     private let name: String
     private let start: Date
     private let end: Date
-    private let color: Color.Resolved
+    let color: Color.Resolved
 
     @Environment(\.calendar) private var calendar
     @ScaledMetric(relativeTo: .caption) private var hourHeight: CGFloat = 52

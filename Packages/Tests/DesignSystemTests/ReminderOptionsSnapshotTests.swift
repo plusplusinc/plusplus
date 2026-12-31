@@ -23,7 +23,7 @@ struct ReminderOptionsSnapshotTests {
             row(10, next: next, isOn: true)
             row(10, next: next, isOn: false)
         }
-        assertThemedSnapshots(of: onSheet(rows), width: 390, includingLight: true)
+        assertThemedSnapshots(of: rows.onSnapshotSheet(), width: 390, includingLight: true)
     }
 
     /// At 0 the row says so in words, and − is dimmed. On the narrowest iPhone.
@@ -33,7 +33,7 @@ struct ReminderOptionsSnapshotTests {
             row(0, next: nil, isOn: true)
             row(10, next: nil, isOn: false, isRefused: true)
         }
-        assertThemedSnapshots(of: onSheet(rows), width: 375, includingLight: true)
+        assertThemedSnapshots(of: rows.onSnapshotSheet(), width: 375, includingLight: true)
     }
 
     private func row(
@@ -56,15 +56,7 @@ struct ReminderOptionsSnapshotTests {
                 isOn: isOn,
                 isOpen: true,
                 minutes: minutes,
-                // As the app's is (`ValueRuler.minutes`), which this target cannot import.
-                ruler: ValueRuler(
-                    value: Double(minutes),
-                    range: 0 ... 60,
-                    tick: 1,
-                    medium: 5,
-                    major: 10,
-                    spacing: 10,
-                ) { _ in },
+                ruler: .minutes(minutes, range: 0 ... 60) { _ in },
                 canDecrease: minutes > 0,
                 canIncrease: minutes < 60,
                 onStep: { _ in },
@@ -72,10 +64,6 @@ struct ReminderOptionsSnapshotTests {
                 openSettings: { },
             )
         }
-    }
-
-    private func onSheet(_ content: some View) -> some View {
-        content.padding(Spacing.md).sheetGround()
     }
 }
 

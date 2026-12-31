@@ -16,8 +16,8 @@ public enum CalendarStatus: Sendable {
 /// How the last write of the workouts coming went, as the screen shows it.
 public enum CalendarSave: Equatable, Sendable {
     /// They were all found in the calendar after it: its name and its color as they are in
-    /// Calendar, and when the next of them starts.
-    case saved(name: String, color: CalendarColor, next: Date)
+    /// Calendar.
+    case saved(name: String, color: CalendarColor)
     case failed
 }
 
@@ -223,7 +223,7 @@ public final class WorkoutCalendar {
         // Something changed meanwhile, so the write that follows at once has the answer.
         if !isStale, save != lastSave {
             lastSave = save
-            if case let .saved(name, color, _) = save {
+            if case let .saved(name, color) = save {
                 (self.name, self.color) = (name, color)
             }
         }
@@ -260,11 +260,11 @@ public final class WorkoutCalendar {
             .write(plan, in: found, written: written, now: now()) { @MainActor [weak self] in
                 self?.written = $0
             }
-        guard let next = plan.upcoming.first else { return nil }
+        guard !plan.upcoming.isEmpty else { return nil }
         guard let saved = await writer.saved(plan, in: found, written: written, now: now()) else {
             Logger.session.error("The calendar was written, but not every workout is in it")
             return .failed
         }
-        return .saved(name: saved.title, color: saved.color, next: next.startsAt)
+        return .saved(name: saved.title, color: saved.color)
     }
 }

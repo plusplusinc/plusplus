@@ -45,14 +45,13 @@ struct CalendarSaveTests {
     }
 
     @Test("Saved, it has the calendar's name and color as they are now, kept once off")
-    func saved() async throws {
+    func saved() async {
         await calendar.choose(true)
         // On, with its first write still to land.
         #expect(calendar.status == .on)
         #expect(calendar.save == nil)
         await calendar.landed()
-        let next = try #require(plan.upcoming.first?.startsAt)
-        #expect(calendar.save == .saved(name: "PlusPlus", color: .made, next: next))
+        #expect(calendar.save == .saved(name: "PlusPlus", color: .made))
         let blue = CalendarColor(red: 0, green: 0, blue: 1)
         fake.phone.withLock { phone in
             for id in phone.calendars.keys {
@@ -61,7 +60,7 @@ struct CalendarSaveTests {
             }
         }
         await look()
-        #expect(calendar.save == .saved(name: "Gym", color: blue, next: next))
+        #expect(calendar.save == .saved(name: "Gym", color: blue))
         await calendar.choose(false)
         await calendar.landed()
         #expect(calendar.save == nil)
@@ -92,7 +91,7 @@ struct CalendarSaveTests {
     }
 
     @Test("A write that fails, or that leaves a workout out, says so until one works")
-    func fails() async throws {
+    func fails() async {
         fake.phone.withLock { $0.failsNext = true }
         await turnOn()
         #expect(calendar.save == .failed)
@@ -101,8 +100,7 @@ struct CalendarSaveTests {
         #expect(calendar.save == .failed)
         fake.phone.withLock { $0.losesAdded = false }
         await look()
-        let next = try #require(plan.upcoming.first?.startsAt)
-        #expect(calendar.save == .saved(name: "PlusPlus", color: .made, next: next))
+        #expect(calendar.save == .saved(name: "PlusPlus", color: .made))
     }
 
     @Test("Of two at the same time, one in the calendar doesn't pass for both")
@@ -122,7 +120,7 @@ struct CalendarSaveTests {
         ))
         await turnOn()
         #expect(fake.titles?.sorted() == ["Easy run", "Push"])
-        #expect(calendar.save == .saved(name: "PlusPlus", color: .made, next: first.startsAt))
+        #expect(calendar.save == .saved(name: "PlusPlus", color: .made))
         fake.phone.withLock { phone in
             phone.losesAdded = true
             for id in phone.calendars.keys {

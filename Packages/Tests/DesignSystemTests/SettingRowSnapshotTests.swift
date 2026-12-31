@@ -31,7 +31,7 @@ struct SettingRowSnapshotTests {
                 .padding([.horizontal, .bottom], Spacing.sm)
             }
         }
-        assertThemedSnapshots(of: onSheet(view), width: 375, includingLight: true)
+        assertThemedSnapshots(of: view.onSnapshotSheet(), width: 375, includingLight: true)
     }
 
     /// Never asked, a green button; on, a neutral one, which its green heart keeps from reading as
@@ -49,7 +49,7 @@ struct SettingRowSnapshotTests {
                 isOn: false,
             )
         }
-        assertThemedSnapshots(of: onSheet(view), width: 390, includingLight: true)
+        assertThemedSnapshots(of: view.onSnapshotSheet(), width: 390, includingLight: true)
     }
 
     private func leaving(_ title: String, _ note: String) -> SettingChange.Way {
@@ -78,10 +78,6 @@ struct SettingRowSnapshotTests {
             isOff: isOff,
             isOpen: false,
         ) { } content: { Text(verbatim: "Closed") }
-    }
-
-    private func onSheet(_ content: some View) -> some View {
-        content.padding(Spacing.md).sheetGround()
     }
 }
 

@@ -3,12 +3,11 @@ import SwiftUI
 /// What Settings' Appearance row opens to: Automatic, Light, and Dark, a picture of each side by
 /// side (`AppearancePicture`), or one over another at the accessibility sizes, where a third of
 /// the row is too narrow for "Automatic"; then, past a separator, the Void switch, which draws the
-/// pictures' dark in its colors. Void's row shows only where it can do something
-/// (`Look.offersVoid`): it fades as Light is chosen, in the motion of the change.
+/// pictures' dark in its colors. Void's row shows only where the app can be dark: it fades as Light
+/// is chosen, in the motion of the change.
 public struct AppearanceOptions: View {
     private let chosen: AppearanceChoice
     private let isVoid: Binding<Bool>
-    private let offersVoid: Bool
     private let choose: (AppearanceChoice) -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -16,12 +15,10 @@ public struct AppearanceOptions: View {
     public init(
         chosen: AppearanceChoice,
         isVoid: Binding<Bool>,
-        offersVoid: Bool,
         choose: @escaping (AppearanceChoice) -> Void,
     ) {
         self.chosen = chosen
         self.isVoid = isVoid
-        self.offersVoid = offersVoid
         self.choose = choose
     }
 
@@ -44,7 +41,7 @@ public struct AppearanceOptions: View {
             }
             .padding(.vertical, Spacing.md)
             .sensoryFeedback(.picked, trigger: chosen)
-            if offersVoid {
+            if chosen != .light {
                 VStack(spacing: 0) {
                     CardSeparator()
                     VoidSwitch(isOn: isVoid)
@@ -92,7 +89,7 @@ private struct VoidSwitch: View {
     @Previewable @State var chosen = AppearanceChoice.dark
     @Previewable @State var isVoid = false
     SettingRow("Appearance", value: chosen.name, isOpen: true) { } content: {
-        AppearanceOptions(chosen: chosen, isVoid: $isVoid, offersVoid: chosen != .light) { choice in
+        AppearanceOptions(chosen: chosen, isVoid: $isVoid) { choice in
             withAnimation(.tapChange) { chosen = choice }
         }
     }

@@ -14,7 +14,6 @@ public struct CalendarOptions: View {
         case workouts(
             next: EventPicture,
             calendar: String,
-            color: Color.Resolved,
             areSaved: Bool,
             open: (() -> Void)?,
         )
@@ -31,11 +30,11 @@ public struct CalendarOptions: View {
     public var body: some View {
         VStack(spacing: 0) {
             switch detail {
-            case let .workouts(next, calendar, color, areSaved, open):
+            case let .workouts(next, calendar, areSaved, open):
                 VStack(spacing: Spacing.sm) {
                     next.padding(.horizontal, ValueRowFill.controlInset)
                     open.map {
-                        link(to: calendar, color: color, open: $0)
+                        link(to: calendar, color: next.color, open: $0)
                             .accessibilityRemoveTraits(areSaved ? [] : .isButton)
                     }
                 }
@@ -144,7 +143,6 @@ nonisolated extension RGB {
                     color: green,
                 ),
                 calendar: "PlusPlus",
-                color: green,
                 areSaved: isOn,
             ) { })
         }

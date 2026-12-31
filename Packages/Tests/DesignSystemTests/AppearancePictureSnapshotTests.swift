@@ -18,30 +18,22 @@ struct AppearancePictureSnapshotTests {
             options(.automatic, isVoid: true)
             options(.light)
         }
-        assertThemedSnapshots(of: onSheet(options), width: 390, includingLight: true)
+        assertThemedSnapshots(of: options.onSnapshotSheet(), width: 390, includingLight: true)
     }
 
     /// The largest the pictures grow to, still side by side.
     @Test("Three across at the largest size short of the accessibility ones, narrowest phone")
     func narrowest() {
         assertThemedSnapshots(
-            of: onSheet(options(.automatic)).dynamicTypeSize(TinyPhone.largest),
+            of: options(.automatic).onSnapshotSheet().dynamicTypeSize(TinyPhone.largest),
             width: 375,
             atLargestSize: false,
         )
     }
 
     private func options(_ chosen: AppearanceChoice, isVoid: Bool = false) -> some View {
-        AppearanceOptions(
-            chosen: chosen,
-            isVoid: .constant(isVoid),
-            offersVoid: chosen != .light,
-        ) { _ in }
+        AppearanceOptions(chosen: chosen, isVoid: .constant(isVoid)) { _ in }
             .valueRowFill()
-    }
-
-    private func onSheet(_ content: some View) -> some View {
-        content.padding(Spacing.md).sheetGround()
     }
 }
 

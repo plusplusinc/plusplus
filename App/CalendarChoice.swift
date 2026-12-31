@@ -51,20 +51,18 @@ struct CalendarChoice: View {
             return .failed { calendar.refresh() }
         }
         return calendar.next.map { next in
-            let color = Color.Resolved(
-                red: Float(calendar.color.red),
-                green: Float(calendar.color.green),
-                blue: Float(calendar.color.blue),
-            )
-            return .workouts(
+            .workouts(
                 next: EventPicture(
                     name: next.title,
                     start: next.startsAt,
                     end: next.endsAt,
-                    color: color,
+                    color: Color.Resolved(
+                        red: Float(calendar.color.red),
+                        green: Float(calendar.color.green),
+                        blue: Float(calendar.color.blue),
+                    ),
                 ),
                 calendar: calendar.name,
-                color: color,
                 areSaved: save != nil,
                 open: opensCalendar
                     ? { Self.calendarApp(on: next.startsAt).map { openURL($0) } } : nil,

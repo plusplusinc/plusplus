@@ -106,20 +106,15 @@ struct LookTests {
         }
     }
 
-    /// The switch only changes a dark app, so it is offered only where the app can be dark; its
-    /// value is kept while it is not, so it comes back as it was.
-    @Test("Void is offered only where the app can be dark, and kept while it isn't")
-    func voidOffered() throws {
+    /// Its switch goes with Light, and comes back as it was.
+    @Test("Void is kept while Light is chosen")
+    func voidKept() throws {
         try withDefaults { defaults in
             let look = Look(defaults: defaults)
             look.choose(.dark)
             look.isVoid = true
-            #expect(look.offersVoid)
             look.choose(.light)
-            #expect(!look.offersVoid)
             #expect(look.isVoid)
-            look.choose(.automatic)
-            #expect(look.offersVoid)
         }
     }
 }

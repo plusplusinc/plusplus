@@ -139,6 +139,11 @@ extension View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.pp(.background))
     }
+
+    /// Content as a sheet holds it: inset, on the sheet's ground.
+    func onSnapshotSheet() -> some View {
+        padding(Spacing.md).sheetGround()
+    }
 }
 
 /// The test target's root in the source tree: this file's folder, which `Package.swift` copies

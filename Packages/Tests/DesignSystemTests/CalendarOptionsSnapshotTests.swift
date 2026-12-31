@@ -54,13 +54,7 @@ struct CalendarOptionsSnapshotTests {
         areSaved: Bool,
         open: (() -> Void)?,
     ) -> CalendarOptions.Detail {
-        .workouts(
-            next: next,
-            calendar: "PlusPlus",
-            color: Self.green,
-            areSaved: areSaved,
-            open: open,
-        )
+        .workouts(next: next, calendar: "PlusPlus", areSaved: areSaved, open: open)
     }
 
     /// Refused, it has no switch.
@@ -79,10 +73,7 @@ struct CalendarOptionsSnapshotTests {
     }
 
     private func onSheet(_ content: some View) -> some View {
-        content
-            .environment(\.locale, Locale(identifier: "en_US"))
-            .padding(Spacing.md)
-            .sheetGround()
+        content.environment(\.locale, Locale(identifier: "en_US")).onSnapshotSheet()
     }
 
     enum Drawn: CaseIterable {

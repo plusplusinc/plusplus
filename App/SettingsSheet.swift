@@ -69,10 +69,10 @@ struct SettingsSheet: View {
             }
             // An answer from iOS, or Calendar's, opens and closes room in its row. Here rather than
             // on the row, under which the others jumped to their places.
-            .animation(answered, value: session.reminders.status)
-            .animation(answered, value: session.calendar.status)
-            .animation(answered, value: session.calendar.save)
-            .animation(answered, value: session.health.access)
+            .animation(change, value: session.reminders.status)
+            .animation(change, value: session.calendar.status)
+            .animation(change, value: session.calendar.save)
+            .animation(change, value: session.health.access)
             .navigationDestination(isPresented: $isAboutOpen) { AboutScreen() }
         }
         // Read here, not at launch, so HealthKit stays off the way to the first frame; again
@@ -94,7 +94,7 @@ struct SettingsSheet: View {
         .phoneScheme($phone)
     }
 
-    private var answered: Animation? {
+    private var change: Animation? {
         reduceMotion ? nil : .tapChange
     }
 
@@ -105,9 +105,8 @@ struct SettingsSheet: View {
             AppearanceOptions(
                 chosen: look.choice,
                 isVoid: Binding { look.isVoid } set: { look.isVoid = $0 },
-                offersVoid: look.offersVoid,
             ) { choice in
-                withAnimation(reduceMotion ? nil : .tapChange) { look.choose(choice) }
+                withAnimation(change) { look.choose(choice) }
             }
         }
     }
@@ -123,7 +122,7 @@ struct SettingsSheet: View {
                 label: "Weight",
                 choices: WeightUnit.allCases.map { ($0, $0.name) },
                 selection: Binding { weightUnit } set: { unit in
-                    withAnimation(reduceMotion ? nil : .tapChange) { chosenUnit = unit }
+                    withAnimation(change) { chosenUnit = unit }
                     Task { await session.useWeightUnit(unit) }
                 },
             )
@@ -133,7 +132,7 @@ struct SettingsSheet: View {
     }
 
     private func toggle(_ row: Row) {
-        withAnimation(reduceMotion ? nil : .tapChange) { open = open == row ? nil : row }
+        withAnimation(change) { open = open == row ? nil : row }
     }
 
     private func readApps() {
