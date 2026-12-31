@@ -83,27 +83,24 @@ struct FinishedSnapshotTests {
         )
     }
 
-    @Test("The menu is headed by what it opens on, a log not among its Logs")
+    @Test("The menu is headed by what it opens on: when it is next, or the log")
     func menuHeading() {
-        let logs = ["Mon, Dec 28", "Mon, Dec 21"].map {
-            WorkoutMenu.Log(id: UUID(), day: $0, length: "42 min")
-        }
-        func menu(
+        func heading(
             _ showing: WorkoutMenu.Showing,
-            next: WorkoutRow.Next = .up("Today"),
-        ) -> WorkoutMenu {
-            WorkoutMenu(length: "45 min", showing: showing, next: next, logs: logs)
+            next: WorkoutRow.Next = .notScheduled,
+        ) -> [String?] {
+            let heading = WorkoutMenu(showing: showing, next: next).heading
+            return [heading.title, heading.detail]
         }
-        let workout = menu(.workout), log = menu(.log(logs[0].id))
-        #expect(workout.heading.title == "Next")
-        #expect(workout.heading.detail.hasPrefix("Today"))
-        #expect(workout.heading.detail.hasSuffix("45\u{A0}min"))
-        #expect(workout.otherLogs.map(\.id) == logs.map(\.id))
-        let unscheduled = menu(.workout, next: .notScheduled).heading
-        #expect(unscheduled == ("Not scheduled", "45\u{A0}min"))
-        #expect(log.heading.title == "Log")
-        #expect(log.heading.detail.hasSuffix("42\u{A0}min"))
-        #expect(log.otherLogs.map(\.id) == [logs[1].id])
+        func line(_ parts: String...) -> String? {
+            SpacedParts.text(parts, stacked: false)
+        }
+        let log = WorkoutMenu.Log(id: UUID(), day: "Mon, Dec 28", length: "42 min")
+        let workout = WorkoutMenu.Showing.workout(length: "45 min")
+        #expect(heading(workout, next: .up("Today")) == ["Next", line("Today", "45 min")])
+        #expect(heading(workout) == ["Not scheduled", line("45 min")])
+        #expect(heading(.workout(length: nil)) == ["Not scheduled", nil])
+        #expect(heading(.log(log)) == ["Log", line("Mon, Dec 28", "42 min")])
     }
 
     @Test("A set's two sides, the left picked and the right, at one weight and at two")

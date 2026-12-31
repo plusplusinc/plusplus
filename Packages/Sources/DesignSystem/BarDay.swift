@@ -2,15 +2,13 @@
 import SwiftUI
 
 /// A workout's day in the bar, a button opening the system's menu (`WorkoutMenu`), in one pill of
-/// the bar's glass with ••• after it: when the workout comes up next or the
-/// day a finished one was and, on a second line, smaller and quieter, the day's clock time, if it
-/// has one. How long it takes, or took, heads the menu instead (Dave, 2026-12-31). Where the two
+/// the bar's glass with ••• after it: when the workout comes up next or the day a finished one was
+/// and, on a second line, smaller and quieter, the day's clock time, if it has one. How long it
+/// takes, or took, heads the menu instead (Dave, 2026-12-31). Where the two
 /// lines don't fit the room the bar's buttons leave, the second goes, then the words are smaller.
 /// New words roll in inside the button, which resizes to them on the same beat: what shows that Add
-/// to routine
-/// took, and what turns a finished one's day into its workout's. With Reduce Motion they
-/// crossfade. With no `menu`, its workout deleted, it is the words alone, no button, and its second
-/// line is how long it took, there being no menu for it to head.
+/// to routine took, and what turns a finished one's day into its workout's. With Reduce Motion they
+/// crossfade. With no `menu`, its workout deleted, it is the words alone, no button.
 public struct BarDay: View {
     /// What the first line says, and in what.
     public struct Face: Hashable {

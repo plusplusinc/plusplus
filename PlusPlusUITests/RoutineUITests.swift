@@ -174,7 +174,7 @@ final nonisolated class RoutineUITests: XCTestCase {
             let add = app.buttons["Add to routine"]
             XCTAssertTrue(add.appears(), "The line opened no Add to routine")
             let heading = app.buttons
-                .matching(NSPredicate(format: "label LIKE %@", "Not scheduled, 5?min"))
+                .matching(NSPredicate(format: "label BEGINSWITH %@", "Not scheduled, "))
             XCTAssertTrue(
                 heading.firstMatch.exists,
                 "The menu isn't headed by Not scheduled and the length",

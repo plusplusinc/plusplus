@@ -138,9 +138,7 @@ extension WorkoutFinishUITests {
         // no taps on a log the workout had turned into.
         day.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.1)).tap()
         // Its only log is the one showing, so its menu has no Logs.
-        let workout = app.buttons
-            .matching(NSPredicate(format: "label BEGINSWITH %@", "Workout, "))
-            .firstMatch
+        let workout = app.workoutMenuRow
         XCTAssertTrue(workout.appears(), "The log's day opened no menu")
         XCTAssertTrue(workout.settles(), "The log's menu kept moving")
         XCTAssertFalse(logs.exists, "Logs lists the log showing")

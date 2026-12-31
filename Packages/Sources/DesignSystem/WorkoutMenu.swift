@@ -11,13 +11,13 @@ public enum PlaceSymbol: String {
 /// A workout's menu, on the workout's day and a finished one's (`BarDay`). Its heading is what it
 /// opens on (Dave, 2026-12-31): "Next", with when that is and how long the workout takes, or "Not
 /// scheduled" with how long; or "Log", the day, and how long it took. It is a row that only closes
-/// the menu, as a checked one does: the system draws a section's title gray whatever color it is
+/// the menu: the system draws a section's title gray whatever color it is
 /// given, and a disabled row dimmed. Its rows are what it can do from there: Add to routine, for a
 /// workout in no subroutine, or, with several subroutines, a submenu of them by name; then, apart,
 /// the other places it has: from a log, the workout, with when it is up next; Routine, with the
-/// names of the subroutines it is in;
-/// and Logs, a submenu of the other times it was done, the newest first, left out while there are
-/// none. A place is its name alone, no verb and no arrow, since the system marks only a row that
+/// names of the subroutines it is in; and Logs, a submenu of the other times it was done, the
+/// newest first, left out while there are none. A place is its name alone, no verb and no arrow,
+/// since the system marks only a row that
 /// opens a submenu.
 public struct WorkoutMenu: View {
     /// A time through the workout: its day, "Mon, Dec 28", and under it its length, "42 min".
@@ -52,13 +52,13 @@ public struct WorkoutMenu: View {
         case toOne(of: [Subroutine], (Subroutine.ID) -> Void)
     }
 
-    /// The screen it opens on.
-    public enum Showing: Equatable {
-        case workout
-        case log(Log.ID)
+    /// The screen it opens on, with what the heading says of it.
+    public enum Showing {
+        /// The workout, and how long it takes, "45 min"; nil with no exercises.
+        case workout(length: String?)
+        case log(Log)
     }
 
-    private let length: String?
     private let showing: Showing
     private let next: WorkoutRow.Next
     private let subroutines: [String]
@@ -69,8 +69,7 @@ public struct WorkoutMenu: View {
     private let openLog: (Log.ID) -> Void
 
     public init(
-        length: String? = nil,
-        showing: Showing = .workout,
+        showing: Showing = .workout(length: nil),
         next: WorkoutRow.Next,
         subroutines: [String] = [],
         logs: [Log] = [],
@@ -79,7 +78,6 @@ public struct WorkoutMenu: View {
         openRoutine: @escaping () -> Void = { },
         openLog: @escaping (Log.ID) -> Void = { _ in },
     ) {
-        self.length = length
         self.showing = showing
         self.next = next
         self.subroutines = subroutines
@@ -93,33 +91,31 @@ public struct WorkoutMenu: View {
     private static let addSymbol = "calendar.badge.plus"
 
     /// What it opens on, and on a second line what goes with it, set apart by space.
-    var heading: (title: String, detail: String) {
+    var heading: (title: String, detail: String?) {
         switch showing {
-        case .workout:
+        case let .workout(length):
             switch next {
             case .up, .coming: ("Next", Self.detail([next.words, length]))
             case .notScheduled, .doneToday: (next.words, Self.detail([length]))
             }
-        case let .log(id):
-            ("Log", Self.detail(logs.first { $0.id == id }.map { [$0.day, $0.length] } ?? []))
+        case let .log(log):
+            ("Log", Self.detail([log.day, log.length]))
         }
     }
 
-    private static func detail(_ parts: [String?]) -> String {
-        SpacedParts.text(parts.compactMap(\.self), stacked: false) ?? ""
-    }
-
-    /// The times it was done but the one showing.
-    var otherLogs: [Log] {
-        logs.filter { showing != .log($0.id) }
+    private static func detail(_ parts: [String?]) -> String? {
+        SpacedParts.text(parts.compactMap(\.self), stacked: false)
     }
 
     public var body: some View {
         // The system draws the line between two sections.
         Section {
+            let heading = heading
             Button { } label: {
                 Text(heading.title)
-                Text(heading.detail)
+                if let detail = heading.detail {
+                    Text(detail)
+                }
             }
         }
         if let adding {
@@ -142,7 +138,7 @@ public struct WorkoutMenu: View {
     }
 
     @ViewBuilder private var places: some View {
-        if showing != .workout {
+        if case .log = showing {
             Button(action: openWorkout) {
                 Text("Workout")
                 Text(next.words)
@@ -156,9 +152,9 @@ public struct WorkoutMenu: View {
             }
             Image(systemName: PlaceSymbol.routine.rawValue)
         }
-        if !otherLogs.isEmpty {
+        if !logs.isEmpty {
             Menu("Logs", systemImage: PlaceSymbol.log.rawValue) {
-                ForEach(otherLogs) { log in
+                ForEach(logs) { log in
                     Button { openLog(log.id) } label: {
                         Text(log.day)
                         Text(log.length)
@@ -171,10 +167,15 @@ public struct WorkoutMenu: View {
 
 #Preview {
     Menu("Open") {
-        WorkoutMenu(length: "45 min", next: .coming("Thursday"), subroutines: ["Main"], logs: [
-            .init(id: UUID(), day: "Mon, Dec 28", length: "42 min"),
-            .init(id: UUID(), day: "Mon, Dec 21", length: "45 min"),
-        ])
+        WorkoutMenu(
+            showing: .workout(length: "45 min"),
+            next: .coming("Thursday"),
+            subroutines: ["Main"],
+            logs: [
+                .init(id: UUID(), day: "Mon, Dec 28", length: "42 min"),
+                .init(id: UUID(), day: "Mon, Dec 21", length: "45 min"),
+            ],
+        )
     }
 }
 #endif

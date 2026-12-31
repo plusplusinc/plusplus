@@ -8,13 +8,16 @@ extension XCUIApplication {
         textViews["Workout name"]
     }
 
-    /// Goes to the workout from a finished one's `day`, by the one item in its menu.
+    /// The row of a finished one's menu that goes to the workout, by its words, "Workout, Thursday,
+    /// 6 PM": the system drops a menu row's identifier under a divider.
+    var workoutMenuRow: XCUIElement {
+        buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Workout, ")).firstMatch
+    }
+
+    /// Goes to the workout from a finished one's `day`, by its menu.
     func viewWorkout(from day: XCUIElement) {
         day.tap()
-        // "Workout, Thursday, 6 PM": the system drops a menu row's identifier under a divider.
-        let item = buttons
-            .matching(NSPredicate(format: "label BEGINSWITH %@", "Workout, "))
-            .firstMatch
+        let item = workoutMenuRow
         XCTAssertTrue(item.appears(), "The day opened no menu to the workout")
         XCTAssertTrue(item.settles(), "The menu kept moving")
         item.tap()

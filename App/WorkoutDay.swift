@@ -43,14 +43,13 @@ struct WorkoutDay: View {
             let line = line ?? WorkoutNext.Line(next: .notScheduled, spoken: "Not scheduled")
             let workout = workoutSession.map { session.workout(of: $0)?.id } ?? session.current.id
             // With its workout deleted there is no menu to head, so the bar has the length.
-            let barLength = workout == nil ? workoutSession?.length : nil
+            let deleted = workout == nil ? workoutSession : nil
             BarDay(
                 workoutSession.map { .init(done: $0.dayText(locale: locale)) } ?? .init(line.next),
-                detail: workoutSession == nil ? line.time : barLength?.shortLength(locale: locale),
-                spoken: [
-                    workoutSession?.spokenDay(locale: locale) ?? line.spoken,
-                    barLength?.spokenLength(locale: locale),
-                ].compactMap(\.self).joined(separator: ", "),
+                detail: workoutSession == nil ? line.time : deleted?.length
+                    .shortLength(locale: locale),
+                spoken: deleted?.spokenLogLine(locale: locale)
+                    ?? workoutSession?.spokenDay(locale: locale) ?? line.spoken,
                 // Its rows only while they can be opened.
                 menu: workout.map {
                     isShown ? menu(of: $0, showing: workoutSession, line: line)
@@ -73,12 +72,13 @@ struct WorkoutDay: View {
             : WorkoutNext(session, openedFrom: openedFrom, calendar: .current)
             .screenLine(of: workout, locale: locale)?.words ?? .notScheduled
         return WorkoutMenu(
-            length: shown == nil ? session.current.length : nil,
-            showing: shown.map { .log($0.id) } ?? .workout,
+            showing: shown.map { .log(.init($0, locale: locale)) }
+                ?? .workout(length: session.current.length),
             next: next,
             subroutines: session.routine.subroutines(having: workout)
                 .map { session.routine.name(of: $0.id) },
-            logs: session.logRows(of: workout, showing: shown?.id, locale: locale),
+            logs: session.logs(of: workout, besides: shown?.id)
+                .map { .init($0, locale: locale) },
             adding: adding(workout),
             openWorkout: { shown.map(openWorkout) },
             openRoutine: {
