@@ -4,10 +4,8 @@ import WorkoutStore
 
 /// A workout row's values, a `ValueRow` for each part its exercise has, under the exercise's
 /// equipment, in a workout its sets once one is logged (`SheetSets`), and its cues (`CuesCard`),
-/// stored
-/// as its note. A tap on them opens them for writing in their own sheet
-/// over this one (`CuesSheet`), whose checkmark saves them, trimmed, and whose × throws the
-/// changes away.
+/// stored as its note. A tap on them opens them for writing in their own sheet over this one
+/// (`CuesSheet`), whose checkmark saves them, trimmed, and whose × throws the changes away.
 /// A row's stepper opens one at a time. Changes apply as they're made, a ruler's drag at the
 /// lift and as it comes to rest, not on every tick. The More menu
 /// holds Jump to here, in a workout with somewhere to go (`onJump`); Customize…, which pushes the

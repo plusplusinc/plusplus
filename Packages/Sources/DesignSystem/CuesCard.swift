@@ -17,7 +17,7 @@ public struct CuesCard: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     static let label = "Cues"
-    static let add = "Add"
+    private static let add = "Add"
     /// The cues and their "Add", and the placeholder in `CuesSheet`, in the regular gray: the
     /// tertiary gray read at 3.0:1 in Light (2026-12-23).
     static let ink = ColorToken.textSecondary
@@ -28,15 +28,24 @@ public struct CuesCard: View {
     }
 
     public var body: some View {
+        let isRow = text.isEmpty && !dynamicTypeSize.isAccessibilitySize
+        let shown = text.isEmpty ? Self.add : text
+        // Words go under the label, as close as a row's note does; "Add" goes where a value does.
+        let layout = isRow
+            ? AnyLayout(HStackLayout(spacing: Spacing.sm))
+            : AnyLayout(VStackLayout(
+                alignment: .leading,
+                spacing: text.isEmpty ? Spacing.sm : Spacing.xxs,
+            ))
         Button(action: onTap) {
             layout {
                 Text(Self.label)
                     .font(.ppRowTitle)
                     .foregroundStyle(.pp(.textPrimary))
-                if text.isEmpty, !dynamicTypeSize.isAccessibilitySize {
+                if isRow {
                     Spacer()
                 }
-                Text(verbatim: text.isEmpty ? Self.add : text)
+                Text(verbatim: shown)
                     .font(.ppNote)
                     .foregroundStyle(.pp(Self.ink))
                     .multilineTextAlignment(.leading)
@@ -48,18 +57,7 @@ public struct CuesCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Self.label)
-        .accessibilityValue(text.isEmpty ? Self.add : text)
-    }
-
-    /// Words go under the label, as close as a row's note does; "Add" goes where a value does.
-    private var layout: AnyLayout {
-        if !text.isEmpty {
-            AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xxs))
-        } else if dynamicTypeSize.isAccessibilitySize {
-            AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.sm))
-        } else {
-            AnyLayout(HStackLayout(spacing: Spacing.sm))
-        }
+        .accessibilityValue(shown)
     }
 }
 
