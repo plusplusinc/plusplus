@@ -1,11 +1,12 @@
 #if os(iOS)
 import SwiftUI
 
-/// The Level filter's sheet, a chip sheet's frame (`FilterSheetFrame`), laid out as Length's
-/// is (`LengthSheet`): shortcuts on one row, and under them a slider with two ends
-/// (`RangeSlider`), the level of the exercise being swapped in green on its scale. A shortcut
-/// sets both ends and lights while they read its range; tapping the lit one turns the filter off,
-/// both ends out to the scale's. Every change applies at once, behind the sheet.
+/// The Level filter's sheet, a chip sheet's frame (`FilterSheetFrame`) but as tall as its
+/// controls, laid out as Length's are (`LengthSheet`): shortcuts on one row, and under them a
+/// slider with two ends (`RangeSlider`), the level of the exercise being swapped in green on its
+/// scale. A shortcut sets both ends and lights while they read its range; tapping the lit one
+/// turns the filter off, both ends out to the scale's. Every change applies at once, behind the
+/// sheet.
 public struct LevelSheet: View {
     let shortcuts: [String]
     /// Each shortcut's words as VoiceOver reads them, its range with them: "Harder, 3 to 5".
@@ -39,7 +40,7 @@ public struct LevelSheet: View {
     }
 
     public var body: some View {
-        FilterSheetFrame(title: "Level", onDone: onDone) { controls }
+        FilterSheetFrame(title: "Level", fitsContent: true, onDone: onDone) { controls }
             .sensoryFeedback(.picked, trigger: range)
     }
 
