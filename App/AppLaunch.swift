@@ -13,17 +13,8 @@ import WorkoutStore
 @Observable
 final class AppLaunch {
     let namer: WorkoutNamer
-    /// Whether to start from an empty store, as the UI tests do.
-    private let resetsStore: Bool
     private let openStore: () throws -> Store
 
-    /// The launch's tries: Try again raises it, and the scene, following it, asks for the
-    /// session again.
-    private(set) var tries = 0
-    /// The try that last failed: while there is one, `UnreadScreen` shows in the workout's place,
-    /// and no session is made, so nothing writes, until one succeeds. Try again, or coming back
-    /// to the app, starts a try only once the last has failed, one at a time.
-    private(set) var failedTry: Int?
     /// Whether the store was saved by a newer version of the app: then only `UpdateScreen` shows,
     /// as updating opens it and trying again wouldn't.
     private(set) var isSavedByNewerVersion = false
@@ -34,42 +25,48 @@ final class AppLaunch {
     /// The try under way, or the one that opened the session; nil before the first, and once one
     /// has failed.
     @ObservationIgnored private var opening: Task<AppSession?, Never>?
+    /// Whether a try has opened the session.
+    @ObservationIgnored private var isOpen = false
+    /// Whether a scene has asked for the session: until one has, no one sees the workout.
+    @ObservationIgnored private var hasScene = false
 
     init(
         namer: WorkoutNamer,
-        resetsStore: Bool = false,
         openStore: @escaping () throws -> Store = { try .open(.local) },
     ) {
         self.namer = namer
-        self.resetsStore = resetsStore
         self.openStore = openStore
     }
 
-    /// The session, once the try under way has opened one; nil once that has failed. With none
-    /// under way it starts one, so a scene opened after the launch failed with no one looking, as
-    /// in the background on a phone not unlocked since it restarted, has a try of its own.
+    /// The try under way, or the one that opened the session; with neither, one started now.
+    /// `earlierTries`, how many a scene has seen fail.
     @discardableResult
-    func start() -> Task<AppSession?, Never> {
+    func start(after earlierTries: Int = 0) -> Task<AppSession?, Never> {
         if let opening {
             return opening
         }
-        let opening = Task { await open() }
+        let opening = Task { await open(after: earlierTries) }
         self.opening = opening
         return opening
     }
 
-    /// Asks for another try, once the last has failed.
-    func tryAgain() {
-        guard failedTry == tries else { return }
-        tries += 1
+    /// The session for a scene opening, caught up with the time since it was made: nil once the
+    /// try has failed. A launch that failed with no scene, as in the background on a phone not
+    /// unlocked since it restarted, is no try the scene saw: it gets one of its own. `isLate`: the
+    /// session was made before the scene asked, so the scene also does what coming back does.
+    func openScene(after earlierTries: Int) async -> (session: AppSession, isLate: Bool)? {
+        hasScene = true
+        let isLate = isOpen
+        guard let session = await start(after: earlierTries).value else { return nil }
+        session.catchUp()
+        return (session, isLate)
     }
 
     /// One try: everything the first frame shows is read before it returns the session, and the
     /// rest after.
-    private func open() async -> AppSession? {
+    private func open(after earlierTries: Int) async -> AppSession? {
         let weightUnit = AppWeightUnit.current
-        guard let session = await openSession(weightUnit: weightUnit) else {
-            failedTry = tries
+        guard let session = await openSession(after: earlierTries, weightUnit: weightUnit) else {
             opening = nil
             return nil
         }
@@ -83,8 +80,12 @@ final class AppLaunch {
             await session.refreshFinishes()
         }
         // A timed set that ran out while the app was away is logged, before the Watch or the Lock
-        // Screen hears of the workout.
-        session.catchUp()
+        // Screen hears of the workout. With a scene waiting, the next set's count begins with it.
+        if hasScene {
+            session.catchUp()
+        } else {
+            session.catchUpUnseen()
+        }
         link = link(to: session)
         session.followReminderTaps { UIApplication.shared.isCovered }
         activity = WorkoutActivityKeeper(session: session)
@@ -106,6 +107,7 @@ final class AppLaunch {
             await session.reminders.refresh()
             session.calendar.refresh()
         }
+        isOpen = true
         return session
     }
 
@@ -113,16 +115,19 @@ final class AppLaunch {
     /// no workout beside what it couldn't read, and saves nothing over it. The store is let go
     /// then, so the next try opens it again rather than reading through one that may be what
     /// failed.
-    private func openSession(weightUnit: WeightUnit) async -> AppSession? {
+    private func openSession(
+        after earlierTries: Int,
+        weightUnit: WeightUnit,
+    ) async -> AppSession? {
         do {
             #if DEBUG
-            if tries < LaunchOptions.failedLaunches {
+            if earlierTries < LaunchOptions.failedLaunches {
                 throw LaunchOptions.FailedLaunch()
             }
             #endif
             let store = try openStore()
             #if DEBUG
-            if resetsStore {
+            if LaunchOptions.resetsStore {
                 try await LaunchOptions.resetStore(store, weightUnit: weightUnit, namer: namer)
                 // An earlier launch's, of workouts now gone, which this one won't replace.
                 try await ReminderClient.live.replace([])
@@ -167,7 +172,7 @@ final class AppLaunch {
     /// whose plan is no one's.
     private var reminderClient: ReminderClient {
         #if DEBUG
-        resetsStore ? .unavailable : .live
+        LaunchOptions.resetsStore ? .unavailable : .live
         #else
         .live
         #endif
@@ -176,7 +181,7 @@ final class AppLaunch {
     /// The phone's calendars; none for a launch from an empty store, for the same reason.
     private var calendarClient: CalendarClient {
         #if DEBUG
-        resetsStore ? .unavailable : .live
+        LaunchOptions.resetsStore ? .unavailable : .live
         #else
         .live
         #endif
@@ -198,10 +203,7 @@ final class AppLaunch {
 final class AppDelegate: NSObject, UIApplicationDelegate {
     let launch: AppLaunch = {
         #if DEBUG
-        AppLaunch(
-            namer: LaunchOptions.usesFallbackNames ? .muscleGroupsOnly : .standard,
-            resetsStore: LaunchOptions.resetsStore,
-        )
+        AppLaunch(namer: LaunchOptions.usesFallbackNames ? .muscleGroupsOnly : .standard)
         #else
         AppLaunch(namer: .standard)
         #endif

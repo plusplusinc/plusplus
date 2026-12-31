@@ -27,4 +27,14 @@ extension AppSession {
         guard let workoutSession, let live else { return }
         store(live.catchingUp(at: now), over: workoutSession)
     }
+
+    /// As `catchUp(at:)`, for a launch with no scene, as in the background: logs a count that ran
+    /// out, and begins none, not even out of a rest that is over. One begun here would run out and
+    /// log its set with nobody having seen it start, so the count due waits for a scene to open,
+    /// which catches up then. One the Watch begins meanwhile was seen: it is adopted, and logged
+    /// at its end.
+    public func catchUpUnseen(at now: Date = .now) {
+        guard let workoutSession, let ended = live?.loggingRunOutCount(at: now) else { return }
+        store(ended, over: workoutSession)
+    }
 }

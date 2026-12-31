@@ -27,15 +27,6 @@ struct AppSessionCountTests: StoreFixture {
         start.addingTimeInterval(seconds)
     }
 
-    private static func planks() throws -> Workout {
-        let exercise = try #require(Exercise.builtIn(id: "plank"))
-        var plank = WorkoutExercise(exercise: exercise, weightUnit: .pounds)
-        plank.plan.sets = 2
-        plank.plan.target = .time(seconds: 30)
-        plank.setRest(0)
-        return Workout(name: "Core", exercises: [plank])
-    }
-
     @Test(
         "Start on a workout pushed on the Workouts list begins Start in as its screen lands",
         arguments: [SetTarget.time(seconds: 30), .reps(5)],

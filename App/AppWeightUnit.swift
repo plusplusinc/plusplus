@@ -14,17 +14,13 @@ struct AppWeightUnit: ViewModifier {
     @Environment(\.locale) private var locale
 
     func body(content: Content) -> some View {
-        content.environment(\.weightUnit, Self.unit(chosen, in: locale))
+        content.environment(\.weightUnit, chosen ?? WeightUnit(region: locale))
     }
 
-    /// The unit now, for the launch, which no view runs.
+    /// The unit now, by the same rule, for the launch, which no view runs.
     static var current: WeightUnit {
-        let chosen = UserDefaults.standard.string(forKey: key).flatMap(WeightUnit.init)
-        return unit(chosen, in: .current)
-    }
-
-    private static func unit(_ chosen: WeightUnit?, in locale: Locale) -> WeightUnit {
-        chosen ?? WeightUnit(region: locale)
+        UserDefaults.standard.string(forKey: key).flatMap(WeightUnit.init)
+            ?? WeightUnit(region: .current)
     }
 }
 

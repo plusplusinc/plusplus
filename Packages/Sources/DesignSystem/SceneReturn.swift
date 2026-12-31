@@ -6,9 +6,15 @@ import SwiftUI
 /// came between; Notification Center or the app switcher pulled over the app only goes to
 /// `.inactive` and back, which is no return.
 public struct SceneReturn {
-    private var wasInBackground = false
+    /// Whether the next `.active` is a return.
+    public private(set) var wasInBackground = false
 
     public init() { }
+
+    /// The app was in the background, whatever this scene has seen of it.
+    public mutating func noteBackground() {
+        wasInBackground = true
+    }
 
     /// Takes the phase the scene has moved to, and answers true at the first `.active` after a
     /// `.background`, once.

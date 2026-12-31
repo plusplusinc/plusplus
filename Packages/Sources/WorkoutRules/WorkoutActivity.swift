@@ -160,7 +160,7 @@ extension LiveWorkout {
 
     /// The workout with the timed set whose count ran out by `now` logged at its end, as time
     /// passing logs it (`settlingTime(at:)`); nil with no such set, or while paused.
-    func loggingRunOutCount(at now: Date) -> LiveWorkout? {
+    public func loggingRunOutCount(at now: Date) -> LiveWorkout? {
         guard !workoutSession.isPaused, let timed = timedSet,
               timed.isOver(atClock: workoutSession.clock(at: now)), let item = currentExercise
         else { return nil }

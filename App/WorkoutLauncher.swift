@@ -18,6 +18,13 @@ struct WorkoutLauncher: View {
     /// Whether the app has been in the background since it was last active, so the Watch is
     /// asked for what it holds as it comes back.
     @State private var sceneReturn = SceneReturn()
+    /// The launch's tries this scene has asked for: Try again raises it, which runs the launch
+    /// again.
+    @State private var tries = 0
+    /// The try that last failed: while there is one, `UnreadScreen` shows in the workout's place,
+    /// and no session is made, so nothing writes, until one succeeds. Try again, or coming back
+    /// to the app, starts a try only once the last has failed, one at a time.
+    @State private var failedTry: Int?
     @Environment(\.weightUnit) private var weightUnit
     @Environment(\.scenePhase) private var scenePhase
 
@@ -74,7 +81,9 @@ struct WorkoutLauncher: View {
                     await session.health.refreshHeartRateZones()
                 }
             }
-            .onChange(of: scenePhase) { _, phase in
+            // From the phase it opens in where a return is owed, as on a session made before this
+            // scene: with the scene active by then, no change follows.
+            .onChange(of: scenePhase, initial: sceneReturn.wasInBackground) { _, phase in
                 // Fed every phase, the background included, or it never knows the app left.
                 let comesBack = sceneReturn.comesBack(at: phase)
                 if phase != .active {
@@ -109,25 +118,34 @@ struct WorkoutLauncher: View {
             Color.pp(.background)
                 .ignoresSafeArea()
                 .overlay {
-                    if launch.failedTry != nil {
-                        UnreadScreen(tryAgain: launch.tryAgain)
+                    if failedTry != nil {
+                        UnreadScreen(tryAgain: tryAgain)
                     }
                 }
                 // Coming back to the app tries again too: what stopped it, such as full storage,
                 // or a phone not yet unlocked since it restarted, may be over.
                 .onChange(of: scenePhase, initial: true) { _, phase in
                     if sceneReturn.comesBack(at: phase) {
-                        launch.tryAgain()
+                        tryAgain()
                     }
                 }
-                .task(id: launch.tries) {
-                    guard let session = await launch.start().value else { return }
-                    // The launch may be long past, as one in the background: a timed set that ran
-                    // out since is logged, before the screen opens on the workout.
-                    session.catchUp()
-                    self.session = session
+                .task(id: tries) {
+                    guard let opened = await launch.openScene(after: tries) else {
+                        failedTry = tries
+                        return
+                    }
+                    if opened.isLate {
+                        sceneReturn.noteBackground()
+                    }
+                    session = opened.session
                 }
         }
+    }
+
+    /// Runs the launch again, once the last try has failed.
+    private func tryAgain() {
+        guard failedTry == tries else { return }
+        tries += 1
     }
 
     @ViewBuilder
