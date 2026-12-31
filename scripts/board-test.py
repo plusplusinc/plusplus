@@ -163,9 +163,28 @@ class Card(unittest.TestCase):
         self.assertFalse((self.folder / "calls.log").exists())
 
     def test_a_whole_body_is_written(self):
-        run = self.board("body", "PVTI_1", stdin=CARD)
+        run = self.board("body", "PVTI_1", stdin=CARD.replace("session_0A1b", "session_9Zz8"))
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertTrue(self.wrote())
+        self.assertNotIn("kept", run.stderr)
+        written = (self.folder / "calls.log").read_text()
+        self.assertIn("session_9Zz8", written)
+        self.assertNotIn("session_0A1b", written)
+
+    def test_a_body_with_no_state_keeps_the_cards(self):
+        run = self.board("body", "PVTI_1", stdin="## Problem\nToday something.\n")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("kept PVTI_1's State", run.stderr)
+        written = (self.folder / "calls.log").read_text()
+        self.assertIn("body=## Problem\nToday something.\n\n## State\nLed by session session_0A1b, since 2026-11-20.\nWorktree w.",
+                      written)
+
+    def test_a_body_with_no_state_on_a_card_with_none_is_written_as_it_is(self):
+        self.card(status="Definitely", body="## Problem\nToday nothing.\n")
+        run = self.board("body", "PVTI_1", stdin="## Problem\nToday something.\n")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(run.stderr, "")
+        self.assertIn("body=## Problem\nToday something.\n", (self.folder / "calls.log").read_text())
+        self.assertNotIn("## State", (self.folder / "calls.log").read_text())
 
 
 class Find(unittest.TestCase):
