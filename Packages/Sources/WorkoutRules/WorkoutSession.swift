@@ -48,7 +48,7 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     /// progress, and for a workout finished before the store kept it (V14).
     public var healthActivity: HealthActivity?
     /// The workout Apple Health saved for it, as the store holds it; nil while owed. Only
-    /// `Store.markInHealth(_:as:)` sets it: a save of this value never does.
+    /// `Store.markInHealth(_:as:)` may set it: a save of this value never does.
     public package(set) var healthWorkoutID: UUID?
 
     public init(

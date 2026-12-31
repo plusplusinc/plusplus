@@ -89,8 +89,8 @@ cyclomatic_complexity:
 
 force_unwrapping: error
 
-# Architecture rules from CLAUDE.md that are pure pattern matches. The compiler enforces the
-# dependency graph between targets; these catch the imports and idioms it cannot.
+# Architecture rules from CLAUDE.md that are pure pattern matches. The compiler refuses a
+# cycle between targets; these catch the other imports and idioms.
 custom_rules:
   whole_scroll_geometry:
     name: "Whole scroll geometry"
@@ -119,6 +119,12 @@ custom_rules:
     included: "Packages/Sources/Session/.*"
     regex: '^import (SwiftUI|UIKit|DesignSystem)\b'
     message: "Session holds state over the store, with no UI framework"
+    severity: error
+  store_imports:
+    name: "Store imports"
+    included: "Packages/Sources/(Health|Reminders|Calendars)/.*"
+    regex: '^import (WorkoutStore|Session)\b'
+    message: "Health, Reminders, and Calendars take WorkoutRules' values, never the store"
     severity: error
   health_kit_imports:
     name: "HealthKit imports"

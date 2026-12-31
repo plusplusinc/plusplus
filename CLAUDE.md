@@ -26,8 +26,8 @@ one of its sentences false.
 ## Architecture
 
 The Xcode project is a thin shell. Code lives in one local Swift package, `Packages/`, whose
-targets are the layers. A target cannot import what it does not list; SwiftLint custom
-rules catch the imports and idioms the compiler cannot.
+targets are the layers. A target imports only what it lists: the compiler refuses
+a cycle, and SwiftLint rules catch other imports and idioms.
 
 ```
 App ──> DesignSystem ──> ColorTokens   (SwiftUI, no domain code)

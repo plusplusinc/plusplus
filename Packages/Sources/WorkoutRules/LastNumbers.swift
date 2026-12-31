@@ -10,8 +10,8 @@ import Foundation
 
 /// An exercise's numbers as last set in any workout, and when.
 public struct LastNumbers: Equatable, Sendable {
-    package var numbers: PlanNumbers
-    package var setAt: Date
+    package private(set) var numbers: PlanNumbers
+    package let setAt: Date
 
     /// `plan`'s numbers, set at `setAt`. One `plan` has none of, another measure's or a weight
     /// its exercise doesn't hold now, or a heart rate target never set, stays as `earlier` had it,

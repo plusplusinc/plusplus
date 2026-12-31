@@ -1,8 +1,9 @@
 // swift-tools-version: 6.4
 import PackageDescription
 
-// One package; each target is a layer. A target cannot import anything it does not list, so
-// the layering in CLAUDE.md is enforced by the compiler. Targets are added when they have code.
+// One package; each target is a layer, and lists the layers it may import (CLAUDE.md). The compiler
+// refuses an import that would make a cycle, but can let one of an unlisted sibling through, so
+// SwiftLint checks those. Targets are added when they have code.
 
 // Declared before `package`: a manifest is top-level script code, and a global read before its
 // declaration is silently empty rather than an error.
@@ -44,7 +45,8 @@ let package = Package(
         // The Live Activity's value, sent by the app and drawn by the widget extension.
         .target(name: "LiveActivity", swiftSettings: strict),
         // What a workout is and how it runs: domain types, rules, and naming, as values. It can't
-        // import the store, so no rule depends on how anything is saved.
+        // import the store, so no rule depends on how anything is saved. Its enums' raw values and
+        // built-in ids are what the store writes, though: `StoredValuesTests` pins them.
         .target(name: "WorkoutRules", dependencies: ["LiveActivity"], swiftSettings: strict),
         // The rules' values kept on disk, the one target that imports SwiftData.
         .target(name: "WorkoutStore", dependencies: ["WorkoutRules"], swiftSettings: strict),
@@ -84,7 +86,9 @@ let package = Package(
         ),
         .testTarget(
             name: "SessionTests",
-            dependencies: ["Calendars", "Health", "Reminders", "Session", "WorkoutStore"],
+            dependencies: [
+                "Calendars", "Health", "Reminders", "Session", "WorkoutRules", "WorkoutStore",
+            ],
             swiftSettings: mainActorByDefault,
         ),
         .testTarget(
