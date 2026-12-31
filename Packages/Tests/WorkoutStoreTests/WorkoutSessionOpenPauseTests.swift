@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A pause heard late, as from the other device out of reach, open while pauses after its start
 /// are already kept: the clock stops where the open pause began, leaving out only the time

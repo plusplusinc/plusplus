@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 @Suite("A finished workout's list")
 struct FinishedItemTests {

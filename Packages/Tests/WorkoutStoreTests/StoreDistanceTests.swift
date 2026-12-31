@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// Distances through a relaunch: a second store over the same container.

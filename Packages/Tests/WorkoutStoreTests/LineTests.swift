@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The current exercise's sets as its line shows them (`LiveWorkout.line(of:)`): each set's
 /// state, numbers, and what a tap on it opens, and the words its label and VoiceOver read.

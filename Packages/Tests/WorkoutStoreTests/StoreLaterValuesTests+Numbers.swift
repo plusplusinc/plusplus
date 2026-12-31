@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// The numbers: a row's and a logged set's.

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A jump on the link: what the Watch hears, and a set it logged before it heard.
 @Suite("Jump on the link")

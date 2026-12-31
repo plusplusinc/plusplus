@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// Exercises' notes in the store: kept through a relaunch, apart from customizations, and kept

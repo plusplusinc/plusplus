@@ -1,5 +1,5 @@
 import Foundation
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Workouts to jump about in, and the clock they run on.
 enum JumpFixture {

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Which parts of the set page's caption take a bar's color: the set's number and the side,
 /// green while up, the number purple once done; gray paused, and in a plan before an exercise.

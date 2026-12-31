@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 @Suite("The round heart rates lined across a chart")
 struct HeartRateScaleTests {

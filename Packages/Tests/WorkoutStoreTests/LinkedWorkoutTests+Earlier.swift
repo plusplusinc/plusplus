@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// What the wrist did in workouts the phone moved on from before it joined them: each held
 /// until the phone's end for it, up to `LinkedWorkout.earlierLimit` workouts.

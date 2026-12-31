@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A distance once its set is done: logged by the key, read in Log, taken up by the next row,
 /// and sent between the phone and the Watch, a build of either before distances among them.

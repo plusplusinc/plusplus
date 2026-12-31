@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// How a time is handed to an open row in its parts, each unit kept by its id, so "55s" keeps
 /// its place as "0m" arrives beside it; and what has no parts.

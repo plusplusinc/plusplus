@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import WorkoutStore
+import WorkoutRules
 
 /// In `RoutineFixture`'s week: training Monday, Tuesday, Thursday, Friday, and Saturday; Push,
 /// Pull, Legs; Monday is Nov 23, 2026.

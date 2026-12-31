@@ -1,5 +1,6 @@
 import SwiftData
 import Testing
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// SwiftData finds a phone's rows by the entity and property names they were stored under, so a

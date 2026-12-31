@@ -88,7 +88,7 @@ public struct LiveWorkout: Equatable, Sendable {
         guard let nextIndex = rows.firstIndex(of: next.row),
               let setIndex = rows.firstIndex(of: set.row)
         else {
-            Logger.storage.error("A set was logged for a row the workout doesn't have")
+            Logger.rules.error("A set was logged for a row the workout doesn't have")
             return .nextExercise(to: next, way: .onward)
         }
         let isBack = nextIndex < setIndex

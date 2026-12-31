@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import WorkoutStore
+import WorkoutRules
 
 /// Routine's rows with Loop: the order from the workout next, around, and a change on Routine
 /// holding the top row next until a workout is finished. Push, Pull, Legs, Arms, trained every

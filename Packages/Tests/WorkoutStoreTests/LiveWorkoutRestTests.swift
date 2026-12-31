@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Which rest follows each set of a workout, how long is left of it at a moment on the workout's
 /// clock, and where a screen opening on a workout mid-rest is.

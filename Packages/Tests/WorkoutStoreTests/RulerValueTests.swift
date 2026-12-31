@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// What a ruler sets on a row, and how its open row reads while it shows: a weight anywhere in
 /// its stepper's range, a timed set's time and a rest on 5 s ticks, and − / + from a value off

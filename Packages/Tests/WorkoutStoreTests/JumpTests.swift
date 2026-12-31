@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Going to another exercise mid-workout: which set is next, then and after.
 @Suite("Jump to another exercise")

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import WorkoutStore
+import WorkoutRules
 
 /// Shuffle's rule, in a week you train every day from Monday Nov 23, 2026 (`RoutineFixture`'s
 /// calendar): a deck the seed deals, each workout once a pass, the one just done never first in

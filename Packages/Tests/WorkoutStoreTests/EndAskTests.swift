@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// End's dialog holds the workout from the tap (`EndAsk`): what was counting stands still, runs
 /// on from there on backing out, and a Finish ends it as of the tap.

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A superset's one rest after each round, shared by its members.
 @Suite("Superset rest")

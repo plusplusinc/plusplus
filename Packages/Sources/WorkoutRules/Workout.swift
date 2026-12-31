@@ -35,7 +35,7 @@ public struct Workout: Identifiable, Equatable, Sendable {
 
     /// The one rule for a workout with nothing in it, which the store asks of its rows too: no
     /// name and no rows, readable or not.
-    static func holdsNothing(name: String, rowCount: Int) -> Bool {
+    package static func holdsNothing(name: String, rowCount: Int) -> Bool {
         name.isEmpty && rowCount == 0
     }
 }

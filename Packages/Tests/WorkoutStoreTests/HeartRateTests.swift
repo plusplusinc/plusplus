@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The heart rate the Watch shows, and the time page's sets done.
 @Suite("Heart rate and sets done")

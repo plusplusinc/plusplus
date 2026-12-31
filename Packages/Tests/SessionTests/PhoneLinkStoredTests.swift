@@ -4,6 +4,7 @@ import SwiftData
 import Synchronization
 import Testing
 @testable import Session
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// The phone tells the Watch an action is applied only once the workout session holding it is

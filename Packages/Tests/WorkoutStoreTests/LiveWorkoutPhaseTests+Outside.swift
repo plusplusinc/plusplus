@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 extension LiveWorkoutPhaseTests {
     @Test("Only a count begun for the set a move goes to lets the move play; all else cuts it")

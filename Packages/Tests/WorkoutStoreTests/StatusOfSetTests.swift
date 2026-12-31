@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The status of the set drawn as current, in the cells the key's own tests can't tell apart: a
 /// held log's seconds, "Start in" held full from one running, and a count whose start is still

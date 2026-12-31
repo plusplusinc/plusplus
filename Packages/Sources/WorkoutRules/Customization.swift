@@ -64,19 +64,13 @@ public struct Customization: Equatable, Sendable {
         self.init(exerciseID: shipped.id, settings: settings, changed: changed)
     }
 
-    /// No change to `shipped`, its settings held as it shipped: what a row kept for a note alone
-    /// stores, so whatever reads its settings without `changed` reads the built-in's own.
-    init(unchanged shipped: Exercise) {
-        self.init(exerciseID: shipped.id, settings: shipped.settings, changed: [])
-    }
-
     /// Whether nothing is changed from how it shipped.
     public var isEmpty: Bool {
         changed.isEmpty
     }
 
     /// `original` with these changes made.
-    func applied(to original: ExerciseSettings) -> ExerciseSettings {
+    package func applied(to original: ExerciseSettings) -> ExerciseSettings {
         ExerciseSettings(
             name: changed.contains(.name) ? settings.name : original.name,
             muscleGroups: changed.contains(.muscleGroups)

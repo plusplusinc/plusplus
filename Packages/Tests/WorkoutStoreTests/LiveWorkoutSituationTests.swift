@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The situation a workout derives at a moment, pinned against what today's code says of the
 /// same moment: the phase a screen opening then takes (`LiveWorkoutPhase(resuming:)`) and the

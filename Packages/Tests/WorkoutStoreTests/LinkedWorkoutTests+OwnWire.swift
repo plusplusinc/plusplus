@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The current set's own numbers on the link: `Fixtures/WireV1/state-own-numbers.json` is
 /// `state.json` with the session's `own` as the build that added it sends it, the first of the

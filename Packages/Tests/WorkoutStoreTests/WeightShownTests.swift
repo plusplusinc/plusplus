@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A weight in one unit read, stepped, and logged in the other: what is stored stays as it was
 /// until the weight itself is edited.

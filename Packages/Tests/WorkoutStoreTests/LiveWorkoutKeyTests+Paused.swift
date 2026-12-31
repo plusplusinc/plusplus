@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The key while the workout is paused: Continue, which resumes it, logging, skipping, and
 /// extending nothing, ahead of every role but Start and Finish workout; and End beside it, there

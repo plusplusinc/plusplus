@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The two reads that write on the way, each refused: the read still returns, since its write is
 /// logged, not thrown, a read right after finds nothing of the write, and the next save, of

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The heart rate the Live Activity carries, and when an old one goes.
 extension WorkoutActivityTests {

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 @Suite("When the Live Activity's updates go")
 struct WorkoutActivityPaceTests {

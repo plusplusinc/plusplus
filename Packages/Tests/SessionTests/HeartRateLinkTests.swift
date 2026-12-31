@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import Session
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// The Watch's heart rate on its way to the phone. What either then shows of a reading, and for

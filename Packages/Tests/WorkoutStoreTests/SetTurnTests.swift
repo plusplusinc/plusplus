@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A number of the current set changed by turning the Watch's crown: what each step comes to,
 /// how far it can go, and which numbers take it.

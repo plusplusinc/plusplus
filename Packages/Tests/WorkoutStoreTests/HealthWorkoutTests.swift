@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// What a finished workout gives Apple Health: its start, end, and pauses, only when its length
 /// there equals its time in the app, and its type as kept at Finish.

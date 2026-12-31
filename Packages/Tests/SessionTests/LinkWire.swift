@@ -1,6 +1,7 @@
 import Foundation
 import Health
 import Synchronization
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// The mirrored workout session between a phone and a Watch, as a fake a test can cut, hold

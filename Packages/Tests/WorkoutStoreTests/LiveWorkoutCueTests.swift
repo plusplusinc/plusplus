@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// What VoiceOver is told as a workout moves (`LiveWorkoutCue`): one line for each moment something
 /// becomes yours to do, none for what you just did yourself, and after time away only what is up

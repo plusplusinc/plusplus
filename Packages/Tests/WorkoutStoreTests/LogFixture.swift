@@ -1,5 +1,5 @@
 import Foundation
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Finished workouts built by hand for Log's readings: a fixed calendar, time zone, and locale,
 /// and a `now` of Saturday, November 21, 2026, 6 pm in New York.

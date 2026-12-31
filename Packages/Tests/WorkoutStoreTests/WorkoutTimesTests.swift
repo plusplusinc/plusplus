@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import WorkoutStore
+import WorkoutRules
 
 @Suite("The times as the Time sheet sets and shows them")
 struct WorkoutTimesTests {

@@ -159,7 +159,7 @@ public enum Rest: Equatable, Sendable {
     }
 
     /// The last rest set by hand: the one in use, or the one Auto keeps; nil if never.
-    var lastByHand: Int? {
+    package var lastByHand: Int? {
         switch self {
         case let .auto(kept): kept
         case let .byHand(seconds): seconds
