@@ -141,13 +141,15 @@ extension LogScreen {
         let shown = log.workoutSessions.filter { !leaving.contains($0.id) }
         return LazyVStack(alignment: .leading, spacing: 0) { ForEach(shown) { workoutSession in
             let name = workoutSession.listedName
-            let spoken = workoutSession.spokenLogLine(locale: locale, calendar: calendar)
+            let spoken = workoutSession
+                .spokenLogLine(now: now, locale: locale, calendar: calendar)
             Button {
                 session.openWorkoutSession(workoutSession.id)
             } label: {
                 LogRow(
                     name,
-                    detail: workoutSession.logParts(locale: locale, calendar: calendar),
+                    detail: workoutSession.logParts(now: now, locale: locale, calendar: calendar),
+                    isToday: workoutSession.isToday(now, calendar: calendar),
                     spoken: "\(name), \(spoken)",
                 )
                 .overlay(alignment: .bottom) { RowLine() }

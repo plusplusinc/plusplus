@@ -1,16 +1,20 @@
 import SwiftUI
 
 /// A row of Log: a finished workout's name, and under it a gray line of `detail`'s parts
-/// (`SpacedParts`), its numbers in SF Mono. VoiceOver reads the row as one element, `spoken`.
+/// (`SpacedParts`), its numbers in SF Mono. For a workout done today (`isToday`), the line's first
+/// part, "Today", is semibold in the name's color. VoiceOver reads the row as one element,
+/// `spoken`.
 public struct LogRow: View {
     private let title: String
     private let detail: [String]
+    private let isToday: Bool
     private let spoken: String
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    public init(_ title: String, detail: [String], spoken: String) {
+    public init(_ title: String, detail: [String], isToday: Bool = false, spoken: String) {
         self.title = title
         self.detail = detail
+        self.isToday = isToday
         self.spoken = spoken
     }
 
@@ -19,12 +23,9 @@ public struct LogRow: View {
             Text(title)
                 .font(.ppWorkoutName)
                 .foregroundStyle(.pp(.textPrimary))
-            Text(AttributedString.monoNumbers(
-                SpacedParts.text(detail, stacked: dynamicTypeSize.isAccessibilitySize) ?? "",
-                font: .ppRowDetailNumber,
-            ))
-            .font(.ppRowDetail)
-            .foregroundStyle(.pp(.textSecondary))
+            Text(line)
+                .font(.ppRowDetail)
+                .foregroundStyle(.pp(.textSecondary))
         }
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -32,6 +33,19 @@ public struct LogRow: View {
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
+    }
+
+    private var line: AttributedString {
+        var line = AttributedString.monoNumbers(
+            SpacedParts.text(detail, stacked: dynamicTypeSize.isAccessibilitySize) ?? "",
+            font: .ppRowDetailNumber,
+        )
+        if isToday, let day = detail.first {
+            let end = line.index(line.startIndex, offsetByCharacters: day.count)
+            line[line.startIndex ..< end].font = .ppRowDetail.weight(.semibold)
+            line[line.startIndex ..< end].foregroundColor = .pp(.textPrimary)
+        }
+        return line
     }
 }
 

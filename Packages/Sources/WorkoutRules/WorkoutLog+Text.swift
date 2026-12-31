@@ -79,20 +79,33 @@ extension SetTarget {
 }
 
 extension WorkoutSession {
-    /// Its row's line in Log, in parts: "Thu, Nov 19", "51 min".
+    /// Whether it was started on `now`'s day.
+    public func isToday(_ now: Date, calendar: Calendar = .current) -> Bool {
+        calendar.isDate(startedAt, inSameDayAs: now)
+    }
+
+    /// Its row's line in Log, in parts: "Thu, Nov 19", "51 min"; the day it was done, "Today",
+    /// "51 min".
     public func logParts(
+        now: Date,
         locale: Locale = .current,
         calendar: Calendar = .current,
     ) -> [String] {
-        [dayText(locale: locale, calendar: calendar), lengthText(locale: locale)]
+        let day = isToday(now, calendar: calendar)
+            ? "Today" : dayText(locale: locale, calendar: calendar)
+        return [day, lengthText(locale: locale)]
     }
 
-    /// "Thursday, November 19, 51 minutes", for VoiceOver.
+    /// "Thursday, November 19, 51 minutes", for VoiceOver; the day it was done, "Today, 51
+    /// minutes".
     public func spokenLogLine(
+        now: Date,
         locale: Locale = .current,
         calendar: Calendar = .current,
     ) -> String {
-        "\(spokenDay(locale: locale, calendar: calendar)), \(length.spokenLength(locale: locale))"
+        let day = isToday(now, calendar: calendar)
+            ? "Today" : spokenDay(locale: locale, calendar: calendar)
+        return "\(day), \(length.spokenLength(locale: locale))"
     }
 
     /// "Thursday, November 19", for VoiceOver.
