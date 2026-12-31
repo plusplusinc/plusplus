@@ -49,6 +49,8 @@ struct RoutineScreen: View {
     @State var arrival = RowArrival<RowID, ClosedRange<CGFloat>>()
     /// An added subroutine's card's, the same (`addSubroutine()`).
     @State var cardArrival = RowArrival<Subroutine.ID, ClosedRange<CGFloat>>()
+    /// The row in the finger, from whichever card: the page's, so it is drawn over every card.
+    @State private var drag = ReorderDrag<Subroutine.ID, Workout.ID>()
     /// Counts an added row's light impacts: at the tap in Add workout, and as a created
     /// workout's row lands.
     @State var landings = 0
@@ -73,6 +75,7 @@ struct RoutineScreen: View {
                     .padding(.horizontal, Spacing.md)
                     .padding(.bottom, Spacing.xl)
                     .coordinateSpace(.named(Self.pageSpace))
+                    .reorderDrag(drag, card: heldRow)
             }
             .scrollPosition($pagePosition)
             .railAutoscroll($pagePosition)
@@ -206,6 +209,7 @@ struct RoutineScreen: View {
             subroutine: subroutine,
             name: name,
             workouts: workouts,
+            drag: drag,
             arrival: arrival,
             scrollToArrival: scrollToArrival,
             addWorkout: {
@@ -229,7 +233,6 @@ struct RoutineScreen: View {
         }
         .padding(.bottom, Spacing.sm + Spacing.xs)
         .arrivesAsCard(isArriving: isArriving)
-        .risesOverSiblings()
         .transition(.asymmetric(
             insertion: .identity,
             removal: reduceMotion ? .fade : AnyTransition(.cutAway),

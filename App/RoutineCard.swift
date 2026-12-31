@@ -41,6 +41,8 @@ struct RoutineCard: View {
     let name: String
     /// The saved workouts, for the rows.
     let workouts: [Workout.ID: Workout]
+    /// The page's drag, which a hold on a row starts.
+    let drag: ReorderDrag<Subroutine.ID, Workout.ID>
     /// An added row's way in, which the page scrolls for.
     let arrival: RowArrival<RoutineScreen.RowID, ClosedRange<CGFloat>>
     let scrollToArrival: (ClosedRange<CGFloat>) -> ContinuousClock.Instant?
@@ -114,21 +116,20 @@ struct RoutineCard: View {
         return ZStack {
             ReorderStack(
                 ordered,
+                id: subroutine.id,
+                drag: drag,
                 isMovable: isMovable,
                 isRearranging: shuffleTurn.isMoving,
                 arriving: arriving,
                 onMove: reorder,
                 row: { workout in
                     let place = places[workout.id] ?? 0
-                    let line = next.routineLine(of: workout.id)
                     actions(
-                        on: SubroutineRow(
-                            namer.listedName(of: workout),
+                        on: RoutineRow(
+                            workout: workout,
+                            name: namer.listedName(of: workout),
                             place: isMovable ? place + 1 : nil,
-                            length: workout.length,
-                            spokenLength: workout.estimate?.spokenLength(locale: locale),
-                            next: line?.next,
-                            spokenNext: line?.spoken,
+                            next: next,
                         ),
                         of: workout.id,
                         at: place,
@@ -161,7 +162,7 @@ struct RoutineCard: View {
     /// exercise row's does: the hold's UIKit press, once it begins, cancels the tap, and a swipe
     /// is a drag, which a tap never takes.
     private func actions(
-        on row: SubroutineRow,
+        on row: RoutineRow,
         of id: Workout.ID,
         at place: Int,
         in movable: [Workout],
@@ -202,6 +203,28 @@ struct RoutineCard: View {
 
     /// How far a row's swipe reaches past its content into the card's inset.
     private static let swipeRoom = Spacing.md - WorkoutsScreen.swipeInset
+}
+
+/// A workout's row as its card shows it, and as the page does while it is held.
+struct RoutineRow: View {
+    let workout: Workout
+    let name: String
+    /// Its number in an order a hold moves it in, nil where none does.
+    let place: Int?
+    let next: WorkoutNext
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let line = next.routineLine(of: workout.id)
+        SubroutineRow(
+            name,
+            place: place,
+            length: workout.length,
+            spokenLength: workout.estimate?.spokenLength(locale: locale),
+            next: line?.next,
+            spokenNext: line?.spoken,
+        )
+    }
 }
 
 extension RoutineCard {

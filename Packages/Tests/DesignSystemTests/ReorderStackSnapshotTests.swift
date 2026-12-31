@@ -35,14 +35,25 @@ struct ReorderStackSnapshotTests {
         Card { rows }.onSnapshotScreen()
     }
 
+    /// The one stack of a page, `drag` its drag.
     private func stack(
-        drag: RailDragState<Int>? = nil,
-        offset: CGFloat = 0,
+        drag: ReorderDrag<Int, Int> = ReorderDrag(),
         arriving: Int? = nil,
     ) -> some View {
-        card(ReorderStack(Self.items, drag: drag, cardOffset: offset, arriving: arriving) {
-            row($0)
-        })
+        Card {
+            ReorderStack(
+                Self.items,
+                id: 0,
+                drag: drag,
+                arriving: arriving,
+                onMove: { _ in },
+                row: { row($0) },
+            )
+        }
+        .reorderDrag(drag) { id, _ in
+            Self.items.first { $0.id == id }.map { row($0) }
+        }
+        .onSnapshotScreen()
     }
 
     @Test("At rest, each row over its line")
@@ -52,8 +63,8 @@ struct ReorderStackSnapshotTests {
 
     @Test("The last row held over the second's place, raised on its card")
     func held() {
-        let drag = RailDragState(lifted: 4, origin: .end, slot: .before(2), grab: 20)
-        assertThemedSnapshots(of: stack(drag: drag, offset: 12), width: 390)
+        let held = ReorderHold(lifted: 4, home: 0, origin: .end, slot: .before(2))
+        assertThemedSnapshots(of: stack(drag: ReorderDrag(held: held, cardOffset: 12)), width: 390)
     }
 
     @Test("A row waiting to enter takes no room and draws nothing")
