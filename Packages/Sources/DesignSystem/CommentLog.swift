@@ -40,6 +40,7 @@ public struct CommentLog: View {
         .background(Color.pp(.background))
         .navigationTitle(CommentsCard.label)
         .navigationBarTitleDisplayMode(.inline)
+        .pushedEdge()
     }
 
     /// The screen's ground around the field and on down behind the keyboard, the comments fading
