@@ -44,6 +44,16 @@ struct SubroutineCardSnapshotTests {
         .onSnapshotScreen()
     }
 
+    private static func shape(_ length: String) -> WorkoutRow.Shape {
+        .init(
+            length: length,
+            kind: "Strength",
+            equipment: ["Dumbbells", "Pull-up bar"],
+            segments: [("Chest", 0.5), ("Back", 0.3), ("Core", 0.2)],
+            fill: 0.7,
+        )
+    }
+
     private var longNames: some View {
         card(
             "Before the kids are up, on the good days",
@@ -52,15 +62,19 @@ struct SubroutineCardSnapshotTests {
         ) {
             SubroutineRow(
                 "Don\u{2019}t feel like an old man yet, part two",
-                length: "105 min",
                 next: .up("Today"),
+                shape: Self.shape("105 min"),
             )
             SubroutineRow(
                 "Throwing my kids up in the air",
-                length: "5 min",
                 next: .coming("Thursday"),
+                shape: Self.shape("5 min"),
             )
-            SubroutineRow("Foundation builder", length: "30 min", next: .coming("Saturday"))
+            SubroutineRow(
+                "Foundation builder",
+                next: .coming("Saturday"),
+                shape: Self.shape("30 min"),
+            )
         }
     }
 

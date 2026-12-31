@@ -176,6 +176,21 @@ struct RoutineScreen: View {
             session.listed(heldWhilePushed: held).map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first },
         )
+        let rows = session.routine.cards.flatMap { subroutine in
+            subroutine.order.map { RowID(workout: $0, subroutine: subroutine.id) }
+        }
+        let summaries = Dictionary(
+            rows.compactMap { row in
+                workouts[row.workout]?.summary.map { (row.workout, $0) }
+            },
+            uniquingKeysWith: { first, _ in first },
+        )
+        // As on Workouts: the longest row shown sets the bars' scale. A row waiting to enter
+        // sets it only as it enters, so the bars take their new scale in the entry's
+        // transaction, not in a jump as the sheet goes.
+        let fullBar = WorkoutSummary.fullBarMinutes(among: rows.compactMap {
+            $0 == arrival.arriving ? nil : summaries[$0.workout]
+        })
         return VStack(alignment: .leading, spacing: 0) {
             Text("Routine")
                 .ppFixedTitleFont()
@@ -185,7 +200,12 @@ struct RoutineScreen: View {
                 .marksTitle(underBar: $isTitleUnderBar)
                 .padding(.bottom, Spacing.md)
             ForEach(session.routine.cards) { subroutine in
-                card(of: subroutine, workouts: workouts)
+                card(
+                    of: subroutine,
+                    workouts: workouts,
+                    summaries: summaries,
+                    fullBar: fullBar,
+                )
             }
             AddSubroutineButton(add: addSubroutine)
                 .accessibilityIdentifier("routine.addSubroutine")
@@ -196,6 +216,8 @@ struct RoutineScreen: View {
     private func card(
         of subroutine: Subroutine,
         workouts: [Workout.ID: Workout],
+        summaries: [Workout.ID: WorkoutSummary],
+        fullBar: Int,
     ) -> some View {
         let id = subroutine.id
         let name = session.routine.name(of: id)
@@ -206,6 +228,8 @@ struct RoutineScreen: View {
             subroutine: subroutine,
             name: name,
             workouts: workouts,
+            summaries: summaries,
+            fullBar: fullBar,
             arrival: arrival,
             scrollToArrival: scrollToArrival,
             addWorkout: {

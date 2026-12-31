@@ -28,7 +28,13 @@ struct ReorderStackSnapshotTests {
     ]
 
     private func row(_ item: Item) -> SubroutineRow {
-        SubroutineRow(item.title, place: item.id, length: item.length, next: item.next)
+        SubroutineRow(item.title, place: item.id, next: item.next, shape: .init(
+            length: item.length,
+            kind: "Strength",
+            equipment: ["Barbell"],
+            segments: [("Chest", 1)],
+            fill: 1,
+        ))
     }
 
     private func card(_ rows: some View) -> some View {

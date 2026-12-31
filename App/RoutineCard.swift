@@ -41,6 +41,10 @@ struct RoutineCard: View {
     let name: String
     /// The saved workouts, for the rows.
     let workouts: [Workout.ID: Workout]
+    /// What each row shows of its workout, and the minutes that fill a bar, one scale for every
+    /// card.
+    let summaries: [Workout.ID: WorkoutSummary]
+    let fullBar: Int
     /// An added row's way in, which the page scrolls for.
     let arrival: RowArrival<RoutineScreen.RowID, ClosedRange<CGFloat>>
     let scrollToArrival: (ClosedRange<CGFloat>) -> ContinuousClock.Instant?
@@ -121,14 +125,22 @@ struct RoutineCard: View {
                 row: { workout in
                     let place = places[workout.id] ?? 0
                     let line = next.routineLine(of: workout.id)
+                    let summary = summaries[workout.id]
+                    let equipment = session.exercises.equipment
                     actions(
                         on: SubroutineRow(
                             namer.listedName(of: workout),
                             place: isMovable ? place + 1 : nil,
-                            length: workout.length,
-                            spokenLength: workout.estimate?.spokenLength(locale: locale),
                             next: line?.next,
                             spokenNext: line?.spoken,
+                            shape: summary.map {
+                                WorkoutRow.Shape(
+                                    $0,
+                                    fill: $0.fill(of: fullBar),
+                                    equipment: equipment,
+                                )
+                            },
+                            spokenShape: summary?.spoken(equipment),
                         ),
                         of: workout.id,
                         at: place,

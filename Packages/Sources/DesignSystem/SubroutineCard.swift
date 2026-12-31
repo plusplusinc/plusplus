@@ -199,8 +199,14 @@ private struct PreviewPage: View {
                         SubroutineRow(
                             title,
                             place: shuffles ? nil : 1,
-                            length: shown.length,
                             next: shown.next,
+                            shape: .init(
+                                length: shown.length,
+                                kind: "Strength",
+                                equipment: ["Dumbbells", "Bench"],
+                                segments: [("Chest", 0.5), ("Back", 0.3), ("Core", 0.2)],
+                                fill: 0.7,
+                            ),
                         )
                         .environment(\.isLastRow, title == workouts.last?.key)
                     }
