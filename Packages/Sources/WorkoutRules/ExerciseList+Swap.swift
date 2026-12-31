@@ -8,6 +8,31 @@ extension ExerciseList {
         return ExerciseFilter(muscleGroups: groups, kind: exercise.kind)
     }
 
+    /// The progression `exercise` is in, easiest first, itself among them; empty where there is
+    /// none. A created one is in that of the built-in its name holds, right after it: Push-up,
+    /// Depth pushup, Decline push-up. A built-in's is by its id, so a customized one keeps its own.
+    public func progression(with exercise: Exercise) -> [Exercise] {
+        if let own = Self.progression(of: exercise.id) {
+            return own.compactMap(self.exercise(id:))
+        }
+        guard let namesake = namesake(of: exercise), let its = Self.progression(of: namesake.id)
+        else { return [] }
+        return its.compactMap(self.exercise(id:))
+            .flatMap { $0.id == namesake.id ? [$0, exercise] : [$0] }
+    }
+
+    private static func progression(of id: Exercise.ID) -> [Exercise.ID]? {
+        progressions.first { $0.contains(id) }
+    }
+
+    /// Built-ins that work up to one another, each from the easiest to the hardest, by id.
+    static let progressions: [[Exercise.ID]] = [
+        ["incline-push-up", "push-up", "decline-push-up", "ring-push-up"],
+        ["inverted-row", "chin-up", "pull-up"],
+        ["bodyweight-squat", "goblet-squat", "barbell-back-squat"],
+        ["reverse-lunge", "walking-lunge-alternating", "bulgarian-split-squat"],
+    ]
+
     /// The exercise with muscles known, of the same kind, that the name of one with none holds,
     /// the longest such name winning: Incline push-up over Push-up. Not a name of a letter or
     /// two, which most names would hold.
@@ -22,20 +47,13 @@ extension ExerciseList {
             }
             .max { $0.name.count < $1.name.count }
     }
+}
 
-    /// What Swap exercise's list shows, for `current`'s place: as `filtered(by:matching:)`, but
-    /// for two things. With nothing typed, `current` is left out. Once something is typed, the
-    /// filters the list opened with narrow nothing: nobody chose them, and an exercise outside
-    /// them would look missing, with no Create for a name one has. Any other filters do.
-    public func filtered(
-        by filter: ExerciseFilter,
-        matching query: String,
-        swapping current: Exercise,
-    ) -> FilteredExercises {
-        guard !Self.createdName(from: query).isEmpty else {
-            return filtered(by: filter, matching: query, besides: current.id)
-        }
-        let isAsOpened = filter == swapFilter(for: current)
-        return filtered(by: isAsOpened ? ExerciseFilter() : filter, matching: query)
+extension ExerciseFilter {
+    /// The filter as it narrows Swap exercise's list. Until someone changes the filters the list
+    /// opened with (`isAsOpened`), a search looks past them: nobody chose them, and an exercise
+    /// outside them would look missing, with no Create for a name one has.
+    public func inForce(isAsOpened: Bool, matching query: String) -> Self {
+        isAsOpened && !ExerciseList.createdName(from: query).isEmpty ? Self() : self
     }
 }

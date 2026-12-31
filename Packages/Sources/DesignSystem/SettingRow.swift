@@ -115,7 +115,7 @@ public struct SettingRow: View {
 extension Image {
     /// A filled check mark, its check dark on the green, as a + is: cut out of the fill, it was
     /// the row's white on the green in Light, too faint to read.
-    func checkOnAccent() -> some View {
+    public func checkOnAccent() -> some View {
         symbolRenderingMode(.palette)
             .foregroundStyle(Color.pp(.onAccent), Color.pp(.accent))
     }

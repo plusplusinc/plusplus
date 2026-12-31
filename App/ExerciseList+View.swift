@@ -42,9 +42,8 @@ import WorkoutStore
 /// host.
 struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     let exercises: ExerciseList
-    /// The exercise being swapped, which changes what shows
-    /// (`ExerciseList.filtered(by:matching:swapping:)`); nil in Add exercise.
-    let swapping: Exercise?
+    /// What Swap exercise adds; nil in Add exercise.
+    let swapping: Swapping?
     /// What a tap on a row does.
     let onTap: (Exercise) -> Void
     /// What else a row does, on its row: Add exercise's hold menu.
@@ -71,6 +70,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     /// The filter whose sheet of chips is up.
     @State private var choosing: FilterSheet?
     @State private var query = ""
+    @State private var searchPhase = BarSearchPhase.closed
     @State private var top = ListTop()
     /// While a Create's store lands: a second tap meanwhile would make a second exercise.
     @State private var isCreating = false
@@ -79,7 +79,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
 
     init(
         exercises: ExerciseList,
-        swapping: Exercise? = nil,
+        swapping: Swapping? = nil,
         filter: Binding<ExerciseFilter>,
         onTap: @escaping (Exercise) -> Void,
         rowActions: @escaping (Exercise) -> RowActions,
@@ -102,61 +102,98 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     }
 
     var body: some View {
-        let filtered = filtered(by: filter)
+        let shown = swapping?.shown(isSearching: isSearching) ?? .all
         // The list's identity is its filter and resets (`list(_:)`); in a container of its own, so
         // a new one replaces the list alone. Straight on the list, the bar was replaced with it,
         // and its buttons popped where they should slide.
-        ZStack { list(filtered) }
-            .onScrollGeometryChange(for: Bool.self) {
-                // Past a pixel's rounding.
-                $0.contentOffset.y + $0.contentInsets.top > 1
-            } action: { top.isScrolled = $1 }
-            .headerGround()
-            .safeAreaBar(edge: .top) {
-                FilterBar(
-                    filter: announcedFilter,
+        ZStack {
+            if let swapping, shown == .progression {
+                ProgressionList(
+                    swapping: swapping,
                     equipment: exercises.equipment,
-                    onOpen: open,
-                    offers: FilterOffer.offers(
-                        in: query,
-                        given: filter,
-                        among: exercises.equipment,
-                    ),
-                    onTake: take,
+                    onTap: onTap,
                 )
+            } else {
+                list(exercises.filtered(by: filterInForce, matching: query))
             }
-            .sheet(item: $choosing) { sheet in
-                switch sheet {
-                case .muscle:
-                    ChipSheet(
-                        title: "Muscle",
-                        items: MuscleGroup.alphabetical,
-                        chosen: announcedFilter.muscleGroups,
-                        name: \.name,
-                        onDone: { choosing = nil },
-                    )
-                case .equipment:
-                    ChipSheet(
-                        title: "Equipment",
-                        items: exercises.equipment.choices,
-                        chosen: announcedFilter.equipment,
-                        name: exercises.equipment.name(of:),
-                        onDone: { choosing = nil },
-                    )
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        // Behind the whole screen, not the list's frame: the list gives the keyboard its room
+        // and takes it back more slowly than the keyboard leaves, and the window's black
+        // showed in between.
+        .containerBackground(Color.pp(.background), for: .navigation)
+        .onScrollGeometryChange(for: Bool.self) {
+            // Past a pixel's rounding.
+            $0.contentOffset.y + $0.contentInsets.top > 1
+        } action: { top.isScrolled = $1 }
+        .headerGround()
+        .safeAreaBar(edge: .top) {
+            VStack(spacing: 0) {
+                if let swapping, !swapping.progression.isEmpty {
+                    SwapViewChoice(selection: viewChoice(of: swapping), picked: swapping.view)
+                }
+                if shown == .all {
+                    filterBar
+                        .transition(.opacity)
                 }
             }
-            .modifier(BarSearch(
-                text: search,
-                title: barTitle,
-                leading: barLeading,
-                onOpen: onExpand,
-                leadingRoom: leadingRoom,
-            ))
+        }
+        .sheet(item: $choosing) { sheet in
+            FilterChips(
+                sheet: sheet,
+                filter: announcedFilter,
+                equipment: exercises.equipment,
+                onDone: { choosing = nil },
+            )
+        }
+        .modifier(BarSearch(
+            text: search,
+            title: barTitle,
+            leading: barLeading,
+            onOpen: onExpand,
+            leadingRoom: leadingRoom,
+            phaseByHost: $searchPhase,
+        ))
     }
 
-    private func filtered(by filter: ExerciseFilter) -> FilteredExercises {
-        swapping.map { exercises.filtered(by: filter, matching: query, swapping: $0) }
-            ?? exercises.filtered(by: filter, matching: query)
+    private var filterBar: some View {
+        FilterBar(
+            filter: announcedFilter,
+            equipment: exercises.equipment,
+            onOpen: open,
+            query: query,
+            onTake: take,
+        )
+        // Typed or cleared, the search's text comes with no animation of its own.
+        .animation(.filterChange(reduceMotion: reduceMotion), value: filterInForce)
+    }
+
+    private var isSearching: Bool {
+        !ExerciseList.createdName(from: query).isEmpty
+    }
+
+    /// The filter as it narrows the list, and so as its buttons draw it: a swap's search looks
+    /// past the filters its list opened with.
+    private var filterInForce: ExerciseFilter {
+        swapping.map { filter.inForce(isAsOpened: $0.isFilterAsOpened, matching: query) } ?? filter
+    }
+
+    /// The control of a swap's views, whose tap closes a search: the view tapped is what shows.
+    private func viewChoice(of swapping: Swapping) -> Binding<SwapView> {
+        let shown = swapping.shown(isSearching: isSearching)
+        return Binding { shown } set: { picked in
+            guard picked != shown else {
+                // All exercises, showing for a search, is then where the search is left to.
+                swapping.view = picked
+                return
+            }
+            withAnimation(.filterChange(reduceMotion: reduceMotion)) {
+                swapping.view = picked
+                query = ""
+                searchPhase = .closed
+            }
+        }
     }
 
     /// The search's text, each change to it also showing the list from its top, on the first
@@ -184,14 +221,17 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     }
 
     /// Takes an offer: its choice on, its words out of the search, which stays open with the
-    /// keyboard up. The text changes first, so the count VoiceOver hears is the list's.
+    /// keyboard up. The text changes first, so the count VoiceOver hears is the list's. The choice
+    /// joins the filters lit as it was tapped, not ones a swap's search was looking past.
     private func take(_ offer: FilterOffer) {
+        var changed = filterInForce
+        changed.turnOn(offer.choice)
         // One transaction for both: the offer line leaving with its words and the filter's
         // change. The text alone, outside it, took the line away at once and the buttons moved
         // frames later.
         withAnimation(.filterChange(reduceMotion: reduceMotion)) {
             query = offer.remainingText
-            announcedFilter.wrappedValue.turnOn(offer.choice)
+            announcedFilter.wrappedValue = changed
         }
     }
 
@@ -200,9 +240,9 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     /// not from a change of the filter, which can be skipped. Every change, Clear, an offer, a
     /// chip, is one `.tapChange` transaction, so the filter buttons move alike on and off.
     private var announcedFilter: Binding<ExerciseFilter> {
-        Binding { filter } set: { changed in
+        Binding { filterInForce } set: { changed in
             withAnimation(.filterChange(reduceMotion: reduceMotion)) { filter = changed }
-            let count = filtered(by: changed).matches.count
+            let count = exercises.filtered(by: changed, matching: query).matches.count
             AccessibilityNotification.Announcement(FilterBar.countText(count)).post()
         }
     }
@@ -254,7 +294,6 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                 }
             }
         }
-        .listStyle(.plain)
         // A new filter is a new list, from its top: the results are new. So is a search changed
         // with the list scrolled (`search`). The two are the list's identity, not a scroll asked
         // from a change: a `List` takes none from a scroll position, and one through its proxy is
@@ -276,11 +315,6 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         // The index takes the tint: green, as in the design, rather than the system's blue,
         // which in this app marks something arriving.
         .tint(.pp(.accentThin))
-        .scrollContentBackground(.hidden)
-        // Behind the whole screen, not the list's frame: the list gives the keyboard its room
-        // and takes it back more slowly than the keyboard leaves, and the window's black showed
-        // in between.
-        .containerBackground(Color.pp(.background), for: .navigation)
     }
 
     /// Not under a filter's sheet either: the sheet floats clear of the screen's edges, and the
@@ -290,15 +324,13 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     }
 
     private func row(_ exercise: Exercise) -> some View {
-        Button {
-            UIApplication.shared.dropKeyboard()
-            onTap(exercise)
-        } label: {
-            RowLabel(title: exercise.name, detail: exercises.equipment.line(of: exercise.equipment))
-        }
+        ExerciseListRow(
+            exercise: exercise,
+            equipment: exercises.equipment,
+            isSwapped: exercise.id == swapping?.current.id,
+            onTap: { onTap(exercise) },
+        )
         .modifier(rowActions(exercise))
-        .listRowBackground(Color.pp(.background))
-        .accessibilityIdentifier("exercises.row")
     }
 
     /// Create: with something typed, Create "…" makes an exercise of that name; with nothing
@@ -347,34 +379,6 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
 private final class ListTop {
     var isScrolled = false
     var resets = 0
-}
-
-extension View {
-    /// The section's letter in the index, or none. The index drops out with its labels; a
-    /// change to `listSectionIndexVisibility` alone left it shown until the list's rows changed.
-    @ViewBuilder
-    fileprivate func indexLabel(_ letter: String, isShown: Bool) -> some View {
-        if isShown {
-            sectionIndexLabel(Text(letter))
-        } else {
-            self
-        }
-    }
-}
-
-/// A heading's ground as it pins under the filters, the list's width, so the rows go under it as
-/// they do under the filters and never show through its words.
-private struct PinnedHeading: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                Color.pp(.background)
-                    .padding(.horizontal, -Spacing.xl)
-                    .padding(.top, -Spacing.md)
-                    .padding(.bottom, -Spacing.sm)
-            }
-    }
 }
 
 #Preview {

@@ -86,6 +86,49 @@ extension SegmentedChoice where Part == SegmentTitle {
     }
 }
 
+/// A `SegmentedChoice` of words, one over another at the accessibility sizes, leading, where
+/// they can't be read side by side.
+public struct StackingChoice<Value: Hashable>: View {
+    private let label: String
+    private let choices: [(value: Value, title: String)]
+    @Binding private var selection: Value
+    private let isInRow: Bool
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// `isInRow` is `SegmentedChoice`'s: false for one on the screen itself.
+    public init(
+        label: String,
+        choices: [(value: Value, title: String)],
+        selection: Binding<Value>,
+        isInRow: Bool = true,
+    ) {
+        self.label = label
+        self.choices = choices
+        _selection = selection
+        self.isInRow = isInRow
+    }
+
+    public var body: some View {
+        let isStacked = dynamicTypeSize.isAccessibilitySize
+        SegmentedChoice(
+            label: label,
+            values: choices.map(\.value),
+            selection: selection,
+            isInRow: isInRow,
+            isStacked: isStacked,
+            pick: { selection = $0 },
+            part: { value, isPicked in
+                SegmentTitle(
+                    title: choices.first { $0.value == value }?.title ?? "",
+                    isPicked: isPicked,
+                )
+                .padding(.horizontal, isStacked ? Spacing.sm : 0)
+                .frame(maxWidth: isStacked ? .infinity : nil, alignment: .leading)
+            },
+        )
+    }
+}
+
 /// A choice's one word, which narrows before it is cut.
 struct SegmentTitle: View {
     let title: String

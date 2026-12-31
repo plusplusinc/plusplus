@@ -292,15 +292,10 @@ extension ExerciseList {
     /// The exercises matching `query` that pass `filter`, in its order (`ExerciseFilter`), and
     /// those one piece of equipment short among the exercises that pass search, muscle, and
     /// kind (`NeedsSection`), inside a section in the matches' order. An exercise is in the
-    /// matches or in one section, never both. The exercise `id`, if given, is in neither, though
-    /// its name stays taken: the one a swap takes the place of.
-    public func filtered(
-        by filter: ExerciseFilter,
-        matching query: String,
-        besides id: Exercise.ID? = nil,
-    ) -> FilteredExercises {
+    /// matches or in one section, never both.
+    public func filtered(by filter: ExerciseFilter, matching query: String) -> FilteredExercises {
         var byMatch: [ExerciseFilter.MuscleMatch: [Exercise]] = [:]
-        for exercise in matching(query) where exercise.id != id && filter.passesKind(exercise) {
+        for exercise in matching(query) where filter.passesKind(exercise) {
             if let match = filter.muscleMatch(exercise) {
                 byMatch[match, default: []].append(exercise)
             }

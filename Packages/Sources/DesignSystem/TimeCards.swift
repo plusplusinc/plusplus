@@ -186,34 +186,6 @@ public struct ReminderCard<Lead: Hashable>: View {
     }
 }
 
-/// A `SegmentedChoice` of words, one over another at the accessibility sizes, leading, where
-/// three side by side can't be read.
-private struct StackingChoice<Value: Hashable>: View {
-    let label: String
-    let choices: [(value: Value, title: String)]
-    @Binding var selection: Value
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    var body: some View {
-        let isStacked = dynamicTypeSize.isAccessibilitySize
-        SegmentedChoice(
-            label: label,
-            values: choices.map(\.value),
-            selection: selection,
-            isStacked: isStacked,
-            pick: { selection = $0 },
-            part: { value, isPicked in
-                SegmentTitle(
-                    title: choices.first { $0.value == value }?.title ?? "",
-                    isPicked: isPicked,
-                )
-                .padding(.horizontal, isStacked ? Spacing.sm : 0)
-                .frame(maxWidth: isStacked ? .infinity : nil, alignment: .leading)
-            },
-        )
-    }
-}
-
 #Preview {
     @Previewable @State var choice = "Variable"
     @Previewable @State var picked: Int? = 3

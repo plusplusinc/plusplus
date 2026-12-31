@@ -7,7 +7,7 @@ import WorkoutStore
 struct ExerciseSwap: Hashable {
     private let id = UUID()
     let exercises: ExerciseList
-    /// The row's exercise, which the list leaves out until a search finds it.
+    /// The row's exercise, marked in the list.
     let current: Exercise
     let onPick: (Exercise) -> Void
     /// Stores the exercise, then gives it the row.
@@ -34,21 +34,25 @@ struct ExerciseSwap: Hashable {
     }
 }
 
-/// The exercise sheet's Swap exercise…, pushed inside it under the system's back button: Add
+/// The exercise sheet's Swap exercise…, pushed inside it under the system's back button. For an
+/// exercise with a progression it opens on that (`ProgressionList`), under a control whose other
+/// view is all exercises; for one with none, all exercises is the only view. That is Add
 /// exercise's list (`ExerciseListView`), opening at each swap with the row's exercise's muscle
 /// groups and kind on in its filters (`ExerciseList.swapFilter(for:)`), so it shows the exercises
 /// like it, and Clear shows them all. A search looks through every exercise until those filters
 /// are changed. They are apart from Add exercise's, which stay as they were.
 ///
-/// A tap, or Create, gives the row that exercise and goes back to the sheet, now the new
-/// exercise's; a tap on the row's own, which a search finds, only goes back. Create with nothing
-/// typed names it "New exercise", to rename in Customize.
+/// The row's own exercise is marked wherever it is listed, and a tap on it does nothing. A tap on
+/// another, or Create, gives the row that exercise and goes back to the sheet, now the new
+/// exercise's. Create with nothing typed names it "New exercise", to rename in Customize.
 struct SwapScreen: View {
     let swap: ExerciseSwap
     /// Goes back to the sheet, the row swapped.
     let onSwapped: () -> Void
 
     @State private var filter: ExerciseFilter
+    @State private var isFilterAsOpened = true
+    @State private var view = SwapView.progression
     /// A second tap as the list slides away picks nothing.
     @State private var isPicked = false
     @Environment(\.expandSheet) private var expandSheet
@@ -59,11 +63,26 @@ struct SwapScreen: View {
         _filter = State(initialValue: swap.exercises.swapFilter(for: swap.current))
     }
 
+    /// The filters as someone changes them, which a search from Progression can: they are All
+    /// exercises', so the list stays there.
+    private var changedFilter: Binding<ExerciseFilter> {
+        Binding { filter } set: { changed in
+            filter = changed
+            isFilterAsOpened = false
+            view = .all
+        }
+    }
+
     var body: some View {
         ExerciseListView(
             exercises: swap.exercises,
-            swapping: swap.current,
-            filter: $filter,
+            swapping: Swapping(
+                current: swap.current,
+                progression: swap.exercises.progression(with: swap.current),
+                view: $view,
+                isFilterAsOpened: isFilterAsOpened,
+            ),
+            filter: changedFilter,
             onTap: { exercise in
                 guard !isPicked else { return }
                 isPicked = true
