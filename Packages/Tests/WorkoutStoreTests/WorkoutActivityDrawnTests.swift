@@ -60,7 +60,7 @@ extension WorkoutActivityTests {
         paused.workoutSession = paused.workoutSession.pausing(at: now)
         for state in try [
             Self.state(paused, at: now),
-            Self.state(Self.benchThenPlank(), sets: 0, then: 0),
+            Self.state(.set),
         ] {
             var beating = state
             beating.heartRate = 124

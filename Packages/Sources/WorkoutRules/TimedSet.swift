@@ -90,10 +90,11 @@ extension Workout {
 }
 
 extension LiveWorkout {
-    /// The seconds of "Start in" as an exercise comes up (5 since 2026-11-23; the maintainer may
-    /// yet want 10 back here, apart from the sides').
-    public static let startIn = 5
-    /// The seconds of "Start in" before the other side of a set done per side.
+    /// The seconds of "Start in" as an exercise comes up: time to change what is in hand (decided
+    /// 2026-12-31).
+    public static let startIn = 10
+    /// The seconds of "Start in" with the exercise already set up: before the other side of a
+    /// set done per side, and as a timed set opens after time away with none due.
     public static let startInSides = 5
     /// How long every "Start in" holds 0:00 before its set begins, past its own length: a
     /// count's `startClock` is the set's start, this long after "Start in" reads 0:00.
@@ -147,7 +148,7 @@ extension LiveWorkout {
     /// set opens on after time away (`beginningCount(at:)`).
     public var startInLength: Int {
         let due = currentSet.map { startIn(before: $0) } ?? 0
-        return due > 0 ? due : Self.startIn
+        return due > 0 ? due : Self.startInSides
     }
 
     /// The count `set` stopped at as it was logged: nil for a set not logged, or not timed.
@@ -217,11 +218,11 @@ extension LiveWorkout {
     /// with the "Start in" due before it (`startIn(before:)`) from where the rest before
     /// it moved on, its 0:00 held (`LiveWorkoutRest.leaveClock`), when that just happened, else
     /// from now. A timed set with none due counts from the rest's move on, when that just
-    /// happened, else opens on `startIn` from now; a reps set with none due begins nothing. Every
-    /// "Start in" holds 0:00 for `startInHold` before the set begins. A count kept for no set goes.
-    /// The rest of the workout is unchanged until the rest before the set moves on. Left open
-    /// (`LeftOpen`), none begins until the person keeps going: a timed set's count would run out
-    /// and log itself behind the question, and the hours would be the workout's.
+    /// happened, else opens on `startInSides` from now; a reps set with none due begins nothing.
+    /// Every "Start in" holds 0:00 for `startInHold` before the set begins. A count kept for no
+    /// set goes. The rest of the workout is unchanged until the rest before the set moves on. Left
+    /// open (`LeftOpen`), none begins until the person keeps going: a timed set's count would run
+    /// out and log itself behind the question, and the hours would be the workout's.
     func beginningCount(at now: Date) -> WorkoutSession {
         guard workoutSession.isInProgress, setCount == nil, leftOpen(at: now) == nil
         else { return workoutSession }
@@ -240,7 +241,7 @@ extension LiveWorkout {
             }
         }
         if !restJustEnded, lead == 0, isOnTimedSet {
-            lead = Self.startIn
+            lead = Self.startInSides
         }
         guard isCountDue else { return begun }
         let held = lead > 0 ? Double(lead) + Self.startInHold : 0

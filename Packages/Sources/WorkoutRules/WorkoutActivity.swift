@@ -79,16 +79,17 @@ extension LiveWorkout {
             }
             return state
         case let .countingIn(setCount):
-            // A reps set's "Start in" is too short to show; a timed set shows its own count
-            // held whole, starting by itself as "Start in" ends, and "Start in" small beside it.
+            // "Start in" small beside the set's numbers, or beside a timed set's own count, held
+            // whole and starting by itself as "Start in" ends.
             var state = activitySet(setCount.set, locale: locale)
-            guard let timed = timedSet else { return state }
-            state.count = activityCount(
-                .timedSet,
-                timed.startClock,
-                timed.endClock,
-                left: Double(timed.length),
-            )
+            state.count = timedSet.map { timed in
+                activityCount(
+                    .timedSet,
+                    timed.startClock,
+                    timed.endClock,
+                    left: Double(timed.length),
+                )
+            }
             // "Start in" reads 0:00 its hold ahead of the set's start.
             let startInEnd = setCount.startClock - Self.startInHold
             state.startInEnd = workoutSession.date(ofClock: startInEnd)

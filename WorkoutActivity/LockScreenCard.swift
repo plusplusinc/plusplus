@@ -129,7 +129,8 @@ struct LockScreenCard: View {
     /// "next" is always its first line. Short of room, a unit with a side stacks, "lb" over
     /// "/side"; then a name too long for the room left wraps to two lines
     /// and is cut with "…"; and where even its least room is too wide, at the largest text
-    /// sizes, what's next is left out whole. The numbers keep their one size and are never cut.
+    /// sizes, what's next is left out whole. "Start in", in its place, stacks its time under its
+    /// words, then is left out too. The numbers keep their one size and are never cut.
     private func largeRow(size: CGFloat) -> some View {
         ViewThatFits(in: .horizontal) {
             largeRow(size: size, stacksUnits: false)
@@ -154,7 +155,9 @@ struct LockScreenCard: View {
                 .layoutPriority(1)
             Spacer(minLength: 12)
             VStack(alignment: .trailing, spacing: 2) {
-                StartInText(state: state)
+                if showsNext {
+                    StartInText(state: state, stacks: joins)
+                }
                 // Not beside "Start in", where it would read as what starts in that time.
                 if showsNext, state.startInEnd == nil, let next = state.next {
                     NextText(next: next, joins: joins, nameRoom: nameRoom)

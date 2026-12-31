@@ -41,13 +41,27 @@ struct WorkoutActivityTests {
         #expect(!state.isFinishing)
     }
 
-    @Test("Before a reps set, \"Start in\" shows nothing: the set is up, its numbers large")
+    /// A locked phone showed the halo's other side, and the push-up after it, as up at once.
+    @Test(
+        "Before a reps set, \"Start in\" runs beside its numbers: another side, a superset's next",
+    )
     func countingInToReps() throws {
-        let state = try Self.state(.startIn)
-        #expect(state.count == nil)
-        #expect(state.startInEnd == nil)
-        #expect(Self.figures(state) == ["5|reps", "45|lb"])
-        #expect(state.bars == [[.current], [.toDo], [.toDo]])
+        var halo = try WorkoutExercise.builtIn("Bulgarian split squat") { $0.sets = 2 }
+        halo.plan.target = .reps(10)
+        var workout = try Workout(exercises: [halo, .builtIn("Push-up") { $0.sets = 2 }])
+        workout.join(halo.id, .below)
+        // Left logged, the right side is up; both logged, the push-up is.
+        for (logged, seconds) in [(1, LiveWorkout.startInSides), (2, LiveWorkout.startIn)] {
+            var (live, now) = WatchFixture.run(workout, sets: logged, then: 0)
+            live.workoutSession = live.beginningCount(at: now)
+            let state = try Self.state(live, at: now)
+            #expect(state.count == nil)
+            #expect(Self.figures(state).first == "10|reps")
+            let end = try #require(state.startInEnd, "After \(logged) logged")
+            #expect(abs(end.timeIntervalSince(now) - Double(seconds)) <= 0.5)
+            #expect(live.activityChange(after: now) == end + LiveWorkout.startInHold)
+            #expect(state.drawn(isStale: true).startInEnd == nil, "Gone as the set begins")
+        }
     }
 
     @Test("Resting names the next set already, with the rest running to its real end")

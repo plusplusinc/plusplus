@@ -78,7 +78,7 @@ extension WorkoutActivityTests {
         let next = try #require(state.nextCount)
         let begun = try #require(live.timedSet)
         #expect(next.start == live.workoutSession.date(ofClock: begun.startClock))
-        #expect(next.start.timeIntervalSince(now) < 10)
+        #expect(next.start.timeIntervalSince(now) == LiveWorkout.skipHold + WatchFixture.lead)
     }
 
     @Test("Paused mid-rest before a timed set, nothing follows, since no date holds")
