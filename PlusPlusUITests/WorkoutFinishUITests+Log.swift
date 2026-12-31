@@ -67,6 +67,18 @@ extension WorkoutFinishUITests {
             let logged = app.buttons.matching(identifier: "log.workout").firstMatch
             XCTAssertTrue(logged.appears(), "Log lists no finished workout")
             XCTAssertTrue(logged.label.hasPrefix(name), "Log's row reads \(logged.label)")
+            // The month over the calendar reads as the days shown, in words.
+            let range = app.staticTexts
+                .matching(NSPredicate(format: "label MATCHES %@", #"\w+ \d+ to \w+ \d+.*"#))
+            XCTAssertEqual(range.count, 1, "Log reads no range of days, or more than one")
+            // Read before anything is opened from Log: coming back to it put the list right.
+            XCTAssertTrue(logged.settles(), "Log kept moving")
+            XCTAssertEqual(
+                logged.frame.minX,
+                range.firstMatch.frame.minX,
+                accuracy: 1,
+                "Log's row doesn't start where its month does",
+            )
             logged.tap()
             let plank = app.descendants(matching: .any)["finished.exercise"].firstMatch
             XCTAssertTrue(plank.appears(), "The opened workout shows no exercise")
@@ -74,10 +86,6 @@ extension WorkoutFinishUITests {
             turnsIntoTheWorkout(in: app)
             app.tapBack()
             XCTAssertTrue(logged.appears(), "Back did not return to Log")
-            // The month over the calendar reads as the days shown, in words.
-            let range = app.staticTexts
-                .matching(NSPredicate(format: "label MATCHES %@", #"\w+ \d+ to \w+ \d+.*"#))
-            XCTAssertEqual(range.count, 1, "Log reads no range of days, or more than one")
             // Log slides back in under the popped workout.
             XCTAssertTrue(logged.settles(), "Log kept moving")
         }
