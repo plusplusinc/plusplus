@@ -2,8 +2,7 @@ import Foundation
 
 /// A time of day as a locale's clock writes it, 12- or 24-hour, whole and in its parts.
 public struct ClockTime: Equatable, Sendable {
-    /// "6:00 PM", or "18:00". Its space is a whole one, not the system's narrow one, which all but
-    /// closes beside SF Mono's digits.
+    /// "6:00 PM", or "18:00", its space a whole one (`withWholeSpaces`).
     public let whole: String
     /// "6 PM" on the hour, else `whole`; "18:00" on a 24-hour clock, whose hour alone reads as a
     /// number.
@@ -32,7 +31,7 @@ public struct ClockTime: Equatable, Sendable {
         ) -> String? {
             runs.first { $0.field == field }?.text
         }
-        whole = runs.map(\.text).joined().replacing("\u{202F}", with: "\u{A0}")
+        whole = runs.map(\.text).joined().withWholeSpaces
         time = runs.filter { $0.field != .amPM }.map(\.text).joined()
             .trimmingCharacters(in: .whitespacesAndNewlines)
         hour = part(.hour) ?? ""
@@ -42,6 +41,14 @@ public struct ClockTime: Equatable, Sendable {
         short = period == nil || !minutes.isMultiple(of: 60)
             ? whole
             : date.formatted(Date.FormatStyle(locale: locale, timeZone: .gmt).hour())
-            .replacing("\u{202F}", with: "\u{A0}")
+            .withWholeSpaces
+    }
+}
+
+nonisolated extension String {
+    /// With a whole space, still unbroken, where the system writes a narrow one, as before "AM",
+    /// which all but closes beside SF Mono's digits.
+    var withWholeSpaces: String {
+        replacing("\u{202F}", with: "\u{A0}")
     }
 }

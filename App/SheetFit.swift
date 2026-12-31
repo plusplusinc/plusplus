@@ -36,8 +36,7 @@ private nonisolated struct SheetRoom: Equatable {
 
 /// A sheet as tall as what it holds, with an inline title, a long one on two lines, the system's
 /// Close, and the drag indicator. It grows and shrinks with its content, in the motion of the row
-/// that opens or closes in it, and scrolls only where the screen is too short for it:
-/// to its end as `needsEnd` turns true, when something to act on has come in there.
+/// that opens or closes in it, and scrolls only where the screen is too short for it.
 ///
 /// One whose changes wait to be confirmed (`confirming`) has the app's checkmark at the top right,
 /// which keeps them and closes, and is disabled while nothing differs from what the sheet opened
@@ -47,7 +46,6 @@ struct FittingSheet<Content: View>: View {
     let title: String
     /// Smaller, under the title.
     var subtitle: String?
-    var needsEnd = false
     var confirming: Confirming?
     @ViewBuilder let content: Content
 
@@ -57,11 +55,7 @@ struct FittingSheet<Content: View>: View {
     }
 
     @State private var fitted = SheetFit()
-    @State private var position = ScrollPosition()
     @State private var room = SheetRoom()
-    /// `needsEnd` has turned true, and the sheet hasn't come to its new height: scrolled to before
-    /// then, the end is where it was.
-    @State private var owesEnd = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -72,8 +66,6 @@ struct FittingSheet<Content: View>: View {
                     .padding([.horizontal, .top], Spacing.md)
                     .padding(.bottom, room.isAboveIndicator ? 0 : Spacing.md)
             }
-            .scrollPosition($position)
-            .onChange(of: needsEnd) { owesEnd = needsEnd }
             .scrollBounceBehavior(.basedOnSize)
             .onScrollGeometryChange(for: CGFloat?.self, of: fittingHeight) { _, height in
                 fit(height)
@@ -141,12 +133,6 @@ struct FittingSheet<Content: View>: View {
         guard let height else { return }
         withAnimation(fitted.height == nil || reduceMotion ? nil : .tapChange) {
             fitted.move(to: height)
-        } completion: {
-            guard owesEnd else { return }
-            owesEnd = false
-            withAnimation(reduceMotion ? nil : .tapChange) {
-                position.scrollTo(edge: .bottom)
-            }
         }
     }
 }

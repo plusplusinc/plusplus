@@ -43,15 +43,14 @@ struct CalendarSaveTests {
         await calendar.landed()
     }
 
-    @Test("Saved, it has the calendar's name and color as they are now, and the next start")
-    func saved() async throws {
+    @Test("Saved, it has the calendar's name and color as they are now, kept once off")
+    func saved() async {
         await calendar.choose(true)
         // On, with its first write still to land.
         #expect(calendar.status == .on)
         #expect(calendar.save == nil)
         await calendar.landed()
-        let next = try #require(plan.upcoming.first?.startsAt)
-        #expect(calendar.save == .saved(name: "PlusPlus", color: .made, next: next))
+        #expect(calendar.save == .saved(name: "PlusPlus", color: .made))
         let blue = CalendarColor(red: 0, green: 0, blue: 1)
         fake.phone.withLock { phone in
             for id in phone.calendars.keys {
@@ -60,10 +59,14 @@ struct CalendarSaveTests {
             }
         }
         await look()
-        #expect(calendar.save == .saved(name: "Gym", color: blue, next: next))
+        #expect(calendar.save == .saved(name: "Gym", color: blue))
         await calendar.choose(false)
         await calendar.landed()
         #expect(calendar.save == nil)
+        // What its row still shows, dimmed.
+        #expect(calendar.name == "Gym")
+        #expect(calendar.color == blue)
+        #expect(calendar.next != nil)
     }
 
     @Test("With no workout coming it says nothing, though it is on")
@@ -73,10 +76,21 @@ struct CalendarSaveTests {
         await calendar.landed()
         #expect(calendar.status == .on)
         #expect(calendar.save == nil)
+        #expect(calendar.next == nil)
+    }
+
+    /// What Settings draws, dimmed until it is saved.
+    @Test("Before it was ever on, it has the next workout as its event would be, and its look")
+    func neverOn() throws {
+        let next = try #require(calendar.next)
+        #expect(next == CalendarEvent(plan.upcoming[0]))
+        #expect(next.title == "Push")
+        #expect(calendar.name == "PlusPlus")
+        #expect(calendar.color == .made)
     }
 
     @Test("A write that fails, or that leaves a workout out, says so until one works")
-    func fails() async throws {
+    func fails() async {
         fake.phone.withLock { $0.failsNext = true }
         await turnOn()
         #expect(calendar.save == .failed)
@@ -85,8 +99,7 @@ struct CalendarSaveTests {
         #expect(calendar.save == .failed)
         fake.phone.withLock { $0.losesAdded = false }
         await look()
-        let next = try #require(plan.upcoming.first?.startsAt)
-        #expect(calendar.save == .saved(name: "PlusPlus", color: .made, next: next))
+        #expect(calendar.save == .saved(name: "PlusPlus", color: .made))
     }
 
     @Test("Of two at the same time, one in the calendar doesn't pass for both")
@@ -106,7 +119,7 @@ struct CalendarSaveTests {
         ))
         await turnOn()
         #expect(fake.titles?.sorted() == ["Easy run", "Push"])
-        #expect(calendar.save == .saved(name: "PlusPlus", color: .made, next: first.startsAt))
+        #expect(calendar.save == .saved(name: "PlusPlus", color: .made))
         fake.phone.withLock { phone in
             phone.losesAdded = true
             for id in phone.calendars.keys {
