@@ -11,55 +11,69 @@ extension AppSession {
     /// change, so none can be missed: it reads them all afresh, once the change is made, and
     /// several changes at once are one.
     ///
-    /// The reminders follow it, and a workout's start and end too: today's doesn't come while one
-    /// is in progress, and is back once it ends without finishing, if its time is still ahead. The
+    /// The reminders follow it, and a workout's start and end too: today's from the subroutine it
+    /// counts for doesn't come while it is in progress, and is back once it ends without
+    /// finishing, if its time is still ahead; one started for none takes all of today's. The
     /// calendar follows it once the finishes are read, with none coming too: a day trained keeps
     /// its event.
     func followUpcoming() {
-        let (worked, trained, isInProgress) = withObservationTracking {
-            (workedOutUpcoming, trainedAt, isInProgress)
+        let (worked, trained, inProgress) = withObservationTracking {
+            (workedOutUpcoming, self.trained, workoutSession)
         } onChange: { [weak self] in
             Task { @MainActor in self?.followUpcoming() }
         }
-        take(worked, trainedAt: trained, isInProgress: isInProgress)
+        take(worked, trained: trained, inProgress: inProgress)
     }
 
     /// Once the reminders the system holds are those of everything changed so far, as the app
     /// leaves the front: it may be suspended next.
     public func landReminders() async {
-        take(workedOutUpcoming, trainedAt: trainedAt, isInProgress: isInProgress)
+        take(workedOutUpcoming, trained: trained, inProgress: workoutSession)
         await reminders.landed()
     }
 
     /// `landReminders()` for the calendar. Apart, so neither waits on the other's service.
     public func landCalendar() async {
-        take(workedOutUpcoming, trainedAt: trainedAt, isInProgress: isInProgress)
+        take(workedOutUpcoming, trained: trained, inProgress: workoutSession)
         await calendar.landed()
     }
 
     private func take(
         _ worked: [UpcomingWorkout]?,
-        trainedAt: Set<Date>?,
-        isInProgress: Bool,
+        trained: Set<CalendarPlan.Trained>?,
+        inProgress: WorkoutSession?,
     ) {
         guard let worked else { return }
         if worked != upcoming {
             upcoming = worked
         }
-        reminders.follow(isInProgress ? worked.filter {
-            !Calendar.current.isDate($0.startsAt, inSameDayAs: now())
-        } : worked)
-        if let trainedAt {
-            calendar.follow(CalendarPlan(upcoming: worked, trainedAt: trainedAt))
+        reminders.follow(worked.filter { workout in
+            guard let inProgress,
+                  Calendar.current.isDate(workout.startsAt, inSameDayAs: now())
+            else { return true }
+            return inProgress.subroutineID != nil
+                && inProgress.subroutineID != workout.subroutineID
+        })
+        if let trained {
+            calendar.follow(CalendarPlan(
+                upcoming: worked,
+                trained: trained,
+                first: routine.first.id,
+            ))
         }
     }
 
-    /// When each finished workout began, and the one in progress, which counts for its day before
-    /// it is finished; nil until the finishes are read.
-    private var trainedAt: Set<Date>? {
-        readFinishes.map { finishes in
-            Set(finishes.map(\.startedAt) + [workoutSession?.startedAt].compactMap(\.self))
+    /// Each finished workout, and the one in progress, which counts for its day before it is
+    /// finished; nil until the finishes are read.
+    private var trained: Set<CalendarPlan.Trained>? {
+        guard let finishes = readFinishes else { return nil }
+        var trained = Set(finishes.map {
+            CalendarPlan.Trained(startedAt: $0.startedAt, subroutineID: $0.subroutineID)
+        })
+        if let started = workoutSession {
+            trained.insert(.init(startedAt: started.startedAt, subroutineID: started.subroutineID))
         }
+        return trained
     }
 
     /// The workouts coming as everything stands; nil while the finishes or a workout's name are
@@ -85,34 +99,38 @@ extension AppSession {
     }
 
     /// Follows the taps on reminders from now on, one that launched the app included
-    /// (`openWorkoutUp(calendar:)`). A tap does nothing but bring the app up while `isCovered`, as
+    /// (`openWorkoutUp(in:)`). A tap does nothing but bring the app up while `isCovered`, as
     /// with a sheet of a screen's own over it, which may hold an edit.
     public func followReminderTaps(unless isCovered: @escaping () -> Bool) {
         let taps = reminders.client.taps
         Task { [weak self] in
-            for await _ in taps where !isCovered() {
-                await self?.openWorkoutUp()
+            for await subroutine in taps where !isCovered() {
+                await self?.openWorkoutUp(in: subroutine)
             }
         }
     }
 
-    /// Opens the workout the routine has next, up today or not, on the workout screen, as a
-    /// launch does (`Store.launch(weightUnit:now:calendar:)`), from wherever the app is. One
-    /// showing already stays as it is, one of its logs over it closed. A workout in progress keeps
-    /// the screen, and so do a
-    /// finish's hold and an open row's sheet or Add exercise: they are an edit under way.
-    func openWorkoutUp() async {
+    /// Opens the workout `subroutine` has next, up today or not, or the whole routine's next where
+    /// none is given or it has none now, on the workout screen, as a launch does
+    /// (`Store.launch(weightUnit:now:calendar:)`), from wherever the app is. One showing already
+    /// stays as it is, one of its logs over it closed. A workout in progress keeps the screen, and
+    /// so do a finish's hold and an open row's sheet or Add exercise: they are an edit under way.
+    func openWorkoutUp(in subroutine: Subroutine.ID? = nil) async {
         if readFinishes == nil {
             await refreshLog()
         }
         await afterSwitching()
+        let own = subroutine.flatMap { routine[$0] }.flatMap { next(in: Routine([$0])) }
         guard workoutSession == nil, !isHeldStill, rowSheet == nil, addExercise == nil,
-              let id = upNext?.workoutID
+              let id = (own ?? upNext)?.workoutID
         else { return }
         if id != current.id || showing != .workout {
             await open(id, weightUnit: exercises.equipment.appWeightUnit ?? .pounds, from: .workout)
             guard current.id == id, workoutSession == nil else { return }
             // As a launch's: untouched, it gives way at a new day.
+            launchPick = (id, now())
+        } else if launchPick != nil {
+            // Untouched since a day before, it is this day's from now on.
             launchPick = (id, now())
         }
         closeLog()

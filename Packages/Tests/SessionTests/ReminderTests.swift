@@ -1,7 +1,7 @@
 import Foundation
-import Reminders
 import Testing
 import WorkoutStore
+@testable import Reminders
 
 @Suite("What a reminder says, and when")
 struct ReminderTests {
@@ -66,6 +66,49 @@ struct ReminderTests {
             == [Self.nov(24, 17, 50), Self.nov(25, 23, 55)])
         // No zone, so it comes by the clock wherever the phone is.
         #expect(reminders.allSatisfy { $0.at.timeZone == nil })
+    }
+
+    /// A reminder at 6:00 PM on Nov 24 for each subroutine, in order, of a workout with its name.
+    private static func evening(_ names: KeyValuePairs<Subroutine.ID, String>) -> [Reminder] {
+        Reminder.reminders(
+            of: names.map { subroutine, name in
+                UpcomingWorkout(
+                    startsAt: nov(24, 18),
+                    subroutineID: subroutine,
+                    workoutID: UUID(),
+                    isNext: true,
+                    name: name,
+                    minutes: 45,
+                )
+            },
+            lead: .tenMinutes,
+            now: nov(24, 9),
+            calendar: calendar,
+            locale: Locale(identifier: "en_US"),
+        )
+    }
+
+    @Test("Two at the same time are two reminders, each naming its own workout")
+    func sameTime() {
+        let (lifting, running) = (UUID(), UUID())
+        let both = Self.evening([lifting: "Pull", running: "Easy run"])
+        #expect(both.map(\.body) == ["Pull", "Easy run"])
+        #expect(both.map(\.subroutineID) == [lifting, running])
+        #expect(both[0].at == both[1].at)
+        #expect(both[0].identifier != both[1].identifier)
+    }
+
+    @Test("A new set takes away what isn't in it, and one from a build before, its day's too")
+    func stale() {
+        let (lifting, running) = (UUID(), UUID())
+        let both = Self.evening([lifting: "Pull", running: "Easy run"])
+        let pending = both.map(\.identifier)
+            + ["workout-reminder.2026-11-24", "workout-reminder.2026-11-26", "another"]
+        #expect(both.stale(among: pending)
+            == ["workout-reminder.2026-11-24", "workout-reminder.2026-11-26"])
+        #expect(Self.evening([lifting: "Legs"]).stale(among: pending)
+            == [both[1].identifier] + pending.dropFirst(2).dropLast())
+        #expect([Reminder]().stale(among: pending) == pending.dropLast())
     }
 
     @Test("The time reads as the person's clock does")

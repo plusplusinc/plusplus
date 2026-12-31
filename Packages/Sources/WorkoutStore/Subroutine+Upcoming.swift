@@ -27,6 +27,7 @@ extension Subroutine {
             .map { index, queued in
                 UpcomingWorkout(
                     startsAt: start(on: queued.day, calendar: calendar),
+                    subroutineID: id,
                     workoutID: queued.workoutID,
                     isNext: index == 0,
                     name: name(queued.workoutID),

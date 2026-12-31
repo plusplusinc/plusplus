@@ -1,4 +1,5 @@
 import Foundation
+import WorkoutStore
 
 /// Whether iOS lets the app send notifications, as it answers now.
 public enum ReminderAccess: Sendable {
@@ -16,14 +17,15 @@ public struct ReminderClient: Sendable {
     public var ask: @Sendable () async throws -> Void
     /// Makes these every reminder waiting, in place of any before.
     public var replace: @Sendable ([Reminder]) async throws -> Void
-    /// A tap on a reminder, each kept until read, one that launched the app too.
-    public var taps: AsyncStream<Void>
+    /// A tap on a reminder, each kept until read, one that launched the app too: its subroutine,
+    /// nil for one that a build from before subroutines scheduled.
+    public var taps: AsyncStream<Subroutine.ID?>
 
     public init(
         access: @escaping @Sendable () async -> ReminderAccess,
         ask: @escaping @Sendable () async throws -> Void,
         replace: @escaping @Sendable ([Reminder]) async throws -> Void,
-        taps: AsyncStream<Void>,
+        taps: AsyncStream<Subroutine.ID?>,
     ) {
         self.access = access
         self.ask = ask
