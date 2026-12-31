@@ -61,7 +61,7 @@ struct StoreHealthOwedTests {
         let finished = Self.finished(100, 200)
         let healthID = UUID()
         do {
-            let store = try StoreUpgradeTests.current(at: url)
+            let store = try Store.open(at: url)
             try await store.save(finished)
             try await store.markInHealth(finished, as: healthID)
             // The copy in memory from before the mark, saved again, as a rename makes.
@@ -69,7 +69,7 @@ struct StoreHealthOwedTests {
             older.workoutName = "Upper body"
             try await store.save(older)
         }
-        let relaunched = try StoreUpgradeTests.current(at: url)
+        let relaunched = try Store.open(at: url)
         let read = try #require(try await relaunched.finishedWorkoutSessions().first)
         #expect(read.workoutName == "Upper body")
         #expect(read.healthWorkoutID == healthID)

@@ -4,10 +4,8 @@ import Testing
 @testable import DesignSystem
 
 /// The person's appearance is kept on the device and read as the app launches. A second `Look`
-/// on the same defaults is a relaunch. The stored values are the two people's data: one that
-/// names no look opens as Dark rather than failing, and what earlier builds stored opens as the
-/// same choice, never as a new install's Automatic. With nothing stored, an update opens as a new
-/// install does.
+/// on the same defaults is a relaunch. A stored value that names no look opens as Dark rather than
+/// failing, and any part stored opens as a choice made, never as a new install's Automatic.
 @Suite("Look")
 struct LookTests {
     private let suite = "LookTests-\(UUID().uuidString)"
@@ -79,8 +77,7 @@ struct LookTests {
         }
     }
 
-    /// Earlier builds stored each part only as it changed.
-    @Test("One part stored alone, by an earlier build, is not a new install", arguments: [
+    @Test("One part stored alone is a choice made, not a new install", arguments: [
         (Look.appearanceKey, "light" as any Sendable, Choice(.light)),
         (Look.appearanceKey, "dark", Choice(.dark)),
         (Look.appearanceKey, "dusk", Choice(.dark)),
@@ -88,48 +85,12 @@ struct LookTests {
         (Look.automaticKey, true, Choice(.dark, automatic: true)),
         (Look.voidKey, false, Choice(.dark)),
         (Look.voidKey, true, Choice(.dark, void: true)),
-        (Look.legacyVoidKey, false, Choice(.dark)),
-        (Look.legacyVoidKey, true, Choice(.dark, void: true)),
     ])
     func onePartStored(key: String, value: any Sendable, expected: Choice) throws {
         try withDefaults { defaults in
             defaults.set(value, forKey: key)
             #expect(Choice(Look(defaults: defaults)) == expected)
             #expect(Choice(Look(defaults: defaults)) == expected)
-        }
-    }
-
-    /// The segmented control's four appearances, stored under the one key before the switches.
-    @Test(
-        "Each of the four stored appearances opens as the same choice, and is rewritten",
-        arguments: [
-            ("light", Choice(.light)),
-            ("dark", Choice(.dark)),
-            ("auto", Choice(.dark, automatic: true)),
-            ("black-belt", Choice(.dark, void: true)),
-        ],
-    )
-    func fourAppearancesMigrate(stored: String, expected: Choice) throws {
-        try withDefaults { defaults in
-            defaults.set(stored, forKey: Look.appearanceKey)
-            #expect(Choice(Look(defaults: defaults)) == expected)
-            #expect(defaults.string(forKey: Look.appearanceKey) == expected.appearance.rawValue)
-            #expect(Choice(Look(defaults: defaults)) == expected)
-        }
-    }
-
-    /// The Void switch under the key the first build with switches wrote.
-    @Test("The Void switch stored under its earlier key opens as it was, and moves")
-    func earlierSwitchKeyMigrates() throws {
-        try withDefaults { defaults in
-            for isOn in [false, true] {
-                defaults.removeObject(forKey: Look.voidKey)
-                defaults.set("dark", forKey: Look.appearanceKey)
-                defaults.set(isOn, forKey: "black-belt")
-                #expect(Look(defaults: defaults).isVoid == isOn)
-                #expect(defaults.object(forKey: "black-belt") == nil)
-                #expect(Look(defaults: defaults).isVoid == isOn)
-            }
         }
     }
 

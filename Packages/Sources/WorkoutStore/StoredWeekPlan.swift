@@ -2,10 +2,6 @@ import Foundation
 
 typealias StoredWeekPlan = StoreSchemaV33.StoredWeekPlan
 
-/// `Subroutine` as the shipped schemas name it. Their text never changes: `scripts/device.sh`
-/// compares it with what is on the phone, and refuses a build whose text differs.
-typealias WeekPlan = Subroutine
-
 extension StoredWeekPlan {
     /// `shuffleRound` with a seed and no draw: Shuffle never chosen.
     static let noDraw = -1

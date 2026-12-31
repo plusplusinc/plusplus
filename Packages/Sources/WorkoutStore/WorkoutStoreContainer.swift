@@ -21,8 +21,8 @@ public enum WorkoutStoreContainer {
     private static let storeName = "PlusPlus"
 
     /// `migrationPlan` lists every shape a store on disk may hold, `schema` last; nil opens by
-    /// lightweight inference alone. The app opens `.local` through `Store.open`, which keeps a
-    /// copy of a store while it is renamed.
+    /// lightweight inference alone. The app opens `.local` through `Store.open`, which tells a
+    /// store a newer version saved from other failures.
     public static func make(
         mode: StorageMode,
         schema: Schema,

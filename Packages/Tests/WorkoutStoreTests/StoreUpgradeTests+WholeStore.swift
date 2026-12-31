@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import WorkoutStore
 
-/// A V26 store holding one of everything the app stores (`StoreWholeFixture`), opened under
-/// today's plan: every stage after V26 together, each value read back through the store.
+/// A V32 store holding one of everything the app stores (`StoreWholeFixture`), opened under
+/// today's plan, each value read back through the store.
 extension StoreUpgradeTests {
     private static func expectExercises(_ exercises: ExerciseList, _ ids: StoreWholeFixture) {
         let at = StoreWholeFixture.at
@@ -66,8 +66,8 @@ extension StoreUpgradeTests {
         #expect(garage?.restAfterRound(of: ids.curl.id) == 80)
     }
 
-    /// The test between two people's whole stores and the update past V26.
-    @Test("A V26 store holding one of everything opens under today's plan with every value kept")
+    /// The test between a person's whole store and the update past V32.
+    @Test("A V32 store holding one of everything opens under today's plan with every value kept")
     func upgradeWholeStore() async throws {
         let url = try StoreFile.newURL()
         defer { StoreFile.remove(url) }
@@ -75,7 +75,7 @@ extension StoreUpgradeTests {
         let sessions = ids.sessions()
         try ids.write(sessions, at: url)
 
-        let store = try Self.current(at: url)
+        let store = try Store.open(at: url)
         let exercises = try await store.exercises()
         Self.expectExercises(exercises, ids)
         let workouts = try await store.workoutsByRecency(weightUnit: .pounds)
@@ -106,7 +106,7 @@ extension StoreUpgradeTests {
         #expect(launch.workoutSession == sessions[2])
 
         // A second open reads the same.
-        let reopened = try Self.current(at: url)
+        let reopened = try Store.open(at: url)
         #expect(try await reopened.exercises() == exercises)
         #expect(try await reopened.workoutsByRecency(weightUnit: .pounds) == workouts)
         #expect(try await reopened.finishedWorkoutSessions() == finished)
