@@ -56,7 +56,7 @@ struct PhoneLinkTests {
     }
 
     /// Each test's own, as the link keeps what it applied there.
-    let defaults = UserDefaults(suiteName: "PhoneLinkTests.\(UUID())")!
+    let defaults = MemoryDefaults()
 
     @Test("Start brings up the Watch app once; a handed-over session hears hello, then the workout")
     func startAndConnect() async throws {
@@ -237,23 +237,23 @@ struct PhoneLinkTests {
         _ = (link, again)
     }
 
-    @Test("An old workout screen going leaves the new one playing the Watch's actions")
-    func outsidePlayerOwner() {
+    @Test("An old workout screen going leaves the new one showing the Watch's actions")
+    func shownScreenOwner() {
         let session = AppSession(
             workout: WatchFixture.benchWorkout,
             store: nil,
             namer: .muscleGroupsOnly,
         )
         let (old, new) = (UUID(), UUID())
-        var played: [UUID] = []
-        session.attach(ShownScreen(id: old) { _, _ in played.append(old) })
-        session.attach(ShownScreen(id: new) { _, _ in played.append(new) })
+        var shown: [UUID] = []
+        session.attach(ShownScreen(id: old) { _, _ in shown.append(old) })
+        session.attach(ShownScreen(id: new) { _, _ in shown.append(new) })
         session.detachScreen(old)
         session.receive(.skipRest, at: .now)
-        #expect(played == [new])
+        #expect(shown == [new])
         session.detachScreen(new)
         session.receive(.skipRest, at: .now)
-        #expect(played == [new])
+        #expect(shown == [new])
     }
 
     @Test("A message for a workout the phone is not running is answered with its end")

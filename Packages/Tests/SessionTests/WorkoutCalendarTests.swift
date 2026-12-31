@@ -7,12 +7,8 @@ import Testing
 
 @Suite("The calendar turned on, allowed, and written")
 struct WorkoutCalendarTests {
-    private let defaults: UserDefaults
+    private let defaults = MemoryDefaults()
     private let plan = Self.plan(["Push", "Pull"])
-
-    init() throws {
-        defaults = try #require(UserDefaults(suiteName: "WorkoutCalendarTests.\(UUID())"))
-    }
 
     /// Workouts on the days from tomorrow.
     private static func plan(_ names: [String]) -> CalendarPlan {
