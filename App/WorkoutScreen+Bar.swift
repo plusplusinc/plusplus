@@ -107,6 +107,14 @@ extension WorkoutScreen {
         }
     }
 
+    /// How wide the leading item above opens: its own back over a page, nothing beside the
+    /// system's back, else ++. A workout in progress has the heart rate there and no day beside
+    /// it, so its width can wait to be measured.
+    static func openingLeading(isPushed: Bool, isOverPage: Bool) -> CGFloat {
+        if isOverPage { return Touch.minimum }
+        return isPushed ? 0 : MenuButton.glassWidth
+    }
+
     /// The dialog went with the workout not ended: it stays as it was, paused where End was
     /// tapped. One kept going with after being left open begins the count that waited for the
     /// answer.

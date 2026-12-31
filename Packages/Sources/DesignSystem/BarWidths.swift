@@ -4,8 +4,8 @@ import SwiftUI
 /// What the bar's title and its trailing end (`BarEnd`) are laid out from, with the screen's own
 /// width (`EnvironmentValues.screenWidth`).
 public struct BarWidths {
-    /// The leading button's. Given as the screen opens, not left to its first measure: a day that
-    /// fits the room without the button and not beside it would change width as that came.
+    /// The leading button's. It starts at the width the screen opens with, since its first measure
+    /// comes a layout late, when the day has already been given its room.
     public var leading: CGFloat
     /// The last button's, without the day.
     public var trailing: CGFloat = Touch.minimum
@@ -29,7 +29,8 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Gives the screens within `screenWidth`. Goes around the whole app, there before any of them.
+    /// Gives the screens within `screenWidth`. Goes at the app's root, which is laid out while the
+    /// launch reads the store, before there is a screen.
     public func measuresScreenWidth() -> some View {
         modifier(ScreenWidth())
     }

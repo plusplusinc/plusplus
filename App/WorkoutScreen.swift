@@ -188,9 +188,8 @@ struct WorkoutScreen: View {
             at: .now,
         ))
         _footShowsEmpty = State(initialValue: workout.exercises.isEmpty)
-        // Its own back, the system's, which isn't in the item measured, or ++.
         _barWidths = State(initialValue: BarWidths(
-            leading: page != nil ? Touch.minimum : pushedEnd != nil ? 0 : MenuButton.glassWidth,
+            leading: Self.openingLeading(isPushed: pushedEnd != nil, isOverPage: page != nil),
         ))
         workoutID = workout.id
         self.session = session
