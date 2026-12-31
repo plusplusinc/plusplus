@@ -75,7 +75,7 @@ struct RoutineScreen: View {
                     .padding(.horizontal, Spacing.md)
                     .padding(.bottom, Spacing.xl)
                     .coordinateSpace(.named(Self.pageSpace))
-                    .reorderDrag(drag, card: heldRow)
+                    .reorderDrag(drag, card: heldRow, entry: entry, onCross: cross)
             }
             .scrollPosition($pagePosition)
             .railAutoscroll($pagePosition)
@@ -221,6 +221,7 @@ struct RoutineScreen: View {
             delete: session.routine.subroutines.count > 1
                 ? { question.delete(id, named: name) } : nil,
         )
+        .reorderZone(drag, for: id)
         .onGeometryChange(for: ClosedRange<CGFloat>?.self) {
             guard isArriving else { return nil }
             // With the gap over it, or its top edge ends under the bar.

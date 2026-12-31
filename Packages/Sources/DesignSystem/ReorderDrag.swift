@@ -1,54 +1,19 @@
 import SwiftUI
 
-/// A row of a `ReorderStack` in the finger, or settling where it was let go: which row, from which
-/// stack, and where its gap is.
-nonisolated struct ReorderHold<StackID: Hashable, RowID: Hashable> {
-    let lifted: RowID
-    /// The stack it was lifted from.
-    let home: StackID
-    /// The slot it was lifted from, where dropping it changes nothing.
-    let origin: RailSlot<RowID>
-    /// Where its gap is open.
-    var slot: RailSlot<RowID>
-    /// How far below the row's top the finger holds it.
-    var grab: CGFloat = 0
-    /// Let go, and settling into the gap.
-    var isReleased = false
-    /// The finger is over a bar, or past the screen's edge, where letting go sends the row back.
-    var isOverBar = false
-
-    /// The slot the rows show: the gap's, or, over a bar, where the row started, since a drop
-    /// there sends it back.
-    var shownSlot: RailSlot<RowID> {
-        isOverBar ? origin : slot
-    }
-}
-
-/// What a `ReorderStack` last drew, kept where a drag reads it: its rows in order, their heights,
-/// and where it is on the page. Read, not observed, so recording it redraws nothing.
-final nonisolated class ReorderPlace<RowID: Hashable> {
-    var ids: [RowID] = []
-    var heights: [RowID: CGFloat] = [:]
-    var frame: CGRect = .zero
-
-    /// The slots `lifted` could take, their gaps' tops in the stack's own space.
-    func candidates(lifting lifted: RowID) -> [RailDrag.Candidate<RowID>] {
-        RailDrag.candidates(rows: ids.map { ($0, heights[$0] ?? 0) }, lifted: lifted)
-    }
-
-    /// The top of the gap at `slot`, in the stack's own space.
-    func gapTop(lifting lifted: RowID, at slot: RailSlot<RowID>) -> CGFloat {
-        candidates(lifting: lifted).first { $0.slot.place == slot.place }?.gapTop ?? 0
-    }
-}
-
-/// The one drag of a page of `ReorderStack`s: the row held, where its gap is, and where its card
-/// is on the page. The page owns it and draws the card (`reorderDrag(_:card:)`), over every stack,
-/// so a held row belongs to the page and not to the stack it was lifted from; each stack reports
-/// its rows' holds to it and shows what it says. The page's space doesn't move as a stack's rows
-/// do, so the card stays under a still finger whatever opens or closes above it.
+/// The one drag of a page of `ReorderStack`s: the row held, which stack it is over, where its gap
+/// is, and where its card is on the page. The page owns it and draws the card
+/// (`reorderDrag(_:card:entry:onCross:)`), over every stack, so a held row belongs to the page and
+/// not to the stack it was lifted from; each stack reports its rows' holds to it and shows what it
+/// says (`ReorderHold`). The page's space doesn't move as a stack's rows do, so the card stays
+/// under a still finger whatever opens or closes above it.
 ///
-/// Where the gap opens is `RailDrag`'s arithmetic, with no groups.
+/// The card's middle says which stack it is over, by each one's zone (`reorderZone(_:for:)`);
+/// between two, or past them all, it stays with the last. Over another that takes the row, the one
+/// it came from closes and a gap opens there, together, on `.nudge`, with a tick; over one that
+/// has it already, or over a bar, the row's own place opens again, with none, and letting go sends
+/// it back.
+///
+/// Where the gap opens in a stack is `RailDrag`'s arithmetic, with no groups.
 @Observable
 public final class ReorderDrag<StackID: Hashable, RowID: Hashable> {
     typealias Hold = ReorderHold<StackID, RowID>
@@ -65,7 +30,15 @@ public final class ReorderDrag<StackID: Hashable, RowID: Hashable> {
     /// Counts what is measured under a drag drawn at a moment, which places its card.
     private(set) var remeasured = 0
 
+    /// What a stack does with a row held over it from another, as the page says.
+    @ObservationIgnored var entry: (RowID, StackID) -> ReorderEntry = { _, _ in .refused }
+    /// Takes a row dropped in another stack, among its rows as they then were; its rows as they
+    /// now show.
+    @ObservationIgnored var onCross: (ReorderCrossing<StackID, RowID>) -> [RowID] = { _ in [] }
+
     @ObservationIgnored private var places: [StackID: ReorderPlace<RowID>] = [:]
+    /// Where the page's stacks were as the row was lifted.
+    @ObservationIgnored private var layout = ReorderLayout<StackID>()
     /// What scrolls the page for the row held, and whether its motion is dropped, as the stack it
     /// was lifted from has them.
     @ObservationIgnored private var edges: RailEdges?
@@ -80,6 +53,13 @@ public final class ReorderDrag<StackID: Hashable, RowID: Hashable> {
     init(held: Hold, cardOffset: CGFloat) {
         momentOffset = cardOffset
         self.held = held
+    }
+
+    /// How many places `stack` shows for its rows `ids`, its gap one of them and a row held over
+    /// another stack none.
+    public func placeCount(of ids: [RowID], in stack: StackID) -> Int {
+        guard let held else { return ids.count }
+        return held.items(ids, in: stack).count { !held.isAway($0, from: stack) }
     }
 
     /// Where `stack` records what it draws.
@@ -105,13 +85,9 @@ public final class ReorderDrag<StackID: Hashable, RowID: Hashable> {
     func cardY(of held: Hold) -> CGFloat {
         guard let momentOffset else { return cardTop }
         _ = remeasured
-        return gapTop(of: held) + momentOffset
-    }
-
-    /// The top of the gap at the slot `held` is over, on the page.
-    private func gapTop(of held: Hold) -> CGFloat {
-        let place = place(of: held.home)
-        return place.frame.minY + place.gapTop(lifting: held.lifted, at: held.slot)
+        let place = place(of: held.shownOver)
+        return place.frame.minY + place.gapTop(lifting: held.lifted, at: held.shownSlot)
+            + momentOffset
     }
 
     /// Lifts `row` of `stack` with the finger at `finger`, unless a row is held or settling.
@@ -133,13 +109,16 @@ public final class ReorderDrag<StackID: Hashable, RowID: Hashable> {
         ) else { return }
         self.edges = edges
         self.reduceMotion = reduceMotion
+        layout = ReorderLayout(places.mapValues {
+            ReorderLayout.Stack(top: $0.frame.minY, zone: $0.zone)
+        })
         let top = place.frame.minY + place.gapTop(lifting: row, at: origin)
         cardTop = top
         held = Hold(
             lifted: row,
             home: stack,
             origin: origin,
-            slot: origin,
+            height: place.heights[row] ?? 0,
             grab: finger.inRail - top,
         )
         lifts += 1
@@ -159,9 +138,20 @@ public final class ReorderDrag<StackID: Hashable, RowID: Hashable> {
         edges?.move(to: finger.inScrollView)
         let overBar = edges?.isOutside(finger.inScrollView) == true
         if overBar != held.isOverBar {
-            withAnimation(reduceMotion ? nil : .nudge) { self.held?.isOverBar = overBar }
+            var next = held
+            next.isOverBar = overBar
+            show(next)
         }
         follow()
+    }
+
+    /// Shows `next`, the rows moving to it on `.nudge`.
+    private func show(_ next: Hold) {
+        var next = next
+        if let held, held.shownOver == held.home, next.shownOver != next.home {
+            next.leftFrom = held.shownSlot
+        }
+        withAnimation(reduceMotion ? nil : .nudge) { held = next }
     }
 
     /// The hold on `row` of `stack` ended at `finger`, or was `cancelled`, which sends the row
@@ -176,7 +166,7 @@ public final class ReorderDrag<StackID: Hashable, RowID: Hashable> {
         guard let held = inFinger(row, of: stack) else { return }
         edges?.letGo()
         let goesBack = cancelled || edges?.isOutside(finger.inScrollView) == true
-        settle(held, goingBack: goesBack, onMove: onMove)
+        settle(held, goingBack: goesBack || held.entry == .refused, onMove: onMove)
     }
 
     /// What is held, where that is `row` of `stack` and it is not let go yet.
@@ -186,39 +176,49 @@ public final class ReorderDrag<StackID: Hashable, RowID: Hashable> {
         return held
     }
 
-    /// Moves the gap to the slot nearest the card, with a tick, unless over a bar, where the rows
-    /// show the row back where it started.
+    /// Moves the gap to the slot nearest the card, in the stack it is over, with a tick, unless
+    /// that has none for it or the finger is over a bar, where the rows show the row back where it
+    /// started.
     private func follow() {
         guard let held, !held.isReleased else { return }
-        let place = place(of: held.home)
-        let slot = RailDrag.candidate(
-            for: cardTop - place.frame.minY,
-            in: place.candidates(lifting: held.lifted),
-            current: held.slot,
-        )
-        guard slot != held.slot else { return }
-        withAnimation(reduceMotion ? nil : .nudge) { self.held?.slot = slot }
-        if !held.isOverBar {
+        var next = held
+        next.over = layout.stack(under: cardTop + held.height / 2, holding: held)
+        if next.over != held.over {
+            next.entry = next.over == held.home ? .placed : entry(held.lifted, next.over)
+        }
+        next.slot = slot(for: next, from: next.over == held.over ? held.slot : nil)
+        guard next != held else { return }
+        show(next)
+        if !next.isBack, next.shownOver != held.shownOver || next.shownSlot != held.shownSlot {
             ticks += 1
         }
     }
 
+    /// The slot of the stack `held` is over that its gap opens at, having been at `current`.
+    private func slot(for held: Hold, from current: RailSlot<RowID>?) -> RailSlot<RowID> {
+        switch held.entry {
+        case .refused: held.origin
+        case .last: .end
+        case .placed:
+            RailDrag.candidate(
+                for: cardTop - layout.top(of: held.over, holding: held),
+                in: place(of: held.over).candidates(lifting: held.lifted),
+                current: current,
+            )
+        }
+    }
+
     /// Lets the held row go, into its gap or, `goingBack`, where it started: the card lowers into
-    /// the gap as `onMove` reorders the data to the rows shown, in one transaction. A drop plays
-    /// no haptic, as on a rail.
+    /// the gap as `onMove` reorders the data to the rows shown, or `onCross` moves the row to the
+    /// stack it is over, in one transaction. A drop plays no haptic, as on a rail.
     private func settle(_ released: Hold, goingBack: Bool, onMove: ([RowID]) -> Void) {
-        var settling = released
-        settling.slot = goingBack ? released.origin : released.slot
-        settling.isReleased = true
-        settling.isOverBar = false
-        let ids = place(of: released.home).ids
-        let top = gapTop(of: settling)
+        let settling = goingBack ? released.back : released.dropped
         withAnimation(reduceMotion ? nil : goingBack ? .railChange : .nudge) {
-            if settling.slot != released.origin {
-                onMove(RailDrag.order(ids, moving: released.lifted, to: settling.slot))
-            }
-            cardTop = top
-            held = settling
+            let landed = land(settling, onMove: onMove)
+            let place = place(of: landed.over)
+            cardTop = layout.top(of: landed.over, holding: landed)
+                + place.gapTop(lifting: landed.lifted, at: landed.slot)
+            held = landed
         } completion: { [weak self] in
             if self?.held?.lifted == released.lifted {
                 self?.held = nil
@@ -226,16 +226,41 @@ public final class ReorderDrag<StackID: Hashable, RowID: Hashable> {
         }
     }
 
+    /// Stores what a drop at `settling` changes, and where the row then is: where it was dropped,
+    /// or, in a stack that places it itself, where that put it.
+    private func land(_ settling: Hold, onMove: ([RowID]) -> Void) -> Hold {
+        let place = place(of: settling.over)
+        let dropped = settling.order(place.ids)
+        guard settling.over != settling.home else {
+            if settling.slot != settling.origin {
+                onMove(dropped)
+            }
+            return settling
+        }
+        let rows = onCross(ReorderCrossing(
+            row: settling.lifted,
+            from: settling.home,
+            to: settling.over,
+            rows: dropped,
+        ))
+        guard let index = rows.firstIndex(of: settling.lifted) else { return settling.back }
+        place.ids = rows
+        var landed = settling
+        landed.slot = index + 1 < rows.count ? .before(rows[index + 1]) : .end
+        landed.isClearing = landed.slot.place != settling.slot.place
+        return landed
+    }
+
     /// Drops the drag of a row held or settling that has gone from `stack`, whose rows are now
     /// `ids`, so the page stops scrolling for it and another row lifts.
     func forget(rowsNotIn ids: [RowID], of stack: StackID) {
-        guard let held, held.home == stack, !ids.contains(held.lifted) else { return }
+        guard let held, held.isIn(stack), !ids.contains(held.lifted) else { return }
         drop()
     }
 
-    /// Drops the drag of a row lifted from `stack`, which is going.
+    /// Drops the drag of a row in `stack`, which is going.
     func forget(_ stack: StackID) {
-        if held?.home == stack {
+        if held?.isIn(stack) == true {
             drop()
         }
     }

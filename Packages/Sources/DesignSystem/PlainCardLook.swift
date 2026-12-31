@@ -5,15 +5,18 @@ import SwiftUI
 /// edges, a grip and a length, has that much room inside it at each end. In a `Card`,
 /// whose rows are inset `Spacing.md`, it sits `Spacing.sm` inside the card's edges, and its
 /// corners, `Radius.key`, are concentric with the card's (`Radius.card`). It rises as it appears
-/// and, let go, fades only once nearly over its gap, as a rail's card does.
+/// and, let go, fades only once nearly over its gap, as a rail's card does; `isClearing`, its gap
+/// is only opening then, and it fades once the rows are nearly out from under it.
 struct PlainCardLook: ViewModifier {
     let isReleased: Bool
+    let isClearing: Bool
     let top: CGFloat
     @State private var hasRisen: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(isReleased: Bool, hasRisen: Bool, top: CGFloat) {
+    init(isReleased: Bool, isClearing: Bool, hasRisen: Bool, top: CGFloat) {
         self.isReleased = isReleased
+        self.isClearing = isClearing
         self.top = top
         _hasRisen = State(initialValue: hasRisen)
     }
@@ -25,6 +28,7 @@ struct PlainCardLook: ViewModifier {
                     lifted: hasRisen && !isReleased ? 1 : 0,
                     top: top,
                     rest: isReleased ? top : nil,
+                    isClearing: isClearing,
                 )
                 .padding(.horizontal, -Spacing.sm)
             }
@@ -40,6 +44,12 @@ private struct PlainLiftedCard: View, Animatable {
     var lifted: Double
     var top: CGFloat
     let rest: CGFloat?
+    let isClearing: Bool
+
+    /// How much of its own move is left as a card that rows clear starts to fade. Next to none: the
+    /// rows, moved by layout, run a few frames behind it, and their words have to be out from
+    /// under its own by then.
+    private static let clearing = 0.04
 
     var animatableData: AnimatablePair<Double, CGFloat> {
         get { AnimatablePair(lifted, top) }
@@ -47,6 +57,8 @@ private struct PlainLiftedCard: View, Animatable {
     }
 
     var body: some View {
+        // `lifted` runs to 0 with the rows' own move.
+        let lifted = isClearing ? min(lifted / Self.clearing, 1) : lifted
         RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
             .fill(.pp(.surfaceRaised))
             .shadow(color: .pp(.shadow), radius: RailDrag.liftedShadow)

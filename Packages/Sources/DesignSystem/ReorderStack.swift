@@ -86,67 +86,35 @@ public struct ReorderStack<Data: RandomAccessCollection, StackID: Hashable, Row:
         rearrangedFrom = nil
     }
 
-    /// The hold on one of these rows, if there is one.
-    private var held: ReorderHold<StackID, RowID>? {
-        drag.held.flatMap { $0.home == id ? $0 : nil }
-    }
-
     public var body: some View {
-        let place = recordedPlace
-        let held = held
-        let rows = shownRows
+        let held = drag.held
+        let ids = data.map(\.id)
+        let byID = Dictionary(data.map { ($0.id, $0) }) { first, _ in first }
+        let items = held?.items(ids, in: id) ?? ids.map(ReorderItem.row)
         // Only a rearrangement reads them, and none starts while a row is held.
-        let tops = held == nil ? tops(of: rows) : [:]
+        let tops = held == nil ? tops(of: ids) : [:]
         let starts = startTops
-        // A row waiting to enter is last only as it enters.
-        let last = rows.last { $0.id != arriving }?.id
+        // A row waiting to enter is last only as it enters, and one over another stack isn't here.
+        let last = items
+            .last { $0 != arriving.map(ReorderItem.row) && held?.isAway($0, from: id) != true }
         RailStack {
-            ForEach(rows) { item in
-                let isArriving = item.id == arriving
-                row(item)
-                    .environment(\.isLastRow, item.id == last)
-                    // In the gap, the row is on the card.
-                    .opacity(item.id == held?.lifted ? 0 : 1)
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
-                        let isNew = place.heights[item.id] != height
-                        place.heights[item.id] = height
-                        if drag.held != nil {
-                            drag.measured()
-                        } else if isNew {
-                            resized += 1
-                        }
+            ForEach(items, id: \.self) { item in
+                switch item {
+                case let .row(rowID):
+                    if let element = byID[rowID] {
+                        shown(
+                            element,
+                            isLast: item == last,
+                            isLifted: held?.isLifted(item, in: id) == true,
+                            isAway: held?.isAway(item, from: id) == true,
+                            lift: lift(of: rowID, from: starts, to: tops),
+                        )
                     }
-                    .modifier(PlainArrival(isArriving: isArriving))
-                    .transition(.asymmetric(
-                        insertion: .identity,
-                        removal: .opacity.animation(.quickChange),
-                    ))
-                    .accessibilityHidden(isArriving)
-                    // The lift's top animates only on a rearrangement's move: at rest it keeps
-                    // up with the rows at once, so a drag's, a remove's, or an arrival's motion
-                    // doesn't draw it a frame at a time for no lift.
-                    .transaction { [isRearranging] transaction in
-                        if !isRearranging {
-                            transaction.animation = nil
-                        }
-                    } body: {
-                        let rest = tops[item.id] ?? 0
-                        let start = starts[item.id] ?? rest
-                        $0.modifier(RearrangeLift(
-                            isOn: isRearranging,
-                            top: start + (rest - start) * (rearrangedFrom?.progress ?? 1),
-                            start: start,
-                            rest: rest,
-                            isMoment: rearrangedFrom != nil,
-                        ))
-                    }
-                    .liftable(
-                        isEnabled: isMovable && arriving == nil,
-                        columnWidth: 0,
-                        allowsColumn: false,
-                    ) {
-                        report($0, of: item.id, at: $1)
-                    }
+                case .gap:
+                    Color.clear
+                        .frame(height: held?.height)
+                        .transition(.identity)
+                }
             }
         }
         .environment(\.isRearranging, isRearranging)
@@ -155,7 +123,7 @@ public struct ReorderStack<Data: RandomAccessCollection, StackID: Hashable, Row:
                 // Drawn at a moment, there only at the start: they fade on `.quickChange`, under
                 // a third of the move's `.rearrange`.
                 LeavingLines(
-                    at: settledLines(of: rows, from: starts),
+                    at: settledLines(of: ids, from: starts),
                     shown: rearrangedFrom.map { $0.progress > 0 ? 0 : 1 },
                 )
                 .transition(.identity)
@@ -164,36 +132,90 @@ public struct ReorderStack<Data: RandomAccessCollection, StackID: Hashable, Row:
         .onGeometryChange(for: CGRect.self) {
             $0.frame(in: .named(RailDrag.space))
         } action: { frame in
-            place.frame = frame
+            drag.place(of: id).frame = frame
             drag.measured()
         }
         // Torn down mid-hold, the page stops scrolling for it.
         .onDisappear { drag.forget(id) }
-        .onChange(of: data.map(\.id)) { _, ids in drag.forget(rowsNotIn: ids, of: id) }
+        .onChange(of: ids, initial: true) { _, ids in
+            drag.place(of: id).ids = ids
+            drag.forget(rowsNotIn: ids, of: id)
+        }
     }
 
-    /// What the drag reads of this stack, its rows as they are now.
-    private var recordedPlace: ReorderPlace<RowID> {
-        let place = drag.place(of: id)
-        place.ids = data.map(\.id)
-        return place
+    /// A row in its place: `isLifted`, the page draws it on its card, and `isAway`, over another
+    /// stack, so it takes no room here.
+    private func shown(
+        _ element: Data.Element,
+        isLast: Bool,
+        isLifted: Bool,
+        isAway: Bool,
+        lift: RearrangeLift,
+    ) -> some View {
+        let isArriving = element.id == arriving
+        return row(element)
+            .environment(\.isLastRow, isLast)
+            // In the gap, the row is on the card.
+            .opacity(isLifted ? 0 : 1)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
+                let place = drag.place(of: id)
+                let isNew = place.heights[element.id] != height
+                place.heights[element.id] = height
+                if drag.held != nil {
+                    drag.measured()
+                } else if isNew {
+                    resized += 1
+                }
+            }
+            .modifier(PlainArrival(isArriving: isArriving || isAway))
+            .transition(.asymmetric(
+                insertion: .identity,
+                removal: .opacity.animation(.quickChange),
+            ))
+            .accessibilityHidden(isArriving)
+            // The lift's top animates only on a rearrangement's move: at rest it keeps up with
+            // the rows at once, so a drag's, a remove's, or an arrival's motion doesn't draw it a
+            // frame at a time for no lift.
+            .transaction { [isRearranging] transaction in
+                if !isRearranging {
+                    transaction.animation = nil
+                }
+            } body: {
+                $0.modifier(lift)
+            }
+            .liftable(
+                isEnabled: isMovable && arriving == nil,
+                columnWidth: 0,
+                allowsColumn: false,
+            ) {
+                report($0, of: element.id, at: $1)
+            }
     }
 
-    /// The rows in the order they show: with a row held, the order a drop now would make.
-    private var shownRows: [Data.Element] {
-        guard let held else { return Array(data) }
-        let byID = Dictionary(data.map { ($0.id, $0) }) { first, _ in first }
-        return RailDrag.order(data.map(\.id), moving: held.lifted, to: held.shownSlot)
-            .compactMap { byID[$0] }
+    /// The card `row` rides on from its top in `starts` to that in `tops`.
+    private func lift(
+        of row: RowID,
+        from starts: [RowID: CGFloat],
+        to tops: [RowID: CGFloat],
+    ) -> RearrangeLift {
+        let rest = tops[row] ?? 0
+        let start = starts[row] ?? rest
+        return RearrangeLift(
+            isOn: isRearranging,
+            top: start + (rest - start) * (rearrangedFrom?.progress ?? 1),
+            start: start,
+            rest: rest,
+            isMoment: rearrangedFrom != nil,
+        )
     }
 
     /// Each row's top in the stack, as laid out: the rows above it at their measured heights, a
     /// row waiting to enter taking none. At rest, recorded as where a rearrangement starts from;
     /// kept while rearranging, so a move's start stays where it was before the new order. Not
     /// worked out while a row is held, the drop's rows recorded once it has settled.
-    private func tops(of rows: [Data.Element]) -> [RowID: CGFloat] {
+    private func tops(of ids: [RowID]) -> [RowID: CGFloat] {
         _ = resized
-        let tops = tops(inOrder: rows.map(\.id))
+        let tops = tops(inOrder: ids)
         if !isRearranging {
             settledTops.byID = tops
         }
@@ -222,10 +244,10 @@ public struct ReorderStack<Data: RandomAccessCollection, StackID: Hashable, Row:
 
     /// Where the lines under the rows were before a rearrangement: under each row's place where it
     /// started (`starts`), but the last.
-    private func settledLines(of rows: [Data.Element], from starts: [RowID: CGFloat]) -> [CGFloat] {
+    private func settledLines(of ids: [RowID], from starts: [RowID: CGFloat]) -> [CGFloat] {
         let heights = drag.place(of: id).heights
-        return rows.compactMap { item in
-            starts[item.id].map { $0 + (heights[item.id] ?? 0) }
+        return ids.compactMap { row in
+            starts[row].map { $0 + (heights[row] ?? 0) }
         }
         .sorted()
         .dropLast()

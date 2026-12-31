@@ -68,6 +68,12 @@ struct RoutineCard: View {
         let arriving = row?.subroutine == subroutine.id ? row?.workout : nil
         // A row waiting to enter counts only as it enters.
         let shownCount = ordered.count { $0.id != arriving }
+        // Two or more leave one behind; of one or none, the drag says whether a row or its gap
+        // shows, read only then so its moves don't draw every card.
+        let hasRows = shownCount > 1 || drag.placeCount(
+            of: ordered.map(\.id).filter { $0 != arriving },
+            in: subroutine.id,
+        ) > 0
         SubroutineCard(
             name,
             days: DayToggles.week(in: calendar),
@@ -87,7 +93,7 @@ struct RoutineCard: View {
                     session.toggleTrainingDay(day, in: subroutine.id)
                 }
             },
-            hasRows: shownCount > 0,
+            hasRows: hasRows,
             setTime: setTime,
             rename: rename,
             delete: delete,

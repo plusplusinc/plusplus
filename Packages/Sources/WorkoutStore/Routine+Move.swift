@@ -1,5 +1,25 @@
 import Foundation
 
+extension Subroutine {
+    /// What it does with a workout moved into it from another.
+    public enum Taking: Sendable {
+        /// It has it already.
+        case refused
+        /// It deals it a place itself, wherever it is dropped: Shuffle is on, or was chosen and
+        /// one more makes enough for it.
+        case shuffled
+        /// It goes where it is dropped.
+        case placed
+    }
+
+    /// What it would do with `workout`, moved into it.
+    public func taking(_ workout: Workout.ID) -> Taking {
+        guard !order.contains(workout) else { return .refused }
+        return ordering == .shuffle && order.count + 1 >= Self.fewestShuffled
+            ? .shuffled : .placed
+    }
+}
+
 /// A workout dragged from one subroutine into another.
 extension Routine {
     /// Moves `workout` out of the subroutine `source` and into `target`, in one change: `source`
