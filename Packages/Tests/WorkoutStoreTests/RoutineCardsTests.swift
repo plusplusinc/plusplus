@@ -29,35 +29,70 @@ struct RoutineCardsTests {
         #expect(Routine([mostlyLate, morning]).cards == [morning, mostlyLate])
     }
 
-    @Test("Each has its time's name, the second made with it numbered, whichever is earlier")
-    func numbered() {
-        let names = names(at(8), at(18), at(7), at(6))
-        #expect(names == ["Morning", "Evening", "Morning 2", "Morning 3"])
+    /// Whether mornings at 7:00 on `days`, but for the days in `byDay`, come before a noon.
+    private func isBeforeNoon(_ byDay: [Int: Int], days: Set<Int> = [2, 3, 5, 6]) -> Bool {
+        let mixed = Subroutine(
+            trainingDays: days,
+            times: WorkoutTimes(.variable, usual: 7 * 60, byDay: byDay),
+        )
+        return Routine([at(12), mixed]).cards.first == mixed
     }
 
-    @Test("A typed name takes no number, and a time's name goes past one typed the same")
-    func typed() {
-        #expect(names(at(7, name: "Runs"), at(7)) == ["Runs", "Morning"])
-        #expect(names(at(18, name: "morning"), at(7)) == ["morning", "Morning 2"])
-        let names = names(at(7), at(18, name: "Morning 2"), at(7))
-        #expect(names == ["Morning", "Morning 2", "Morning 3"])
+    @Test("With times that differ by day, one goes by the time most of its training days have")
+    func mostDays() {
+        #expect(isBeforeNoon([6: 18 * 60]))
+        #expect(!isBeforeNoon([3: 18 * 60, 5: 18 * 60, 6: 18 * 60]))
+        // Two mornings at different times are not one time: the two evenings are the most.
+        #expect(!isBeforeNoon([2: 6 * 60, 5: 18 * 60, 6: 18 * 60]))
+        // A day off keeps its time, and doesn't count.
+        #expect(isBeforeNoon([1: 18 * 60, 4: 18 * 60, 7: 18 * 60, 6: 18 * 60]))
+        // Tied, the earliest; with no day chosen, the usual one.
+        #expect(isBeforeNoon([5: 18 * 60, 6: 18 * 60]))
+        #expect(isBeforeNoon([2: 18 * 60, 3: 18 * 60], days: []))
     }
 
-    @Test("A typed name stays as the time changes; cleared, it follows the time again")
+    @Test("A new install's is made named Main, each added one New subroutine, at any time")
+    func made() {
+        var routine = Routine()
+        #expect(routine.first.name == "Main")
+        _ = routine.add(seed: 1)
+        _ = routine.add(seed: 1)
+        #expect(routine.subroutines.map(\.name) == ["Main", "New subroutine", "New subroutine"])
+        routine.editEach { $0.times.setUsual(20 * 60) }
+        #expect(routine.subroutines.map { routine.name(of: $0.id) }
+            == ["Main", "New subroutine", "New subroutine"])
+    }
+
+    @Test("Ones stored unnamed read Main, the first made, and New subroutine, the rest")
+    func unnamed() {
+        #expect(names(at(18)) == ["Main"])
+        #expect(names(at(18), at(7), at(6)) == ["Main", "New subroutine", "New subroutine"])
+        #expect(names(at(18, name: "Runs"), at(7)) == ["Runs", "New subroutine"])
+    }
+
+    @Test("An add or a delete stores what the unnamed show, so none changes later")
+    func keepsShown() {
+        let first = at(18)
+        let routine = Routine([first, at(7)])
+        var added = routine
+        _ = added.add(seed: 1)
+        #expect(added.subroutines.map(\.name) == ["Main", "New subroutine", "New subroutine"])
+        var deleted = routine
+        deleted.delete(first.id)
+        #expect(deleted.subroutines.map(\.name) == ["New subroutine"])
+    }
+
+    @Test("A typed name is trimmed and may be another's; blank changes nothing")
     func rename() {
-        let id = UUID()
-        var routine = Routine([Subroutine(id: id, times: WorkoutTimes(usual: 7 * 60))])
-        routine.rename(id, to: " Before the kids are up\n")
-        routine.edit(id) { $0.times.setUsual(18 * 60) }
-        #expect(routine.name(of: id) == "Before the kids are up")
-        #expect(routine.timeName(of: id) == "Evening")
-        for cleared in ["", "  ", "Evening"] {
-            var follows = routine
-            follows.rename(id, to: cleared)
-            #expect(follows.name(of: id) == "Evening")
-            follows.edit(id) { $0.times.setUsual(7 * 60) }
-            #expect(follows.name(of: id) == "Morning", "\"\(cleared)\"")
+        var routine = Routine()
+        let new = routine.add(seed: 1)
+        routine.rename(new, to: " Before the kids are up\n")
+        for blank in ["", " \n"] {
+            routine.rename(new, to: blank)
+            #expect(routine.name(of: new) == "Before the kids are up")
         }
+        routine.rename(new, to: "Main")
+        #expect(routine.subroutines.map(\.name) == ["Main", "Main"])
     }
 
     @Test("A new one is empty, at 7:00 AM, with that taken 6:00 PM, with both taken noon")
@@ -87,13 +122,13 @@ struct RoutineCardsTests {
         }
     }
 
-    @Test("One removed is gone and the rest as they were; the only one stays")
-    func removed() {
-        let (evening, morning) = (at(18), at(7))
+    @Test("One deleted is gone and the rest as they were; the only one stays")
+    func deleted() {
+        let (evening, morning) = (at(18), at(7, name: "Runs"))
         var routine = Routine([evening, morning])
-        routine.remove(evening.id)
+        routine.delete(evening.id)
         #expect(routine.subroutines == [morning])
-        routine.remove(morning.id)
+        routine.delete(morning.id)
         #expect(routine.subroutines == [morning])
     }
 }

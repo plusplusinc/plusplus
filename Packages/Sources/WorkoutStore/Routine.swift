@@ -8,9 +8,9 @@ public struct Routine: Equatable, Sendable {
     /// In the order they were made; never empty.
     public private(set) var subroutines: [Subroutine]
 
-    /// A routine of `subroutines`, or with none, of one new and empty.
+    /// A routine of `subroutines`, or with none, of one empty, named "Main".
     public init(_ subroutines: [Subroutine] = []) {
-        self.subroutines = subroutines.isEmpty ? [Subroutine()] : subroutines
+        self.subroutines = subroutines.isEmpty ? [Subroutine(name: Self.mainName)] : subroutines
     }
 
     /// The one made first.
@@ -36,18 +36,24 @@ public struct Routine: Equatable, Sendable {
     }
 
     /// Adds a subroutine with no days and no workouts, last made, at the first of 7:00 AM, 6:00 PM,
-    /// and noon that no other is at, with `seed` for Shuffle.
+    /// and noon that no other is at, named "New subroutine", with `seed` for Shuffle.
     public mutating func add(seed: UInt64) -> Subroutine.ID {
+        keepNames()
         let taken = Set(subroutines.flatMap(\.usedTimes))
         let time = [7, 18].map { $0 * 60 }.first { !taken.contains($0) } ?? 12 * 60
-        let new = Subroutine(seed: seed, times: WorkoutTimes(usual: time))
+        let new = Subroutine(
+            name: Self.newName,
+            seed: seed,
+            times: WorkoutTimes(usual: time),
+        )
         subroutines.append(new)
         return new.id
     }
 
-    /// Takes the subroutine `id` out, its workouts staying saved; the only one stays.
-    public mutating func remove(_ id: Subroutine.ID) {
+    /// Deletes the subroutine `id`, its workouts staying saved; the only one stays.
+    public mutating func delete(_ id: Subroutine.ID) {
         guard subroutines.count > 1 else { return }
+        keepNames()
         subroutines.removeAll { $0.id == id }
     }
 

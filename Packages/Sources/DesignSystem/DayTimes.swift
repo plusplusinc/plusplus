@@ -59,7 +59,7 @@ struct ClockText: View {
 
 /// Under a subroutine's day toggles, when each training day's workout starts (`ClockText`),
 /// centered under its circle, with nothing under a day off. It is one button, at least 44 pt
-/// tall, that opens the subroutine's sheet. It stands as tall whatever it shows, so a time comes
+/// tall, that opens them to set. It stands as tall whatever it shows, so a time comes
 /// and goes, fading, and nothing moves; with no training day its card leaves it out
 /// (`SubroutineCard`).
 ///

@@ -23,6 +23,7 @@ struct AppSessionSubroutinesTests: StoreFixture {
     init() async throws {
         container = try .inMemory()
         evenings = Subroutine(
+            name: "Main",
             trainingDays: [2, 4],
             order: [push.id, pull.id, legs.id],
             seed: 1,
@@ -79,19 +80,19 @@ struct AppSessionSubroutinesTests: StoreFixture {
         #expect(try await relaunch().routine() == session.routine)
     }
 
-    @Test("One added and one removed leave the other as it was, on screen and in the store")
-    func addAndRemove() async throws {
+    @Test("One added and one deleted leave the other as it was, on screen and in the store")
+    func addAndDelete() async throws {
         let session = try await session()
         let new = session.addSubroutine()
         session.addToRoutine(push.id, in: new)
         session.toggleTrainingDay(6, in: new)
-        session.removeSubroutine(mornings.id)
+        session.deleteSubroutine(mornings.id)
         #expect(session.routine.subroutines.map(\.id) == [evenings.id, new])
         #expect(session.routine[evenings.id] == evenings)
         #expect(session.routine[new]?.order == [push.id])
         await session.routineLanded()
         #expect(try await relaunch().routine() == session.routine)
-        // The removed one's workouts stay saved.
+        // The deleted one's workouts stay saved.
         #expect(try await relaunch().workoutsByRecency(weightUnit: .pounds).count == 3)
     }
 

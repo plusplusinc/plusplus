@@ -9,10 +9,11 @@ import WorkoutStore
 /// tall as its rows, and the title goes small into the bar, as on Workouts. It bounces whether or
 /// not the cards fill it, so pulled past its end it always shows a few words there (`PullWords`).
 ///
-/// The cards go by time of day (`Routine.cards`), one moving as its time does. A card's name and
-/// its times open its sheet (`SubroutineSheet`), and the bar's trailing button what holds for them
-/// all (`RoutineSheet`). "Add subroutine", under them, puts in a card with no days and no workouts
-/// (`addSubroutine()`), and its sheet's Remove takes one out (`removeSubroutine(_:)`).
+/// The cards go by time of day (`Routine.cards`), one moving as its time does. A card's times open
+/// theirs to set (`TimeSheet`), and the bar's trailing button what holds for every card
+/// (`RoutineSheet`). "Add subroutine", under them, puts in a card with no days and no workouts
+/// (`addSubroutine()`). A card's menu renames it or, while there is another, deletes it, each
+/// asking first (`subroutineAlerts(_:session:onDelete:)`, `deleteSubroutine(_:)`).
 ///
 /// "Add workout" opens its own (`AddWorkoutSheet`), the saved workouts not in the card's order: a
 /// tap adds one to the end and closes the sheet, with a light impact at the tap, and its row
@@ -31,7 +32,7 @@ struct RoutineScreen: View {
 
     enum Sheet: Hashable, Identifiable {
         case addWorkout(Subroutine.ID)
-        case customize(Subroutine.ID)
+        case time(Subroutine.ID)
         case routine
 
         var id: Self {
@@ -40,6 +41,8 @@ struct RoutineScreen: View {
     }
 
     @State var sheet: Sheet?
+    /// What a card's menu asked, for its alert.
+    @State private var question = SubroutineQuestion()
     /// Add workout's height: medium as it opens, full once search or a filter is tapped.
     @State private var addDetent: PresentationDetent = .medium
     /// An added row's way in, from taking its place unseen to having entered
@@ -150,6 +153,8 @@ struct RoutineScreen: View {
             .sheet(item: $sheet, content: content)
         }
         .endWorkoutDialog(choosing: $pushedEnd, session: session)
+        // Outside the stack, as the delete alert of Workouts is.
+        .subroutineAlerts($question, session: session, onDelete: deleteSubroutine)
         // Routine left, which a push over it isn't: a created workout's row still waits then.
         .onDisappear {
             arrival.stop()
@@ -178,8 +183,8 @@ struct RoutineScreen: View {
             // A fixed set, as Add exercise's.
             .presentationDetents([.medium, .large], selection: $addDetent)
             .sheetGround(filled: false)
-        case let .customize(id):
-            SubroutineSheet(session: session, id: id) { removeSubroutine(id) }
+        case let .time(id):
+            TimeSheet(session: session, id: id)
         case .routine:
             RoutineSheet(session: session)
         }
@@ -202,7 +207,7 @@ struct RoutineScreen: View {
             ForEach(session.routine.cards) { subroutine in
                 card(of: subroutine, workouts: workouts)
             }
-            AddSubroutineRow(add: addSubroutine)
+            AddSubroutineButton(add: addSubroutine)
                 .accessibilityIdentifier("routine.addSubroutine")
         }
     }
@@ -213,12 +218,13 @@ struct RoutineScreen: View {
         workouts: [Workout.ID: Workout],
     ) -> some View {
         let id = subroutine.id
+        let name = session.routine.name(of: id)
         let isArriving = id == cardArrival.arriving
         return RoutineCard(
             session: session,
             namer: namer,
             subroutine: subroutine,
-            name: session.routine.name(of: id),
+            name: name,
             workouts: workouts,
             arrival: arrival,
             scrollToArrival: scrollToArrival,
@@ -226,7 +232,10 @@ struct RoutineScreen: View {
                 addDetent = .medium
                 sheet = .addWorkout(id)
             },
-            customize: { sheet = .customize(id) },
+            setTime: { sheet = .time(id) },
+            rename: { question.rename(id, named: name) },
+            delete: session.routine.subroutines.count > 1
+                ? { question.delete(id, named: name) } : nil,
         )
         .onGeometryChange(for: ClosedRange<CGFloat>?.self) {
             guard isArriving else { return nil }

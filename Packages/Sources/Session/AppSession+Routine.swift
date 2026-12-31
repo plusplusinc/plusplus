@@ -60,15 +60,14 @@ extension AppSession {
         editRoutine { $0.add(seed: .random(in: .min ... .max)) }
     }
 
-    /// Takes `subroutine` out of the routine, its workouts staying in Workouts; the only one stays.
-    public func removeSubroutine(_ subroutine: Subroutine.ID) {
+    /// Deletes `subroutine`, its workouts staying in Workouts; the only one stays.
+    public func deleteSubroutine(_ subroutine: Subroutine.ID) {
         // Before the first goes, as those events would then be taken for the next one's.
         calendar.markWritten(first: routine.first.id)
-        editRoutine { $0.remove(subroutine) }
+        editRoutine { $0.delete(subroutine) }
     }
 
-    /// Names `subroutine` as typed; cleared, it has its time's name again
-    /// (`Routine.rename(_:to:)`).
+    /// Names `subroutine` as typed, unless that is blank (`Routine.rename(_:to:)`).
     public func rename(_ subroutine: Subroutine.ID, to name: String) {
         editRoutine { $0.rename(subroutine, to: name) }
     }

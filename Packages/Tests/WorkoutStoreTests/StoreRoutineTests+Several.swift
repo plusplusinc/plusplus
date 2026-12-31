@@ -41,8 +41,8 @@ extension StoreRoutineTests {
         #expect(try await relaunch().routine() == Routine([Self.morning, Self.evening]))
     }
 
-    @Test("A subroutine removed is gone from the store, and the other's row is as it was")
-    func removedIsGone() async throws {
+    @Test("A subroutine deleted is gone from the store, and the other's row is as it was")
+    func deletedIsGone() async throws {
         let store = try await seedBoth()
         try await store.save(Routine([Self.evening]), at: Week.nov(18))
         let kept = try rows()

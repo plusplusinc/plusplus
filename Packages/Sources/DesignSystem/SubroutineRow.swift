@@ -10,8 +10,9 @@ import SwiftUI
 ///
 /// A hold can move it (`ReorderStack`), so it draws as such a row does: the line under it is left
 /// off its held card, and off every row while a new order moves them, back on `.fade` once they
-/// have landed; it sits on the card's own fill, so a row swiped aside covers what its swipe draws
-/// behind it, but has none on its held card, whose raised fill shows.
+/// have landed, and off the last, whose line is the card's (`SubroutineCard`); it sits on the
+/// card's own fill, so a row swiped aside covers what its swipe draws behind it, but has none on
+/// its held card, whose raised fill shows.
 ///
 /// VoiceOver reads it as one element: its `place`, where it can move, and name, then when it is
 /// next and its length.
@@ -24,6 +25,7 @@ public struct SubroutineRow: View {
     private let spokenNext: String?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.onCard) private var onCard
+    @Environment(\.isLastRow) private var isLast
     @Environment(\.isRearranging) private var isRearranging
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -53,7 +55,7 @@ public struct SubroutineRow: View {
         .animation(reduceMotion ? nil : .railChange, value: place == nil)
         .overlay(alignment: .bottom) {
             RowLine()
-                .opacity(isRearranging || onCard ? 0 : 1)
+                .opacity(isRearranging || onCard || isLast ? 0 : 1)
                 // Away at once as a new order starts to move, the stack fading the lines where
                 // they were.
                 .animation(isRearranging ? nil : .fade, value: isRearranging)

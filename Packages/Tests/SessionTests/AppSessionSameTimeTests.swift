@@ -82,11 +82,11 @@ struct AppSessionSameTimeTests: StoreFixture {
             await session.landReminders()
             return fake.waiting?.filter { $0.day == "2026-11-25" }.map(\.body)
         }
-        #expect(await tomorrow() == ["Evening: a workout is up", "Evening 2: a workout is up"])
+        #expect(await tomorrow() == ["Main: a workout is up", "New subroutine: a workout is up"])
         session.rename(running.id, to: "Runs")
-        #expect(await tomorrow() == ["Evening: a workout is up", "Runs: a workout is up"])
+        #expect(await tomorrow() == ["Main: a workout is up", "Runs: a workout is up"])
         #expect(await reminded(session) == ["Push", "Easy run"])
-        session.removeSubroutine(running.id)
+        session.deleteSubroutine(running.id)
         #expect(await tomorrow() == ["A workout is up"])
     }
 
@@ -146,7 +146,7 @@ struct AppSessionSameTimeTests: StoreFixture {
         session.start(on: push.id, at: Self.today(6))
         session.finish(at: Self.today(7))
         session.now = { Self.today(30) }
-        session.removeSubroutine(lifting.id)
+        session.deleteSubroutine(lifting.id)
         await session.landCalendar()
         #expect(phone.titles == Array(repeating: "Push", count: 14))
 

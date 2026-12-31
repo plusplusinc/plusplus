@@ -89,17 +89,11 @@ extension RoutineScreen {
         )
     }
 
-    /// Closes the subroutine's sheet, then, once it has left the screen, takes its card out: cut
-    /// off from the bottom up as what is below rises over it (`CutAway`), or with Reduce Motion
-    /// fading where it is. Not cancelled as the screen goes: Remove was confirmed.
-    func removeSubroutine(_ id: Subroutine.ID) {
-        let gone = ContinuousClock.now + Self.sheetGone
-        sheet = nil
-        Task {
-            try? await beat(until: gone)
-            withAnimation(reduceMotion ? .afterCardCrossfade : .snappy) {
-                session.removeSubroutine(id)
-            }
+    /// Takes the subroutine's card out: cut off from the bottom up as what is below rises over it
+    /// (`CutAway`), or with Reduce Motion fading where it is.
+    func deleteSubroutine(_ id: Subroutine.ID) {
+        withAnimation(reduceMotion ? .afterCardCrossfade : .snappy) {
+            session.deleteSubroutine(id)
         }
     }
 

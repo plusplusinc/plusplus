@@ -17,7 +17,8 @@ public struct Subroutine: Identifiable, Equatable, Sendable {
 
     public let id: UUID
 
-    /// The name typed for it; empty where none was.
+    /// Its name; empty for one from before each was given one as it was made
+    /// (`Routine.name(of:)`).
     public var name: String
 
     /// Calendar weekday numbers, 1 (Sunday) to 7 (Saturday), whatever the week's first day.
@@ -312,7 +313,7 @@ public struct Subroutine: Identifiable, Equatable, Sendable {
     }
 
     /// The finishes that aren't another subroutine's: stored for this one, or for none. One
-    /// stored for a subroutine since removed is no other's.
+    /// stored for a subroutine since deleted is no other's.
     func own(_ finishes: [WorkoutFinish]) -> [WorkoutFinish] {
         finishes.filter { $0.subroutineID == nil || $0.subroutineID == id }
     }

@@ -3,8 +3,8 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// A subroutine on Routine, in its card (`SubroutineCard`), under its name, typed or by when in
-/// the day it is (`Routine.name(of:)`): its days, each tap the system switch's light impact, with
+/// A subroutine on Routine, in its card (`SubroutineCard`), under its name
+/// (`Routine.name(of:)`): its days, each tap the system switch's light impact, with
 /// their times under them, and its workouts, one row a workout (`SubroutineRow`), the one next on
 /// top (`Subroutine.rows(finishes:now:calendar:)`): with Shuffle off, the loop's order from it,
 /// around, the one done last at the bottom; a row dragged to the top is next until a workout is
@@ -37,7 +37,7 @@ struct RoutineCard: View {
     let session: AppSession
     let namer: WorkoutNamer
     let subroutine: Subroutine
-    /// Given, not read here: removed, its card still shows it as it goes.
+    /// Given, not read here: deleted, its card still shows it as it goes.
     let name: String
     /// The saved workouts, for the rows.
     let workouts: [Workout.ID: Workout]
@@ -45,8 +45,11 @@ struct RoutineCard: View {
     let arrival: RowArrival<RoutineScreen.RowID, ClosedRange<CGFloat>>
     let scrollToArrival: (ClosedRange<CGFloat>) -> ContinuousClock.Instant?
     let addWorkout: () -> Void
-    /// Opens the subroutine's sheet.
-    let customize: () -> Void
+    /// Opens its times to set.
+    let setTime: () -> Void
+    let rename: () -> Void
+    /// Nil for the only subroutine, which stays.
+    let delete: (() -> Void)?
 
     /// Shuffle's turn on or off (`choose(_:)`).
     @State private var shuffleTurn = OrderTurn<Subroutine.Ordering>()
@@ -82,7 +85,10 @@ struct RoutineCard: View {
                     session.toggleTrainingDay(day, in: subroutine.id)
                 }
             },
-            open: customize,
+            hasRows: shownCount > 0,
+            setTime: setTime,
+            rename: rename,
+            delete: delete,
             addWorkout: addWorkout,
             rows: { rows(ordered, next: next, arriving: arriving) },
         )

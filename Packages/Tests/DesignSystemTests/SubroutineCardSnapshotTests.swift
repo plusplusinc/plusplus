@@ -33,7 +33,10 @@ struct SubroutineCardSnapshotTests {
             times: times.mapValues { ClockTime(minutes: $0, locale: Self.us) },
             shuffle: shuffle,
             toggleDay: { _ in },
-            open: { },
+            hasRows: true,
+            setTime: { },
+            rename: { },
+            delete: { },
             addWorkout: { },
             rows: rows,
         )
@@ -73,7 +76,7 @@ struct SubroutineCardSnapshotTests {
 
     @Test("Add subroutine, a card of its own")
     func addSubroutine() {
-        assertThemedSnapshots(of: AddSubroutineRow { }.onSnapshotScreen(), width: 390)
+        assertThemedSnapshots(of: AddSubroutineButton { }.onSnapshotScreen(), width: 390)
     }
 
     @Test("On Void, the card rises a step off the black, the strip inside today's ring with it")
