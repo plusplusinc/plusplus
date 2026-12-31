@@ -3,9 +3,10 @@ import SwiftUI
 import WorkoutStore
 
 /// A workout row's values, a `ValueRow` for each part its exercise has, under the exercise's
-/// equipment, in a workout its sets once one is logged (`SheetSets`), and its note (`NoteCard`). A
-/// tap on the note opens it for writing in its own sheet
-/// over this one (`NoteSheet`), whose checkmark saves it, trimmed, and whose × throws the
+/// equipment, in a workout its sets once one is logged (`SheetSets`), and its cues (`CuesCard`),
+/// stored
+/// as its note. A tap on them opens them for writing in their own sheet
+/// over this one (`CuesSheet`), whose checkmark saves them, trimmed, and whose × throws the
 /// changes away.
 /// A row's stepper opens one at a time. Changes apply as they're made, a ruler's drag at the
 /// lift and as it comes to rest, not on every tick. The More menu
@@ -84,7 +85,7 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
                         }
                         sets()
                         // A card in the rows' stack, as far from the first as they are apart.
-                        NoteCard(text: note) {
+                        CuesCard(text: note) {
                             open = nil
                             isWritingNote = true
                         }
@@ -154,7 +155,7 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
         }
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { sheetHeight = $0 }
         .sheet(isPresented: Binding { isWritingNote } set: { isWritingNote = $0 }) {
-            NoteSheet(note: note, onSave: save)
+            CuesSheet(text: note, onSave: save)
         }
         .presentationDetents(detents, selection: Binding { detent } set: { detent = $0 })
         .presentationDragIndicator(.visible)

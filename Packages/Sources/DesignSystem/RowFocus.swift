@@ -14,7 +14,8 @@ public struct RowFocus: Equatable {
     public var after: After?
     /// `after` in words, for VoiceOver, "next rest 1 minute": a clock time read as one.
     public var spokenAfter: String?
-    /// The exercise's note, the person's own cues, shown whole under the name; nil for none.
+    /// The exercise's note, which the app calls its cues, shown whole under the name with no label;
+    /// nil for none.
     public var note: String?
     /// Whether the side shows: not while resting after the set, when "done" takes its place;
     /// unseen, it keeps its room, so the caption line keeps the height a side gives it.
