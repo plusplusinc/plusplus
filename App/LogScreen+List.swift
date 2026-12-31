@@ -38,6 +38,7 @@ extension LogScreen {
                 workoutSessionRows(log)
                 if log.workoutSessions.isEmpty {
                     noWorkoutSessions
+                        .padding(.horizontal, Spacing.md)
                         .opacity(emptyGivesWay ? 0 : 1)
                         .allowsHitTesting(!emptyGivesWay)
                         .accessibilityHidden(emptyGivesWay)
@@ -46,7 +47,6 @@ extension LogScreen {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Spacing.md)
             .padding(.bottom, Spacing.xl)
             // With nothing logged, the empty line and Go to Workouts center in the room under
             // the calendar; where they need more, at the largest sizes, it scrolls.
@@ -163,7 +163,10 @@ extension LogScreen {
             .swipeActions(edge: .trailing) {
                 Button("Delete", role: .destructive) { askToDelete(workoutSession) }
             }
-            .padding(.trailing, -overhang)
+            // Log's margins, inside the rows' stack: scrolled to its top, the list also brings the
+            // stack's leading edge to the screen's, so margins around the stack were scrolled away.
+            .padding(.leading, Spacing.md)
+            .padding(.trailing, WorkoutsScreen.swipeInset)
             // Deleted, it goes as the Apple Health card does, so the row rising into its room
             // never shows over its words (`delete(_:)`).
             .transition(.asymmetric(
