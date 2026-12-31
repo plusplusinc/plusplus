@@ -37,6 +37,8 @@ public final class ReorderDrag<StackID: Hashable, RowID: Hashable> {
     @ObservationIgnored var onCross: (ReorderCrossing<StackID, RowID>) -> [RowID] = { _ in [] }
 
     @ObservationIgnored private var places: [StackID: ReorderPlace<RowID>] = [:]
+    /// Where the held row's stack was as it was lifted.
+    @ObservationIgnored private var liftedFrame = CGRect.zero
     /// Where the page's stacks were as the row was lifted.
     @ObservationIgnored private var liftedLayout = ReorderLayout<StackID>()
     /// Where they are, but for the gap: moved by what their rows have grown or shrunk since.
@@ -104,6 +106,12 @@ public final class ReorderDrag<StackID: Hashable, RowID: Hashable> {
             + momentOffset
     }
 
+    /// The frame whose sides are the card's: its row's own stack's as it was lifted, since one left
+    /// with no rows has no width, or, for a moment drawn, as it is.
+    func cardFrame(of held: Hold) -> CGRect {
+        momentOffset == nil ? liftedFrame : place(of: held.home).frame
+    }
+
     /// Lifts `row` of `stack` with the finger at `finger`, unless a row is held or settling.
     /// `edges` scrolls the page for it.
     func lift(
@@ -123,6 +131,7 @@ public final class ReorderDrag<StackID: Hashable, RowID: Hashable> {
         ) else { return }
         self.edges = edges
         self.reduceMotion = reduceMotion
+        liftedFrame = place.frame
         liftedLayout = ReorderLayout(places.mapValues {
             ReorderLayout.Stack(top: $0.frame.minY, height: $0.height, zone: $0.zone)
         })

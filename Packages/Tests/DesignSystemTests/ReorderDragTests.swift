@@ -280,8 +280,19 @@ struct ReorderDragTests {
     }
 }
 
-/// Rows that change under a hold, as Routine's day lines come once the log is read.
+/// A page that changes under a hold: Routine's day lines come once the log is read, and a workout
+/// alone in its card leaves that with no rows.
 extension ReorderDragTests {
+    @Test("The card stays as wide as its row, where it was, as its stack is left with no width")
+    func keepsItsWidth() throws {
+        let page = Page().lift().move(to: 375)
+        let row = page.drag.place(of: .home).frame
+        let dropped = try #require(page.drag.held).dropped
+        page.drag.place(of: .home).frame = CGRect(x: 150, y: row.minY, width: 0, height: 0)
+        let card = page.drag.cardFrame(of: dropped)
+        #expect(card.minX == row.minX && card.width == row.width)
+    }
+
     @Test("Rows growing under a hold move the stacks under them, for its gap and its drop")
     func rowsGrow() {
         // The second's rows start at 300, the first shorter by the row held, and at 320 with 20

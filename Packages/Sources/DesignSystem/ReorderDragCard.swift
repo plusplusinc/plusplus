@@ -83,7 +83,7 @@ private struct HeldPlace<StackID: Hashable, RowID: Hashable>: ViewModifier {
 
     func body(content: Content) -> some View {
         let top = drag.cardY(of: held)
-        let frame = drag.place(of: held.home).frame
+        let frame = drag.cardFrame(of: held)
         content
             .frame(width: frame.width)
             .modifier(PlainCardLook(
