@@ -240,8 +240,8 @@ extension LiveWorkout {
                 base = rest.leaveClock
             }
         }
-        if !restJustEnded, lead == 0, isOnTimedSet {
-            lead = Self.startInSides
+        if !restJustEnded, isOnTimedSet {
+            lead = startInLength
         }
         guard isCountDue else { return begun }
         let held = lead > 0 ? Double(lead) + Self.startInHold : 0

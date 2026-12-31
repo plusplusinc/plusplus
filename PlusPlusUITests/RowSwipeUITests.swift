@@ -6,7 +6,7 @@ import XCTest
 /// a hosted view, since only a real touch in the running app opens the system's swipe. That the
 /// current row then offers no Remove is `RowSwipeAccessibilityTests`'. Its own test, since it
 /// launches with a timed set before another exercise; swiped through "Start in", so there are
-/// about 9 s to open the row in.
+/// about 14 s to open the row in.
 ///
 /// `nonisolated` because XCTestCase's initializers are; the test drives the UI on the main actor.
 final nonisolated class RowSwipeUITests: XCTestCase {
@@ -33,7 +33,7 @@ final nonisolated class RowSwipeUITests: XCTestCase {
                 reading(
                     next.label,
                     until: { $0.hasPrefix("Barbell bench press, Set 1 of 1") },
-                    within: 15,
+                    within: 20,
                 )
                 .hasPrefix("Barbell bench press, Set 1 of 1"),
                 "The timed set did not move on to Barbell bench press: \(next.label)",

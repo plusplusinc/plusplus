@@ -156,11 +156,13 @@ struct LockScreenCard: View {
             Spacer(minLength: 12)
             VStack(alignment: .trailing, spacing: 2) {
                 if showsNext {
-                    StartInText(state: state, stacks: joins)
-                }
-                // Not beside "Start in", where it would read as what starts in that time.
-                if showsNext, state.startInEnd == nil, let next = state.next {
-                    NextText(next: next, joins: joins, nameRoom: nameRoom)
+                    // One or the other: beside "Start in", what's next would read as what starts
+                    // in that time.
+                    if state.startInEnd != nil {
+                        StartInText(state: state, stacks: joins)
+                    } else if let next = state.next {
+                        NextText(next: next, joins: joins, nameRoom: nameRoom)
+                    }
                 }
             }
             .smallText()

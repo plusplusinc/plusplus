@@ -327,7 +327,7 @@ struct HeartRateText: View {
 /// words, as a name goes under "next".
 struct StartInText: View {
     let state: WorkoutActivityState
-    var stacks = false
+    let stacks: Bool
 
     var body: some View {
         if let end = state.startInEnd {
