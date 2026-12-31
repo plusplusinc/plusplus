@@ -65,6 +65,9 @@ private struct HeldRow<StackID: Hashable, RowID: Hashable, Card: View>: View {
                 .environment(\.isLastRow, held.shownSlot.place == .end)
                 // As tall as in the rows, not as tall as the page it is over.
                 .fixedSize(horizontal: false, vertical: true)
+                // In one piece with its card: a row whose grip closes as it lands, on its own
+                // animation, otherwise takes its words down on that one, behind the card.
+                .geometryGroup()
                 .modifier(HeldPlace(drag: drag, held: held))
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
