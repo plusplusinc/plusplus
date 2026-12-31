@@ -17,11 +17,10 @@ struct AppSessionSameTimeTests: StoreFixture {
     private let running: Subroutine
     private let fake = FakeReminders(.allowed)
     private let phone = FakeCalendars(.allowed)
-    private let defaults: UserDefaults
+    private let defaults = MemoryDefaults()
 
     init() async throws {
         container = try .inMemory()
-        defaults = try #require(UserDefaults(suiteName: "AppSessionSameTimeTests.\(UUID())"))
         let times = WorkoutTimes(.constant, usual: 1439)
         lifting = Subroutine(trainingDays: Set(1 ... 7), order: [push.id], seed: 1, times: times)
         running = Subroutine(trainingDays: Set(1 ... 7), order: [run.id], seed: 2, times: times)

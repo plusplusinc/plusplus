@@ -56,7 +56,7 @@ struct PhoneLinkTests {
     }
 
     /// Each test's own, as the link keeps what it applied there.
-    let defaults = UserDefaults(suiteName: "PhoneLinkTests.\(UUID())")!
+    let defaults = MemoryDefaults()
 
     @Test("Start brings up the Watch app once; a handed-over session hears hello, then the workout")
     func startAndConnect() async throws {

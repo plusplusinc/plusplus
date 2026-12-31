@@ -6,7 +6,7 @@ import Testing
 
 @Suite("Reminders chosen, allowed, and scheduled")
 struct WorkoutRemindersTests {
-    private let defaults: UserDefaults
+    private let defaults = MemoryDefaults()
     private let upcoming = [UpcomingWorkout(
         startsAt: .now.addingTimeInterval(86400),
         workoutID: UUID(),
@@ -14,10 +14,6 @@ struct WorkoutRemindersTests {
         name: "Push",
         minutes: 45,
     )]
-
-    init() throws {
-        defaults = try #require(UserDefaults(suiteName: "WorkoutRemindersTests.\(UUID())"))
-    }
 
     private func reminders(_ fake: FakeReminders) -> WorkoutReminders {
         let reminders = WorkoutReminders(client: fake.client, defaults: defaults)

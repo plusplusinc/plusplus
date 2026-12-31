@@ -6,12 +6,8 @@ import Testing
 
 @Suite("The person's own calendars and events, and another install's, left alone")
 struct CalendarOwnershipTests {
-    private let defaults: UserDefaults
+    private let defaults = MemoryDefaults()
     private let plan = Self.plan(["Push", "Pull"])
-
-    init() throws {
-        defaults = try #require(UserDefaults(suiteName: "CalendarOwnershipTests.\(UUID())"))
-    }
 
     /// Workouts on the days from tomorrow.
     private static func plan(_ names: [String]) -> CalendarPlan {
@@ -158,12 +154,11 @@ struct CalendarOwnershipTests {
     }
 
     @Test("With nothing saved, as after a reinstall, it makes its own beside another install's")
-    func reinstalled() async throws {
+    func reinstalled() async {
         let fake = FakeCalendars(.allowed)
         _ = await turnedOn(fake)
         let before = fake.phone.withLock { $0.calendars["made 1"]?.events }
-        let fresh = try #require(UserDefaults(suiteName: "CalendarOwnershipTests.\(UUID())"))
-        let reinstalled = WorkoutCalendar(client: fake.client, defaults: fresh)
+        let reinstalled = WorkoutCalendar(client: fake.client, defaults: MemoryDefaults())
         reinstalled.follow(plan)
         await reinstalled.choose(true)
         await reinstalled.landed()

@@ -7,13 +7,12 @@ import Testing
 
 @Suite("Whether the workouts coming are really in the calendar, as the screen says it")
 struct CalendarSaveTests {
-    private let defaults: UserDefaults
+    private let defaults = MemoryDefaults()
     private let fake = FakeCalendars(.allowed)
     private let calendar: WorkoutCalendar
     private let plan = Self.plan("Push")
 
-    init() throws {
-        defaults = try #require(UserDefaults(suiteName: "CalendarSaveTests.\(UUID())"))
+    init() {
         calendar = WorkoutCalendar(client: fake.client, defaults: defaults)
         calendar.follow(plan)
     }
