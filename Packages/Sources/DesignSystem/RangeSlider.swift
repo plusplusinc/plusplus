@@ -64,12 +64,15 @@ struct RangeSlider: View {
                 let lower = (range.lowerBound + step).clamped(to: scale)
                 range = lower ... max(lower, range.upperBound)
             }
+            // First with both on one number too, where the later one drawn read first.
+            .accessibilitySortPriority(1)
             thumb(at: ends.upperBound, reads: range.upperBound, named: highest) { step in
                 let upper = (range.upperBound + step).clamped(to: scale)
                 range = min(range.lowerBound, upper) ... upper
             }
         }
         .frame(height: Touch.minimum)
+        .accessibilityElement(children: .contain)
         // Under the finger, each frame where the finger is, though the change of range it makes
         // is animated for what else shows it.
         .animation(drag != nil || reduceMotion ? nil : .tapChange, value: ends)

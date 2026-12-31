@@ -61,6 +61,7 @@ struct SwapViewChoice: View {
 
 /// A progression, easiest first: its exercises' rows, and nothing else of the full list's. With
 /// none of the difficulties chosen, it says "No exercises", having no Create row to be left with.
+/// It says so where the first row was: centered, as an empty workout's, Difficulty's sheet hid it.
 struct ProgressionList: View {
     /// As narrowed by Difficulty (`ExerciseList.progression(with:by:)`).
     let exercises: [Exercise]
@@ -69,18 +70,26 @@ struct ProgressionList: View {
     let onTap: (Exercise) -> Void
 
     var body: some View {
-        List(exercises) { exercise in
-            ExerciseListRow(
-                exercise: exercise,
-                equipment: equipment,
-                check: swapping.check(on: exercise.id),
-                onTap: { onTap(exercise) },
-            )
-            .listRowSeparator(
-                exercise.id == exercises.first?.id ? .hidden : .automatic,
-                edges: .top,
-            )
+        List {
+            if exercises.isEmpty {
+                Text("No exercises")
+                    .font(.ppRowTitle)
+                    .foregroundStyle(.pp(.textSecondary))
+                    .listRowBackground(Color.pp(.background))
+                    .listRowSeparator(.hidden)
+            }
+            ForEach(exercises) { exercise in
+                ExerciseListRow(
+                    exercise: exercise,
+                    equipment: equipment,
+                    check: swapping.check(on: exercise.id),
+                    onTap: { onTap(exercise) },
+                )
+                .listRowSeparator(
+                    exercise.id == exercises.first?.id ? .hidden : .automatic,
+                    edges: .top,
+                )
+            }
         }
-        .emptyNote("No exercises", isEmpty: exercises.isEmpty)
     }
 }

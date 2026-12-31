@@ -6,7 +6,7 @@ import WorkoutStore
 /// with Close, its filters the open workout's, on until cleared (`AppSession.addExerciseFilter`).
 /// Picking one hands it back; the presenter closes the sheet. Its inline title and Close are
 /// drawn by the bar's search: Close turns into its field as it opens, which covers the title,
-/// and back as it closes. Opening search, or tapping Muscle or Equipment, takes the sheet to
+/// and back as it closes. Opening search, or tapping any filter but Kind, takes the sheet to
 /// full height, as the system's search does, whether or not a software keyboard comes up to
 /// push it. A swipe down closes the sheet at any time.
 ///
