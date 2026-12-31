@@ -42,6 +42,10 @@ public final class WorkoutCalendar {
     /// How the last write went; nil before the first since it was turned on, and with no workout
     /// coming.
     private var lastSave: CalendarSave?
+    /// The calendar's name and color as last read from Calendar, kept once it is off; until read,
+    /// what one is made with.
+    public private(set) var name = WorkoutCalendarWriter.title
+    public private(set) var color = CalendarColor.made
     /// How many choices to turn it on are waiting on iOS's prompt.
     private var asking = 0
 
@@ -219,6 +223,9 @@ public final class WorkoutCalendar {
         // Something changed meanwhile, so the write that follows at once has the answer.
         if !isStale, save != lastSave {
             lastSave = save
+            if case let .saved(name, color, _) = save {
+                (self.name, self.color) = (name, color)
+            }
         }
     }
 

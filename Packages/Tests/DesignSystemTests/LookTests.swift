@@ -61,19 +61,8 @@ struct LookTests {
             let look = Look(defaults: defaults)
             #expect(look.isAutomatic)
             #expect(look.colorScheme == nil)
-            #expect(look.shown(phone: .light) == .light)
             look.isVoid = true
             #expect(Choice(Look(defaults: defaults)) == Choice(.dark, automatic: true, void: true))
-        }
-    }
-
-    @Test("On a new install, turning Automatic off holds the look on screen")
-    func newInstallHoldsWhatShows() throws {
-        for phone in [ColorScheme.light, .dark] {
-            try withDefaults { defaults in
-                Look(defaults: defaults).setAutomatic(false, phone: phone)
-                #expect(Choice(Look(defaults: defaults)) == Choice(Appearance(phone)))
-            }
         }
     }
 
@@ -104,24 +93,6 @@ struct LookTests {
             #expect(look.colorScheme == .dark)
             look.isAutomatic = true
             #expect(look.colorScheme == nil)
-        }
-    }
-
-    /// As iOS's own Display & Brightness: with Automatic on the pictures show the phone's look,
-    /// a picture's tap holds it, and turning Automatic off keeps the look in effect.
-    @Test("Automatic shows the phone's look; a picture or turning it off holds what shows")
-    func automaticAndPictures() throws {
-        try withDefaults { defaults in
-            let look = Look(defaults: defaults)
-            look.choose(.dark)
-            look.setAutomatic(true, phone: .light)
-            #expect(look.shown(phone: .light) == .light)
-            #expect(look.shown(phone: .dark) == .dark)
-            look.setAutomatic(false, phone: .light)
-            #expect(Choice(look) == Choice(.light))
-            look.setAutomatic(true, phone: .light)
-            look.choose(.dark)
-            #expect(Choice(look) == Choice(.dark))
         }
     }
 

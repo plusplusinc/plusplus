@@ -6,21 +6,29 @@ import SwiftUI
 /// value goes under the name (`LineOrStack`). What it opens to brings its own room at the sides
 /// and the bottom: `Spacing.md` for words, `Spacing.sm` for a control as wide as the row. VoiceOver
 /// reads one button: the name, then the value and whether it is open; closed, what it would open
-/// to is out of its reach. One that is only on or off (`isOn`) has the system's switch in its
-/// value's place while it is open, a second element to VoiceOver.
+/// to is out of its reach. One that turns on and off (`isOn`) has the system's switch in its
+/// value's place while it is open, a second element to VoiceOver. Off, what it opens to stays as
+/// it is, dimmed (`dimmedWhileOff(_:)`), so the switch moves nothing. Where that sets a number, as
+/// a reminder's time (`dial`), it reads beside the switch, dimmed with the rest, its digits rolling
+/// by the way it went as a `ValueRow`'s do.
 public struct SettingRow<Content: View>: View {
     private let title: String
     private let value: String
+    private let dial: (text: String, number: Double)?
     private let isOff: Bool
     private let isOn: Binding<Bool>?
     private let isOpen: Bool
     private let onToggle: () -> Void
     private let content: Content
+    /// The switch's, with the room to a value beside it.
+    @State private var switchWidth: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    /// `value` is what it is set to, and `dial`, whether on or off, what it is or would be on.
     public init(
         _ title: String,
         value: String,
+        dial: (text: String, number: Double)? = nil,
         isOff: Bool = false,
         isOn: Binding<Bool>? = nil,
         isOpen: Bool,
@@ -29,6 +37,7 @@ public struct SettingRow<Content: View>: View {
     ) {
         self.title = title
         self.value = value
+        self.dial = dial
         self.isOff = isOff
         self.isOn = isOn
         self.isOpen = isOpen
@@ -61,12 +70,26 @@ public struct SettingRow<Content: View>: View {
             // A text for each value, so they swap by their trailing edges: in one text whose words
             // change, a long one going slid out past the row's.
             ZStack(alignment: .trailing) {
-                Text(AttributedString.monoNumbers(value, font: .ppRowTitleNumber))
-                    .foregroundStyle(.pp(isOff ? .textSecondary : .textPrimary))
-                    .id(value)
+                if let dial, isOpen || !isOff {
+                    Group {
+                        if dial.text.first?.isNumber == true {
+                            RulerValue(value: RowValue(dial.text), number: dial.number)
+                        } else {
+                            Text(dial.text)
+                                .foregroundStyle(.pp(.textPrimary))
+                        }
+                    }
                     .transition(.opacity)
+                    .dimmedWhileOff(isOff)
+                } else {
+                    Text(AttributedString.monoNumbers(value, font: .ppRowTitleNumber))
+                        .foregroundStyle(.pp(isOff ? .textSecondary : .textPrimary))
+                        .id(value)
+                        .transition(.opacity)
+                }
             }
-            .opacity(isOpen && isOn != nil ? 0 : 1)
+            .opacity(isOpen && isOn != nil && dial == nil ? 0 : 1)
+            .padding(.trailing, isOpen && isOn != nil && dial != nil ? switchWidth : 0)
         }
         .font(.ppRowTitle)
         .padding(ValueRowFill.inset)
@@ -84,12 +107,25 @@ public struct SettingRow<Content: View>: View {
     private func toggle(_ isOn: Binding<Bool>) -> some View {
         Toggle(title, isOn: isOn)
             .labelsHidden()
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) {
+                switchWidth = $0 + Spacing.sm
+            }
             .opacity(isOpen ? 1 : 0)
             .allowsHitTesting(isOpen)
             .accessibilityShown(isOpen)
             .padding(.horizontal, ValueRowFill.inset)
             .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? ValueRowFill.inset : 0)
             .transition(.opacity)
+    }
+}
+
+extension View {
+    /// What a setting opens to while its switch is off (`SettingRow`): in place, a third as strong,
+    /// and out of reach, which VoiceOver reads as dimmed.
+    func dimmedWhileOff(_ isOff: Bool) -> some View {
+        opacity(isOff ? 1 / 3 : 1)
+            .disabled(isOff)
+            .allowsHitTesting(!isOff)
     }
 }
 

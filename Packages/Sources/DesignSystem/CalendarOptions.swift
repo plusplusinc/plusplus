@@ -9,12 +9,14 @@ public struct CalendarOptions: View {
 
     /// What shows, and what its button does.
     public enum Detail {
-        /// The workouts are in the calendar: the next as its event, and a gray button that opens
-        /// it, its name and the calendar symbol in its color. No button without `open`.
-        case saved(
-            next: EventPicture?,
+        /// The next workout as its event, and a gray button that opens its calendar, its name and
+        /// the calendar symbol in its color; dimmed in place while they aren't in it
+        /// (`dimmedWhileOff(_:)`). No button without `open`.
+        case workouts(
+            next: EventPicture,
             calendar: String,
             color: Color.Resolved,
+            areSaved: Bool,
             open: (() -> Void)?,
         )
         /// They couldn't be saved: a line that says so, and a green button to try again.
@@ -30,11 +32,15 @@ public struct CalendarOptions: View {
     public var body: some View {
         VStack(spacing: 0) {
             switch detail {
-            case let .saved(next, calendar, color, open):
+            case let .workouts(next, calendar, color, areSaved, open):
                 VStack(spacing: Spacing.sm) {
                     next.padding(.horizontal, ValueRowFill.controlInset)
-                    open.map { link(to: calendar, color: color, open: $0) }
+                    open.map {
+                        link(to: calendar, color: color, open: $0)
+                            .accessibilityRemoveTraits(areSaved ? [] : .isButton)
+                    }
                 }
+                .dimmedWhileOff(!areSaved)
                 .padding(
                     .bottom,
                     open == nil ? ValueRowFill.controlInset : ValueRowFill.inset,
@@ -142,7 +148,7 @@ nonisolated extension RGB {
             isOn: $isOn.animation(.tapChange),
             isOpen: true,
         ) { } content: {
-            CalendarOptions(isOn ? .saved(
+            CalendarOptions(.workouts(
                 next: EventPicture(
                     name: "Don\u{2019}t feel like an old man yet",
                     start: start,
@@ -151,7 +157,8 @@ nonisolated extension RGB {
                 ),
                 calendar: "PlusPlus",
                 color: green,
-            ) { } : nil)
+                areSaved: isOn,
+            ) { })
         }
         SettingRow("Calendar sync", value: "On", isOn: .constant(true), isOpen: true) { } content: {
             CalendarOptions(.failed { })

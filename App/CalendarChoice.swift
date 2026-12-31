@@ -3,10 +3,10 @@ import Session
 import SwiftUI
 
 /// Calendar sync's row (`SettingRow`): whether the workouts coming are kept in Calendar. Open, the
-/// system's switch is in its value's place, and under it, once they are found there, the next as
-/// its event and a button that opens Calendar on its day (`CalendarOptions`). iOS asks for access
-/// as it is turned on; refused, the row reads Off with no switch, and opens to a button to iOS
-/// Settings.
+/// system's switch is in its value's place, and under it the next as its event and a button that
+/// opens Calendar on its day (`CalendarOptions`), dimmed until they are found there: while it is
+/// off, and for its first write. iOS asks for access as it is turned on; refused, the row reads Off
+/// with no switch, and opens to a button to iOS Settings.
 struct CalendarChoice: View {
     let calendar: WorkoutCalendar
     /// Whether the phone can open Calendar, which can be deleted: then no button that would.
@@ -46,23 +46,29 @@ struct CalendarChoice: View {
                 }
             }
         }
-        switch calendar.save {
-        case let .saved(name, color, next):
-            let own = Color.Resolved(
-                red: Float(color.red),
-                green: Float(color.green),
-                blue: Float(color.blue),
+        let save = calendar.save
+        if save == .failed {
+            return .failed { calendar.refresh() }
+        }
+        return calendar.next.map { next in
+            let color = Color.Resolved(
+                red: Float(calendar.color.red),
+                green: Float(calendar.color.green),
+                blue: Float(calendar.color.blue),
             )
-            return .saved(
-                next: calendar.next.map {
-                    EventPicture(name: $0.title, start: $0.startsAt, end: $0.endsAt, color: own)
-                },
-                calendar: name,
-                color: own,
-                open: opensCalendar ? { Self.calendarApp(on: next).map { openURL($0) } } : nil,
+            return .workouts(
+                next: EventPicture(
+                    name: next.title,
+                    start: next.startsAt,
+                    end: next.endsAt,
+                    color: color,
+                ),
+                calendar: calendar.name,
+                color: color,
+                areSaved: save != nil,
+                open: opensCalendar
+                    ? { Self.calendarApp(on: next.startsAt).map { openURL($0) } } : nil,
             )
-        case .failed: return .failed { calendar.refresh() }
-        case nil: return nil
         }
     }
 

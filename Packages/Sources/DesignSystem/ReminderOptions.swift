@@ -1,26 +1,46 @@
 import SwiftUI
 
-/// What Settings' Reminders row opens to: how long before a workout its reminder comes, one of
-/// `choices`, under a picture of the next to come (`ReminderPicture`) while there is one. With
-/// notifications off for the app in iOS Settings (`isRefused`), a line that says so and a green
-/// button that goes there instead (`SettingProblem`), as no choice made here would bring one.
-public struct ReminderOptions<Lead: Hashable>: View {
+/// What Settings' Reminders row opens to, under the switch in its header: how long before a workout
+/// its reminder comes, on the − and + keys and the ruler a `ValueRow` has, under a picture of the
+/// next to come (`ReminderPicture`) while there is one, its time moving with the ruler; dimmed in
+/// place while they are off (`dimmedWhileOff(_:)`). With notifications off for the app in iOS
+/// Settings (`isRefused`), a line that says so and a green button that goes there instead
+/// (`SettingProblem`), as no choice made here would bring one.
+public struct ReminderOptions: View {
     private let next: ReminderPicture?
-    private let choices: [(value: Lead, title: String)]
-    @Binding private var selection: Lead
+    private let isOn: Bool
+    private let isOpen: Bool
+    private let minutes: Int
+    private let ruler: ValueRuler
+    private let canDecrease: Bool
+    private let canIncrease: Bool
+    private let onStep: (StepKey) -> Void
     private let isRefused: Bool
     private let openSettings: () -> Void
 
+    @State private var rulerSteps = RulerSteps()
+
+    /// `isOpen` is whether the row is; `ruler` sets `minutes`.
     public init(
         next: ReminderPicture?,
-        choices: [(value: Lead, title: String)],
-        selection: Binding<Lead>,
+        isOn: Bool,
+        isOpen: Bool,
+        minutes: Int,
+        ruler: ValueRuler,
+        canDecrease: Bool,
+        canIncrease: Bool,
+        onStep: @escaping (StepKey) -> Void,
         isRefused: Bool,
         openSettings: @escaping () -> Void,
     ) {
         self.next = next
-        self.choices = choices
-        _selection = selection
+        self.isOn = isOn
+        self.isOpen = isOpen
+        self.minutes = minutes
+        self.ruler = ruler
+        self.canDecrease = canDecrease
+        self.canIncrease = canIncrease
+        self.onStep = onStep
         self.isRefused = isRefused
         self.openSettings = openSettings
     }
@@ -36,18 +56,31 @@ public struct ReminderOptions<Lead: Hashable>: View {
                 )
                 .transition(.opacity)
             } else {
-                VStack(spacing: Spacing.sm) {
-                    next.transition(.opacity)
-                    StackingChoice(label: "Reminders", choices: choices, selection: $selection)
-                        // The picture coming and going moves it as one: ungrouped, the two words
-                        // whose colors change went ahead of their track.
-                        .geometryGroup()
+                VStack(spacing: 0) {
+                    VStack(spacing: Spacing.sm) {
+                        next.transition(.opacity)
+                            .dimmedWhileOff(!isOn)
+                        // Disabled alone: a key dims itself, and under both it all but went.
+                        StepKeys(canDecrease: canDecrease, canIncrease: canIncrease, onStep: step)
+                            .disabled(!isOn)
+                    }
+                    .padding(.horizontal, ValueRowFill.controlInset)
+                    .padding(.bottom, ValueRowFill.inset)
+                    ruler.shown(isOpen).steps(rulerSteps)
+                        .dimmedWhileOff(!isOn)
+                        .padding(.bottom, ValueRowFill.inset)
                 }
-                .padding([.horizontal, .bottom], ValueRowFill.controlInset)
                 .transition(.opacity)
             }
         }
-        .sensoryFeedback(.picked, trigger: selection)
+        .sensoryFeedback(.picked, trigger: minutes)
+    }
+
+    private func step(_ key: StepKey) {
+        rulerSteps.count += 1
+        withAnimation(.quickChange) {
+            onStep(key)
+        }
     }
 }
 
@@ -60,6 +93,7 @@ public struct ReminderPicture: View {
     private let name: String
     private let time: String
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .subheadline) private var iconSize: CGFloat = 36
 
     public init(title: String, name: String, time: String) {
@@ -103,6 +137,7 @@ public struct ReminderPicture: View {
         Text(AttributedString.monoNumbers(time, font: .ppCaptionNumber))
             .font(.ppCaption)
             .foregroundStyle(.pp(.textSecondary))
+            .contentTransition(reduceMotion ? .opacity : .numericText())
     }
 
     private var icon: some View {
@@ -117,19 +152,39 @@ public struct ReminderPicture: View {
 
 #Preview {
     @Previewable @State var lead = 10
+    @Previewable @State var isOn = true
     VStack(spacing: Spacing.sm) {
         ForEach([false, true], id: \.self) { isRefused in
-            SettingRow("Reminders", value: "\(lead) min before", isOpen: true) { } content: {
+            SettingRow(
+                "Reminders",
+                value: isOn && !isRefused ? "\(lead) min before" : "Off",
+                dial: isRefused ? nil : ("\(lead) min before", Double(lead)),
+                isOff: !isOn || isRefused,
+                isOn: isRefused ? nil : $isOn.animation(.tapChange),
+                isOpen: true,
+            ) { } content: {
                 ReminderOptions(
-                    next: lead == 0 ? nil : ReminderPicture(
-                        title: "Workout at 6:00 AM",
+                    next: ReminderPicture(
+                        title: "Workout at 6:59 AM",
                         name: "Upper body push with the long warm-up, then accessories",
-                        time: "Thu 5:\(60 - lead) AM",
+                        time: "Thu 6:\(59 - lead) AM",
                     ),
-                    choices: [(0, "Off"), (5, "5 min before"), (10, "10 min before")],
-                    selection: $lead.animation(.tapChange),
+                    isOn: isOn,
+                    isOpen: true,
+                    minutes: lead,
+                    ruler: ValueRuler(
+                        value: Double(lead),
+                        range: 1 ... 49,
+                        tick: 1,
+                        medium: 5,
+                        major: 10,
+                    ) { lead = Int($0) },
+                    canDecrease: lead > 1,
+                    canIncrease: lead < 49,
+                    onStep: { lead += $0 == .increase ? 1 : -1 },
                     isRefused: isRefused,
-                ) { }
+                    openSettings: { },
+                )
             }
         }
     }

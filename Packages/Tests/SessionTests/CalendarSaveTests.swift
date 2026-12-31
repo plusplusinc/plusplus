@@ -44,7 +44,7 @@ struct CalendarSaveTests {
         await calendar.landed()
     }
 
-    @Test("Saved, it has the calendar's name and color as they are now, and the next start")
+    @Test("Saved, it has the calendar's name and color as they are now, kept once off")
     func saved() async throws {
         await calendar.choose(true)
         // On, with its first write still to land.
@@ -65,6 +65,10 @@ struct CalendarSaveTests {
         await calendar.choose(false)
         await calendar.landed()
         #expect(calendar.save == nil)
+        // What its row still shows, dimmed.
+        #expect(calendar.name == "Gym")
+        #expect(calendar.color == blue)
+        #expect(calendar.next != nil)
     }
 
     @Test("With no workout coming it says nothing, though it is on")

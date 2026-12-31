@@ -6,21 +6,24 @@ import WorkoutStore
 
 /// Whether reminders come, as the screen shows it.
 public enum ReminderStatus: Sendable {
-    /// None chosen, or iOS never asked.
+    /// Not turned on, or iOS never asked.
     case off
     case on
-    /// Chosen, with notifications off for the app in iOS Settings, where alone they can be turned
+    /// Turned on, with notifications off for the app in iOS Settings, where alone they can be
+    /// turned
     /// on.
     case refused
 }
 
-/// Reminders before the workouts coming: how long before, chosen on this device and kept on it,
-/// as iOS's permission is; the ask for that permission; and what the system has scheduled, kept to
-/// the session's `upcoming` (`AppSession.upcoming`). Nothing here asks for permission but
-/// `choose(_:)`.
+/// Reminders before the workouts coming: whether they come and how long before, chosen on this
+/// device and kept on it, as iOS's permission is; the ask for that permission; and what the system
+/// has scheduled, kept to the session's `upcoming` (`AppSession.upcoming`). Nothing here asks for
+/// permission but `choose(_:)`.
 @Observable
 public final class WorkoutReminders {
-    /// How long before, as chosen, whatever iOS allows (`status`).
+    /// As chosen, whatever iOS allows (`status`).
+    private var isOn: Bool
+    /// How long before, as last chosen, kept while they are off.
     public private(set) var lead: ReminderLead
     /// As of the last read; nil until the first.
     private var access: ReminderAccess?
@@ -41,9 +44,11 @@ public final class WorkoutReminders {
     /// The sends, one after another, so an older set never lands last.
     @ObservationIgnored private var sending: Task<Void, Never>?
 
+    static let isOnKey = "remindersAreOn"
+    /// The minutes before.
     static let leadKey = "reminderLead"
     /// Every key this keeps on the device, for a reset.
-    public static let keys = [leadKey]
+    public static let keys = [isOnKey, leadKey]
 
     /// `now` is the phone's clock, which the system goes by, not the session's day.
     public init(
@@ -54,12 +59,20 @@ public final class WorkoutReminders {
         self.client = client
         self.defaults = defaults
         self.now = now
-        lead = ReminderLead(rawValue: defaults.integer(forKey: Self.leadKey)) ?? .off
+        let minutes = defaults.integer(forKey: Self.leadKey)
+        if defaults.object(forKey: Self.isOnKey) != nil {
+            isOn = defaults.bool(forKey: Self.isOnKey)
+            lead = ReminderLead(minutes: minutes)
+        } else {
+            // From before the switch, when the minutes alone were stored, 5 or 10, and 0 was off.
+            isOn = minutes > 0
+            lead = minutes > 0 ? ReminderLead(minutes: minutes) : .initial
+        }
     }
 
     /// Whether reminders come: what is chosen, as iOS allows it.
     public var status: ReminderStatus {
-        guard lead != .off else { return .off }
+        guard isOn else { return .off }
         return switch access {
         case .allowed: .on
         case .refused: .refused
@@ -67,30 +80,33 @@ public final class WorkoutReminders {
         }
     }
 
-    /// The choice as a screen shows it picked: off while none can come and nothing says so, as on
-    /// a new phone, where the choice came over and the permission didn't.
-    public var shownLead: ReminderLead {
-        choosing > 0 || status != .off ? lead : .off
+    /// Whether a switch shows them on: only while they are, or while iOS's prompt is up for them,
+    /// so the switch doesn't go back under the prompt. Off on a new phone, where the choice came
+    /// over and the permission didn't.
+    public var isShownOn: Bool {
+        isOn && (choosing > 0 || status == .on)
     }
 
-    /// The next reminder to come, as the system is handed it; nil while none is.
+    /// The next reminder as it comes, or would with them on, as the system is handed it; nil with
+    /// no workout coming.
     public var next: Reminder? {
-        wanted?.first
+        reminders?.first
     }
 
-    /// Chooses how long before. The one place iOS is asked for permission: at the first choice
-    /// but off, its prompt comes up, and this returns once it is answered. Refused, the choice is
-    /// kept, so reminders start once notifications are turned on in iOS Settings.
+    /// Turns them on, `lead` before as last chosen, or off. The one place iOS is asked for
+    /// permission: turned on without it, its prompt comes up, and this returns once it is
+    /// answered. Refused, the choice is kept, so reminders start once notifications are turned on
+    /// in iOS Settings.
     ///
     /// It reads iOS's answer itself, and goes by that whatever a `refresh()` meanwhile reads: the
     /// prompt coming up and going has the app come back to the front, which refreshes.
-    public func choose(_ lead: ReminderLead) async {
+    public func choose(_ isOn: Bool) async {
         choosing += 1
         defer { choosing -= 1 }
-        self.lead = lead
-        defaults.set(lead.rawValue, forKey: Self.leadKey)
+        self.isOn = isOn
+        keep()
         var answer = await client.access()
-        if self.lead != .off, answer == .notAsked {
+        if self.isOn, answer == .notAsked {
             do {
                 try await client.ask()
             } catch {
@@ -101,6 +117,20 @@ public final class WorkoutReminders {
         // One still being read may be from before the prompt was answered.
         readsBegun += 1
         take(answer)
+    }
+
+    /// Chooses how long before, at each minute a ruler passes too.
+    public func choose(_ lead: ReminderLead) {
+        guard lead != self.lead else { return }
+        self.lead = lead
+        keep()
+        schedule()
+    }
+
+    /// Both, always: the minutes alone read as from before the switch.
+    private func keep() {
+        defaults.set(isOn, forKey: Self.isOnKey)
+        defaults.set(lead.minutes, forKey: Self.leadKey)
     }
 
     /// Reads iOS's answer again, and brings what is scheduled to it, at launch and as the app
@@ -135,28 +165,39 @@ public final class WorkoutReminders {
         await sending?.value
     }
 
-    /// Sends the system the reminders there should be, if they differ from the last sent.
+    /// Sends the system the reminders there should be, if they differ from the last sent. Ones
+    /// that others have replaced by the time their turn comes, as at each minute a ruler passes,
+    /// are skipped.
     private func schedule() {
         guard let wanted, wanted != sent else { return }
         sent = wanted
         let previous = sending
         sending = Task { [client] in
             await previous?.value
+            guard sent == wanted else { return }
             do {
                 try await client.replace(wanted)
             } catch {
                 Logger.session.error("The reminders weren't scheduled: \(error)")
-                sent = nil
+                // Unless others are to follow.
+                if sent == wanted {
+                    sent = nil
+                }
             }
         }
     }
 
     /// The reminders there should be; nil while that isn't known.
     private var wanted: [Reminder]? {
-        guard lead != .off else { return [] }
+        guard isOn else { return [] }
         guard let access else { return nil }
         guard access == .allowed else { return [] }
-        return upcoming.map {
+        return reminders
+    }
+
+    /// Those of the workouts coming, on or off; nil until they are known.
+    private var reminders: [Reminder]? {
+        upcoming.map {
             Reminder.reminders(
                 of: $0,
                 lead: lead,

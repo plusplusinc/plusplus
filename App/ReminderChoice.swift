@@ -2,12 +2,13 @@ import DesignSystem
 import Reminders
 import Session
 import SwiftUI
+import WorkoutStore
 
-/// Reminders' row (`SettingRow`): how long before a workout its reminder comes, for every
-/// subroutine. It opens to the next reminder as it will arrive over the choices
-/// (`ReminderOptions`). iOS asks to allow notifications the first time one but Off is chosen, and
-/// only then; refused, the row reads Off, whatever is chosen, and opens to a button to iOS
-/// Settings.
+/// Reminders' row (`SettingRow`): whether one comes for each workout, and how long before, for
+/// every subroutine. Open, the system's switch is at its trailing edge, the time chosen beside it,
+/// and under them the next reminder as it will arrive over what sets the time (`ReminderOptions`),
+/// dimmed while it is off. iOS asks to allow notifications the first time it is turned on, and only
+/// then; refused, the row reads Off with no switch, and opens to a button to iOS Settings.
 struct ReminderChoice: View {
     let reminders: WorkoutReminders
     let isOpen: Bool
@@ -18,37 +19,48 @@ struct ReminderChoice: View {
 
     var body: some View {
         let isRefused = reminders.status == .refused
-        let lead = isRefused ? .off : reminders.shownLead
+        let isOn = reminders.isShownOn && !isRefused
+        let lead = reminders.lead
         SettingRow(
             "Reminders",
-            value: Self.title(of: lead),
-            isOff: lead == .off,
+            value: isOn ? Self.title(of: lead) : "Off",
+            dial: isRefused ? nil : (Self.title(of: lead), Double(lead.minutes)),
+            isOff: !isOn,
+            isOn: isRefused ? nil : Binding(get: { reminders.isShownOn }, set: choose),
             isOpen: isOpen,
             onToggle: onToggle,
         ) {
             ReminderOptions(
                 next: reminders.next.flatMap(picture),
-                choices: ReminderLead.allCases.map { ($0, Self.title(of: $0)) },
-                selection: Binding(get: { reminders.shownLead }, set: choose),
+                isOn: isOn,
+                isOpen: isOpen,
+                minutes: lead.minutes,
+                ruler: .minutes(lead.minutes, range: ReminderLead.range) {
+                    reminders.choose(ReminderLead(minutes: $0))
+                },
+                canDecrease: lead.stepped(by: .down) != nil,
+                canIncrease: lead.stepped(by: .up) != nil,
+                onStep: { key in
+                    lead.stepped(by: StepDirection(key)).map(reminders.choose)
+                },
                 isRefused: isRefused,
-            ) {
-                if let settings = URL(string: UIApplication.openNotificationSettingsURLString) {
-                    openURL(settings)
-                }
-            }
+                openSettings: {
+                    URL(string: UIApplication.openNotificationSettingsURLString).map { openURL($0) }
+                },
+            )
         }
     }
 
-    /// Immediate, so the choice is written in the tap's own animation: written a turn later, in
-    /// none, the picked part jumped to it, whatever `animation(_:value:)` was over it.
-    private func choose(_ lead: ReminderLead) {
+    /// Immediate, so the choice is written in the tap's own animation: written a turn later, it was
+    /// in none.
+    private func choose(_ isOn: Bool) {
         withAnimation(reduceMotion ? nil : .tapChange) {
-            _ = Task.immediate { await reminders.choose(lead) }
+            _ = Task.immediate { await reminders.choose(isOn) }
         }
     }
 
     private static func title(of lead: ReminderLead) -> String {
-        lead == .off ? "Off" : "\(lead.rawValue) min before"
+        lead.minutes == 0 ? "At start time" : "\(lead.minutes) min before"
     }
 
     private func picture(of reminder: Reminder) -> ReminderPicture? {

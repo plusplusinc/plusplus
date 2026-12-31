@@ -200,9 +200,27 @@ extension StepDirection {
 }
 
 extension ValueRuler {
-    /// Wide enough to drag a 5 s tick, or a tenth of a mile, at a time.
+    /// Wide enough to drag a 5 s tick, a minute, or a tenth of a mile, at a time.
     private static var timeSpacing: CGFloat {
         10
+    }
+
+    /// A ruler in minutes, a reminder's: a tick each minute, taller each five, where its − / +
+    /// go, and tallest, labeled, each ten.
+    static func minutes(
+        _ minutes: Int,
+        range: ClosedRange<Int>,
+        set: @escaping (Int) -> Void,
+    ) -> ValueRuler {
+        ValueRuler(
+            value: Double(minutes),
+            range: Double(range.lowerBound) ... Double(range.upperBound),
+            tick: 1,
+            medium: 5,
+            major: 10,
+            spacing: timeSpacing,
+            onChange: { set(Int($0.rounded())) },
+        )
     }
 
     /// A ruler in seconds, a timed set's or a rest's: a tick each 5 s, so a drag can rest on any

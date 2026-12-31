@@ -207,7 +207,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
                     .accessibilityShown(isOpen)
                     .padding([.bottom, .horizontal], ValueRowFill.controlInset)
             } else {
-                keys
+                StepKeys(canDecrease: canDecrease, canIncrease: canIncrease, onStep: step)
                     .accessibilityShown(isOpen)
                     .padding(.horizontal, ValueRowFill.controlInset)
                     .padding(
@@ -232,15 +232,6 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         // On the number, not the text, which changes shape as the row opens and shuts.
         .sensoryFeedback(.picked, trigger: changeKey)
         .opensInPlace(isOpen)
-    }
-
-    private var keys: some View {
-        HStack(spacing: Spacing.sm) {
-            stepKey(.decrease)
-                .disabled(!canDecrease)
-            stepKey(.increase)
-                .disabled(!canIncrease)
-        }
     }
 
     @ViewBuilder
@@ -281,14 +272,6 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
     private var spokenValueAndTag: String {
         guard showsTag, let tag else { return spokenValue }
         return "\(spokenValue), \(tag)"
-    }
-
-    private func stepKey(_ key: StepKey) -> some View {
-        StepKeyButton(
-            key: key,
-            height: ValueRowFill.keyHeight,
-            cornerRadius: Radius.key,
-        ) { step(key) }
     }
 
     private func step(_ key: StepKey) {
