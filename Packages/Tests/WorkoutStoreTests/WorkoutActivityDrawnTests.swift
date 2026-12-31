@@ -46,6 +46,28 @@ extension WorkoutActivityTests {
         #expect(drawn.count == state.count)
     }
 
+    /// A locked phone kept "Start in 0:00" beside a set of reps for about two minutes.
+    @Test("The app stays awake while \"Start in\" runs, and not paused or once the set begins")
+    func holdsAppAwake() throws {
+        let workout = try Workout(exercises: [.builtIn("Push-up") { $0.sets = 2 }])
+        for workout in [workout, WatchFixture.plankWorkout] {
+            var (live, now) = WatchFixture.run(workout, sets: 0, then: 0)
+            live.workoutSession = live.beginningCount(at: now)
+            let read = HeartRate(beatsPerMinute: 124, at: now)
+            let update = try #require(live.activityUpdate(at: now, heartRate: read))
+            #expect(update.holdsAppAwake)
+            let change = try #require(update.change)
+            #expect(change.timeIntervalSince(now) <= 11)
+            #expect(try !#require(live.activityUpdate(at: change + 0.05)).holdsAppAwake)
+            live.workoutSession = live.workoutSession.pausing(at: now + 2)
+            let paused = try #require(live.activityUpdate(at: now + 2, heartRate: read))
+            #expect(paused.wake != nil, "The heart rate still goes stale")
+            #expect(!paused.holdsAppAwake)
+        }
+        let (resting, now) = WatchFixture.resting.live
+        #expect(try !#require(resting.activityUpdate(at: now)).holdsAppAwake)
+    }
+
     @Test("Paused, a stale value is drawn as it is")
     func drawnPaused() throws {
         var (live, now) = WatchFixture.resting.live
