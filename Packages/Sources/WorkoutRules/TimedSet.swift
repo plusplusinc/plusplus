@@ -175,13 +175,15 @@ extension LiveWorkout {
     /// The workout session as `edited` replaces the workout: a count kept for a set whose row
     /// changed measure, reps to a time or back, goes, so it never comes back with its old start
     /// and the set opens on the "Start in" due before it from the edit
-    /// (`beginningCount(at:)`). Decided as the edit is written, never from a
+    /// (`beginningCount(at:)`). So does one whose row was swapped for a timed exercise, even from
+    /// another: none of the new one was done yet. Decided as the edit is written, never from a
     /// reaction to it, which SwiftUI can skip for a second change in one frame.
     func droppingCount(for edited: Workout) -> WorkoutSession {
         guard let count = workoutSession.count,
               let before = workout.exercises.first(where: { $0.id == count.set.row }),
               let after = edited.exercises.first(where: { $0.id == count.set.row }),
               before.plan.target.isTime != after.plan.target.isTime
+              || after.plan.target.isTime && before.exercise.id != after.exercise.id
         else { return workoutSession }
         var dropped = workoutSession
         dropped.count = nil

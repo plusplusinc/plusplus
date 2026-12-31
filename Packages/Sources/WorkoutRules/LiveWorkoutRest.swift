@@ -155,7 +155,7 @@ extension LiveWorkout {
         guard let last = workoutSession.sets.last, let start = last.clockWhenLogged,
               let next = currentSet
         else { return nil }
-        let gap = Self.running(rest: workout.rest(after: last.planned, before: next))
+        let gap = restGap
         guard gap > 0 else { return nil }
         let rest = LiveWorkoutRest(
             after: last.planned,
@@ -166,6 +166,13 @@ extension LiveWorkout {
         )
         // One that leaves at its log is one an edit kept at none (`keepingRestOver(for:at:)`).
         return rest.leaveClock > start ? rest : nil
+    }
+
+    /// The seconds the workout rests after the last set logged, with none of that rest's own taps;
+    /// 0 with no set logged or none left.
+    var restGap: Int {
+        guard let last = workoutSession.sets.last else { return 0 }
+        return Self.running(rest: workout.rest(after: last.planned, before: currentSet))
     }
 
     /// The rest after `set`, while it is the one after the last set logged: nil after any other.
