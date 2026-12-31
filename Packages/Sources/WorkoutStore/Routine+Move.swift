@@ -18,6 +18,13 @@ extension Subroutine {
         return ordering == .shuffle && order.count + 1 >= Self.fewestShuffled
             ? .shuffled : .placed
     }
+
+    /// Whether a hold moves its workouts, `count` of them showing: with Shuffle off, two or more
+    /// have an order to move in, and one alone has only the routine's other subroutines to go
+    /// to, where it is `besideOthers`. With Shuffle on, none moves.
+    public func rowsMove(showing count: Int, besideOthers: Bool) -> Bool {
+        inEffect == .loop && (count > 1 || count == 1 && besideOthers)
+    }
 }
 
 /// A workout dragged from one subroutine into another.

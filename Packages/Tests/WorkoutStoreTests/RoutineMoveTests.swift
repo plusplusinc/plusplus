@@ -99,6 +99,28 @@ struct RoutineMoveTests {
         }
     }
 
+    @Test("One that has it refuses it; with Shuffle chosen and three with it, it is dealt a place")
+    func taking() {
+        #expect(Self.morning.taking(Self.easy) == .refused)
+        #expect(Self.morning.taking(Week.pull) == .placed)
+        #expect(Subroutine(seed: 1).taking(Week.pull) == .placed)
+        let shuffled = Subroutine(order: [Self.easy, Self.long], ordering: .shuffle, seed: 1)
+        #expect(shuffled.taking(Week.pull) == .shuffled)
+        #expect(shuffled.taking(Self.easy) == .refused)
+        let one = Subroutine(order: [Self.easy], ordering: .shuffle, seed: 1)
+        #expect(one.taking(Week.pull) == .placed)
+    }
+
+    @Test("A hold moves two or more with Shuffle off, and one alone only beside another")
+    func rowsMove() {
+        for (count, alone, beside) in [(0, false, false), (1, false, true), (2, true, true)] {
+            #expect(Self.morning.rowsMove(showing: count, besideOthers: false) == alone)
+            #expect(Self.morning.rowsMove(showing: count, besideOthers: true) == beside)
+        }
+        let shuffled = Subroutine(order: [UUID(), UUID(), UUID()], ordering: .shuffle, seed: 1)
+        #expect(!shuffled.rowsMove(showing: 3, besideOthers: true))
+    }
+
     @Test("Nothing changes where the second has it, the first doesn't, or either is no other")
     func refused() {
         var shared = Self.morning

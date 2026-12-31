@@ -22,13 +22,16 @@ import WorkoutStore
 /// first day chosen or the last cleared opens or closes the lines' room, and the times', as they
 /// fade, on the same.
 ///
-/// While Shuffle is off, each of two or more rows has a grip, the sign that it moves
-/// (`SubroutineRow`); a workout alone has none, and a hold does nothing.
+/// While Shuffle is off, each row has a grip, the sign that it moves (`SubroutineRow`), but for a
+/// workout alone in the only subroutine, which has nowhere to go: a hold there does nothing.
 ///
 /// A row tapped pushes its workout on the workout screen, back returning here, as a Workouts row
 /// does there. A row held anywhere lifts and drags to a new place in its card as an exercise does
-/// on the workout screen (`ReorderStack`), the page scrolling under it at the screen's edges, and
-/// lets go without opening; while Shuffle is on, the order does nothing, so a hold moves nothing.
+/// on the workout screen (`ReorderStack`), or into another subroutine's (`Routine.move`), the
+/// page scrolling under it at the screen's edges, and lets go without opening. Over a subroutine
+/// that has the workout already no gap opens, and it goes back; over one with Shuffle on, the
+/// gap opens under the last row, and the shuffle deals its place (`Subroutine.taking(_:)`).
+/// While its own card's Shuffle is on, the order does nothing, so a hold moves nothing.
 /// VoiceOver reads a row as a button that opens the workout and moves it with Move up and Move
 /// down, saying which workout it passed. Swiped left it shows a gray Remove, as the workout stays
 /// in Workouts: tapped, the row fades out quickly and what is below closes the gap on `.snappy`,
@@ -110,9 +113,11 @@ struct RoutineCard: View {
         next: WorkoutNext,
         arriving: Workout.ID?,
     ) -> some View {
-        // One alone has nowhere to go: the first's grip comes as a second enters.
-        let isMovable = !shuffleTurn.isPlaying && subroutine.inEffect == .loop
-            && shownCount > 1
+        // The only subroutine is the one with no `delete`: there, the first workout's grip comes
+        // as a second enters. Read so, not from the routine, a deleted card's row keeps its grip
+        // as the card goes.
+        let isMovable = !shuffleTurn.isPlaying
+            && subroutine.rowsMove(showing: shownCount, besideOthers: delete != nil)
         let places = Dictionary(
             ordered.enumerated().map { ($1.id, $0) },
             uniquingKeysWith: { $1 },
