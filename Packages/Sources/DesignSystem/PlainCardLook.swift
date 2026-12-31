@@ -30,6 +30,15 @@ struct PlainCardLook: ViewModifier {
                     rest: isReleased ? top : nil,
                     isClearing: isClearing,
                 )
+                .background {
+                    // The card's own fill, whole at once: over it the raised one fades with no
+                    // row still on its way out from under it showing through.
+                    if isReleased {
+                        RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
+                            .fill(.pp(.well))
+                            .transition(.identity)
+                    }
+                }
                 .padding(.horizontal, -Spacing.sm)
             }
             .onAppear {
