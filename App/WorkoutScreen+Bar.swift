@@ -14,7 +14,7 @@ extension WorkoutScreen {
             // with the title, on the frame, and a title taken out went on the frame too.
             smallTitle
                 .inBarTitle(
-                    screenWidth: barWidths.screen,
+                    screenWidth: screenWidth,
                     // The system's back button isn't in the item measured.
                     leading: showsSystemBack ? Touch.minimum : barWidths.leading,
                     trailing: endWidth + BarEnd.glass,
@@ -61,7 +61,7 @@ extension WorkoutScreen {
         // ••• outside a workout; during one, its time alone. Taken out, the bar
         // took the item's content out on the frame.
         ToolbarItem(placement: .topBarTrailing) {
-            BarEnd(beside: besideDay, room: barWidths.trailingRoom) {
+            BarEnd(beside: besideDay, room: barWidths.trailingRoom(on: screenWidth)) {
                 ZStack { barDay }
                     .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
                         // The first is where it starts, not a change.
@@ -105,6 +105,14 @@ extension WorkoutScreen {
                     : showsDay ? .fade : .fadeAfterOut,
             )
         }
+    }
+
+    /// How wide the leading item above opens: its own back over a page, nothing beside the
+    /// system's back, else ++. A workout in progress has the heart rate there and no day beside
+    /// it, so its width can wait to be measured.
+    static func openingLeading(isPushed: Bool, isOverPage: Bool) -> CGFloat {
+        if isOverPage { return Touch.minimum }
+        return isPushed ? 0 : MenuButton.glassWidth
     }
 
     /// The dialog went with the workout not ended: it stays as it was, paused where End was
@@ -262,20 +270,6 @@ extension WorkoutScreen {
     /// The name the workout shows: its chosen one, or else the one made for it.
     var shownName: String? {
         namer.shownName(of: workout)
-    }
-}
-
-/// What the bar's title and its trailing end are laid out from: the screen, and the buttons.
-struct BarWidths {
-    var screen: CGFloat = 0
-    var leading: CGFloat = 0
-    /// The last button's, without the day.
-    var trailing: CGFloat = Touch.minimum
-    var day: CGFloat?
-
-    /// What the leading button leaves the day and what is after it.
-    var trailingRoom: CGFloat {
-        screen - 2 * Spacing.md - leading - BarEnd.gap - BarEnd.glass
     }
 }
 
