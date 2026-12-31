@@ -17,7 +17,7 @@ struct AppSessionSendTests: StoreFixture {
     private static let start = Date(timeIntervalSinceReferenceDate: 1000)
 
     /// Push-ups, 1 set resting 20 s; then a plank, 1 × 30 s.
-    private static func workout() throws -> Workout {
+    static func workout() throws -> Workout {
         var push = try WorkoutExercise(
             exercise: #require(Exercise.builtIn(id: "push-up")),
             weightUnit: .pounds,
@@ -45,7 +45,7 @@ struct AppSessionSendTests: StoreFixture {
 
     /// Sends to `reached` on `session`, started at `start`; the moment it is there.
     @discardableResult
-    private static func drive(_ session: AppSession, to reached: Reached) throws -> Date {
+    static func drive(_ session: AppSession, to reached: Reached) throws -> Date {
         session.send(.start(session.current.id), at: start)
         guard reached != .comingUp else { return start.addingTimeInterval(0.3) }
         session.send(.startLanded, at: start)
