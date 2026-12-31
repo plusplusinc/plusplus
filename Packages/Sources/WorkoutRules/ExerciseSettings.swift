@@ -61,6 +61,12 @@ extension ExerciseSettings {
         Equipment.loadPiece(of: equipment, in: list) == .dumbbells
     }
 
+    /// A created exercise's equipment as Customize reads it, "Bench, one dumbbell" where a set
+    /// takes one; nil for none.
+    public func createdEquipmentLine(in list: EquipmentList) -> String? {
+        list.line(of: equipment, dumbbells: weighsDumbbells(in: list) ? dumbbellsHeld : nil)
+    }
+
     /// What differs from `original`, in the form's order: "Renamed from Barbell bench press",
     /// each group and piece of equipment added or removed ("Arms added", "Bench removed"),
     /// "Kind set to Mobility", "Timed", "In reps", or "By distance", and "Per side" or "Not per

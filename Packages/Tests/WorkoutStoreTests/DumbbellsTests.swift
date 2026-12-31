@@ -42,4 +42,40 @@ struct DumbbellsTests {
         #expect(!asks([.kettlebell]))
         #expect(Self.exercise(.one, equipment: [.dumbbells, .barbell]).load == .bar)
     }
+
+    @Test("Customize's Equipment reads one dumbbell where a set takes one, its place kept")
+    func line() {
+        func line(
+            _ dumbbells: Dumbbells?,
+            perSide: Bool = false,
+            _ equipment: Set<Equipment> = [.dumbbells],
+        ) -> String? {
+            Self.exercise(dumbbells, perSide: perSide, equipment: equipment)
+                .settings.createdEquipmentLine(in: .builtIn)
+        }
+        #expect(line(.one) == "One dumbbell")
+        #expect(line(.one, [.dumbbells, .bench]) == "Bench, one dumbbell")
+        #expect(line(.one, [.dumbbells, .rings]) == "One dumbbell, rings")
+        #expect(line(.two) == "Dumbbells")
+        #expect(line(.two, perSide: true, [.dumbbells, .bench]) == "Bench, dumbbells")
+        // Not chosen, it reads what the exercise counts as.
+        #expect(line(nil) == "Dumbbells")
+        #expect(line(nil, perSide: true) == "One dumbbell")
+        // A number kept from before the dumbbells went, or a barbell took the weight, says nothing.
+        #expect(line(.one, [.bench]) == "Bench")
+        #expect(line(.one, [.dumbbells, .barbell]) == "Barbell, dumbbells")
+        #expect(line(.one, []) == nil)
+    }
+
+    @Test("Looking changes nothing: only a number picked is kept, even the one it counted as")
+    func kept() {
+        var settings = Self.exercise(nil).settings
+        let before = settings
+        _ = settings.dumbbellsHeld
+        #expect(settings == before)
+        settings.dumbbellsHeld = .two
+        #expect(settings != before)
+        settings.isPerSide = true
+        #expect(settings.dumbbellsHeld == .two)
+    }
 }

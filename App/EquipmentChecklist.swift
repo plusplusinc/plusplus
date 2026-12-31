@@ -14,9 +14,15 @@ import WorkoutStore
 /// Holding a piece of the person's own offers Edit…, the same screen titled with its name, and
 /// Delete, which asks first, with how many exercises use it, when any does. Holding a built-in
 /// that holds a weight, as Kettlebell, offers Edit… alone, for the unit it weighs in.
+///
+/// While a created exercise's dumbbells hold its weight, a choice of One or Two is open under
+/// Dumbbells (`ChecklistChoice`), on the number the exercise counts as until one is picked. Beside
+/// a barbell, which holds the weight instead, there is none.
 struct EquipmentChecklist: View {
     let exercises: ExerciseList
     @Binding var checked: Set<Equipment>
+    /// How many dumbbells a set takes, where that is asked.
+    let dumbbells: Binding<Dumbbells>?
     let editing: EquipmentEditing
 
     @State private var query = ""
@@ -55,6 +61,7 @@ struct EquipmentChecklist: View {
                     onDelete: piece.isCreated ? { delete(piece) } : nil,
                 )
             },
+            choice: { $0 == .dumbbells ? dumbbells.map(Self.choice) : nil },
             revealed: revealed,
             name: { list.name(of: $0) ?? "" },
         )
@@ -90,6 +97,18 @@ struct EquipmentChecklist: View {
         } message: {
             Text(Self.deleteMessage(deleting.map(usingCount) ?? 0))
         }
+    }
+
+    /// One or Two, `dumbbells` picked.
+    private static func choice(of dumbbells: Binding<Dumbbells>) -> ChecklistChoice {
+        let numbers = Dumbbells.allCases
+        return ChecklistChoice(
+            label: "How many dumbbells",
+            options: numbers.map(\.name),
+            picked: Binding {
+                numbers.firstIndex(of: dumbbells.wrappedValue) ?? 0
+            } set: { dumbbells.wrappedValue = numbers[$0] },
+        )
     }
 
     /// Deletes a piece no exercise uses at once; asks first for one that any does.

@@ -17,7 +17,8 @@ import SwiftUI
 /// that starts where the rows' words do, at the +, not past it. Given `menu`, holding an item that
 /// has one opens the system's context
 /// menu: Edit… and, where it can go, in red, Delete. Muscle groups have neither, and draw as
-/// before. Given a
+/// before. An item `choice` gives one has it open under its row while it does, the rows below
+/// moving down for it (`ChecklistChoice`). Given a
 /// `revealed` item, the list scrolls it to the middle, or as near as its ends allow, once it is in
 /// the list: an item just created, which would otherwise sit below the fold as search closes and
 /// the list fills back in from its top.
@@ -28,7 +29,10 @@ public struct Checklist<Item: Hashable>: View {
     let name: (Item) -> String
     let create: ChecklistCreate?
     let menu: ((Item) -> ChecklistMenu?)?
+    let choice: ((Item) -> ChecklistChoice?)?
     let revealed: Item?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(
         title: String,
@@ -36,6 +40,7 @@ public struct Checklist<Item: Hashable>: View {
         checked: Binding<Set<Item>>,
         create: ChecklistCreate? = nil,
         menu: ((Item) -> ChecklistMenu?)? = nil,
+        choice: ((Item) -> ChecklistChoice?)? = nil,
         revealed: Item? = nil,
         name: @escaping (Item) -> String,
     ) {
@@ -44,6 +49,7 @@ public struct Checklist<Item: Hashable>: View {
         _checked = checked
         self.create = create
         self.menu = menu
+        self.choice = choice
         self.revealed = revealed
         self.name = name
     }
@@ -52,14 +58,25 @@ public struct Checklist<Item: Hashable>: View {
         ScrollViewReader { proxy in
             List {
                 ForEach(items, id: \.self) { item in
+                    let choice = choice?(item)
                     row(item)
                         .modifier(ChecklistHold(menu: menu?(item)))
                         // No line over the first row, ruling off the title, as in Add exercise.
                         .listRowSeparator(item == items.first ? .hidden : .automatic, edges: .top)
+                        .listRowSeparator(choice == nil ? .automatic : .hidden, edges: .bottom)
+                    if let choice {
+                        ChecklistChoiceRow(choice: choice)
+                    }
                 }
                 create.map(createRow)
             }
             .listStyle(.plain)
+            // On the choices open alone, not on `items`, so search narrows the list at once.
+            // With Reduce Motion the rows are where they go at once, and the circle crossfades.
+            .animation(
+                reduceMotion ? nil : .tapChange,
+                value: checked.filter { choice?($0) != nil },
+            )
             .headerGround()
             // Once the item is in the list: a created item can reach `items` an update after
             // it is revealed, and a scroll to an id the list lacks does nothing.
@@ -94,12 +111,10 @@ public struct Checklist<Item: Hashable>: View {
     private func row(_ item: Item) -> some View {
         let isChecked = checked.contains(item)
         return Button {
-            withAnimation(.tapChange) {
-                if isChecked {
-                    checked.remove(item)
-                } else {
-                    checked.insert(item)
-                }
+            if isChecked {
+                checked.remove(item)
+            } else {
+                checked.insert(item)
             }
         } label: {
             HStack {
@@ -115,6 +130,9 @@ public struct Checklist<Item: Hashable>: View {
                         .opacity(isChecked ? 1 : 0)
                 }
                 .font(.ppCheckMark)
+                // Set where it is drawn: a tap's own animation is lost on the way back to a
+                // pushed list whose `checked` is the state of the screen under it.
+                .animation(.tapChange, value: isChecked)
                 .accessibilityHidden(true)
             }
         }

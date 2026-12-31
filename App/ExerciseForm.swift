@@ -33,6 +33,10 @@ struct ExerciseForm: View {
     enum Ending {
         case delete(usedByOpenWorkout: Bool, () async -> Void)
         case clear(original: ExerciseSettings, () async -> Void)
+
+        var isForCreated: Bool {
+            if case .delete = self { true } else { false }
+        }
     }
 
     /// The exercise customized, which its name may stay the name of.
@@ -191,18 +195,12 @@ struct ExerciseForm: View {
                 } label: {
                     FormValueRow("Muscle groups", stored.muscleGroups.line ?? "None")
                 }
-                NavigationLink {
-                    EquipmentChecklist(
-                        exercises: exercises,
-                        checked: saving(\.equipment),
-                        editing: afterSaves(equipmentEditing),
-                    )
-                } label: {
-                    FormValueRow(
-                        "Equipment",
-                        exercises.equipment.line(of: stored.equipment) ?? "Bodyweight",
-                    )
-                }
+                ExerciseFormEquipmentRow(
+                    exercises: exercises,
+                    settings: saving(\.self),
+                    isCreated: ending.isForCreated,
+                    editing: afterSaves(equipmentEditing),
+                )
             }
             .listRowBackground(Color.pp(.surface))
             ExerciseFormKindSection(
