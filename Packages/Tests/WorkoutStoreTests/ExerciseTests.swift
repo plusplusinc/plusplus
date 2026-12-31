@@ -6,7 +6,8 @@ import Testing
 struct ExerciseTests {
     /// The slice's list, A to Z, with the line each row shows; nil is bodyweight, no line.
     private static let expectedList: [(String, String?)] = [
-        ("Backward arm circles", nil),
+        ("Arm circles backward", nil),
+        ("Arm circles forward", nil),
         ("Balance board hold", "Balance board"),
         ("Band external rotation", "Band"),
         ("Band internal rotation", "Band"),
@@ -36,7 +37,6 @@ struct ExerciseTests {
         ("Dumbbell row", "Bench, dumbbells"),
         ("Face pull", "Band"),
         ("Farmer\u{2019}s carry", "Dumbbells"),
-        ("Forward arm circles", nil),
         ("Glute bridge", nil),
         ("Goblet squat", "Kettlebell"),
         ("Hammer curl", "Dumbbells"),
@@ -107,7 +107,7 @@ struct ExerciseTests {
     func builtInSorted() {
         let names = Exercise.builtIn.map(\.name)
         #expect(names == names.sorted { $0.localizedStandardCompare($1) == .orderedAscending })
-        #expect(names.first == "Backward arm circles")
+        #expect(names.first == "Arm circles backward")
         #expect(names.last == "World\u{2019}s greatest stretch")
     }
 
@@ -124,7 +124,7 @@ struct ExerciseTests {
             "Thoracic rotation",
             "Doorway chest stretch", "Cross-body shoulder stretch",
             "Bodyweight squat", "Inchworm", "Jumping jacks", "Burpee", "Mountain climber",
-            "Forward arm circles", "Backward arm circles", "Running",
+            "Arm circles forward", "Arm circles backward", "Running",
         ])
     }
 
@@ -206,6 +206,21 @@ struct ExerciseTests {
         for query in ["farmer's", "farmer\u{2019}s", "farmers", "FARMERS CARRY"] {
             #expect(Exercise.builtIn.matching(query).map(\.name) == ["Farmer\u{2019}s carry"])
         }
+    }
+
+    @Test("Words in another order find a name only when no name holds them as typed")
+    func wordsInAnyOrder() {
+        for query in ["forward arm", "Forward arm circles", "forw arm"] {
+            #expect(Exercise.builtIn.matching(query).map(\.name) == ["Arm circles forward"])
+        }
+        for query in ["pushup ring", "push-up ring", "up ring"] {
+            #expect(Exercise.builtIn.matching(query).map(\.name) == ["Ring push-up"])
+        }
+        #expect(Exercise.builtIn.matching("carry farmers").map(\.name) == ["Farmer\u{2019}s carry"])
+        // "Bench press" as typed, so not every name with a word for each.
+        #expect(["Press, bench", "Bench press"].matching("bench press") { $0 } == ["Bench press"])
+        // Each word starts one of the name's: "orward" starts none.
+        #expect(Exercise.builtIn.matching("orward arm").isEmpty)
     }
 
     @Test("A query of only punctuation matches everything, as a blank one does")
