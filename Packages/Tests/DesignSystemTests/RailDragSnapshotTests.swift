@@ -206,7 +206,7 @@ struct RailDragSnapshotTests {
     /// down the row.
     private static let liveWorkoutRows = [
         Row(
-            title: "Forward arm circles",
+            title: "Arm circles forward",
             detail: ["3 × 30s"],
             focus: RowFocus(
                 place: SetPlace(word: "Set", number: 1, total: 3),

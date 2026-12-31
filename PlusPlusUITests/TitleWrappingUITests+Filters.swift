@@ -57,7 +57,7 @@ extension TitleWrappingUITests {
             app.search(for: "arm")
             let offer = app.buttons["Add arms to Muscle"]
             XCTAssertTrue(offer.appears(), "\u{201C}arm\u{201D} offered no Arms")
-            XCTAssertTrue(app.pickerRows["Backward arm circles"].exists)
+            XCTAssertTrue(app.pickerRows["Arm circles backward"].exists)
             XCTAssertTrue(words.exists, "VoiceOver misses \u{201C}Filter by\u{201D} beside Arms")
             attach(named: "picker-offer-ax5")
             try app.performAccessibilityAudit(for: [.dynamicType, .textClipped])
