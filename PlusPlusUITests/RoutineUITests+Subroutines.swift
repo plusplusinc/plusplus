@@ -121,7 +121,12 @@ extension RoutineUITests {
             XCTAssertTrue(last.isHittable, "The swipe didn't scroll the last row into sight")
             XCTAssertFalse(first.isHittable, "The first card's name is still in sight")
         }
-        XCTContext.runActivity(named: "Held at the page's top, a row scrolls the page") { _ in
+        XCTContext.runActivity(named: "Held at the top, a row drops in the first card") { _ in
+            let rows = routineRowLabels(app)
+            let main = rows.prefix(6).enumerated().map { place, label in
+                "\(place + 2), \(label.dropFirst(3))"
+            }
+            let moved = ["1, Long run"] + main + rows.dropFirst(6).dropLast()
             let origin = app.coordinate(withNormalizedOffset: .zero)
             let top = app.navigationBars.firstMatch.frame.maxY + 24
             last.center.press(
@@ -130,9 +135,10 @@ extension RoutineUITests {
                 withVelocity: .slow,
                 thenHoldForDuration: 2.5,
             )
-            XCTAssertTrue(
-                app.buttons["1, Long run"].appears(within: 3),
-                "The long run isn't first in its card",
+            XCTAssertEqual(
+                reading(routineRowLabels(app), becoming: moved, within: 3),
+                moved,
+                "The long run isn't first in the first card and gone from its own",
             )
             XCTAssertTrue(first.isHittable, "The page didn't scroll back to its first card")
         }

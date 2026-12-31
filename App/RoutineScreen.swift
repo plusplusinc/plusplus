@@ -12,7 +12,9 @@ import WorkoutStore
 /// set (`TimeSheet`), and the bar's trailing button what holds for every card
 /// (`RoutineSheet`). "Add subroutine", under them, puts in a card with no days and no workouts
 /// (`addSubroutine()`). A card's menu renames it or, while there is another, deletes it, each
-/// asking first (`subroutineAlerts(_:session:onDelete:)`, `deleteSubroutine(_:)`).
+/// asking first (`subroutineAlerts(_:session:onDelete:)`, `deleteSubroutine(_:)`). A workout drags
+/// from one card into another, so the page holds the drag and draws the held row over them all
+/// (`ReorderDrag`).
 ///
 /// "Add workout" opens its own (`AddWorkoutSheet`), the saved workouts not in the card's order: a
 /// tap adds one to the end and closes the sheet, with a light impact at the tap, and its row
@@ -49,6 +51,8 @@ struct RoutineScreen: View {
     @State var arrival = RowArrival<RowID, ClosedRange<CGFloat>>()
     /// An added subroutine's card's, the same (`addSubroutine()`).
     @State var cardArrival = RowArrival<Subroutine.ID, ClosedRange<CGFloat>>()
+    /// The row in the finger, from whichever card: the page's, so it is drawn over every card.
+    @State private var drag = ReorderDrag<Subroutine.ID, Workout.ID>()
     /// Counts an added row's light impacts: at the tap in Add workout, and as a created
     /// workout's row lands.
     @State var landings = 0
@@ -73,6 +77,13 @@ struct RoutineScreen: View {
                     .padding(.horizontal, Spacing.md)
                     .padding(.bottom, Spacing.xl)
                     .coordinateSpace(.named(Self.pageSpace))
+                    .reorderDrag(
+                        drag,
+                        among: session.routine.subroutines.map(\.id),
+                        card: heldRow,
+                        entry: { [session] in Self.entry(of: $0, into: $1, in: session) },
+                        onCross: { [session] in Self.cross($0, in: session) },
+                    )
             }
             .scrollPosition($pagePosition)
             .railAutoscroll($pagePosition)
@@ -206,8 +217,10 @@ struct RoutineScreen: View {
             subroutine: subroutine,
             name: name,
             workouts: workouts,
+            drag: drag,
             arrival: arrival,
             scrollToArrival: scrollToArrival,
+            move: { move($0, from: id, to: $1) },
             addWorkout: {
                 addDetent = .medium
                 sheet = .addWorkout(id)
@@ -217,6 +230,7 @@ struct RoutineScreen: View {
             delete: session.routine.subroutines.count > 1
                 ? { question.delete(id, named: name) } : nil,
         )
+        .reorderZone(drag, for: id)
         .onGeometryChange(for: ClosedRange<CGFloat>?.self) {
             guard isArriving else { return nil }
             // With the gap over it, or its top edge ends under the bar.
@@ -229,7 +243,6 @@ struct RoutineScreen: View {
         }
         .padding(.bottom, Spacing.sm + Spacing.xs)
         .arrivesAsCard(isArriving: isArriving)
-        .risesOverSiblings()
         .transition(.asymmetric(
             insertion: .identity,
             removal: reduceMotion ? .fade : AnyTransition(.cutAway),

@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// A card of rows, as a subroutine's on Routine: a rounded `well`, sunk a step below the screen,
-/// or on Void's black a step above it, with no border or shadow, and not clipping, so a held
-/// row's shadow spills past it. Its content is inset `Spacing.md` at the sides and not at all
-/// above and below: the rows give their own room.
+/// or on Void's black a step above it, with no border or shadow, and not clipping, so a row
+/// swiped open runs past it to the screen's edge. Its content is inset `Spacing.md` at the sides
+/// and not at all above and below: the rows give their own room.
 public struct Card<Content: View>: View {
     private let content: Content
 
