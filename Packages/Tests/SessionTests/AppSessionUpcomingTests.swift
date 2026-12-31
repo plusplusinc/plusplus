@@ -30,7 +30,7 @@ struct AppSessionUpcomingTests: StoreFixture {
         days: Set<Int> = Set(1 ... 7),
     ) async -> AppSession {
         let reminders = WorkoutReminders(client: fake.client, defaults: defaults, now: clock)
-        await reminders.choose(.tenMinutes)
+        await reminders.choose(true)
         let session = AppSession(
             workout: open ?? push,
             store: relaunch(),

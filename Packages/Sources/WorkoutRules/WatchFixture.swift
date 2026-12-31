@@ -60,7 +60,7 @@ public enum WatchFixture: String, CaseIterable, Sendable {
     public var live: (live: LiveWorkout, at: Date) {
         switch self {
         case .startIn: Self.run(Self.benchWorkout, sets: 0, then: 0)
-        case .set: Self.run(Self.benchWorkout, sets: 0, then: 6)
+        case .set: Self.run(Self.benchWorkout, sets: 0, then: Self.lead)
         case .chestDay, .endChoice, .takenOver, .stopped: Self.run(
                 Self.chestDayWorkout,
                 sets: 4,
@@ -70,7 +70,7 @@ public enum WatchFixture: String, CaseIterable, Sendable {
         case .dimmed: Self.run(Self.benchWorkout, sets: 1, then: 32)
         case .resting: Self.run(Self.benchWorkout, sets: 1, then: 32)
         case .allLogged: Self.run(Self.pushDayWorkout, sets: 9, then: 1)
-        case .timed: Self.run(Self.plankWorkout, sets: 0, then: 24)
+        case .timed: Self.run(Self.plankWorkout, sets: 0, then: Self.lead + 18)
         case .distance: Self.run(Self.runWorkout, sets: 1, then: 70)
         case .ride: Self.run(Self.rideWorkout(sets: 1), sets: 0, then: 600)
         case .rideInSets: Self.run(Self.rideWorkout(sets: 3), sets: 0, then: 600)
@@ -259,6 +259,9 @@ public enum WatchFixture: String, CaseIterable, Sendable {
     }
 
     // MARK: Running them
+
+    /// From Start to its first set: "Start in" and its hold.
+    static let lead = Double(LiveWorkout.startIn) + LiveWorkout.startInHold
 
     /// Starts `workout` at `start`, logs its first `sets` sets as a person would, each once its
     /// count and the rest before it are over, then waits `then` seconds after the last log (or

@@ -122,7 +122,7 @@ extension WatchFaceTests {
             workout.exercises[index].roundRest = .byHand(seconds: 30)
         }
         let (between, _) = try Self.face(workout, sets: 3, then: 0)
-        #expect(between.middle == .count(label: "Start in", time: "0:05"))
+        #expect(between.middle == .count(label: "Start in", time: "0:10"))
         #expect(Self.fits(between) == ["2 of 3, 58.5 lb/side", "58.5 lb/side"])
     }
 }

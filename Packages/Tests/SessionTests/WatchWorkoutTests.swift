@@ -114,7 +114,7 @@ struct WatchWorkoutTests {
         let watch = Self.watch(recorder, at: start)
         watch.runAlone(WatchFixture.demo)
         let face = try #require(watch.live?.watchFace(at: start + 1))
-        #expect(face.middle == .count(label: "Start in", time: "0:04"))
+        #expect(face.middle == .count(label: "Start in", time: "0:09"))
         #expect(face.key == nil)
     }
 
@@ -210,7 +210,8 @@ struct WatchWorkoutTests {
 
     /// A Watch linked to the phone, on `fake`, its workout on its first set.
     static func linkedWatch(_ fake: FakeSession) throws -> WatchWorkout {
-        var now = WatchFixture.start + 10
+        // Past the first set's "Start in", where a pause counts.
+        var now = WatchFixture.start + WatchFixture.lead + 4
         let linked = LinkedWorkout(alone: WatchFixture.benchWorkout, startedAt: WatchFixture.start)
         let watch = try WatchWorkout(
             mirror: fake.mirror,

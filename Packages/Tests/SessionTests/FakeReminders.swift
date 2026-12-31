@@ -15,6 +15,8 @@ final class FakeReminders: Sendable {
     let sets = Mutex<[[Reminder]]>([])
     /// Whether the next set is refused.
     let failsNext = Mutex(false)
+    /// What the next set waits on before it is taken or refused.
+    let sendHold = Mutex<Hold?>(nil)
     /// What the next reads of the permission wait on, one each, answering as it was when asked.
     let holds = Mutex<[Hold]>([])
     private let taps: AsyncStream<Subroutine.ID?>
@@ -51,6 +53,7 @@ final class FakeReminders: Sendable {
                     defer { fails = false }
                     return fails
                 }
+                await self.sendHold.withLock { $0.take() }?.waited()
                 guard !fails else { throw Refused() }
                 self.sets.withLock { $0.append(reminders) }
             },

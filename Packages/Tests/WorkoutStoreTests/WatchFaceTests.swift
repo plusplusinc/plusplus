@@ -24,7 +24,7 @@ struct WatchFaceTests {
         #expect(face.dot == .active)
         #expect(face.bars == [[.current], [.toDo], [.toDo]])
         #expect(Self.plain(face.caption) == "1 of 3, 45 lb")
-        #expect(face.middle == .count(label: "Start in", time: "0:05"))
+        #expect(face.middle == .count(label: "Start in", time: "0:10"))
         #expect(face.key == nil)
     }
 

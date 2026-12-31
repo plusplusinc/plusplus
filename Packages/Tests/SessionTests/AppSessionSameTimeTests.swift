@@ -38,7 +38,7 @@ struct AppSessionSameTimeTests: StoreFixture {
 
     private func session(on open: Workout) async -> AppSession {
         let reminders = WorkoutReminders(client: fake.client, defaults: defaults) { Self.today(6) }
-        await reminders.choose(.tenMinutes)
+        await reminders.choose(true)
         let session = AppSession(
             workout: open,
             store: relaunch(),
