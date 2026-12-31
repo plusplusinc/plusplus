@@ -176,9 +176,9 @@ private struct CompactFigure: View {
 /// The island beside another app's activity: the count while one runs or holds, else "++".
 /// Whether it joins the camera or stands apart, the system gives it at most 31 pt of its 45, so
 /// the count takes the first form that fits whole: in SF Mono, as the app's numbers are; from
-/// ten minutes, "22:16", in narrow figures; and past an hour, or limited in width to a 28 pt
-/// circle, a ring. The sizes are fixed, as the island draws text at one size whatever the
-/// phone's: a caption there is 13 pt, at which even "0:00" was cut to "0:…".
+/// ten minutes, "22:16", in narrow figures; and past an hour, a ring. The sizes are fixed, as the
+/// island draws text at one size whatever the phone's: a caption there is 13 pt, at which even
+/// "0:00" was cut to "0:…".
 private struct MinimalFigure: View {
     let state: WorkoutActivityState
 
@@ -199,28 +199,17 @@ private struct MinimalFigure: View {
     }
 }
 
-/// A count as a ring, where its time doesn't fit: filling from its start to its end by itself
-/// with the app asleep, or held, as paused, at the share it had. A rest's fills with purple, as
-/// `RestBar` does, and a timed set's with the green of the bar for the set that is up. It reads
-/// out as its time.
+/// A count as a ring (`CountProgress`), where its time doesn't fit. A rest's fills with purple,
+/// as `RestBar` does, and a timed set's with the green of the bar for the set that is up. It
+/// reads out as its time.
 private struct CountRing: View {
     let count: WorkoutActivityState.Count
 
     var body: some View {
-        Group {
-            if count.held != nil {
-                ProgressView(value: count.heldShare)
-            } else {
-                ProgressView(timerInterval: count.start ... count.end, countsDown: false) {
-                    EmptyView()
-                } currentValueLabel: {
-                    EmptyView()
-                }
-            }
-        }
-        .progressViewStyle(.circular)
-        .tint(count.kind == .rest ? Color.pp(.done) : Color.pp(.accent))
-        .frame(width: 22, height: 22)
-        .accessibilityRepresentation { CountText(count: count) }
+        CountProgress(count: count)
+            .progressViewStyle(.circular)
+            .tint(count.kind == .rest ? Color.pp(.done) : Color.pp(.accent))
+            .frame(width: 22, height: 22)
+            .accessibilityRepresentation { CountText(count: count) }
     }
 }
