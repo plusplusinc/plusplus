@@ -47,6 +47,12 @@ extension AppSession {
         isInProgress || isHeldStill || logInPlace != nil && trip == nil
     }
 
+    /// Whether an exercise's sheet or Add exercise is open: an edit under way, which nothing that
+    /// comes unasked (a new day, a reminder's tap, the left-open question) comes up over.
+    public var isSheetOpen: Bool {
+        rowSheet != nil || addExercise != nil
+    }
+
     /// Through a trip's lead, as a finish's "++" and the rest after it, the screen holds still:
     /// no touch reaches the app and the drawer is locked, until the trip opens
     /// the drawer or whatever ends it ends the lead (`DrawerTrip`). Observed, and told of a

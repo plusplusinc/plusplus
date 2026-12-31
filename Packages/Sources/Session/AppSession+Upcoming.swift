@@ -122,7 +122,7 @@ extension AppSession {
         }
         await afterSwitching()
         let own = subroutine.flatMap { routine[$0] }.flatMap { next(in: Routine([$0])) }
-        guard workoutSession == nil, !isHeldStill, rowSheet == nil, addExercise == nil,
+        guard workoutSession == nil, !isHeldStill, !isSheetOpen,
               let id = (own ?? upNext)?.workoutID
         else { return }
         let from = own == nil ? nil : subroutine
