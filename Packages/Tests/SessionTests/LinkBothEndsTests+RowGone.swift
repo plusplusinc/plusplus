@@ -24,9 +24,9 @@ extension LinkBothEndsTests {
     @Test("A set of an exercise removed meanwhile comes to the workout still going, once")
     func setOfRemovedExerciseArrives() async throws {
         let link = try await start()
-        // The workout screen shows, and has nothing to play for it.
+        // The workout screen shows, and has nothing to show for it.
         session.attach(ShownScreen(id: UUID()) { action, _ in
-            Issue.record("Played \(action)")
+            Issue.record("Shown \(action)")
         })
         let wrist = try await removeExerciseWristIsOn(link)
         wire.connect()

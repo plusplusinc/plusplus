@@ -25,13 +25,14 @@ extension WorkoutScreen {
     /// With VoiceOver, straight to Log, with no burst, the two impacts still playing a beat apart.
     /// From the dialog, the workout ends as of End's tap (`EndAsk`).
     func finish() {
-        finish(at: session.finishDate())
+        let date = session.finishDate()
+        finish { session.finish(at: date) }
     }
 
-    /// The same, the workout finished at `date`: the Watch's Finish, at the wrist's tap, which
-    /// can reach the phone late when it was out of reach.
-    func finish(at date: Date) {
-        guard end(holdingStill: true, { session.finish(at: date) }) else { return }
+    /// The same, the finish stored by `store`: the Watch's is the session's to store, at the
+    /// wrist's tap, which can reach the phone late when it was out of reach.
+    func finish(storing store: () -> Void) {
+        guard end(holdingStill: true, store) else { return }
         // The burst draws its second "+" on the same constant as the second impact, from the
         // first's trigger.
         finishBeats.strike()
