@@ -96,6 +96,20 @@ struct AppSessionSubroutinesTests: StoreFixture {
         #expect(try await relaunch().workoutsByRecency(weightUnit: .pounds).count == 3)
     }
 
+    @Test("One dragged from one into the other shows at once, and one save stores both orders")
+    func moveBetween() async throws {
+        let session = try await session()
+        let dropped = [push.id, legs.id, pull.id]
+        session.moveInRoutine(legs.id, from: evenings.id, to: mornings.id, droppedAs: dropped)
+        #expect(session.routine.subroutines.map(\.order) == [[push.id, pull.id], dropped])
+        await session.routineLanded()
+        #expect(try await relaunch().routine() == session.routine)
+        // The one both have stays in both, and in the store.
+        session.moveInRoutine(push.id, from: evenings.id, to: mornings.id)
+        #expect(session.routine.subroutines.map(\.order) == [[push.id, pull.id], dropped])
+        #expect(try await relaunch().workoutsByRecency(weightUnit: .pounds).count == 3)
+    }
+
     @Test("A workout deleted leaves both orders")
     func deleteLeavesBoth() async throws {
         let session = try await session()

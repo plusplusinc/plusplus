@@ -45,6 +45,21 @@ struct AppSessionRoutineEditTests: StoreFixture {
         #expect(session.routineOutlook().rows == [legs.id, push.id, pull.id])
     }
 
+    @Test("One dropped in another subroutine before the log is read keeps its rows as dropped too")
+    func moveBeforeLogRead() async {
+        let session = session()
+        let evenings = Subroutine(trainingDays: [2], order: [legs.id])
+        let mornings = Subroutine(trainingDays: [3], order: [push.id, pull.id])
+        session.setRoutine(Routine([evenings, mornings]))
+        #expect(session.log == nil)
+        let dropped = [legs.id, push.id, pull.id]
+        session.moveInRoutine(legs.id, from: evenings.id, to: mornings.id, droppedAs: dropped)
+        await session.refreshLog()
+        // Push's finish came before the drop, so Legs is still held next.
+        let rows = session.routine[mornings.id].map { session.outlook(of: $0).rows }
+        #expect(rows == dropped)
+    }
+
     /// A day `days` ago.
     private func ago(_ days: Double) -> Date {
         Date.now.addingTimeInterval(-86400 * days)

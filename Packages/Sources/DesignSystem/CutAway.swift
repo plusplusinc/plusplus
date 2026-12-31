@@ -17,7 +17,7 @@ public struct CutAway: Transition {
 
 /// The part of a view its room shows, `openness` of its height from the top down, as wide as the
 /// screen; open, everything the view draws, past its own edges too, as a row swiped open runs to
-/// the screen's edge and a held one is dragged out of its card.
+/// the screen's edge.
 nonisolated struct OpenRoom: Shape {
     var openness: CGFloat
 

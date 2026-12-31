@@ -5,8 +5,9 @@ import SwiftUI
 /// (`NextLine`). At the accessibility sizes, one column: the name, wrapping, the length, the day.
 ///
 /// With a `place`, a six-dot grip (`DotGrip`) at its leading edge is the sign that it moves.
-/// Without one (Shuffle on), the grip fades as its room closes, and back, on `.railChange`
-/// (`GripRoom`), the length staying at the trailing edge; with Reduce Motion, at once.
+/// Without one (Shuffle on, or nowhere to move to), the grip fades as its room closes, and back,
+/// on `.railChange` (`GripRoom`), the length staying at the trailing edge; with Reduce Motion, at
+/// once.
 ///
 /// A hold can move it (`ReorderStack`), so it draws as such a row does: the line under it is left
 /// off its held card, and off every row while a new order moves them, back on `.fade` once they
