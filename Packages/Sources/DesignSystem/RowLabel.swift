@@ -26,7 +26,8 @@ import SwiftUI
 public struct RowLabel: View {
     private let title: String
     /// What the row is of: given another in an animation, as a swap gives it another exercise,
-    /// its name and detail line roll to the new ones in their place (`rollsWords(on:)`).
+    /// its name rolls to the new one in its place, and of its detail line only what changes, the
+    /// sets and reps or the weight (`DetailLine`).
     private let subject: String?
     private let detail: [String]
     private let spokenDetail: String?
@@ -91,15 +92,14 @@ public struct RowLabel: View {
     }
 
     public var body: some View {
-        let detailText = SpacedParts.text(detail, stacked: dynamicTypeSize.isAccessibilitySize)
-        content(detailText)
+        content
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(spokenLabel)
     }
 
     /// The name stays where it is as the row grows: the label stands at its height from the start,
     /// from its top, and the progress line and the numbers come in below the name inside it.
-    private func content(_ detailText: String?) -> some View {
+    private var content: some View {
         StandingHeight(
             growth: focus == nil ? 0 : 1,
             isCurrent: focus != nil,
@@ -109,7 +109,7 @@ public struct RowLabel: View {
             restingHeight: max(restingHeight, restingLabelFloor),
             grownHeight: grownHeight,
         ) {
-            column(detailText)
+            column
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
                     if focus == nil {
                         restingHeight = height
@@ -125,7 +125,7 @@ public struct RowLabel: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func column(_ detailText: String?) -> some View {
+    private var column: some View {
         let nameGrowth = focus != nil ? 1 : isNextUp ? Self.nextGrowth : 0
         return VStack(alignment: .leading, spacing: Spacing.xxs) {
             GrowingName(
@@ -153,14 +153,14 @@ public struct RowLabel: View {
             }
             // Out of a workout, a row with no detail has nothing under its name, not even
             // spacing.
-            if detailText != nil || focus != nil {
+            if !detail.isEmpty || focus != nil {
                 VStack(alignment: .leading, spacing: focus == nil ? Spacing.sm : Spacing.lg) {
                     // The detail line gives way to the segments and the caption line, in the
                     // same place; a row's bars are at the detail line's trailing end: beside it,
                     // or under it at the accessibility sizes, where beside it eight bars squeezed
                     // the line to nothing.
                     linesAndBars {
-                        lines(detailText)
+                        lines
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if let bars, focus == nil {
                             barsOnFirstLine(bars)
@@ -194,17 +194,14 @@ public struct RowLabel: View {
     }
 
     /// The detail line and the progress line, one over the other, as one gives way to the other.
-    private func lines(_ detailText: String?) -> some View {
+    private var lines: some View {
         ZStack(alignment: .topLeading) {
-            if let detailText {
-                RollingLines(subject: subject) {
-                    Text(AttributedString.monoNumbers(
-                        detailText,
-                        font: .ppRowDetailNumber,
-                    ))
-                    .font(.ppRowDetail)
-                    .foregroundStyle(.pp(isDone ? Self.doneDetailInk : .textSecondary))
-                }
+            if !detail.isEmpty {
+                DetailLine(
+                    parts: detail,
+                    subject: subject,
+                    ink: isDone ? Self.doneDetailInk : .textSecondary,
+                )
                 // Never over the progress line: back once it has gone, and gone as the name
                 // starts to grow, before the progress line comes in.
                 .opacity(showsDetail ? 1 : 0)

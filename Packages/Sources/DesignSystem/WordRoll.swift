@@ -43,27 +43,96 @@ extension View {
     }
 }
 
-/// A row's words, its name or its detail line, which roll to another subject's in their own place
-/// as `rollsWords(on:)` does, for words that can stand on several lines, over and under others:
+/// Which words stand in a `RollingLines`, by number: the next for another subject's words that
+/// read differently. The same words stay, still, under another subject, and one subject's own
+/// change, a rename or an edit, lands in the words standing.
+struct WordsStanding {
+    private var number = 0
+    private var subject: String?
+    private var text: String
+
+    init(subject: String?, text: String) {
+        self.subject = subject
+        self.text = text
+    }
+
+    mutating func follow(subject: String?, text: String) -> Int {
+        if subject != self.subject, text != self.text {
+            number += 1
+        }
+        (self.subject, self.text) = (subject, text)
+        return number
+    }
+}
+
+/// A row's words, its name or a part of its detail line, which roll to another subject's in their
+/// own place as `rollsWords(on:)` does, where `text`, what they read, differs (`WordsStanding`),
+/// for words that can stand on several lines, over and under others:
 /// both go up by the height of the words going, so ones on two lines and on one never cross, and
 /// they are cut off at the lines' top and bottom, as a counter's window does, so neither crosses
-/// what is above or below.
+/// what is above or below. The bottom goes from the old words' to the new ones' on the roll, with
+/// the line under them.
 struct RollingLines<Words: View>: View {
-    let subject: String?
-    @ViewBuilder let words: () -> Words
+    private let subject: String?
+    private let text: String
+    private let words: () -> Words
 
+    /// By reference and followed in `body`, so the words that roll are new in the very update that
+    /// changes them, as a `PrimaryKeyBar`'s key is.
+    private final class Box {
+        private var standing: WordsStanding
+        private var rolled: (to: Int, at: ContinuousClock.Instant)?
+
+        init(_ standing: WordsStanding) {
+            self.standing = standing
+        }
+
+        func follow(subject: String?, text: String) -> Int {
+            let number = standing.follow(subject: subject, text: text)
+            if number != rolled?.to ?? 0 {
+                rolled = (number, .now)
+            }
+            return number
+        }
+
+        /// A name's lines can break anew a pass after it comes in (`GrowingName`), so every height
+        /// measured during a roll belongs to it.
+        var isRolling: Bool {
+            rolled.map { .now - $0.at < .seconds(Motion.roll) } ?? false
+        }
+    }
+
+    @State private var box: Box
     /// The words' height as they stand, which the next ones in come up by.
     @State private var height: CGFloat = 0
+    /// Where the words are cut off, 0 until measured.
+    @State private var bottom: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    init(subject: String?, text: String, @ViewBuilder words: @escaping () -> Words) {
+        self.subject = subject
+        self.text = text
+        self.words = words
+        _box = State(initialValue: Box(WordsStanding(subject: subject, text: text)))
+    }
+
     var body: some View {
+        let number = box.follow(subject: subject, text: text)
         ZStack(alignment: .topLeading) {
             words()
-                .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
-                .id(subject)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
+                    self.height = height
+                    withAnimation(box.isRolling && !reduceMotion ? .roll : nil) {
+                        bottom = height
+                    }
+                }
+                .id(number)
                 .transition(transition)
         }
-        .clipShape(LinesClip())
+        .clipShape(LinesClip(bottom: bottom))
+        // As the row moves the line, a name over it going from two lines to one, the words going
+        // move with it: placed on their own, they stayed where the line had been.
+        .geometryGroup()
     }
 
     private var transition: AnyTransition {
@@ -77,8 +146,16 @@ struct RollingLines<Words: View>: View {
     /// Open at the sides: the box takes the new words' width as they come in, and wider ones
     /// going were cut off at their end.
     private struct LinesClip: Shape {
+        var bottom: CGFloat
+
+        nonisolated var animatableData: CGFloat {
+            get { bottom }
+            set { bottom = newValue }
+        }
+
         nonisolated func path(in rect: CGRect) -> Path {
-            Path(rect.insetBy(dx: -10000, dy: 0))
+            let height = bottom > 0 ? bottom : rect.height
+            return Path(CGRect(x: -10000, y: 0, width: rect.width + 20000, height: height))
         }
     }
 }

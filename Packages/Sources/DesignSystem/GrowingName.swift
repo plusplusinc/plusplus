@@ -44,14 +44,14 @@ struct GrowingName: View, Animatable {
         let drawing = Drawing(growth: growth, ratio: ratio, sizes: sizes)
         let lines = breaks.lines(of: title)
         GrowingNameLayout(growth: growth, letterScale: drawing.smallScale) {
-            RollingLines(subject: subject) { name(lines, .ppRowTitle) }
+            RollingLines(subject: subject, text: title) { name(lines, .ppRowTitle) }
                 .scaleEffect(drawing.smallScale, anchor: .topLeading)
                 .opacity(1 - drawing.largeOpacity)
                 // Outside the scale, so the bounds are the name's as laid out.
                 .anchorPreference(key: NameBounds.self, value: .bounds) {
                     NameBounds.Value(small: $0)
                 }
-            RollingLines(subject: subject) { name(lines, .ppCurrentTitle) }
+            RollingLines(subject: subject, text: title) { name(lines, .ppCurrentTitle) }
                 .overlay(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
                     Color.clear
                         .frame(width: 0, height: capHeight)
