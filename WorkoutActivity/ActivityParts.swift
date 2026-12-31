@@ -143,9 +143,29 @@ struct NextText: View {
     }
 }
 
+/// How far through a count is, filling from its start to its end by itself with the app asleep;
+/// held, as paused or skipped, at the share it had. A bar or a ring, as its style says.
+struct CountProgress: View {
+    let count: WorkoutActivityState.Count
+
+    var body: some View {
+        if let held = count.held {
+            let length = count.end.timeIntervalSince(count.start)
+            ProgressView(value: length > 0 ? (1 - held / length).clamped(to: 0 ... 1) : 1)
+        } else {
+            // A date-relative progress view runs on its own in a Live Activity; it takes no
+            // custom style, so only its tint is ours.
+            ProgressView(timerInterval: count.start ... count.end, countsDown: false) {
+                EmptyView()
+            } currentValueLabel: {
+                EmptyView()
+            }
+        }
+    }
+}
+
 /// The rest's bar, in place of the set bars resting before another exercise: one bar across
-/// the width, the set bars' gray, filling with purple from the rest's start to its end, by
-/// itself with the app asleep; held, as paused or skipped, at the share it had.
+/// the width, the set bars' gray, filling with purple (`CountProgress`).
 struct RestBar: View {
     let count: WorkoutActivityState.Count
     var height: CGFloat = 4
@@ -155,19 +175,8 @@ struct RestBar: View {
             .fill(Color.pp(.toDo))
             .frame(height: height)
             .overlay {
-                if let held = count.held {
-                    let length = count.end.timeIntervalSince(count.start)
-                    ProgressView(value: length > 0 ? max(0, min(1, 1 - held / length)) : 1)
-                        .progressViewStyle(.linear)
-                } else {
-                    // A date-relative progress view runs on its own in a Live Activity; it takes
-                    // no custom style, so only its tint is ours.
-                    ProgressView(timerInterval: count.start ... count.end, countsDown: false) {
-                        EmptyView()
-                    } currentValueLabel: {
-                        EmptyView()
-                    }
-                }
+                CountProgress(count: count)
+                    .progressViewStyle(.linear)
             }
             .tint(Color.pp(.done))
             .accessibilityHidden(true)
