@@ -1,4 +1,5 @@
 import DesignSystem
+import Session
 import SwiftUI
 import WorkoutStore
 
@@ -6,15 +7,16 @@ import WorkoutStore
 /// equipment, in a workout its sets once one is logged (`SheetSets`), and its cues (`CuesCard`),
 /// stored as its note. A tap on them opens them for writing in their own sheet over this one
 /// (`CuesSheet`), whose checkmark saves them, trimmed, and whose × throws the changes away.
+/// Under them, its comments, which push their own screen inside the sheet (`ExerciseComments`).
 /// A row's stepper opens one at a time. Changes apply as they're made, a ruler's drag at the
-/// lift and as it comes to rest, not on every tick. The More menu
-/// holds Jump to here, in a workout with somewhere to go (`onJump`); Customize…, which pushes the
-/// exercise's Customize form inside the sheet (its back
-/// chevron returns to the sheet, the change showing), and Remove. Each opening starts afresh,
-/// on the row's values, even one asked for as the last sheet goes down; after Create, the new
-/// row's sheet opens with that form already pushed.
+/// lift and as it comes to rest, not on every tick. The More menu holds Jump to here, in a workout
+/// with somewhere to go (`onJump`); Customize…, which pushes the exercise's Customize form inside
+/// the sheet (its back chevron returns to the sheet, the change showing), and Remove. Each opening
+/// starts afresh, on the row's values, even one asked for as the last sheet goes down; after
+/// Create, the new row's sheet opens with that form already pushed.
 struct ExerciseSheet<Customize: View, Sets: View>: View {
     @Binding var item: WorkoutExercise
+    let session: AppSession
     /// The names of the equipment the exercise uses, in display order.
     let equipment: [String]
     /// The names of the exercises in a superset with it, which share its round count, or nil.
@@ -87,6 +89,7 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
                             open = nil
                             isWritingNote = true
                         }
+                        ExerciseComments(id: item.exercise.id, session: session) { open = nil }
                         ForEach(parts, id: \.self) { part in
                             row(
                                 part,
@@ -96,8 +99,7 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
                             .id(part)
                         }
                     }
-                    .padding(.horizontal, Spacing.md)
-                    .padding(.vertical, Spacing.md)
+                    .padding(Spacing.md)
                 }
                 .onScrollGeometryChange(for: CGFloat.self, of: \.endY) { _, overflow in
                     fit(overflow)

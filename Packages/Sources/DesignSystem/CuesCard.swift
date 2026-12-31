@@ -3,7 +3,7 @@ import SwiftUI
 /// An exercise's cues at the top of its sheet: the person's own words on how to do it, written
 /// once and shown on the exercise in every workout.
 ///
-/// A card on the same rounded fill and inset as the value rows beneath it (`ValueRow`), labeled
+/// A card on the same rounded fill and inset as the value rows beneath it (`WordsCard`), labeled
 /// "Cues" as they are labeled. The words start on the line under the label and take the card's
 /// whole width, whether they are one word or a list, so nothing moves from beside the label to
 /// under it as they grow. They are plain body text in the secondary gray, their line breaks and
@@ -14,10 +14,8 @@ public struct CuesCard: View {
     private let text: String
     private let onTap: () -> Void
 
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
     static let label = "Cues"
-    private static let add = "Add"
+    static let add = "Add"
     /// The cues and their "Add", and the placeholder in `CuesSheet`, in the regular gray: the
     /// tertiary gray read at 3.0:1 in Light (2026-12-23).
     static let ink = ColorToken.textSecondary
@@ -28,36 +26,19 @@ public struct CuesCard: View {
     }
 
     public var body: some View {
-        let isRow = text.isEmpty && !dynamicTypeSize.isAccessibilitySize
-        let shown = text.isEmpty ? Self.add : text
-        // Words go under the label, as close as a row's note does; "Add" goes where a value does.
-        let layout = isRow
-            ? AnyLayout(HStackLayout(spacing: Spacing.sm))
-            : AnyLayout(VStackLayout(
-                alignment: .leading,
-                spacing: text.isEmpty ? Spacing.sm : Spacing.xxs,
-            ))
-        Button(action: onTap) {
-            layout {
-                Text(Self.label)
-                    .font(.ppRowTitle)
-                    .foregroundStyle(.pp(.textPrimary))
-                if isRow {
-                    Spacer()
-                }
-                Text(verbatim: shown)
-                    .font(.ppNote)
-                    .foregroundStyle(.pp(Self.ink))
-                    .multilineTextAlignment(.leading)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(ValueRowFill.inset)
-            .valueRowFill()
-            .contentShape(.rect(cornerRadius: ValueRowFill.cornerRadius))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Self.label)
-        .accessibilityValue(shown)
+        WordsCard(
+            label: Self.label,
+            value: text.isEmpty ? Self.add : nil,
+            spokenValue: text.isEmpty ? Self.add : text,
+            onTap: onTap,
+            words: text.isEmpty ? nil : words,
+        )
+    }
+
+    private var words: some View {
+        Text(verbatim: text)
+            .font(.ppNote)
+            .foregroundStyle(.pp(Self.ink))
     }
 }
 

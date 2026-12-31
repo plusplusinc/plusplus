@@ -1,0 +1,179 @@
+#if os(iOS)
+import SwiftUI
+import UIKit
+
+/// A list that reads down to its newest row, over a bar that sits on the keyboard, or at the foot
+/// of the safe area with the keyboard down. Lay it over the whole screen (`ignoresSafeArea()`).
+///
+/// It opens at the list's end, and stays there as the keyboard comes and goes and as the bar
+/// grows, until a finger scrolls it off. A row added fades in and scrolls it back there, at once
+/// with Reduce Motion. A list shorter than its room stays at the top. The list,
+/// the bar, and the keyboard move as one, a drag that takes the keyboard down included.
+///
+/// Both are laid out in UIKit, by its keyboard guide. With SwiftUI's own keyboard avoidance
+/// (`safeAreaInset`, or a stack), in a sheet that the keyboard lifts from medium to large, the bar
+/// went to the large height's foot at once, behind the keyboard, and climbed out from under it;
+/// at the large height it led the keyboard by some 20 pt; and a scroll to the list's end as the
+/// room changed lost its animation, the rows jumping ahead of the bar.
+///
+/// Animate nothing in either that changes its height: a part is laid out in the height it had
+/// before it is given its new one, and an animation shows that step.
+struct ListOnKeyboard<List: View, Bar: View>: UIViewControllerRepresentable {
+    @ViewBuilder let list: List
+    @ViewBuilder let bar: Bar
+
+    func makeUIViewController(context: Context) -> ListOnKeyboardController {
+        ListOnKeyboardController(list: part(list, in: context), bar: part(bar, in: context))
+    }
+
+    func updateUIViewController(_ controller: ListOnKeyboardController, context: Context) {
+        controller.reduceMotion = context.environment.accessibilityReduceMotion
+        controller.show(list: part(list, in: context), bar: part(bar, in: context))
+    }
+
+    private func part(_ view: some View, in context: Context) -> AnyView {
+        AnyView(view.environment(\.self, context.environment))
+    }
+}
+
+final class ListOnKeyboardController: UIViewController, UIScrollViewDelegate {
+    var reduceMotion = false
+
+    private let list: UIHostingController<AnyView>
+    private let bar: UIHostingController<AnyView>
+    private let scroll = UIScrollView()
+    private lazy var barHeight = bar.view.heightAnchor.constraint(equalToConstant: 0)
+    /// The width the list and the bar were last measured at; nil once either has changed since.
+    private var measuredWidth: CGFloat?
+    /// Whether the list stays at its end: until a finger scrolls it off, and again once one
+    /// brings it back.
+    private var isAtEnd = true
+
+    init(list: AnyView, bar: AnyView) {
+        self.list = UIHostingController(rootView: list)
+        self.bar = UIHostingController(rootView: bar)
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("Made in code")
+    }
+
+    func show(list: AnyView, bar: AnyView) {
+        self.list.rootView = list
+        self.bar.rootView = bar
+        measuredWidth = nil
+        viewIfLoaded?.setNeedsLayout()
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        scroll.delegate = self
+        scroll.alwaysBounceVertical = true
+        scroll.keyboardDismissMode = .interactive
+        // Its room is set here, the bar's with it.
+        scroll.contentInsetAdjustmentBehavior = .never
+        scroll.topEdgeEffect.isHidden = true
+        scroll.bottomEdgeEffect.isHidden = true
+        view.addSubview(scroll)
+        add(list, to: scroll)
+        add(bar, to: view)
+        guard let bar = bar.view else { return }
+        bar.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            bar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            bar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            bar.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            barHeight,
+        ])
+    }
+
+    private func add(_ part: UIHostingController<AnyView>, to parent: UIView) {
+        addChild(part)
+        // Placed here: SwiftUI's own avoidance would lift what is in it again.
+        part.safeAreaRegions = []
+        part.view.backgroundColor = .clear
+        parent.addSubview(part.view)
+        part.didMove(toParent: self)
+    }
+
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        if measuredWidth != view.bounds.width {
+            barHeight.constant = height(of: bar)
+        }
+    }
+
+    /// Runs in the keyboard's own animation as that moves the bar, so the list moves in it too.
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let grew = layOutList()
+        scroll.frame = view.bounds
+        let room = UIEdgeInsets(
+            top: view.safeAreaInsets.top,
+            left: 0,
+            bottom: view.bounds.height - bar.view.frame.minY,
+            right: 0,
+        )
+        if scroll.contentInset != room {
+            scroll.contentInset = room
+            scroll.scrollIndicatorInsets = room
+        }
+        if grew {
+            isAtEnd = true
+            fadeIn()
+        }
+        let end = endY
+        let y = isAtEnd ? end : min(scroll.contentOffset.y, end)
+        guard grew || !isUnderFinger, scroll.contentOffset.y != y else { return }
+        if grew, !reduceMotion {
+            UIView.animate(springDuration: Motion.scroll) {
+                scroll.contentOffset.y = y
+            }
+        } else {
+            scroll.contentOffset.y = y
+        }
+    }
+
+    /// Whether it grew, by a row added; never as it opens.
+    private func layOutList() -> Bool {
+        let width = view.bounds.width
+        guard measuredWidth != width else { return false }
+        measuredWidth = width
+        let size = CGSize(width: width, height: height(of: list))
+        let before = scroll.contentSize
+        list.view.frame = CGRect(origin: .zero, size: size)
+        scroll.contentSize = size
+        return before.width == width && size.height > before.height
+    }
+
+    /// What is new in the list; what it held already stays as it is.
+    private func fadeIn() {
+        let fade = CATransition()
+        fade.type = .fade
+        fade.duration = Motion.fade
+        list.view.layer.add(fade, forKey: "fade")
+    }
+
+    private func height(of part: UIHostingController<AnyView>) -> CGFloat {
+        part.sizeThatFits(in: CGSize(width: view.bounds.width, height: .infinity)).height
+    }
+
+    /// The scroll at the list's end; its top, where the list is shorter than its room.
+    private var endY: CGFloat {
+        let end = scroll.contentSize.height + scroll.contentInset.bottom - scroll.bounds.height
+        return max(end, -scroll.contentInset.top)
+    }
+
+    private var isUnderFinger: Bool {
+        scroll.isTracking || scroll.isDecelerating
+    }
+
+    func scrollViewDidScroll(_ scroll: UIScrollView) {
+        if isUnderFinger {
+            isAtEnd = scroll.contentOffset.y > endY - 1
+        }
+    }
+}
+#endif
