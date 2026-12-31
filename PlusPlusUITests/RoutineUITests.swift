@@ -10,13 +10,13 @@ import XCTest
 /// `nonisolated` because XCTestCase's initializers are; the test drives the UI on the main actor.
 final nonisolated class RoutineUITests: XCTestCase {
     @MainActor
-    func launch(on day: String, done: String, more: [String] = []) -> XCUIApplication {
+    func launch(on day: String, done: String? = nil, more: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
             "-appearance", "dark", "-resetStore", "YES", "-noUIKitAnimations", "YES",
-            "-seedRoutine", "YES", "-today", day, "-seedRoutineDone", done,
-        ] + more
+            "-seedRoutine", "YES", "-today", day,
+        ] + (done.map { ["-seedRoutineDone", $0] } ?? []) + more
         app.launch()
         XCTAssertTrue(app.workoutTitle.appears(within: 10), "No title after launch")
         return app
@@ -44,18 +44,7 @@ final nonisolated class RoutineUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Thursday"].isSelected, "Thursday isn't on")
         XCTAssertFalse(app.buttons["Wednesday"].isSelected, "Wednesday is on")
         attach(named: "routine")
-        XCTContext.runActivity(named: "Held and dragged onto Pull, Legs is on top and up") { _ in
-            app.buttons["2, Legs"].press(forDuration: 0.8, thenDragTo: pull)
-            // Legs, Pull, Push, as dropped: the top row is next, up since the same Tuesday.
-            let legs = app.buttons["1, Legs"]
-            XCTAssertTrue(legs.appears(within: 3), "Legs isn't on top")
-            XCTAssertTrue(
-                (legs.value as? String)?.hasPrefix("Up next, since Tuesday, ") == true,
-                "Legs isn't up",
-            )
-            XCTAssertTrue(app.buttons["2, Pull"].exists, "Pull isn't second as dropped")
-            XCTAssertFalse(app.buttons["BackButton"].exists, "The hold opened Legs as it let go")
-        }
+        dragLegsOntoPull(in: app)
         XCTContext.runActivity(named: "Swiped, Push shows Remove and opens nothing") { _ in
             app.buttons["3, Push"].swipeOpen()
             XCTAssertTrue(app.buttons["Remove"].appears(), "The swipe showed no Remove")
@@ -79,27 +68,38 @@ final nonisolated class RoutineUITests: XCTestCase {
             let rows = app.buttons.matching(identifier: "routine.row")
             XCTAssertEqual(rows.count, 3, "The empty workout stayed in the order")
         }
-        removeAddAndDelete(in: app)
+        removeAndAdd(in: app)
         setTime(in: app)
         XCTContext.runActivity(named: "Shuffle and the time stay as set after a relaunch") { _ in
             shuffleSurvivesRelaunch(app)
             XCTAssertEqual(app.buttons["routine.time"].value as? String, Self.timesSet)
         }
         shuffleHoldMovesNothing(in: app)
+        delete(in: app)
+        aloneHasNoPlace(in: app)
     }
 
     /// Shuffle's tap reaches the plan, and the plan's Shuffle the store. What it draws is
     /// `RoutineShuffleTests`', and every stored field's round trip `StoreRoutineTests`'.
     @MainActor
     private func shuffleSurvivesRelaunch(_ app: XCUIApplication) {
-        let shuffle = app.switches["routine.shuffle"]
-        XCTAssertEqual(shuffle.value as? String, "0", "Shuffle starts on")
-        shuffle.switches.firstMatch.tap()
-        XCTAssertEqual(shuffle.value(becoming: "1"), "1", "The tap didn't turn Shuffle on")
+        let more = app.buttons["routine.more"]
+        let shuffle = app.buttons["Shuffle"]
+        more.tap()
+        XCTAssertTrue(shuffle.appears(), "The card's menu has no Shuffle")
+        XCTAssertFalse(shuffle.isSelected, "Shuffle starts on")
+        XCTAssertTrue(shuffle.settles(), "The menu kept moving")
+        shuffle.tap()
+        XCTAssertTrue(shuffle.disappears(), "Shuffle's tap left the menu open")
         app.relaunch()
         app.openDrawer(andTap: "Routine")
-        XCTAssertTrue(shuffle.appears(), "No Shuffle on Routine after the relaunch")
-        XCTAssertEqual(shuffle.value as? String, "1", "Shuffle wasn't kept")
+        XCTAssertTrue(more.appears(), "No menu on Routine after the relaunch")
+        more.tap()
+        XCTAssertTrue(shuffle.appears(), "No Shuffle in the menu after the relaunch")
+        XCTAssertTrue(shuffle.isSelected, "Shuffle wasn't kept")
+        // Closed without changing it.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        XCTAssertTrue(shuffle.disappears(), "A tap outside left the menu open")
     }
 
     /// Thursday, with Pull done on Wednesday's rest day: launch opens Legs, up today at the

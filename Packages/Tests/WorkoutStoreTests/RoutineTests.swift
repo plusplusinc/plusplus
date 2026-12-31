@@ -154,8 +154,16 @@ struct RoutineTests {
         let coming = upcoming(Self.both)
         #expect(coming.prefix(4).map(\.startsAt)
             == [Week.nov(24, 7), Week.nov(24, 18), Week.nov(25, 7), Week.nov(26, 7)])
-        #expect(coming.filter { $0.workoutID == Self.run } == upcoming(Routine([Self.morning])))
-        #expect(coming.filter { $0.workoutID != Self.run } == upcoming(Routine([Self.evening])))
+        for (plan, name) in [(Self.morning, "New subroutine"), (Self.evening, "Main")] {
+            #expect(coming.filter { $0.subroutineID == plan.id } == plan.upcoming(
+                finishes: [],
+                now: Week.nov(24),
+                calendar: Week.calendar,
+                called: name,
+                minutes: { _ in 0 },
+                name: { _ in "" },
+            ))
+        }
     }
 
     @Test("A change to one leaves the others, and a deleted workout leaves each")

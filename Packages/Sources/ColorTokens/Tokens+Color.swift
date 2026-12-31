@@ -78,7 +78,7 @@ public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     case surfaceRaised = "ppSurfaceRaised"
     case textPrimary = "ppTextPrimary"
     /// A step quieter than `textSecondary`: a finished exercise's detail line, under its name in
-    /// `textSecondary`, so what is current reads brightest, and the words past Routine's ends.
+    /// `textSecondary`, so what is current reads brightest.
     /// In light 4.7:1 on `background`, darker than `textTertiary`, where the line read too faint;
     /// in dark the same as it.
     case textQuiet = "ppTextQuiet"

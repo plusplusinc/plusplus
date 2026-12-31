@@ -61,11 +61,21 @@ struct PlainArrival: ViewModifier {
                     }
                 }
         }
+        // To its place as far as it has opened, or the last row's words draw over what is under
+        // the stack; and to its card's edges, or a row swiped aside runs on over the page.
+        .clipShape(RowPlace())
         .transaction(value: isArriving) { transaction in
             if reduceMotion {
                 transaction.animation = nil
             }
         }
+    }
+}
+
+/// A row's place in its card (`Card`): its own height, and across to the card's edges.
+private nonisolated struct RowPlace: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path(rect.insetBy(dx: -Spacing.md, dy: 0))
     }
 }
 
@@ -112,6 +122,10 @@ extension EnvironmentValues {
     /// Whether a row is drawn on a held card: there, it leaves out what only rows at rest show,
     /// such as the line under it and its own fill.
     @Entry var onCard = false
+
+    /// Whether a row is the last a `ReorderStack` shows, held or not: the line under it, where
+    /// there is one, is not its own but what comes after's.
+    @Entry var isLastRow = false
 }
 
 /// Row tops a `ReorderStack` records as it draws at rest, read, not observed, so recording them
@@ -131,13 +145,13 @@ private struct PreviewItem: Identifiable {
 
 #Preview("Halfway through a rearrangement") {
     let byID = Dictionary(uniqueKeysWithValues: PreviewItem.all.map { ($0.id, $0) })
-    Card("Workouts") {
+    Card {
         ReorderStack(
             [2, 4, 1, 3].compactMap { byID[$0] },
             rearrangingFrom: [1, 2, 3, 4],
             progress: 0.5,
         ) {
-            OrderRow(place: $0.id, title: $0.title)
+            SubroutineRow($0.title, place: $0.id)
         }
     }
     .padding(Spacing.md)
@@ -148,12 +162,10 @@ private struct PreviewItem: Identifiable {
 #Preview("A row waiting to enter, and entered") {
     VStack(spacing: Spacing.md) {
         ForEach([true, false], id: \.self) { isArriving in
-            Card(isArriving ? "Waiting" : "Entered") {
-                VStack(spacing: 0) {
-                    ForEach(PreviewItem.all.prefix(3)) { item in
-                        OrderRow(place: item.id, title: item.title)
-                            .modifier(PlainArrival(isArriving: isArriving && item.id == 2))
-                    }
+            Card {
+                ForEach(PreviewItem.all.prefix(3)) { item in
+                    SubroutineRow(item.title, place: item.id)
+                        .modifier(PlainArrival(isArriving: isArriving && item.id == 2))
                 }
             }
         }

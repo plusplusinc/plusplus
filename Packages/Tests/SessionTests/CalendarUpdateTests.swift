@@ -141,6 +141,64 @@ struct CalendarUpdateTests {
         }
     }
 
+    /// The one calendar's events, by when they start.
+    private var events: [PlacedEvent] {
+        (fake.ours.first?.events ?? []).sorted { $0.event.startsAt < $1.event.startsAt }
+    }
+
+    @Test(
+        "Off, it takes its own calendar with it, and on again makes one",
+        arguments: [true, false],
+    )
+    func offAndOn(landsBetween: Bool) async throws {
+        let before = try write(.nothing)
+        let plan = Self.plan(Routine([Self.evenings]), .nothing)
+        let calendar = await opened(plan)
+        await calendar.choose(false)
+        if landsBetween {
+            await calendar.landed()
+            #expect(fake.ours.isEmpty)
+        }
+        await calendar.choose(true)
+        await calendar.landed()
+        #expect(fake.ours.count == 1)
+        #expect(events.map(\.event) == before.map(\.event))
+    }
+
+    @Test("With a time changed before its first write, each event moves, and none is doubled")
+    func timeChanged() async throws {
+        let before = try write(.yesterday)
+        var later = Self.evenings
+        later.times = WorkoutTimes(.constant, usual: 1140)
+        _ = await opened(Self.plan(Routine([later]), .yesterday))
+        // Monday's, done at the time it had, stays there.
+        #expect(events.map(\.id) == before.map(\.id))
+        #expect(events.map(\.event.startsAt) == [Self.nov(23, 18)] + (24 ..< 38).map {
+            Self.nov($0, 19)
+        })
+    }
+
+    @Test("With a day missed before its first write, that day's goes, and the rest are renamed")
+    func missed() async throws {
+        let before = try write(.nothing)
+        let next = Self.nov(25, 8)
+        let plan = CalendarPlan(
+            upcoming: Self.evenings.upcoming(
+                finishes: [],
+                now: next,
+                calendar: .current,
+                minutes: { _ in 45 },
+                name: { Self.names[$0] ?? "" },
+            ),
+            trained: [],
+            first: Self.evenings.id,
+        )
+        _ = await opened(plan)
+        #expect(events.dropLast().map(\.id) == before.dropFirst().map(\.id))
+        #expect(events.map(\.event.title) == plan.upcoming.map(\.name))
+        #expect(events.first?.event.title == before.first?.event.title)
+    }
+
     @Test(
         "A subroutine added since, at the same time too, adds its events and touches none there",
         arguments: Done.allCases,

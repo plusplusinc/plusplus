@@ -85,7 +85,7 @@ extension [PlacedEvent] {
 
     /// These with `first`, the subroutine made first, on each that has none: a build from before
     /// subroutines wrote it, when that one was all there was.
-    func marked(_ first: Subroutine.ID) -> [PlacedEvent] {
+    public func marked(_ first: Subroutine.ID) -> [PlacedEvent] {
         map {
             PlacedEvent(
                 id: $0.id,

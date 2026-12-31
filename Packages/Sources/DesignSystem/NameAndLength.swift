@@ -35,6 +35,23 @@ struct NameAndLength<Name: View>: View {
     }
 }
 
+/// A workout's name in a list, wrapping unless told not to.
+struct WorkoutNameText: View {
+    private let name: String
+
+    init(_ name: String) {
+        self.name = name
+    }
+
+    var body: some View {
+        Text(name)
+            .font(.ppWorkoutName)
+            .foregroundStyle(.pp(.textPrimary))
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 /// A workout's length, "35 min": the size of its name in a list, unweighted, its number in SF
 /// Mono.
 struct LengthText: View {

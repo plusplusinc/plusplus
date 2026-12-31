@@ -9,8 +9,9 @@ public enum PlaceSymbol: String {
 }
 
 /// A workout's menu, the same rows wherever it opens (Dave, 2026-12-29), on the
-/// workout's day and a finished one's (`BarDay`): Add to routine, for a workout not in
-/// the routine's order; then, apart, the places it has: the workout, saying when it is up next,
+/// workout's day and a finished one's (`BarDay`): Add to routine, for a workout the routine
+/// doesn't have, or, with several subroutines, a submenu of those that don't, by name, left out
+/// once all do; then, apart, the places it has: the workout, saying when it is up next,
 /// Routine, and Logs, a submenu of the times it was done, the newest first, left out while there
 /// are none. The place `showing` has the system's checkmark, and a tap on it only closes the
 /// menu. A place is its name alone, no verb and no arrow, since the system marks only a row that
@@ -29,6 +30,25 @@ public struct WorkoutMenu: View {
         }
     }
 
+    /// A subroutine that Add to routine can put the workout in.
+    public struct Subroutine: Identifiable {
+        public let id: UUID
+        let name: String
+
+        public init(id: UUID, name: String) {
+            self.id = id
+            self.name = name
+        }
+    }
+
+    /// What Add to routine offers.
+    public enum Adding {
+        /// To the routine's only subroutine, at a tap.
+        case toRoutine(() -> Void)
+        /// To one of several, by its id.
+        case toOne(of: [Subroutine], (Subroutine.ID) -> Void)
+    }
+
     /// The screen it opens on.
     public enum Showing: Equatable {
         case workout
@@ -38,7 +58,7 @@ public struct WorkoutMenu: View {
     private let showing: Showing
     private let next: WorkoutRow.Next
     private let logs: [Log]
-    private let addToRoutine: (() -> Void)?
+    private let adding: Adding?
     private let openWorkout: () -> Void
     private let openRoutine: () -> Void
     private let openLog: (Log.ID) -> Void
@@ -47,7 +67,7 @@ public struct WorkoutMenu: View {
         showing: Showing = .workout,
         next: WorkoutRow.Next,
         logs: [Log] = [],
-        addToRoutine: (() -> Void)? = nil,
+        adding: Adding? = nil,
         openWorkout: @escaping () -> Void = { },
         openRoutine: @escaping () -> Void = { },
         openLog: @escaping (Log.ID) -> Void = { _ in },
@@ -55,11 +75,13 @@ public struct WorkoutMenu: View {
         self.showing = showing
         self.next = next
         self.logs = logs
-        self.addToRoutine = addToRoutine
+        self.adding = adding
         self.openWorkout = openWorkout
         self.openRoutine = openRoutine
         self.openLog = openLog
     }
+
+    private static let addSymbol = "calendar.badge.plus"
 
     /// When the workout is up next, under "Workout": "Next: Thursday, 6:00 PM". A colon, since
     /// "Next Thursday" is a week further on, and none before a day that already says next.
@@ -72,8 +94,17 @@ public struct WorkoutMenu: View {
     }
 
     public var body: some View {
-        if let addToRoutine {
-            Button("Add to routine", systemImage: "calendar.badge.plus", action: addToRoutine)
+        if let adding {
+            switch adding {
+            case let .toRoutine(add):
+                Button("Add to routine", systemImage: Self.addSymbol, action: add)
+            case let .toOne(subroutines, add):
+                Menu("Add to routine", systemImage: Self.addSymbol) {
+                    ForEach(subroutines) { subroutine in
+                        Button(subroutine.name) { add(subroutine.id) }
+                    }
+                }
+            }
             Divider()
         }
         PlaceButton(isShowing: showing == .workout, action: openWorkout) {

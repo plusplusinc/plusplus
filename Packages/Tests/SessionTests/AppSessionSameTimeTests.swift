@@ -75,6 +75,21 @@ struct AppSessionSameTimeTests: StoreFixture {
         #expect(await reminded(session) == ["Easy run"])
     }
 
+    @Test("A later day's reminder says whose it is, by its name now, unless there is only one")
+    func laterDays() async {
+        let session = await session(on: push)
+        func tomorrow() async -> [String]? {
+            await session.landReminders()
+            return fake.waiting?.filter { $0.day == "2026-11-25" }.map(\.body)
+        }
+        #expect(await tomorrow() == ["Main: a workout is up", "New subroutine: a workout is up"])
+        session.rename(running.id, to: "Runs")
+        #expect(await tomorrow() == ["Main: a workout is up", "Runs: a workout is up"])
+        #expect(await reminded(session) == ["Push", "Easy run"])
+        session.deleteSubroutine(running.id)
+        #expect(await tomorrow() == ["A workout is up"])
+    }
+
     @Test("Each has its event, and one started, discarded, or finished changes neither's")
     func events() async {
         let session = await session(on: push)
@@ -109,6 +124,38 @@ struct AppSessionSameTimeTests: StoreFixture {
         #expect(phone.phone.withLock { $0.changes.last?.added.isEmpty } == true)
     }
 
+    @Test("Removed while Calendar is refused, it keeps its past done day from an older build")
+    func removedWhileRefused() async throws {
+        let session = await session(on: push)
+        session.setRoutine(Routine([lifting]))
+        await session.calendar.choose(true)
+        await session.landCalendar()
+        // The record as a build from before subroutines kept it: whose each event is, unsaid.
+        let record = try JSONDecoder().decode(
+            [PlacedEvent].self,
+            from: #require(defaults.data(forKey: WorkoutCalendar.writtenKey)),
+        )
+        #expect(record.count == 14)
+        try defaults.set(
+            JSONEncoder().encode(record.map { PlacedEvent(id: $0.id, event: $0.event) }),
+            forKey: WorkoutCalendar.writtenKey,
+        )
+        phone.access.withLock { $0 = .refused }
+        session.calendar.refresh()
+        session.setRoutine(Routine([lifting, running]))
+        session.start(on: push.id, at: Self.today(6))
+        session.finish(at: Self.today(7))
+        session.now = { Self.today(30) }
+        session.deleteSubroutine(lifting.id)
+        await session.landCalendar()
+        #expect(phone.titles == Array(repeating: "Push", count: 14))
+
+        phone.access.withLock { $0 = .allowed }
+        session.calendar.refresh()
+        await session.landCalendar()
+        #expect(phone.titles == ["Push"] + Array(repeating: "Easy run", count: 14))
+    }
+
     @Test("A workout in neither takes both of today's reminders while it is in progress")
     func neither() async {
         let session = await session(on: stretch)
@@ -116,6 +163,69 @@ struct AppSessionSameTimeTests: StoreFixture {
         #expect(await reminded(session) == [])
         session.finish(at: Self.today(7))
         #expect(await reminded(session) == ["Push", "Easy run"])
+    }
+
+    enum Opening: CaseIterable {
+        case card
+        case tap
+        /// With the workout already showing, opened from the other's card.
+        case tapWhileShowing
+    }
+
+    @Test(
+        "Push in both counts for the one it is opened from, and the other's stays up and reminded",
+        arguments: Opening.allCases,
+        [0, 1],
+    )
+    func openedFrom(_ opening: Opening, index: Int) async {
+        let session = await session(on: stretch)
+        session.addToRoutine(push.id, in: running.id)
+        session.reorderRoutine([push.id, run.id], in: running.id)
+        #expect(await reminded(session) == ["Push", "Push"])
+        let (from, other) = index == 0 ? (lifting.id, running.id) : (running.id, lifting.id)
+        switch opening {
+        case .card:
+            await session.open(push.id, weightUnit: .pounds, from: .routine, in: from)
+        case .tap:
+            await session.openWorkoutUp(in: from)
+        case .tapWhileShowing:
+            await session.open(push.id, weightUnit: .pounds, from: .routine, in: other)
+            await session.openWorkoutUp(in: from)
+        }
+        #expect(session.current.id == push.id)
+        #expect(session.openedFrom == from)
+        session.start(on: push.id, at: Self.today(6))
+        #expect(session.workoutSession?.subroutineID == from)
+        _ = await reminded(session)
+        #expect(fake.waiting?.filter { $0.day == "2026-11-24" }.map(\.subroutineID) == [other])
+        session.finish(at: Self.today(7))
+        #expect(await reminded(session) == ["Push"])
+        #expect(session.upNext?.workoutID == push.id)
+        #expect(session.upNext?.isUp == true)
+    }
+
+    @Test("Opened from anywhere else, or left to a new day, it counts for its soonest turn again")
+    func openedElsewhere() async {
+        let session = await session(on: stretch)
+        session.addToRoutine(push.id, in: running.id)
+        session.reorderRoutine([push.id, run.id], in: running.id)
+        await session.open(push.id, weightUnit: .pounds, from: .routine, in: running.id)
+        session.popWorkout()
+        await session.open(push.id, weightUnit: .pounds)
+        #expect(session.openedFrom == nil)
+        await session.openWorkoutUp(in: UUID())
+        #expect(session.openedFrom == nil)
+
+        session.showRoutine()
+        await session.openWorkoutUp(in: running.id)
+        await session.newDay(weightUnit: .pounds)
+        #expect(session.openedFrom == running.id)
+        session.now = { Self.today(30) }
+        await session.newDay(weightUnit: .pounds)
+        #expect(session.current.id == push.id)
+        #expect(session.openedFrom == nil)
+        session.start(on: push.id, at: Self.today(30))
+        #expect(session.workoutSession?.subroutineID == lifting.id)
     }
 
     @Test("A reminder's tap opens its own workout, and one whose subroutine is gone, the next")

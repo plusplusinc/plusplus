@@ -115,6 +115,7 @@ extension AppSession {
     /// (`Store.launch(weightUnit:now:calendar:)`), from wherever the app is. One showing already
     /// stays as it is, one of its logs over it closed. A workout in progress keeps the screen, and
     /// so do a finish's hold and an open row's sheet or Add exercise: they are an edit under way.
+    /// Either way it now counts for `subroutine` (`openedFrom`).
     func openWorkoutUp(in subroutine: Subroutine.ID? = nil) async {
         if readFinishes == nil {
             await refreshLog()
@@ -124,14 +125,23 @@ extension AppSession {
         guard workoutSession == nil, !isHeldStill, rowSheet == nil, addExercise == nil,
               let id = (own ?? upNext)?.workoutID
         else { return }
+        let from = own == nil ? nil : subroutine
         if id != current.id || showing != .workout {
-            await open(id, weightUnit: exercises.equipment.appWeightUnit ?? .pounds, from: .workout)
+            await open(
+                id,
+                weightUnit: exercises.equipment.appWeightUnit ?? .pounds,
+                from: .workout,
+                in: from,
+            )
             guard current.id == id, workoutSession == nil else { return }
             // As a launch's: untouched, it gives way at a new day.
             launchPick = (id, now())
-        } else if launchPick != nil {
-            // Untouched since a day before, it is this day's from now on.
-            launchPick = (id, now())
+        } else {
+            openedFrom = from
+            if launchPick != nil {
+                // Untouched since a day before, it is this day's from now on.
+                launchPick = (id, now())
+            }
         }
         closeLog()
         closeDrawer()

@@ -2,7 +2,8 @@ import Foundation
 
 extension Subroutine {
     /// The workouts coming in the `days` days from `now`'s, today's included, each at its day's
-    /// time (`times`). `minutes` and `name` give each workout's.
+    /// time (`times`). `minutes` and `name` give each workout's, and `called` is this subroutine's
+    /// name where there are others (`UpcomingWorkout.subroutineName`).
     ///
     /// They are the schedule's (`queue(finishes:now:calendar:count:)`): a missed workout is
     /// today's, and one done today leaves today empty. They follow only the day, not the hour, so
@@ -12,6 +13,7 @@ extension Subroutine {
         now: Date,
         calendar: Calendar,
         days: Int = 14,
+        called: String? = nil,
         minutes: (Workout.ID) -> Int,
         name: (Workout.ID) -> String,
     ) -> [UpcomingWorkout] {
@@ -28,6 +30,7 @@ extension Subroutine {
                 UpcomingWorkout(
                     startsAt: start(on: queued.day, calendar: calendar),
                     subroutineID: id,
+                    subroutineName: called,
                     workoutID: queued.workoutID,
                     isNext: index == 0,
                     name: name(queued.workoutID),

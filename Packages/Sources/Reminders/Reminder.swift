@@ -23,7 +23,8 @@ public struct Reminder: Equatable, Sendable {
     /// The reminders of `upcoming`, each `lead` before its workout; none already past at `now`.
     ///
     /// Only each subroutine's next workout is named. Those after it move with a miss, and the
-    /// system shows a reminder as it was scheduled, so they say only that one is up.
+    /// system shows a reminder as it was scheduled, so they say only that one is up, and with
+    /// several subroutines, whose: two at the same time would read alike.
     public static func reminders(
         of upcoming: [UpcomingWorkout],
         lead: ReminderLead,
@@ -44,8 +45,18 @@ public struct Reminder: Equatable, Sendable {
                 // components that name none: 2026 is a year long past in the Buddhist calendar.
                 at: calendar.dateComponents([.era, .year, .month, .day, .hour, .minute], from: at),
                 title: String(localized: "Workout at \(time)"),
-                body: workout.isNext ? workout.name : String(localized: "A workout is up"),
+                body: body(of: workout),
             )
+        }
+    }
+
+    private static func body(of workout: UpcomingWorkout) -> String {
+        if workout.isNext {
+            workout.name
+        } else if let subroutine = workout.subroutineName {
+            String(localized: "\(subroutine): a workout is up")
+        } else {
+            String(localized: "A workout is up")
         }
     }
 
