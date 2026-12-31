@@ -8,6 +8,8 @@
 #                            # on a shared simulator after scripts/sim.sh reset
 #   scripts/test.sh sim WorkoutStoreTests/WorkoutStoreContainerTests   # -only-testing filter
 #   scripts/test.sh sim PlusPlusUITests/LiveWorkoutUITests PlusPlusUITests/RowDragUITests  # several
+#   scripts/test.sh sim largest-text   # the UI tests that audit the app at the largest text size,
+#                            # for any change to a screen; goes beside other filters too
 #
 # The package declares a macOS platform so its tests run with `swift test` and no simulator.
 # Tests that need UIKit are compiled out there and run in the simulator tier, whose test
@@ -19,6 +21,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 MODE="${1:-fast}"
 ONLY=("${@:2}")
+# What `sim largest-text` runs: the UI test classes that run the accessibility audit or launch at
+# the largest text size. scripts/run-test.py fails when one is missing.
+LARGEST_TEXT=(PlusPlusUITests/TitleWrappingUITests)
 
 # The last line says how the run went, as "tests ok" does: piped into `tail`, a run's exit status
 # is `tail`'s, and the times printed after a failure would otherwise be the last thing read. A
@@ -145,6 +150,15 @@ case "$MODE" in
                 exit 64
             fi
         done
+        filters=()
+        for identifier in ${ONLY[@]+"${ONLY[@]}"}; do
+            if [ "$identifier" = largest-text ]; then
+                filters+=("${LARGEST_TEXT[@]}")
+            else
+                filters+=("$identifier")
+            fi
+        done
+        ONLY=(${filters[@]+"${filters[@]}"})
         only=()
         for identifier in ${ONLY[@]+"${ONLY[@]}"}; do
             only+=(-only-testing:"$identifier")

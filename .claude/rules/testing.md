@@ -210,6 +210,7 @@ don't add another; if not, say why it doesn't.
   formatter is configured to keep it that way (see `.swiftformat`).
 - No sleeping in tests. Use clocks, confirmations, or injected schedulers.
 - While working, run `scripts/test.sh` and the simulator tests the change touches
-  (`scripts/test.sh sim <Target/Class>`). The full simulator suite runs on Xcode Cloud for every
-  PR that changes the app, so don't also run it locally. After re-recording snapshots, run only their suite again.
+  (`scripts/test.sh sim <Target/Class>`), `largest-text` among them for a screen change.
+  Xcode Cloud runs the full simulator suite for a PR that changes the app, so don't run it
+  here. After re-recording snapshots, run only theirs again.
 - A bug fix comes with a test that failed before the fix.
