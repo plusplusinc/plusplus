@@ -12,15 +12,19 @@ struct SwapListTests {
         try #require(list.all.first { $0.name == name })
     }
 
-    /// The names shown for a search of `query` in place of Push-up, by the filters its list opened
-    /// with, or by `filter` once chosen.
+    /// The names shown for a search of `query` in place of the exercise named `current`, by the
+    /// filters its list opened with, or by `filter` once chosen.
     private func shown(
+        for current: String = "Push-up",
         typing query: String,
         _ filter: ExerciseFilter? = nil,
     ) throws -> [String] {
-        let inForce = try (filter ?? list.swapFilter(for: exercise("Push-up")))
-            .inForce(isAsOpened: filter == nil, matching: query)
-        return list.filtered(by: inForce, matching: query).matches.map(\.name)
+        let current = try exercise(current)
+        return list.filtered(
+            by: filter ?? list.swapFilter(for: current),
+            matching: query,
+            openedFor: filter == nil ? current.id : nil,
+        ).matches.map(\.name)
     }
 
     @Test("It opens on the exercise's groups and kind, the exercise itself in its place")
@@ -47,6 +51,28 @@ struct SwapListTests {
         #expect(try filter("Depth pushup", [])
             == ExerciseFilter(muscleGroups: [.chest], kind: .strength))
         #expect(try filter("Zq", [], .mobility) == ExerciseFilter(kind: .mobility))
+    }
+
+    @Test("One with no groups set is in its A to Z place until a filter is changed")
+    func opensWithGrouplessOne() throws {
+        let names = try shown(for: "Depth pushup", typing: "")
+        #expect(names.filter { $0.hasPrefix("De") || $0.hasPrefix("Dumbbell bench") }
+            == ["Decline push-up", "Depth pushup", "Dumbbell bench press"])
+        // Chosen, the same filters leave it out, as any other's.
+        let chosen = try list.swapFilter(for: exercise("Depth pushup"))
+        #expect(try !shown(for: "Depth pushup", typing: "", chosen).contains("Depth pushup"))
+        #expect(try !shown(typing: "").contains("Depth pushup"))
+    }
+
+    @Test("Create carries nothing of the filters its search looks past, and all of chosen ones")
+    func creates() throws {
+        let pushUp = try exercise("Push-up")
+        let filter = list.swapFilter(for: pushUp)
+        let looking = list.creation(from: "pull", by: filter, openedFor: pushUp.id)
+        #expect(looking.name == "Pull")
+        #expect(looking.muscleGroups.isEmpty)
+        #expect(list.creation(from: "", by: filter, openedFor: pushUp.id).muscleGroups == [.chest])
+        #expect(list.creation(from: "pull", by: filter).muscleGroups == [.chest])
     }
 
     @Test("A search looks past the filters it opened with")

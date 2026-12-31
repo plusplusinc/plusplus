@@ -23,8 +23,8 @@ struct Swapping {
     let progression: [Exercise]
     /// The view picked.
     @Binding var view: SwapView
-    /// Whether the filters are as the list opened with them, for a search to look past
-    /// (`ExerciseFilter.inForce(isAsOpened:matching:)`).
+    /// Whether the filters are as the list opened with them: until one is changed, `current` is
+    /// always listed, and a search looks past them (`ExerciseFilter.inForce`).
     let isFilterAsOpened: Bool
 
     /// The view showing, given whether something is typed.

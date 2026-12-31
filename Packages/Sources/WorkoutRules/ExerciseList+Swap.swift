@@ -50,10 +50,11 @@ extension ExerciseList {
 }
 
 extension ExerciseFilter {
-    /// The filter as it narrows Swap exercise's list. Until someone changes the filters the list
-    /// opened with (`isAsOpened`), a search looks past them: nobody chose them, and an exercise
-    /// outside them would look missing, with no Create for a name one has.
-    public func inForce(isAsOpened: Bool, matching query: String) -> Self {
-        isAsOpened && !ExerciseList.createdName(from: query).isEmpty ? Self() : self
+    /// The filter as it narrows the list. Swap exercise's opens with filters nobody chose
+    /// (`ExerciseList.swapFilter(for:)`), and until someone changes them, while they are still
+    /// those opened for `current`, a search looks past them: an exercise outside them would look
+    /// missing, with no Create for a name one has. Nil in Add exercise, and once changed.
+    public func inForce(openedFor current: Exercise.ID?, matching query: String) -> Self {
+        current != nil && !ExerciseList.createdName(from: query).isEmpty ? Self() : self
     }
 }

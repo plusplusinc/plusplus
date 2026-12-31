@@ -114,7 +114,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                     onTap: onTap,
                 )
             } else {
-                list(exercises.filtered(by: filterInForce, matching: query))
+                list(exercises.filtered(by: filter, matching: query, openedFor: openedFor))
             }
         }
         .listStyle(.plain)
@@ -176,7 +176,12 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     /// The filter as it narrows the list, and so as its buttons draw it: a swap's search looks
     /// past the filters its list opened with.
     private var filterInForce: ExerciseFilter {
-        swapping.map { filter.inForce(isAsOpened: $0.isFilterAsOpened, matching: query) } ?? filter
+        filter.inForce(openedFor: openedFor, matching: query)
+    }
+
+    /// The exercise being swapped, while the filters are those its list opened with.
+    private var openedFor: Exercise.ID? {
+        swapping.flatMap { $0.isFilterAsOpened ? $0.current.id : nil }
     }
 
     /// The control of a swap's views, whose tap closes a search: the view tapped is what shows.
@@ -336,8 +341,8 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     /// Create: with something typed, Create "…" makes an exercise of that name; with nothing
     /// typed, under a filter, "Create exercise" makes one named
     /// `ExerciseList.unnamedExerciseName`, whose Customize opens with the name to type over.
-    /// Either way it starts with the filter's groups, equipment, and kind
-    /// (`ExerciseFilter.carried…`); the row's detail line shows the groups and equipment.
+    /// Either way it starts with the lit filters' groups, equipment, and kind
+    /// (`ExerciseList.creation`); the row's detail line shows the groups and equipment.
     private func createRow(isFirst: Bool) -> some View {
         let typed = ExerciseList.createdName(from: query)
         let needsName = typed.isEmpty
@@ -345,12 +350,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
             guard !isCreating else { return }
             UIApplication.shared.dropKeyboard()
             isCreating = true
-            let created = CreatedExercise(
-                name: needsName ? exercises.unusedName(ExerciseList.unnamedExerciseName) : typed,
-                muscleGroups: filter.carriedGroups,
-                equipment: filter.carriedEquipment,
-                kind: filter.carriedKind,
-            )
+            let created = exercises.creation(from: query, by: filter, openedFor: openedFor)
             Task {
                 await onCreate(created, needsName)
                 isCreating = false
@@ -358,7 +358,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         } label: {
             CreateLabel(
                 title: needsName ? "Create exercise" : "Create \u{201C}\(typed)\u{201D}",
-                detail: filter.carriedLine(exercises.equipment),
+                detail: filterInForce.carriedLine(exercises.equipment),
             )
             // A list draws the separator from the row's first text, past the +; this one
             // starts at the row's edge, where a result row's does.
