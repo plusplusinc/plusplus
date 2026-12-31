@@ -4,74 +4,84 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// How the app looks, a sheet at full height only, opened from the drawer's Settings button over
-/// the drawer, with an inline title and the system's Close leading and the drag indicator, as the
-/// exercise sheet has. Groups under labels in the headings' style, each starting where its
-/// card's content does: Appearance (`AppearanceChoice`): Light and Dark, Automatic, and Void;
-/// then Units (`UnitsChoice`); then, where the phone has Apple Health, Apple Health
-/// (`HealthChoice`); then, with no
-/// label, a row that pushes About (`AboutScreen`). A choice takes at once, with no Save: the sheet
-/// and the app behind it recolor under the finger.
+/// Settings, opened from the drawer's Settings button over the drawer: a sheet as tall as its rows
+/// (`FittingSheet`), each a setting's name and what it is set to, one even gap apart. A row opens
+/// where it is to what changes it, closing any other, and the sheet grows with it: Reminders
+/// (`ReminderChoice`) and Calendar sync (`CalendarChoice`), for every subroutine; where the phone
+/// has Apple Health, Apple Health (`HealthChoice`); Appearance (`AppearanceOptions`); and Weight.
+/// Then a row that pushes About (`AboutScreen`), at the height the sheet stands at. A choice takes
+/// at once, with no Save: the sheet and the app behind it recolor under the finger.
 struct SettingsSheet: View {
-    let health: HealthSaving
-    let askToSaveToHealth: () async -> Void
-    /// Reads every weight in the unit chosen (`AppSession.useWeightUnit(_:)`).
-    let useWeightUnit: (WeightUnit) async -> Void
+    let session: AppSession
     @Environment(Look.self) private var look
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.weightUnit) private var weightUnit
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(AppWeightUnit.key) private var chosenUnit: WeightUnit?
+    /// The row that is open; one at a time.
+    @State private var open: Row?
     /// The phone's own light or dark, once read.
     @State private var phone: ColorScheme?
     /// Whether the phone can open the Health app (`HealthChoice.healthApp`), read with Health's
     /// access.
     @State private var opensHealth = true
+    /// The same for Calendar (`CalendarChoice.calendarApp(on:)`).
+    @State private var opensCalendar = true
     @State private var isAboutOpen = false
 
+    private enum Row {
+        case reminders
+        case calendar
+        case health
+        case appearance
+        case weight
+    }
+
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    GroupLabel("Appearance")
-                    AppearanceChoice(look: look, phone: phone)
-                    GroupLabel("Units")
-                        .padding(.top, Spacing.lg)
-                    UnitsChoice(use: useWeightUnit)
-                    if let access = health.access, access != .unavailable {
-                        GroupLabel("Apple Health")
-                            .padding(.top, Spacing.lg)
-                        HealthChoice(
-                            access: access,
-                            opensHealth: opensHealth,
-                            ask: askToSaveToHealth,
-                        )
-                    }
-                    InfoRow("About", destination: .screen { isAboutOpen = true })
-                        .settingsCard()
-                        .padding(.top, Spacing.lg)
+        FittingSheet(title: "Settings") {
+            VStack(spacing: Spacing.sm) {
+                ReminderChoice(
+                    reminders: session.reminders,
+                    isOpen: open == .reminders,
+                    onToggle: { toggle(.reminders) },
+                )
+                CalendarChoice(
+                    calendar: session.calendar,
+                    opensCalendar: opensCalendar,
+                    isOpen: open == .calendar,
+                    onToggle: { toggle(.calendar) },
+                )
+                if let access = session.health.access, access != .unavailable {
+                    HealthChoice(
+                        access: access,
+                        opensHealth: opensHealth,
+                        ask: session.askToSaveToHealth,
+                        isOpen: open == .health,
+                        onToggle: { toggle(.health) },
+                    )
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Spacing.md)
-                .padding(.top, Spacing.md)
-                .padding(.bottom, Spacing.xl)
+                appearance
+                weight
+                InfoRow("About", destination: .screen { isAboutOpen = true })
+                    // As tall as the rows that open.
+                    .padding(.vertical, Spacing.xs)
+                    .settingsCard()
             }
-            .headerGround()
-            .background { Color.pp(.background).ignoresSafeArea() }
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
+            // An answer from iOS, or Calendar's, opens and closes room in its row. Here rather than
+            // on the row, under which the others jumped to their places.
+            .animation(change, value: session.reminders.status)
+            .animation(change, value: session.calendar.status)
+            .animation(change, value: session.calendar.save)
+            .animation(change, value: session.health.access)
             .navigationDestination(isPresented: $isAboutOpen) { AboutScreen() }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .close) { dismiss() }
-                }
-            }
         }
         // Read here, not at launch, so HealthKit stays off the way to the first frame; again
-        // back from the system's settings or the Health app, so the card shows what was changed
-        // there, and a Health app deleted meanwhile takes its button with it.
-        .onAppear(perform: readHealth)
+        // back from the system's settings or the Health app, so the row shows what was changed
+        // there, and a Health or Calendar app deleted meanwhile takes its button with it.
+        .onAppear(perform: readApps)
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                readHealth()
+                readApps()
             }
         }
         // A sheet is a presentation of its own: the window's held scheme reached it as it
@@ -82,110 +92,75 @@ struct SettingsSheet: View {
         // Before the phone is read, nil, as the sheet opens following it.
         .preferredColorScheme(look.colorScheme ?? phone)
         .phoneScheme($phone)
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .sheetGround()
     }
 
-    private func readHealth() {
-        health.refresh()
-        // Answers false unless the scheme is declared, in `Config/Info.plist`.
-        opensHealth = UIApplication.shared.canOpenURL(HealthChoice.healthApp)
+    private var change: Animation? {
+        reduceMotion ? nil : .tapChange
     }
-}
 
-/// Appearance as iOS's Display & Brightness lays out its own: one card, the two looks' pictures
-/// side by side (`AppearancePicture`), then the system's switches, Automatic and Void, split by
-/// the separator. With Automatic on, the chosen picture is the look in effect now, and tapping
-/// one holds it and turns Automatic off; turned off, the look in effect stays. Void draws the
-/// dark picture in its colors. Void's row shows only where it can do something
-/// (`Look.offersVoid`): with Light held it goes, the card's height closing on `.snappy` as the
-/// row fades in place, nothing else moving; with Reduce Motion, a crossfade.
-struct AppearanceChoice: View {
-    let look: Look
-    /// The phone's own light or dark, once read.
-    let phone: ColorScheme?
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let shown = look.shown(phone: phone)
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                ForEach(Appearance.allCases, id: \.self) { appearance in
-                    AppearancePicture(
-                        appearance,
-                        isChosen: shown == appearance,
-                        isVoid: look.isVoid,
-                    ) {
-                        look.choose(appearance)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-            }
-            .padding(.vertical, Spacing.md)
-            .sensoryFeedback(.picked, trigger: shown)
-            CardSeparator()
-            SwitchRow(
-                "Automatic",
-                hint: "Follows your phone's light or dark",
-                isOn: Binding { look.isAutomatic } set: { look.setAutomatic($0, phone: phone) },
-            )
-            if look.offersVoid {
-                VStack(spacing: 0) {
-                    CardSeparator()
-                    SwitchRow(
-                        "Void",
-                        hint: "True black whenever the app is dark",
-                        isOn: Binding { look.isVoid } set: { look.isVoid = $0 },
-                    )
-                }
-                .transition(.opacity)
+    private var appearance: some View {
+        SettingRow("Appearance", value: look.choice.name, isOpen: open == .appearance) {
+            toggle(.appearance)
+        } content: {
+            AppearanceOptions(
+                chosen: look.choice,
+                isVoid: Binding { look.isVoid } set: { look.isVoid = $0 },
+            ) { choice in
+                withAnimation(change) { look.choose(choice) }
             }
         }
-        .settingsCard()
-        .animation(reduceMotion ? .fade : .snappy, value: look.offersVoid)
+    }
+
+    /// The unit weights read and are entered in, one for the whole app; a piece of equipment can
+    /// have its own (`EquipmentEditor`). It reads the phone's region's until someone chooses one,
+    /// and every weight already set or logged reads in it at once, stored as it was.
+    private var weight: some View {
+        SettingRow("Weight", value: weightUnit.name, isOpen: open == .weight) {
+            toggle(.weight)
+        } content: {
+            StackingChoice(
+                label: "Weight",
+                choices: WeightUnit.allCases.map { ($0, $0.name) },
+                selection: Binding { weightUnit } set: { unit in
+                    withAnimation(change) { chosenUnit = unit }
+                    Task { await session.useWeightUnit(unit) }
+                },
+            )
+            .padding([.horizontal, .bottom], Spacing.sm)
+        }
+        .sensoryFeedback(.picked, trigger: weightUnit)
+    }
+
+    private func toggle(_ row: Row) {
+        withAnimation(change) { open = open == row ? nil : row }
+    }
+
+    private func readApps() {
+        session.health.refresh()
+        // Each answers false unless the scheme is declared, in `Config/Info.plist`.
+        opensHealth = UIApplication.shared.canOpenURL(HealthChoice.healthApp)
+        opensCalendar = CalendarChoice.calendarApp(on: .now)
+            .map(UIApplication.shared.canOpenURL) ?? false
     }
 }
 
-/// The unit weights read and are entered in, one for the whole app; a piece of equipment can have
-/// its own (`EquipmentEditor`). It reads the phone's region's until someone chooses one, and every
-/// weight already set or logged reads in it at once, stored as it was.
-struct UnitsChoice: View {
-    let use: (WeightUnit) async -> Void
-
-    @AppStorage(AppWeightUnit.key) private var chosen: WeightUnit?
-    @Environment(\.weightUnit) private var weightUnit
-
-    var body: some View {
-        ChoiceRow(
-            "Weight",
-            value: Binding { weightUnit } set: { unit in
-                chosen = unit
-                Task { await use(unit) }
-            },
-            of: WeightUnit.allCases,
-            name: \.name,
-        )
-        .settingsCard()
-    }
-}
-
-/// Apple Health's card, "Sync workouts" (`SettingRow`), from the system's permission. It is not
+/// Apple Health's row (`SettingRow`), from the system's permission. It is not
 /// a switch: Apple asks apps to leave Health sharing to the system's privacy settings, so
-/// nothing here turns syncing off. Never asked, Off, and a green "Sync to Apple Health", Log's
-/// prompt's words, brings up Apple's sheet; allowed, On, with a neutral "Manage in Apple Health"
-/// that opens the Health app, and where to go in it; denied, Off, with a green "Enable in Apple
-/// Health" and the same line. Where the phone can't open the Health app (`opensHealth`), as with
-/// it deleted, the two that would open it show only the line, saying it is in Apple Health. One
-/// card whose words change, so an answer from its button changes them in place. Dismissing Log's
-/// prompt changes nothing here.
+/// nothing here turns syncing off. Never asked, Off, and it opens to a green "Sync to Apple
+/// Health", Log's prompt's words, which brings up Apple's sheet; allowed, On, to a neutral "Manage
+/// in Apple Health" that opens the Health app, and where to go in it; denied, Off, to a green
+/// "Enable in Apple Health" and the same line (`SettingChange`). Where the phone can't open the
+/// Health app (`opensHealth`), as with it deleted, the two that would open it show only the line,
+/// saying it is in Apple Health. One row whose words change, so an answer from its button changes
+/// them in place. Dismissing Log's prompt changes nothing here.
 struct HealthChoice: View {
     let access: HealthAccess
     let opensHealth: Bool
     /// The ask, and once allowed, every workout already in Log synced
     /// (`AppSession.askToSaveToHealth()`).
     let ask: () async -> Void
+    let isOpen: Bool
+    let onToggle: () -> Void
 
     /// The Health app's front page. Apple documents no link into Health; this one opens it on
     /// iOS 27, and no deeper page can be reached.
@@ -199,10 +174,18 @@ struct HealthChoice: View {
 
     var body: some View {
         let isOn = access == .on
-        SettingRow("Sync workouts", value: isOn ? "On" : "Off", isOn: isOn, change: change)
+        SettingRow(
+            "Apple Health",
+            value: isOn ? "On" : "Off",
+            isOff: !isOn,
+            isOpen: isOpen,
+            onToggle: onToggle,
+        ) {
+            SettingChange(change, isOn: isOn)
+        }
     }
 
-    private var change: SettingRow.Change {
+    private var change: SettingChange.Way {
         if access == .notAsked {
             return .button("Sync to Apple Health") { Task { await ask() } }
         }
@@ -211,82 +194,18 @@ struct HealthChoice: View {
         }
         return .button(
             access == .on ? "Manage in Apple Health" : "Enable in Apple Health",
+            symbol: "heart.fill",
             opens: "Apple Health",
             note: "Tap your picture,\u{A0}\(Self.stops)",
         ) { openURL(Self.healthApp) }
     }
 }
 
-/// A switch on the Appearance card: its name at a row title's size, the system's switch
-/// trailing; at accessibility sizes, the switch under the name. What it does is its hint.
-private struct SwitchRow: View {
-    let title: LocalizedStringKey
-    let hint: LocalizedStringKey
-    @Binding var isOn: Bool
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    init(_ title: LocalizedStringKey, hint: LocalizedStringKey, isOn: Binding<Bool>) {
-        self.title = title
-        self.hint = hint
-        _isOn = isOn
-    }
-
-    var body: some View {
-        Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                // The switch under the name, which takes the card's whole width: beside it, at
-                // AX5 on a 375-point phone, "Automatic" broke mid-word.
-                VStack(alignment: .leading, spacing: Spacing.sm) {
-                    name
-                        .accessibilityHidden(true)
-                    Toggle(isOn: $isOn) { name }
-                        .labelsHidden()
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                Toggle(isOn: $isOn) { name }
-            }
-        }
-        .accessibilityHint(hint)
-        .padding(.vertical, Spacing.sm + Spacing.xs)
-    }
-
-    private var name: some View {
-        Text(title)
-            .font(.ppRowTitle)
-            .foregroundStyle(.pp(.textPrimary))
-            .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-/// A Settings group's divider, as the exercise sheet's are (`ValueRow`): two pixels thick.
-struct CardSeparator: View {
-    @Environment(\.displayScale) private var displayScale
-
-    var body: some View {
-        Rectangle()
-            .fill(.pp(.separator))
-            .frame(height: 2 / displayScale)
-    }
-}
-
 #Preview {
-    SettingsSheet(
-        health: HealthSaving(client: .unavailable),
-        askToSaveToHealth: { },
-        useWeightUnit: { _ in },
-    )
+    SettingsSheet(session: AppSession(
+        workout: Workout(name: "Upper body"),
+        store: nil,
+        namer: .muscleGroupsOnly,
+    ))
     .environment(Look(defaults: UserDefaults(suiteName: "preview") ?? .standard))
-}
-
-#Preview("375 points") {
-    ScrollView {
-        AppearanceChoice(
-            look: Look(defaults: UserDefaults(suiteName: "preview") ?? .standard),
-            phone: .dark,
-        )
-        .padding(.horizontal, Spacing.md)
-    }
-    .frame(width: 375)
-    .background(Color.pp(.background))
 }

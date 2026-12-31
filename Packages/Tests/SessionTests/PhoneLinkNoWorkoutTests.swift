@@ -9,7 +9,7 @@ import Testing
 @MainActor
 @Suite("Phone link, no workout running")
 struct PhoneLinkNoWorkoutTests {
-    private let defaults = UserDefaults(suiteName: "PhoneLinkNoWorkoutTests.\(UUID())")!
+    private let defaults = MemoryDefaults()
 
     @Test("A connect with no workout running sends only the no-workout end")
     func connectWithNone() async {

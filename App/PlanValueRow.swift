@@ -200,11 +200,6 @@ extension StepDirection {
 }
 
 extension ValueRuler {
-    /// Wide enough to drag a 5 s tick, or a tenth of a mile, at a time.
-    private static var timeSpacing: CGFloat {
-        10
-    }
-
     /// A ruler in seconds, a timed set's or a rest's: a tick each 5 s, so a drag can rest on any
     /// 5 s (a rest's − / + still go to its 15 s marks), taller each 15 s and
     /// tallest each 30 s, labeled at 30 s and each whole minute: "17m 30s" between "17m" and

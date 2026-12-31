@@ -29,8 +29,7 @@ extension PhoneLinkTests {
         init(over store: Store) {
             session = AppSession(workout: Workout(), store: store, namer: .muscleGroupsOnly)
             fake = FakeMirror()
-            let defaults = UserDefaults(suiteName: "PhoneLinkTests.\(UUID())")!
-            link = PhoneLink(session: session, mirror: fake.mirror, defaults: defaults)
+            link = PhoneLink(session: session, mirror: fake.mirror, defaults: MemoryDefaults())
         }
     }
 

@@ -24,6 +24,12 @@ public struct WorkoutActivityUpdate: Equatable, Sendable {
         [change, heartRateStale].compactMap(\.self).min()
     }
 
+    /// Whether the app is to stay awake for the next change: only while "Start in" runs, 11 seconds
+    /// at most. The card would otherwise read 0:00 into the set until iOS redraws it (`staleDate`).
+    public var holdsAppAwake: Bool {
+        state.startInEnd != nil && !state.isPaused
+    }
+
     /// Whether the workout is as `other` has it, so only the heart rate, and the stale date it
     /// moves, can differ.
     func isSameWorkout(as other: Self) -> Bool {

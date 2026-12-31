@@ -87,7 +87,7 @@ struct UnlogTests {
         #expect(unlogged.workoutSession.clock(at: JumpFixture.at(110)) == 110)
         let landed = unlogged.handling(.startLanded, at: JumpFixture.at(110))
         #expect(landed?.workoutSession.clock(at: JumpFixture.at(110)) == 110)
-        #expect(landed?.workoutSession.count?.startClock == 116)
+        #expect(landed?.workoutSession.count?.startClock == 110 + WatchFixture.lead)
     }
 
     @Test("After the last set is logged, any set taken back is the one left")

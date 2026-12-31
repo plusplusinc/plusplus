@@ -35,12 +35,11 @@ import Foundation
 ///   rest, and one it ends is over, but a swap to another exercise leaves it as it is
 ///   (`holdingRest(for:at:)`). `edited` drops a count whose set's measure flipped, or whose
 ///   exercise was swapped for a timed one; from `countingIn`, `doing`, `allLogged`, or
-/// `nothingToDo`, with
-///   the screen at rest, it then begins the count due (`beginningCount(at:)`), so a set it
-///   leaves coming up leads to `countingIn` or `doing`; from `comingUp` or `resting`, or on
-///   the screen's way to a set (a move out of a rest included, whose situation is already the
-///   next set's), the screen's arrival or the rest's end begins it. `did(.finish)` and
-///   `did(.discard)` lead to `notStarted`; `start` changes nothing.
+///   `nothingToDo`, with the screen at rest, it then begins the count due
+///   (`beginningCount(at:)`), so a set it leaves coming up leads to `countingIn` or `doing`; from
+///   `comingUp` or `resting`, or on the screen's way to a set (a move out of a rest included,
+///   whose situation is already the next set's), the screen's arrival or the rest's end begins it.
+///   `did(.finish)` and `did(.discard)` lead to `notStarted`; `start` changes nothing.
 ///
 /// No event settles time first, so the phone and the Watch's replay of the same action store
 /// the same thing.

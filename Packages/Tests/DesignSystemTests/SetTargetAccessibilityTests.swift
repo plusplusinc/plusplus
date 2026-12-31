@@ -89,7 +89,7 @@ struct SetTargetAccessibilityTests {
         let read = try buttons(exercise(focus: focus))
         #expect(read.first?.hasPrefix("Goblet squat, Set 2 of 3") == true, "\(read)")
         #expect(Array(read.dropFirst()) == [
-            "Note, Seat on 4",
+            "Cues, Seat on 4",
             "Set 1, logged, 8 reps, 35 pounds",
             "Set 2, current, 10 reps, 35 pounds",
             "10 reps",

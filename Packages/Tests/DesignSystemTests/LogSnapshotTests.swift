@@ -98,7 +98,7 @@ struct LogSnapshotTests {
             logTop(count: 5, done: [5, 12, 19, 24, 26])
             ForEach(
                 [
-                    ("Upper body", ["Sat, Nov 21", "51 min"]),
+                    ("Upper body", ["Today", "51 min"]),
                     (
                         "Legs, core, and a long finisher of carries and sled pushes",
                         ["Thu, Nov 19", "44 min"],
@@ -107,7 +107,7 @@ struct LogSnapshotTests {
                 ],
                 id: \.0,
             ) { name, detail in
-                LogRow(name, detail: detail, spoken: name)
+                LogRow(name, detail: detail, isToday: detail[0] == "Today", spoken: name)
                     .overlay(alignment: .bottom) { RowLine() }
             }
         }

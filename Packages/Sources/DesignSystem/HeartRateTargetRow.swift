@@ -76,13 +76,8 @@ public struct HeartRateTargetRow: View {
         VStack(spacing: 0) {
             header
             controls
-                .fixedSize(horizontal: false, vertical: true)
-                .opacity(isOpen ? 1 : 0)
-                .allowsHitTesting(isOpen)
                 .accessibilityShown(isOpen)
-                .frame(maxWidth: .infinity)
-                .frame(height: isOpen ? nil : 0, alignment: .top)
-                .clipped()
+                .opensInPlace(isOpen)
         }
         .valueRowFill()
         .sensoryFeedback(.picked, trigger: picked)
