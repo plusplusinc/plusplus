@@ -5,7 +5,6 @@ import SwiftUI
 /// (`Detail`), nothing while there is nothing.
 public struct CalendarOptions: View {
     private let detail: Detail?
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// What shows, and what its button does.
     public enum Detail {
@@ -73,27 +72,16 @@ public struct CalendarOptions: View {
         open: @escaping () -> Void,
     ) -> some View {
         Button(action: open) {
-            linkLabel {
-                Image(systemName: "calendar")
-                    .foregroundStyle(ReadableTint(color: color, on: .pillOnSurface, by: 3))
-                    .accessibilityHidden(true)
-                HStack(spacing: Spacing.sm) {
-                    Text(calendar)
-                    LeavingArrow()
-                }
-            }
+            SymbolLabel(
+                symbol: "calendar",
+                tint: ReadableTint(color: color, on: .pillOnSurface, by: 3),
+                title: calendar,
+                leaves: true,
+            )
         }
         .buttonStyle(.pillOnSurface)
         .accessibilityHint("Opens Calendar")
         .padding(.horizontal, ValueRowFill.inset)
-    }
-
-    /// The symbol beside the name, and over it at the accessibility sizes, where beside it even
-    /// "PlusPlus" broke in two.
-    private var linkLabel: AnyLayout {
-        dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: Spacing.xs))
-            : AnyLayout(HStackLayout(spacing: Spacing.sm))
     }
 }
 

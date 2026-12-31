@@ -73,7 +73,13 @@ public struct SettingRow<Content: View>: View {
                 if let dial, isOpen || !isOff {
                     Group {
                         if dial.text.first?.isNumber == true {
-                            RulerValue(value: RowValue(dial.text), number: dial.number)
+                            // One text at the accessibility sizes, which wrap it: apart from its
+                            // number, "min before" wrapped in a column beside it.
+                            if dynamicTypeSize.isAccessibilitySize {
+                                ValueText(text: dial.text, number: dial.number)
+                            } else {
+                                RulerValue(value: RowValue(dial.text), number: dial.number)
+                            }
                         } else {
                             Text(dial.text)
                                 .foregroundStyle(.pp(.textPrimary))
@@ -182,6 +188,36 @@ struct LeavingArrow: View {
     }
 }
 
+/// The label of a button led by a symbol in a color of its own: the symbol beside the words, and
+/// over them at the accessibility sizes, where beside it they broke mid-word. `leaves` puts the
+/// arrow after them.
+struct SymbolLabel<Tint: ShapeStyle>: View {
+    let symbol: String?
+    let tint: Tint
+    let title: String
+    let leaves: Bool
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: Spacing.xs))
+            : AnyLayout(HStackLayout(spacing: Spacing.sm))
+        layout {
+            if let symbol {
+                Image(systemName: symbol)
+                    .foregroundStyle(tint)
+                    .accessibilityHidden(true)
+            }
+            HStack(spacing: Spacing.sm) {
+                Text(title)
+                if leaves {
+                    LeavingArrow()
+                }
+            }
+        }
+    }
+}
+
 /// What a setting the system owns opens to (`SettingRow`): a button as wide as the row that
 /// changes it, neutral when the setting is on and green when it is off, the state with something
 /// to do; an arrow after its words when it opens another app, where the setting lives, which
@@ -217,17 +253,12 @@ public struct SettingChange: View {
             switch way {
             case let .button(title, symbol, opens, note, action):
                 Button(action: action) {
-                    HStack(spacing: Spacing.sm) {
-                        if isOn, let symbol {
-                            Image(systemName: symbol)
-                                .foregroundStyle(.pp(.accent))
-                                .accessibilityHidden(true)
-                        }
-                        Text(title)
-                        if opens != nil {
-                            LeavingArrow()
-                        }
-                    }
+                    SymbolLabel(
+                        symbol: isOn ? symbol : nil,
+                        tint: .pp(.accent),
+                        title: title,
+                        leaves: opens != nil,
+                    )
                 }
                 .buttonStyle(isOn ? .pillOnSurface : .greenPill())
                 // A hint, not the label: Voice Control finds a button by its visible words.
