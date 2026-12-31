@@ -143,6 +143,15 @@ struct NextText: View {
     }
 }
 
+extension WorkoutActivityState.Count {
+    /// How far through a held count is, from 0 to 1.
+    var heldShare: Double {
+        let length = end.timeIntervalSince(start)
+        guard let held, length > 0 else { return 1 }
+        return max(0, min(1, 1 - held / length))
+    }
+}
+
 /// The rest's bar, in place of the set bars resting before another exercise: one bar across
 /// the width, the set bars' gray, filling with purple from the rest's start to its end, by
 /// itself with the app asleep; held, as paused or skipped, at the share it had.
@@ -155,9 +164,8 @@ struct RestBar: View {
             .fill(Color.pp(.toDo))
             .frame(height: height)
             .overlay {
-                if let held = count.held {
-                    let length = count.end.timeIntervalSince(count.start)
-                    ProgressView(value: length > 0 ? max(0, min(1, 1 - held / length)) : 1)
+                if count.held != nil {
+                    ProgressView(value: count.heldShare)
                         .progressViewStyle(.linear)
                 } else {
                     // A date-relative progress view runs on its own in a Live Activity; it takes
