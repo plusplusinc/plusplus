@@ -5,9 +5,8 @@ import WorkoutStore
 /// The Watch's actions on the phone: each sent as a tap's is (`send(_:at:)`), by the same rule
 /// the Watch ran (`LiveWorkout.applying`), at the wrist's own time.
 extension AppSession {
-    /// An action from the Watch, stored here once, at `date`, whether a workout screen shows or
-    /// not. One that does shows it as it stores it (`ShownScreen.showAction`), so the change is in
-    /// its own transaction; if it leaves the storing, it is done after.
+    /// An action from the Watch, stored here once, at `date`: by the workout screen as it shows it,
+    /// when one does (`ShownScreen.showAction`), else here.
     public func receive(_ action: LiveWorkoutAction, at date: Date) {
         var isStored = false
         func store() {
@@ -35,7 +34,7 @@ extension AppSession {
     }
 
     /// An action from the Watch applied whole (`LiveWorkout.isAppliedWhole(_:)`), with nothing
-    /// for the screen to play. A Continue that ends the wrist's own pause, not the one in
+    /// for the screen to show. A Continue that ends the wrist's own pause, not the one in
     /// progress here: that pause is kept, and one in progress here goes on. A set logged in an
     /// exercise since removed here: it is kept under the exercise's name.
     func receiveWhole(_ action: LinkAction) {
