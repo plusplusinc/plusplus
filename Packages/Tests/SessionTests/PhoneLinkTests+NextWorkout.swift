@@ -12,8 +12,7 @@ extension PhoneLinkTests {
         let workout = WatchFixture.benchWorkout
         let session = AppSession(workout: workout, store: nil, namer: .muscleGroupsOnly)
         let fake = FakeMirror()
-        let defaults = try #require(UserDefaults(suiteName: "PhoneLinkTests.\(UUID())"))
-        let link = PhoneLink(session: session, mirror: fake.mirror, defaults: defaults)
+        let link = PhoneLink(session: session, mirror: fake.mirror, defaults: MemoryDefaults())
         fake.watch.yield(.connected)
         for _ in 1 ... 2 {
             let start = Date.now.addingTimeInterval(-30)

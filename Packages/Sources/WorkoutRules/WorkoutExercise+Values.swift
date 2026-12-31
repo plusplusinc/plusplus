@@ -273,7 +273,7 @@ extension Double {
 extension Int {
     /// The next multiple of `step` that way, so a time off the marks, 32 s in 5 s steps, lands
     /// on one (35 or 30) and moves a step from there.
-    func nextMark(of step: Int, by direction: StepDirection) -> Int {
+    package func nextMark(of step: Int, by direction: StepDirection) -> Int {
         direction == .up ? (self / step + 1) * step : (self - 1) / step * step
     }
 
@@ -289,7 +289,7 @@ extension Int {
 extension Comparable where Self: AdditiveArithmetic {
     /// The value moved by `delta` and held within `range`, or nil if it's already at the end
     /// `delta` moves toward, so a step never moves the wrong way.
-    func stepped(delta: Self, within range: ClosedRange<Self>) -> Self? {
+    package func stepped(delta: Self, within range: ClosedRange<Self>) -> Self? {
         let canMove = delta > .zero ? self < range.upperBound
             : delta < .zero && self > range.lowerBound
         return canMove ? (self + delta).clamped(to: range) : nil

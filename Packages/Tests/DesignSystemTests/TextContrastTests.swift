@@ -49,20 +49,20 @@ nonisolated struct TextContrastTests {
         var pairs = [
             Pair(words: "M, a day off", drawn: DayToggles.offInk, ground: .pill),
             Pair(words: "No exercises", drawn: EmptyNote.ink, ground: .background),
-            Pair(words: "Add a note", drawn: NoteCard.ink, ground: .surface),
+            Pair(words: "Cues and their Add", drawn: CuesCard.ink, ground: .surface),
             Pair(
                 words: "Not scheduled",
                 drawn: WorkoutRow.Next.notScheduled.color,
                 ground: .background,
             ),
         ]
-        // The workout's day in the bar and the note's sheet are iOS's alone, so the simulator run
+        // The workout's day in the bar and the cues' sheet are iOS's alone, so the simulator run
         // holds them.
         #if os(iOS)
         pairs += [
             Pair(words: "Today", drawn: BarDay.Face(.up("Today")).ink, ground: .pill),
             Pair(words: "Done today", drawn: BarDay.Face(.doneToday).ink, ground: .pill),
-            Pair(words: "Add a note, in its sheet", drawn: NoteCard.ink, ground: .background),
+            Pair(words: "Add a cue", drawn: CuesCard.ink, ground: .background),
         ]
         #endif
         return pairs

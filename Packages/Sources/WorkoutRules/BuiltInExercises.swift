@@ -309,7 +309,7 @@ extension Exercise {
         ),
         Self(
             id: "forward-arm-circles",
-            name: "Forward arm circles",
+            name: "Arm circles forward",
             level: 1,
             muscleGroups: [.shoulders],
             plan: .init(sets: 1, target: .time(seconds: 30)),
@@ -317,7 +317,7 @@ extension Exercise {
         ),
         Self(
             id: "backward-arm-circles",
-            name: "Backward arm circles",
+            name: "Arm circles backward",
             level: 1,
             muscleGroups: [.shoulders],
             plan: .init(sets: 1, target: .time(seconds: 30)),

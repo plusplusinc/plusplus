@@ -12,11 +12,10 @@ struct AppSessionUpcomingTests: StoreFixture {
     let push = Self.workout("Push")
     let pull = Self.workout("Pull")
     private let fake = FakeReminders(.allowed)
-    private let defaults: UserDefaults
+    private let defaults = MemoryDefaults()
 
     init() async throws {
         container = try .inMemory()
-        defaults = try #require(UserDefaults(suiteName: "AppSessionUpcomingTests.\(UUID())"))
         for workout in [push, pull] {
             try await relaunch().save(workout, at: Date(timeIntervalSinceReferenceDate: 1))
         }
@@ -31,7 +30,7 @@ struct AppSessionUpcomingTests: StoreFixture {
         days: Set<Int> = Set(1 ... 7),
     ) async -> AppSession {
         let reminders = WorkoutReminders(client: fake.client, defaults: defaults, now: clock)
-        await reminders.choose(.tenMinutes)
+        await reminders.choose(true)
         let session = AppSession(
             workout: open ?? push,
             store: relaunch(),

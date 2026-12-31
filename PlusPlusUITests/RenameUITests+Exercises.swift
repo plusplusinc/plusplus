@@ -114,7 +114,7 @@ extension RenameUITests {
         XCTContext.runActivity(named: "A filter is still on after a pick, the search is not") { _ in
             let search = app.openPicker()
             // The whole list, A to Z, starts here; "bench" or a filter would start it elsewhere.
-            let whole = "Backward arm circles"
+            let whole = "Arm circles backward"
             XCTAssertEqual(
                 search.label(becoming: "Search"),
                 "Search",
@@ -157,7 +157,7 @@ extension RenameUITests {
     /// its rows change is the running app's; a scroll view's is `BarSearchScrollTests`'. Leaves
     /// the search closed and the sheet at full height.
     private func searchShowsTheFirstMatch(in app: XCUIApplication) {
-        let first = app.pickerRows["Backward arm circles"]
+        let first = app.pickerRows["Arm circles backward"]
         // Opening it takes the sheet to full height, where a swipe scrolls the list.
         app.search(for: "p")
         closeSearch(in: app)
@@ -205,7 +205,7 @@ extension RenameUITests {
             app.noExercises.center.tap()
             XCTAssertTrue(search.appears(within: 2), "The tap that ended the edit opened no picker")
             XCTAssertFalse(keyboard.exists, "The picker opened with the keyboard still up")
-            XCTAssertEqual(app.pickerRows.firstMatch.label, "Backward arm circles")
+            XCTAssertEqual(app.pickerRows.firstMatch.label, "Arm circles backward")
         }
     }
 

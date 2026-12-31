@@ -9,6 +9,9 @@ struct TimedSetTests {
     static let start = Date(timeIntervalSinceReferenceDate: 1000)
     /// From a count's "Start in" to its set's start: its length and its hold at 0:00.
     static let lead = Double(LiveWorkout.startIn) + LiveWorkout.startInHold
+    /// The same with the exercise already set up: a set's other side, or its next set begun with
+    /// no rest just over.
+    static let sameExerciseLead = Double(LiveWorkout.startInSides) + LiveWorkout.startInHold
 
     /// `start` plus `seconds`.
     static func at(_ seconds: Double) -> Date {
@@ -127,7 +130,7 @@ struct TimedSetTests {
         #expect(after.workoutSession.count == nil)
         // Landed 0.75 s after the log: its Start in is all from there, on the clock's nearest
         // whole second, so it turns over with the workout's time.
-        let lead = Self.lead
+        let lead = Self.sameExerciseLead
         let landed = Self.landed(after, at: 40.75)
         #expect(landed.timedSet?.startClock == 41 + lead)
         #expect(Self.landed(after, at: 41.4).timedSet?.startClock == 41 + lead)
@@ -157,7 +160,7 @@ struct TimedSetTests {
             workout: after.workout,
             workoutSession: after.beginningCount(at: Self.at(100)),
         )
-        #expect(begun.timedSet?.startClock == 100 + Self.lead)
+        #expect(begun.timedSet?.startClock == 100 + Self.sameExerciseLead)
     }
 
     @Test("Between a set's sides, the right side gets a 5 s Start in as it shows")
@@ -171,8 +174,7 @@ struct TimedSetTests {
         live = try Self.logged(live, at: left.endClock)
         #expect(live.currentSet?.side == .right)
         live = Self.landed(live, at: left.endClock + 0.4)
-        let sideLead = Double(LiveWorkout.startInSides) + LiveWorkout.startInHold
-        #expect(live.timedSet?.startClock == left.endClock + sideLead)
+        #expect(live.timedSet?.startClock == left.endClock + Self.sameExerciseLead)
     }
 
     @Test("A pause stops the count; resumed, it carries on")
@@ -190,7 +192,7 @@ struct TimedSetTests {
             .handling(.arrived, at: Self.at(300)))
         #expect(caught.workoutSession.sets.count == 1)
         #expect(caught.workoutSession.sets.first?.clockWhenLogged == 40)
-        #expect(caught.timedSet?.startClock == 300 + Self.lead)
+        #expect(caught.timedSet?.startClock == 300 + Self.sameExerciseLead)
     }
 
     @Test("A count begun for another set is none: the row changed to reps")

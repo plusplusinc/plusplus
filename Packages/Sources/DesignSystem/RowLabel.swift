@@ -146,8 +146,8 @@ public struct RowLabel: View {
                     .padding(.top, Spacing.xxs)
                     .setTarget(
                         .note,
-                        spoken: String(localized: "Note, \(note)"),
-                        hint: String(localized: "Edits this exercise's note"),
+                        spoken: String(localized: "Cues, \(note)"),
+                        hint: String(localized: "Edits this exercise's cues"),
                     )
                     .part(.note)
             }

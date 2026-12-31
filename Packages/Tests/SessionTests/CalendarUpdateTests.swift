@@ -17,12 +17,8 @@ struct CalendarUpdateTests {
         times: WorkoutTimes(.constant, usual: 1080),
     )
 
-    private let defaults: UserDefaults
+    private let defaults = MemoryDefaults()
     private let fake = FakeCalendars(.allowed)
-
-    init() throws {
-        defaults = try #require(UserDefaults(suiteName: "CalendarUpdateTests.\(UUID())"))
-    }
 
     private static func nov(_ day: Int, _ hour: Int) -> Date {
         Calendar.current.date(

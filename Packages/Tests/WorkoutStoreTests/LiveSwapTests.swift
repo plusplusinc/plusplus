@@ -244,6 +244,27 @@ extension LiveSwapTests {
         #expect(swapped.workoutSession.count == live.workoutSession.count)
         #expect(swapped.workoutSession.count != nil)
     }
+
+    @Test(
+        "Swapped in the Start in to another exercise: reps go on with it, a timed one restarts it",
+    )
+    func startInToAnotherExercise() throws {
+        // The first exercise done, no rest before the second, whose Start in began at 100.
+        var workout = try Workout(exercises: [
+            JumpFixture.row("Push-up", sets: 1), JumpFixture.row("Pull-up", sets: 1),
+        ])
+        workout.exercises[0].plan.rest = .byHand(seconds: 0)
+        let live = try #require(JumpFixture.live(workout).logged(at: 100)
+            .handling(.arrived, at: JumpFixture.at(100)))
+        let lead = WatchFixture.lead
+        #expect(live.workoutSession.count?.startClock == 100 + lead)
+
+        let reps = try live.swapped(1, for: "Chin-up", at: 104)
+        #expect(reps.workoutSession.count?.startClock == 100 + lead)
+        let timed = try live.swapped(1, for: "Side plank", at: 104)
+        #expect(timed.workoutSession.count?.startClock == 104 + lead)
+        #expect(timed.workoutSession.sets == live.workoutSession.sets)
+    }
 }
 
 extension Workout {
