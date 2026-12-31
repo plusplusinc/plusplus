@@ -83,16 +83,26 @@ struct LookTests {
         }
     }
 
-    @Test("Automatic leaves the window free, and Light and Dark hold it")
-    func heldSchemes() throws {
+    /// Settings' Appearance. Automatic leaves the look last held in place, stored with it, as the
+    /// switch it was before did.
+    @Test("Automatic leaves the window free, Light and Dark hold it, and each reopens as chosen")
+    func choices() throws {
         try withDefaults { defaults in
-            let look = Look(defaults: defaults)
-            look.choose(.light)
-            #expect(look.colorScheme == .light)
-            look.choose(.dark)
-            #expect(look.colorScheme == .dark)
-            look.isAutomatic = true
-            #expect(look.colorScheme == nil)
+            Look(defaults: defaults).isVoid = true
+            let made: [(AppearanceChoice, Choice)] = [
+                (.light, Choice(.light, void: true)),
+                (.automatic, Choice(.light, automatic: true, void: true)),
+                (.dark, Choice(.dark, void: true)),
+                (.automatic, Choice(.dark, automatic: true, void: true)),
+            ]
+            for (choice, stored) in made {
+                Look(defaults: defaults).choose(choice)
+                let reopened = Look(defaults: defaults)
+                #expect(reopened.choice == choice)
+                #expect(Choice(reopened) == stored)
+                let held = stored.isAutomatic ? nil : stored.appearance.colorScheme
+                #expect(reopened.colorScheme == held)
+            }
         }
     }
 
@@ -108,7 +118,7 @@ struct LookTests {
             look.choose(.light)
             #expect(!look.offersVoid)
             #expect(look.isVoid)
-            look.isAutomatic = true
+            look.choose(.automatic)
             #expect(look.offersVoid)
         }
     }

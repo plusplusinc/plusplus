@@ -78,6 +78,17 @@ struct CalendarSaveTests {
         await calendar.landed()
         #expect(calendar.status == .on)
         #expect(calendar.save == nil)
+        #expect(calendar.next == nil)
+    }
+
+    /// What Settings draws, dimmed until it is saved.
+    @Test("Before it was ever on, it has the next workout as its event would be, and its look")
+    func neverOn() throws {
+        let next = try #require(calendar.next)
+        #expect(next == CalendarEvent(plan.upcoming[0]))
+        #expect(next.title == "Push")
+        #expect(calendar.name == "PlusPlus")
+        #expect(calendar.color == .made)
     }
 
     @Test("A write that fails, or that leaves a workout out, says so until one works")

@@ -16,7 +16,7 @@ public struct EventPicture: View {
     @ScaledMetric(relativeTo: .caption) private var labelHeight: CGFloat = 16
 
     /// How much of its color the block has, over the ground.
-    private static let tint = 0.2
+    static let tint = 0.2
     private static let lineHeight: CGFloat = 0.5
 
     public init(name: String, start: Date, end: Date, color: Color.Resolved) {

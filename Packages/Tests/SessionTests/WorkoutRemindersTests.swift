@@ -139,6 +139,47 @@ struct WorkoutRemindersTests {
         }
     }
 
+    /// What Settings draws, dimmed while they are off.
+    @Test("The next reminder is known on, off, and refused, and is nil with no workout coming")
+    func next() async throws {
+        let fake = FakeReminders(.allowed)
+        let reminders = WorkoutReminders(client: fake.client, defaults: defaults)
+        #expect(reminders.next == nil)
+        reminders.follow(upcoming)
+        let off = try #require(reminders.next)
+        #expect(off.body == "Push")
+        await reminders.choose(true)
+        await reminders.landed()
+        #expect(reminders.next == off)
+        #expect(fake.waiting == [off])
+        fake.access.withLock { $0 = .refused }
+        await reminders.refresh()
+        #expect(reminders.status == .refused)
+        #expect(reminders.next == off)
+        reminders.follow([])
+        #expect(reminders.next == nil)
+    }
+
+    @Test(
+        "Set for longer before than the next workout is away, the next reminder is the one after's",
+    )
+    func nextPastTheFirst() {
+        let soon = UpcomingWorkout(
+            startsAt: .now.addingTimeInterval(30 * 60),
+            workoutID: UUID(),
+            isNext: true,
+            name: "Pull",
+            minutes: 45,
+        )
+        let reminders = reminders(FakeReminders(.allowed))
+        reminders.follow([soon] + upcoming)
+        #expect(reminders.next?.body == "Pull")
+        reminders.choose(ReminderLead(minutes: 60))
+        #expect(reminders.next?.body == "Push")
+        reminders.choose(ReminderLead(minutes: 5))
+        #expect(reminders.next?.body == "Pull")
+    }
+
     @Test("Minutes chosen while a set is being sent go once, as the last of them")
     func rulerSends() async throws {
         let fake = FakeReminders(.allowed)
