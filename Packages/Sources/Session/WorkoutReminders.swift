@@ -40,6 +40,8 @@ public final class WorkoutReminders {
     /// The reminders last sent, so the same ones aren't sent again; nil before any, and after a
     /// send that failed.
     @ObservationIgnored private var sent: [Reminder]?
+    /// Counts the sends, so each knows whether a later one follows, the same reminders' too.
+    @ObservationIgnored private var sendsBegun = 0
     /// The sends, one after another, so an older set never lands last.
     @ObservationIgnored private var sending: Task<Void, Never>?
 
@@ -81,9 +83,9 @@ public final class WorkoutReminders {
 
     /// Whether a switch shows them on: only while they are, or while iOS's prompt is up for them,
     /// so the switch doesn't go back under the prompt. Off on a new phone, where the choice came
-    /// over and the permission didn't.
+    /// over and the permission didn't; and off refused, though a choice is being made.
     public var isShownOn: Bool {
-        isOn && (choosing > 0 || status == .on)
+        status == .on || (isOn && choosing > 0 && status != .refused)
     }
 
     /// The next reminder as it comes, or would with them on, as the system is handed it; nil with
@@ -170,16 +172,18 @@ public final class WorkoutReminders {
     private func schedule() {
         guard let wanted, wanted != sent else { return }
         sent = wanted
+        sendsBegun += 1
+        let send = sendsBegun
         let previous = sending
         sending = Task { [client] in
             await previous?.value
-            guard sent == wanted else { return }
+            guard send == sendsBegun else { return }
             do {
                 try await client.replace(wanted)
             } catch {
                 Logger.session.error("The reminders weren't scheduled: \(error)")
                 // Unless others are to follow.
-                if sent == wanted {
+                if send == sendsBegun {
                     sent = nil
                 }
             }

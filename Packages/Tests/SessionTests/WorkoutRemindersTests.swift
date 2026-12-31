@@ -220,6 +220,26 @@ struct WorkoutRemindersTests {
         #expect(fake.sets.withLock { $0.count } == sent + 1)
     }
 
+    /// Moved off a time and back while it is being sent.
+    @Test("A send that fails leaves the same reminders waiting behind it to go")
+    func failsAheadOfTheSame() async throws {
+        let fake = FakeReminders(.allowed)
+        let reminders = reminders(fake)
+        await reminders.choose(true)
+        await reminders.landed()
+        let hold = Hold()
+        fake.failsNext.withLock { $0 = true }
+        fake.sendHold.withLock { $0 = hold }
+        reminders.choose(ReminderLead(minutes: 5))
+        #expect(await eventually { fake.sendHold.withLock { $0 == nil } })
+        reminders.choose(ReminderLead(minutes: 15))
+        reminders.choose(ReminderLead(minutes: 5))
+        hold.letGo()
+        await reminders.landed()
+        let next = try #require(reminders.next)
+        #expect(fake.waiting == [next])
+    }
+
     @Test("The same workouts coming are not worked into reminders again, unless the send failed")
     func followsOnlyChanges() async {
         let fake = FakeReminders(.allowed)
