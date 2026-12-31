@@ -98,10 +98,10 @@ public struct Subroutine: Identifiable, Equatable, Sendable {
         }
     }
 
-    /// Takes `id` out of the order, the rest closing up, as a workout deleted leaves it. Nothing
-    /// else changes: Routine's remove is `remove(_:finishes:now:)`.
+    /// Takes `id` out of the order, the rest closing up, as a workout deleted leaves it
+    /// (`keeping(_:)`): Routine's remove is `remove(_:finishes:now:)`.
     public mutating func remove(_ id: Workout.ID) {
-        order.removeAll { $0 == id }
+        self = keeping(Set(order).subtracting([id]))
     }
 
     /// The plan with only the workouts in `kept` in its order: a workout deleted drops out. Where

@@ -19,9 +19,13 @@ extension Routine {
     /// Names the subroutine `id` as typed, whether or not another is named the same; blank, it
     /// keeps the name it has.
     public mutating func rename(_ id: Subroutine.ID, to typed: String) {
-        let name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return }
-        edit(id) { $0.name = name }
+        guard Self.canName(typed) else { return }
+        edit(id) { $0.name = typed.trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
+
+    /// Whether `typed` can name a subroutine: anything but a blank can.
+    public static func canName(_ typed: String) -> Bool {
+        !typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// Stores the name each shows, where none is, so one keeps it whichever is then first.

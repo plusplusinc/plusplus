@@ -118,6 +118,7 @@ struct SubroutineHeader: View {
                 }
             } label: {
                 Image(systemName: Self.menuSymbol)
+                    .font(.ppRowTitle)
                     .foregroundStyle(.pp(.textSecondary))
                     .frame(
                         minWidth: Touch.minimum,
@@ -133,7 +134,6 @@ struct SubroutineHeader: View {
             .accessibilityLabel("More")
             .accessibilityIdentifier("routine.more")
         }
-        .font(.ppRowTitle)
         .padding(.vertical, Spacing.xs)
     }
 }
@@ -148,12 +148,7 @@ struct AddWorkoutRow: View {
             GripRoom(shown: 1) {
                 DotGrip()
                     .hidden()
-                    .overlay {
-                        Image(systemName: "plus")
-                            .fontWeight(.semibold)
-                            .foregroundStyle(.pp(.accentThin))
-                            .accessibilityHidden(true)
-                    }
+                    .overlay { GreenPlus() }
                 Text("Add workout")
                     .foregroundStyle(.pp(.textPrimary))
             }

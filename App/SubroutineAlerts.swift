@@ -11,10 +11,6 @@ struct SubroutineQuestion {
     var isRenaming = false
     var isDeleting = false
 
-    var isBlank: Bool {
-        name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
     mutating func rename(_ id: Subroutine.ID, named name: String) {
         self = Self(id: id, name: name, isRenaming: true)
     }
@@ -52,7 +48,7 @@ private struct SubroutineAlerts: ViewModifier {
                 TextField("Name", text: $question.name)
                 Button("Cancel", role: .cancel) { }
                 Button("Save") { session.rename(id, to: question.name) }
-                    .disabled(question.isBlank)
+                    .disabled(!Routine.canName(question.name))
             }
             // An alert's field is UIKit's and ignores a `TextSelection`: selected as it takes
             // focus.

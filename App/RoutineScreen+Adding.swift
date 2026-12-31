@@ -74,9 +74,8 @@ extension RoutineScreen {
     }
 
     /// Adds a subroutine, with a light impact at the tap. Its card goes under the
-    /// others and enters as an added row does (`enterArriving(added:waitingFor:)`): the page
-    /// scrolls
-    /// to where it will be, then its room opens there as it fades in.
+    /// others and enters as an added row does (`enterArriving`): the page scrolls to where it will
+    /// be, then its room opens there as it fades in.
     func addSubroutine() {
         landings += 1
         let id = session.addSubroutine()
@@ -99,7 +98,7 @@ extension RoutineScreen {
     }
 
     /// The scroll before an entry, to the arriving row's or card's `place` on the page once it is
-    /// laid out (`enterArriving(added:waitingFor:)`): the least that shows its room whole, as far
+    /// laid out (`enterArriving`): the least that shows its room whole, as far
     /// as the page reaches now. Returns when it lands; nil when it has nowhere to go, or jumps.
     func scrollToArrival(_ place: ClosedRange<CGFloat>) -> ContinuousClock.Instant? {
         guard let pageExtent else { return nil }

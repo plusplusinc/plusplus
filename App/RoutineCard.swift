@@ -12,8 +12,8 @@ import WorkoutStore
 /// with Shuffle on, each by when it next comes up, one done today at the bottom reading "Done
 /// today" (`WorkoutNext`). Shuffle is in the card's menu from three workouts; two take turns and
 /// drag, as with it off, and a third brings it back as it was left (`Subroutine.inEffect`). Turning
-/// it on shuffles the rows onto a
-/// fresh draw, and off moves them back to the loop's order (`choose(_:)`).
+/// it on shuffles the rows onto a fresh draw, and off moves them back to the loop's order
+/// (`choose(_:)`).
 ///
 /// With a day chosen, each row's last line says when it comes up (`WorkoutNext`): the one up
 /// "Today" in green, missed or not, the rest the day in gray ("Thursday", "Next Wednesday",
@@ -90,7 +90,7 @@ struct RoutineCard: View {
             rename: rename,
             delete: delete,
             addWorkout: addWorkout,
-            rows: { rows(ordered, next: next, arriving: arriving) },
+            rows: { rows(ordered, shownCount: shownCount, next: next, arriving: arriving) },
         )
         // The card gone, or covered by a push.
         .onDisappear { shuffleTurn.finish(choosing: take) }
@@ -98,18 +98,18 @@ struct RoutineCard: View {
 
     private func rows(
         _ ordered: [Workout],
+        shownCount: Int,
         next: WorkoutNext,
         arriving: Workout.ID?,
     ) -> some View {
-        // One alone has nowhere to go. A row waiting to enter counts only as it enters, so the
-        // first's grip comes with it.
+        // One alone has nowhere to go: the first's grip comes as a second enters.
         let isMovable = !shuffleTurn.isPlaying && subroutine.inEffect == .loop
-            && ordered.count { $0.id != arriving } > 1
+            && shownCount > 1
         let places = Dictionary(
             ordered.enumerated().map { ($1.id, $0) },
             uniquingKeysWith: { $1 },
         )
-        // With Reduce Motion, a new order from the switch crossfades in its place: the stacks
+        // With Reduce Motion, a new order from Shuffle crossfades in its place: the stacks
         // overlap as one goes and the other comes.
         return ZStack {
             ReorderStack(

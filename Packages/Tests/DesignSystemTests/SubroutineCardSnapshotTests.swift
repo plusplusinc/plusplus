@@ -61,6 +61,7 @@ struct SubroutineCardSnapshotTests {
                 next: .coming("Thursday"),
             )
             SubroutineRow("Foundation builder", length: "30 min", next: .coming("Saturday"))
+                .environment(\.isLastRow, true)
         }
     }
 

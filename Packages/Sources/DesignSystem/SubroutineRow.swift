@@ -70,24 +70,16 @@ public struct SubroutineRow: View {
     private var words: some View {
         VStack(alignment: .leading, spacing: Spacing.xxs) {
             if dynamicTypeSize.isAccessibilitySize {
-                name
+                WorkoutNameText(title)
                 length.map { LengthText($0) }
             } else {
-                NameAndLength(length: length) { name.lineLimit(1) }
+                NameAndLength(length: length) { WorkoutNameText(title).lineLimit(1) }
             }
             // Fades as the row's room for it opens or closes, on the change's own animation.
             next.map { NextLine($0).transition(.opacity) }
         }
         .padding(.vertical, Spacing.sm + Spacing.xs)
         .frame(minHeight: Touch.minimum)
-    }
-
-    private var name: some View {
-        Text(title)
-            .font(.ppWorkoutName)
-            .foregroundStyle(.pp(.textPrimary))
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var spoken: String {

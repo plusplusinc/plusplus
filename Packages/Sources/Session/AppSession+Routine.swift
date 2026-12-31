@@ -87,7 +87,7 @@ extension AppSession {
 
     /// Takes `workout` out of `subroutine`'s order, as Routine's Remove does: with Loop, the rest
     /// stay as they showed, and with Shuffle, the rest of the pass keeps its order
-    /// (`Subroutine.remove(_:finishes:now:)`).
+    /// (`Subroutine.remove(_:finishes:now:calendar:)`).
     public func removeFromRoutine(_ workout: Workout.ID, in subroutine: Subroutine.ID) {
         edit(subroutine) { [finishes = readFinishes, now = now()] in
             $0.remove(workout, finishes: finishes, now: now)
@@ -191,7 +191,8 @@ extension AppSession {
 
     /// Puts `workout` at the end of `subroutine`'s order, as Routine's Add workout and the workout
     /// screen's Add to routine do: with Loop, the rest stay as they showed, and with Shuffle, it
-    /// takes a random place in the rest of the pass (`Subroutine.add(_:finishes:now:)`). One in
+    /// takes a random place in the rest of the pass (`Subroutine.add(_:finishes:now:calendar:)`).
+    /// One in
     /// the order already stays where it is.
     public func addToRoutine(_ workout: Workout.ID, in subroutine: Subroutine.ID) {
         edit(subroutine) { [finishes = readFinishes, now = now()] in

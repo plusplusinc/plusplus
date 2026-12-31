@@ -12,10 +12,7 @@ public struct AddSubroutineButton: View {
     public var body: some View {
         Button(action: add) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
-                Image(systemName: "plus")
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.pp(.accentThin))
-                    .accessibilityHidden(true)
+                GreenPlus()
                 Text("Add subroutine")
                     .foregroundStyle(.pp(.textPrimary))
             }

@@ -78,10 +78,7 @@ public struct Checklist<Item: Hashable>: View {
     private func createRow(_ create: ChecklistCreate) -> some View {
         Button(action: create.action) {
             HStack(spacing: Spacing.md) {
-                Image(systemName: "plus")
-                    .fontWeight(.semibold)
-                    .foregroundStyle(Color.pp(.accentThin))
-                    .accessibilityHidden(true)
+                GreenPlus()
                 Text(create.title)
                     .foregroundStyle(Color.pp(.textPrimary))
             }

@@ -144,26 +144,18 @@ public struct WorkoutRow: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             if dynamicTypeSize.isAccessibilitySize {
-                nameText
+                WorkoutNameText(name)
                 shape.map(stacked)
             } else {
-                NameAndLength(length: shape?.length) { nameText }
+                NameAndLength(length: shape?.length) { WorkoutNameText(name) }
                 shape.map(lines)
             }
-            // Comes and goes with the routine's first day or its last, fading as the
+            // Comes and goes with its subroutine's first day or its last, fading as the
             // row's room opens or closes, on the change's own animation.
             next.map { NextLine($0).transition(.opacity) }
         }
         .padding(.vertical, Spacing.md)
         .contentShape(.rect)
-    }
-
-    private var nameText: some View {
-        Text(name)
-            .font(.ppWorkoutName)
-            .foregroundStyle(.pp(.textPrimary))
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func detail(_ text: String) -> some View {
