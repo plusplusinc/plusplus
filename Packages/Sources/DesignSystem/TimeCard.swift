@@ -127,93 +127,26 @@ struct DayTiles: View {
     }
 }
 
-/// How long before a workout its reminder comes, one of `choices`. With notifications off for the
-/// app in iOS Settings (`isRefused`), it says so under them, with a green button that goes there.
-public struct ReminderCard<Lead: Hashable>: View {
-    private let choices: [(value: Lead, title: String)]
-    private let selection: Binding<Lead>
-    private let isRefused: Bool
-    private let openSettings: () -> Void
-
-    public init(
-        choices: [(value: Lead, title: String)],
-        selection: Binding<Lead>,
-        isRefused: Bool,
-        openSettings: @escaping () -> Void,
-    ) {
-        self.choices = choices
-        self.selection = selection
-        self.isRefused = isRefused
-        self.openSettings = openSettings
-    }
-
-    public var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Reminder")
-                .font(.ppRowTitle)
-                .foregroundStyle(.pp(.textPrimary))
-                .accessibilityAddTraits(.isHeader)
-                .padding(ValueRowFill.inset)
-            StackingChoice(label: "Reminder", choices: choices, selection: selection)
-                .padding([.horizontal, .bottom], ValueRowFill.controlInset)
-            if isRefused {
-                VStack(alignment: .leading, spacing: Spacing.sm) {
-                    Text("Notifications are off for PlusPlus.")
-                        .font(.ppRowDetail)
-                        .foregroundStyle(.pp(.textSecondary))
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button(action: openSettings) {
-                        HStack(spacing: Spacing.sm) {
-                            Text("Enable in Settings")
-                            Image(systemName: "arrow.up.forward")
-                                .imageScale(.small)
-                                .fontWeight(.semibold)
-                                .accessibilityHidden(true)
-                        }
-                    }
-                    .buttonStyle(.greenPill())
-                    .accessibilityHint("Opens Settings")
-                }
-                .padding(.horizontal, ValueRowFill.inset)
-                .padding(.top, Spacing.sm)
-                .padding(.bottom, ValueRowFill.inset)
-                .transition(.opacity)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .valueRowFill()
-        .sensoryFeedback(.picked, trigger: selection.wrappedValue)
-    }
-}
-
 #Preview {
     @Previewable @State var choice = "Variable"
     @Previewable @State var picked: Int? = 3
-    @Previewable @State var lead = 10
     let evening = ClockTime(minutes: 1080, locale: .current)
     ScrollView {
-        VStack(spacing: Spacing.sm) {
-            TimeCard(
-                choices: ["Constant", "Variable"].map { ($0, $0) },
-                selection: $choice.animation(.tapChange),
-                days: choice == "Variable" ? [
-                    .init(id: 2, short: "Mon", name: "Monday", time: evening),
-                    .init(id: 3, short: "Tue", name: "Tuesday", time: evening),
-                ] : [],
-                picked: $picked.animation(.tapChange),
-                wheel: ClockWheel(
-                    label: "Tuesday",
-                    minutes: 1080,
-                    step: 5,
-                    locale: .current,
-                ) { _ in },
-            )
-            ReminderCard(
-                choices: [(0, "Off"), (5, "5 min before"), (10, "10 min before")],
-                selection: $lead.animation(.tapChange),
-                isRefused: lead == 5,
-            ) { }
-        }
+        TimeCard(
+            choices: ["Constant", "Variable"].map { ($0, $0) },
+            selection: $choice.animation(.tapChange),
+            days: choice == "Variable" ? [
+                .init(id: 2, short: "Mon", name: "Monday", time: evening),
+                .init(id: 3, short: "Tue", name: "Tuesday", time: evening),
+            ] : [],
+            picked: $picked.animation(.tapChange),
+            wheel: ClockWheel(
+                label: "Tuesday",
+                minutes: 1080,
+                step: 5,
+                locale: .current,
+            ) { _ in },
+        )
         .padding(Spacing.md)
     }
     .sheetGround()

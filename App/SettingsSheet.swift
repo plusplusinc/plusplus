@@ -6,15 +6,13 @@ import WorkoutStore
 
 /// Settings, opened from the drawer's Settings button over the drawer: a sheet as tall as its rows
 /// (`FittingSheet`), each a setting's name and what it is set to, one even gap apart. A row opens
-/// where it is to what changes it, closing any other, and the sheet grows with it: where the phone
+/// where it is to what changes it, closing any other, and the sheet grows with it: Reminders
+/// (`ReminderChoice`) and Calendar sync (`CalendarChoice`), for every subroutine; where the phone
 /// has Apple Health, Apple Health (`HealthChoice`); Appearance (`AppearanceOptions`); and Weight.
 /// Then a row that pushes About (`AboutScreen`), at the height the sheet stands at. A choice takes
 /// at once, with no Save: the sheet and the app behind it recolor under the finger.
 struct SettingsSheet: View {
-    let health: HealthSaving
-    let askToSaveToHealth: () async -> Void
-    /// Reads every weight in the unit chosen (`AppSession.useWeightUnit(_:)`).
-    let useWeightUnit: (WeightUnit) async -> Void
+    let session: AppSession
     @Environment(Look.self) private var look
     @Environment(\.weightUnit) private var weightUnit
     @Environment(\.scenePhase) private var scenePhase
@@ -27,9 +25,13 @@ struct SettingsSheet: View {
     /// Whether the phone can open the Health app (`HealthChoice.healthApp`), read with Health's
     /// access.
     @State private var opensHealth = true
+    /// The same for Calendar (`CalendarChoice.calendarApp(on:)`).
+    @State private var opensCalendar = true
     @State private var isAboutOpen = false
 
     private enum Row {
+        case reminders
+        case calendar
         case health
         case appearance
         case weight
@@ -38,11 +40,22 @@ struct SettingsSheet: View {
     var body: some View {
         FittingSheet(title: "Settings") {
             VStack(spacing: Spacing.sm) {
-                if let access = health.access, access != .unavailable {
+                ReminderChoice(
+                    reminders: session.reminders,
+                    isOpen: open == .reminders,
+                    onToggle: { toggle(.reminders) },
+                )
+                CalendarChoice(
+                    calendar: session.calendar,
+                    opensCalendar: opensCalendar,
+                    isOpen: open == .calendar,
+                    onToggle: { toggle(.calendar) },
+                )
+                if let access = session.health.access, access != .unavailable {
                     HealthChoice(
                         access: access,
                         opensHealth: opensHealth,
-                        ask: askToSaveToHealth,
+                        ask: session.askToSaveToHealth,
                         isOpen: open == .health,
                         onToggle: { toggle(.health) },
                     )
@@ -54,15 +67,21 @@ struct SettingsSheet: View {
                     .padding(.vertical, Spacing.xs)
                     .settingsCard()
             }
+            // An answer from iOS, or Calendar's, opens and closes room in its row. Here rather than
+            // on the row, under which the others jumped to their places.
+            .animation(answered, value: session.reminders.status)
+            .animation(answered, value: session.calendar.status)
+            .animation(answered, value: session.calendar.save)
+            .animation(answered, value: session.health.access)
             .navigationDestination(isPresented: $isAboutOpen) { AboutScreen() }
         }
         // Read here, not at launch, so HealthKit stays off the way to the first frame; again
         // back from the system's settings or the Health app, so the row shows what was changed
-        // there, and a Health app deleted meanwhile takes its button with it.
-        .onAppear(perform: readHealth)
+        // there, and a Health or Calendar app deleted meanwhile takes its button with it.
+        .onAppear(perform: readApps)
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                readHealth()
+                readApps()
             }
         }
         // A sheet is a presentation of its own: the window's held scheme reached it as it
@@ -73,6 +92,10 @@ struct SettingsSheet: View {
         // Before the phone is read, nil, as the sheet opens following it.
         .preferredColorScheme(look.colorScheme ?? phone)
         .phoneScheme($phone)
+    }
+
+    private var answered: Animation? {
+        reduceMotion ? nil : .tapChange
     }
 
     private var appearance: some View {
@@ -101,7 +124,7 @@ struct SettingsSheet: View {
                 choices: WeightUnit.allCases.map { ($0, $0.name) },
                 selection: Binding { weightUnit } set: { unit in
                     withAnimation(reduceMotion ? nil : .tapChange) { chosenUnit = unit }
-                    Task { await useWeightUnit(unit) }
+                    Task { await session.useWeightUnit(unit) }
                 },
             )
             .padding([.horizontal, .bottom], Spacing.sm)
@@ -113,10 +136,12 @@ struct SettingsSheet: View {
         withAnimation(reduceMotion ? nil : .tapChange) { open = open == row ? nil : row }
     }
 
-    private func readHealth() {
-        health.refresh()
-        // Answers false unless the scheme is declared, in `Config/Info.plist`.
+    private func readApps() {
+        session.health.refresh()
+        // Each answers false unless the scheme is declared, in `Config/Info.plist`.
         opensHealth = UIApplication.shared.canOpenURL(HealthChoice.healthApp)
+        opensCalendar = CalendarChoice.calendarApp(on: .now)
+            .map(UIApplication.shared.canOpenURL) ?? false
     }
 }
 
@@ -147,7 +172,6 @@ struct HealthChoice: View {
     private static let stops = "then Privacy\u{A0}›\u{A0}Apps\u{A0}›\u{A0}PlusPlus"
 
     @Environment(\.openURL) private var openURL
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let isOn = access == .on
@@ -160,7 +184,6 @@ struct HealthChoice: View {
         ) {
             SettingChange(change, isOn: isOn)
         }
-        .animation(reduceMotion ? nil : .tapChange, value: access)
     }
 
     private var change: SettingChange.Way {
@@ -179,10 +202,10 @@ struct HealthChoice: View {
 }
 
 #Preview {
-    SettingsSheet(
-        health: HealthSaving(client: .unavailable),
-        askToSaveToHealth: { },
-        useWeightUnit: { _ in },
-    )
+    SettingsSheet(session: AppSession(
+        workout: Workout(name: "Upper body"),
+        store: nil,
+        namer: .muscleGroupsOnly,
+    ))
     .environment(Look(defaults: UserDefaults(suiteName: "preview") ?? .standard))
 }

@@ -20,7 +20,7 @@ import WorkoutStore
 /// as the drawer has always done.
 ///
 /// Settings sits apart at the drawer's bottom, a button in a place's style that is never marked:
-/// it opens Settings as a full-height sheet over the drawer (`SettingsSheet`), and closing it
+/// it opens Settings as a sheet over the drawer (`SettingsSheet`), and closing it
 /// finds the drawer as it was.
 struct DrawerMenu: View {
     let session: AppSession
@@ -86,11 +86,7 @@ struct DrawerMenu: View {
             .padding(.bottom, Spacing.sm)
         }
         .sheet(isPresented: $isSettingsOpen) {
-            SettingsSheet(
-                health: session.health,
-                askToSaveToHealth: session.askToSaveToHealth,
-                useWeightUnit: session.useWeightUnit,
-            )
+            SettingsSheet(session: session)
         }
         // The drawer is built as it starts to show, so this runs each time it does, before its
         // first frame.

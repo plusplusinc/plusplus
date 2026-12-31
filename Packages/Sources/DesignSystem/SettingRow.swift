@@ -6,19 +6,23 @@ import SwiftUI
 /// value goes under the name (`LineOrStack`). What it opens to brings its own room at the sides
 /// and the bottom: `Spacing.md` for words, `Spacing.sm` for a control as wide as the row. VoiceOver
 /// reads one button: the name, then the value and whether it is open; closed, what it would open
-/// to is out of its reach.
+/// to is out of its reach. One that is only on or off (`isOn`) has the system's switch in its
+/// value's place while it is open, a second element to VoiceOver.
 public struct SettingRow<Content: View>: View {
     private let title: String
     private let value: String
     private let isOff: Bool
+    private let isOn: Binding<Bool>?
     private let isOpen: Bool
     private let onToggle: () -> Void
     private let content: Content
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     public init(
         _ title: String,
         value: String,
         isOff: Bool = false,
+        isOn: Binding<Bool>? = nil,
         isOpen: Bool,
         onToggle: @escaping () -> Void,
         @ViewBuilder content: () -> Content,
@@ -26,6 +30,7 @@ public struct SettingRow<Content: View>: View {
         self.title = title
         self.value = value
         self.isOff = isOff
+        self.isOn = isOn
         self.isOpen = isOpen
         self.onToggle = onToggle
         self.content = content()
@@ -34,6 +39,13 @@ public struct SettingRow<Content: View>: View {
     public var body: some View {
         VStack(spacing: 0) {
             header
+                // Over the header, whose one element would take it in. At the accessibility sizes
+                // it stands on the value's line, which can be under the name.
+                .overlay(
+                    alignment: dynamicTypeSize.isAccessibilitySize ? .bottomTrailing : .trailing,
+                ) {
+                    isOn.map(toggle)
+                }
             content
                 .accessibilityShown(isOpen)
                 .opensInPlace(isOpen)
@@ -46,9 +58,15 @@ public struct SettingRow<Content: View>: View {
         LineOrStack(spacing: Spacing.xs) {
             Text(title)
                 .foregroundStyle(.pp(.textPrimary))
-            // One text whose words change, so a new value swaps in place.
-            Text(AttributedString.monoNumbers(value, font: .ppRowTitleNumber))
-                .foregroundStyle(.pp(isOff ? .textSecondary : .textPrimary))
+            // A text for each value, so they swap by their trailing edges: in one text whose words
+            // change, a long one going slid out past the row's.
+            ZStack(alignment: .trailing) {
+                Text(AttributedString.monoNumbers(value, font: .ppRowTitleNumber))
+                    .foregroundStyle(.pp(isOff ? .textSecondary : .textPrimary))
+                    .id(value)
+                    .transition(.opacity)
+            }
+            .opacity(isOpen && isOn != nil ? 0 : 1)
         }
         .font(.ppRowTitle)
         .padding(ValueRowFill.inset)
@@ -61,6 +79,70 @@ public struct SettingRow<Content: View>: View {
         .accessibilityValue(isOpen ? "\(value), expanded" : "\(value), collapsed")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { onToggle() }
+    }
+
+    private func toggle(_ isOn: Binding<Bool>) -> some View {
+        Toggle(title, isOn: isOn)
+            .labelsHidden()
+            .opacity(isOpen ? 1 : 0)
+            .allowsHitTesting(isOpen)
+            .accessibilityShown(isOpen)
+            .padding(.horizontal, ValueRowFill.inset)
+            .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? ValueRowFill.inset : 0)
+            .transition(.opacity)
+    }
+}
+
+/// What a setting that can't do its work opens to (`SettingRow`): a line that says why, and a
+/// green button to put it right, with an arrow after its words when it opens another app, which
+/// VoiceOver hears in the button's hint.
+struct SettingProblem: View {
+    private let problem: LocalizedStringKey
+    private let button: LocalizedStringKey
+    private let opens: String?
+    private let action: () -> Void
+
+    init(
+        _ problem: LocalizedStringKey,
+        button: LocalizedStringKey,
+        opens: String? = nil,
+        action: @escaping () -> Void,
+    ) {
+        self.problem = problem
+        self.button = button
+        self.opens = opens
+        self.action = action
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            Text(problem)
+                .font(.ppRowDetail)
+                .foregroundStyle(.pp(.textSecondary))
+                .fixedSize(horizontal: false, vertical: true)
+            Button(action: action) {
+                HStack(spacing: Spacing.sm) {
+                    Text(button)
+                    if opens != nil {
+                        LeavingArrow()
+                    }
+                }
+            }
+            .buttonStyle(.greenPill())
+            .accessibilityHint(opens.map { "Opens \($0)" } ?? "")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding([.horizontal, .bottom], ValueRowFill.inset)
+    }
+}
+
+/// After the words of a button that opens another app.
+struct LeavingArrow: View {
+    var body: some View {
+        Image(systemName: "arrow.up.forward")
+            .imageScale(.small)
+            .fontWeight(.semibold)
+            .accessibilityHidden(true)
     }
 }
 
@@ -95,10 +177,7 @@ public struct SettingChange: View {
                     HStack(spacing: Spacing.sm) {
                         Text(title)
                         if opens != nil {
-                            Image(systemName: "arrow.up.forward")
-                                .imageScale(.small)
-                                .fontWeight(.semibold)
-                                .accessibilityHidden(true)
+                            LeavingArrow()
                         }
                     }
                 }

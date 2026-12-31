@@ -14,7 +14,7 @@ public struct CalendarEvent: Codable, Equatable, Sendable {
     }
 
     /// `workout`'s, named for it and as long as its estimate, rounded up to 15 minutes.
-    init(_ workout: UpcomingWorkout) {
+    public init(_ workout: UpcomingWorkout) {
         let quarters = max(1, (workout.minutes + 14) / 15)
         self.init(
             title: workout.name,

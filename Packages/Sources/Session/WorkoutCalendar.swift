@@ -49,7 +49,7 @@ public final class WorkoutCalendar {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let now: () -> Date
     /// Nil until the session knows it, and the calendar stays as it is until then.
-    @ObservationIgnored private var plan: CalendarPlan?
+    private var plan: CalendarPlan?
     /// Counts the choices, so one made during a write isn't undone by what the write found.
     @ObservationIgnored private var choices = 0
     /// Whether it was turned on since the calendar was last found, so another may be made.
@@ -97,6 +97,11 @@ public final class WorkoutCalendar {
     /// once isn't shown as failed.
     public var save: CalendarSave? {
         status == .on ? lastSave : nil
+    }
+
+    /// The next workout coming as its event, whether or not it is in the calendar (`save`).
+    public var next: CalendarEvent? {
+        plan?.upcoming.first.map(CalendarEvent.init)
     }
 
     /// Turns it on or off. The one place iOS is asked for permission: turned on without it, its

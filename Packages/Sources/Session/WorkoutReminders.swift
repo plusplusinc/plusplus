@@ -32,7 +32,7 @@ public final class WorkoutReminders {
     @ObservationIgnored private let now: () -> Date
     /// The workouts coming; nil until the session knows them, and what an earlier launch
     /// scheduled stays until then.
-    @ObservationIgnored private var upcoming: [UpcomingWorkout]?
+    private var upcoming: [UpcomingWorkout]?
     /// Counts the reads begun, so one that comes back after a later one began is dropped.
     @ObservationIgnored private var readsBegun = 0
     /// The reminders last sent, so the same ones aren't sent again; nil before any, and after a
@@ -71,6 +71,11 @@ public final class WorkoutReminders {
     /// a new phone, where the choice came over and the permission didn't.
     public var shownLead: ReminderLead {
         choosing > 0 || status != .off ? lead : .off
+    }
+
+    /// The next reminder to come, as the system is handed it; nil while none is.
+    public var next: Reminder? {
+        wanted?.first
     }
 
     /// Chooses how long before. The one place iOS is asked for permission: at the first choice
