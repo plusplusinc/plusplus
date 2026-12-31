@@ -243,8 +243,7 @@ final nonisolated class ReorderPlace<RowID: Hashable> {
     var ids: [RowID] = []
     var heights: [RowID: CGFloat] = [:]
     var frame: CGRect = .zero
-    /// Where on the page a card is over the stack (`reorderZone(_:for:)`): nil while it isn't
-    /// there.
+    /// Where on the page a card is over the stack, if it says (`reorderZone(_:for:)`).
     var zone: ClosedRange<CGFloat>?
 
     /// How tall its rows are together, the held row with them, wherever its gap is.

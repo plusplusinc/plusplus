@@ -3,25 +3,29 @@ import SwiftUI
 extension View {
     /// Draws the row a hold lifts in any `ReorderStack` of this page on its card, over everything
     /// here, and plays the hold's haptics: `.rowPlaced` as it lifts, `.slotPassed` as its gap
-    /// moves. Goes on the content that scrolls, around every stack given `drag`. `card` is a row
-    /// as the stack named draws it, less what acts on it: the one it was lifted from, then the one
-    /// it was dropped in.
+    /// moves. Goes on the content that scrolls, around every stack given `drag`, which are
+    /// `stacks`: one that goes is out of the drag's way only by leaving them. `card` is a row as
+    /// the stack named draws it, less what acts on it: the one it was lifted from, then the one it
+    /// was dropped in.
     ///
     /// `entry` is what a stack does with a row held over it from another. `onCross` takes one
     /// dropped there, and gives that stack's rows as they then show.
     public func reorderDrag<StackID, RowID>(
         _ drag: ReorderDrag<StackID, RowID>,
+        among stacks: [StackID],
         @ViewBuilder card: @escaping (RowID, StackID) -> some View,
         entry: @escaping (RowID, StackID) -> ReorderEntry = { _, _ in .refused },
         onCross: @escaping (ReorderCrossing<StackID, RowID>) -> [RowID] = { _ in [] },
     ) -> some View {
+        drag.stacks = stacks
         drag.entry = entry
         drag.onCross = onCross
         return modifier(ReorderPage(drag: drag, card: card))
     }
 
     /// Where a row held over this page is over the stack `id`: all of this view, taller than the
-    /// stack's rows, so a stack with none can be dropped in.
+    /// stack's rows, so a stack with none can be dropped in. Kept as this view disappears: a push
+    /// that covers the page does that too, and nothing is measured again as it comes back.
     public func reorderZone<StackID>(
         _ drag: ReorderDrag<StackID, some Hashable>,
         for id: StackID,
@@ -32,7 +36,6 @@ extension View {
         } action: { zone in
             drag.place(of: id).zone = zone
         }
-        .onDisappear { drag.place(of: id).zone = nil }
     }
 }
 

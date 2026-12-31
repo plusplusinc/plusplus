@@ -77,7 +77,13 @@ struct RoutineScreen: View {
                     .padding(.horizontal, Spacing.md)
                     .padding(.bottom, Spacing.xl)
                     .coordinateSpace(.named(Self.pageSpace))
-                    .reorderDrag(drag, card: heldRow, entry: entry, onCross: cross)
+                    .reorderDrag(
+                        drag,
+                        among: session.routine.subroutines.map(\.id),
+                        card: heldRow,
+                        entry: entry,
+                        onCross: cross,
+                    )
             }
             .scrollPosition($pagePosition)
             .railAutoscroll($pagePosition)

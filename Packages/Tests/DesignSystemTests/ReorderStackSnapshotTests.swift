@@ -50,7 +50,7 @@ struct ReorderStackSnapshotTests {
                 row: { row($0) },
             )
         }
-        .reorderDrag(drag) { id, _ in
+        .reorderDrag(drag, among: [0]) { id, _ in
             Self.items.first { $0.id == id }.map { row($0) }
         }
         .onSnapshotScreen()
@@ -82,7 +82,7 @@ struct ReorderStackSnapshotTests {
                 }
             }
         }
-        .reorderDrag(drag) { id, _ in
+        .reorderDrag(drag, among: [0, 1]) { id, _ in
             Self.items.first { $0.id == id }.map { row($0) }
         }
         .onSnapshotScreen()
@@ -102,7 +102,7 @@ struct ReorderStackSnapshotTests {
         var held = ReorderHold(lifted: 2, home: 0, origin: .before(3))
         held.over = 1
         held.entry = .last
-        held.slot = .before(5)
+        held.slot = .end
         assertThemedSnapshots(
             of: cards(drag: ReorderDrag(held: held, cardOffset: -40)),
             width: 390,

@@ -5,7 +5,7 @@ import WorkoutStore
 
 extension RoutineScreen {
     /// The held row, as the card of `subroutine` shows it, for the page to draw on its card
-    /// (`reorderDrag(_:card:entry:onCross:)`).
+    /// (`reorderDrag(_:among:card:entry:onCross:)`).
     func heldRow(_ id: Workout.ID, in subroutine: Subroutine.ID) -> some View {
         HeldRoutineRow(session: session, namer: namer, id: id, subroutine: subroutine)
     }

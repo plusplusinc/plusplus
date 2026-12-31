@@ -35,7 +35,8 @@ struct ReorderDragTests {
         /// The tops of the stacks' rows: 100, 350, 550, and 750.
         init() {
             var top: CGFloat = 60
-            for stack in [Stack.home, .next, .shared, .empty] {
+            drag.stacks = [.home, .next, .shared, .empty]
+            for stack in drag.stacks {
                 let ids = Self.rows[stack] ?? []
                 let rows = CGFloat(ids.count) * Self.height
                 let place = drag.place(of: stack)
@@ -280,8 +281,18 @@ struct ReorderDragTests {
     }
 }
 
-/// Rows that change under a hold, as Routine's day lines come once the log is read.
+/// Stacks that go between holds, as a deleted subroutine does, and rows that change under one, as
+/// Routine's day lines come once the log is read.
 extension ReorderDragTests {
+    @Test("A card is never over a stack that has gone, only over the one now in its place")
+    func stackGone() {
+        let page = Page()
+        page.drag.stacks = [.home, .empty]
+        page.drag.place(of: .empty).zone = page.drag.place(of: .next).zone
+        page.lift().move(to: 375)
+        #expect(page.drag.held?.over == .empty)
+    }
+
     @Test("Rows growing under a hold move the stacks under them, for its gap and its drop")
     func rowsGrow() {
         // The second's rows start at 300, the first shorter by the row held, and at 320 with 20

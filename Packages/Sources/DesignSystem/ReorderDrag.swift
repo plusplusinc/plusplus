@@ -2,10 +2,10 @@ import SwiftUI
 
 /// The one drag of a page of `ReorderStack`s: the row held, which stack it is over, where its gap
 /// is, and where its card is on the page. The page owns it and draws the card
-/// (`reorderDrag(_:card:entry:onCross:)`), over every stack, so a held row belongs to the page and
-/// not to the stack it was lifted from; each stack reports its rows' holds to it and shows what it
-/// says (`ReorderHold`). The page's space doesn't move as a stack's rows do, so the card stays
-/// under a still finger whatever opens or closes above it.
+/// (`reorderDrag(_:among:card:entry:onCross:)`), over every stack, so a held row belongs to the
+/// page and not to the stack it was lifted from; each stack reports its rows' holds to it and shows
+/// what it says (`ReorderHold`). The page's space doesn't move as a stack's rows do, so the card
+/// stays under a still finger whatever opens or closes above it.
 ///
 /// The card's middle says which stack it is over, by each one's zone (`reorderZone(_:for:)`);
 /// between two, or past them all, it stays with the last. Over another that takes the row, the one
@@ -30,6 +30,8 @@ public final class ReorderDrag<StackID: Hashable, RowID: Hashable> {
     /// Counts what is measured under a drag drawn at a moment, which places its card.
     private(set) var remeasured = 0
 
+    /// The page's stacks: `places` keeps one that has gone, where another may now be.
+    @ObservationIgnored var stacks: [StackID] = []
     /// What a stack does with a row held over it from another, as the page says.
     @ObservationIgnored var entry: (RowID, StackID) -> ReorderEntry = { _, _ in .refused }
     /// Takes a row dropped in another stack, among its rows as they then were; its rows as they
@@ -123,7 +125,7 @@ public final class ReorderDrag<StackID: Hashable, RowID: Hashable> {
         ) else { return }
         self.edges = edges
         self.reduceMotion = reduceMotion
-        liftedLayout = ReorderLayout(places.mapValues {
+        liftedLayout = ReorderLayout(places.filter { stacks.contains($0.key) }.mapValues {
             ReorderLayout.Stack(top: $0.frame.minY, height: $0.height, zone: $0.zone)
         })
         let top = place.frame.minY + place.gapTop(lifting: row, at: origin)

@@ -11,9 +11,9 @@ import SwiftUI
 /// Motion, the card and the rows move at once; the haptics stay.
 ///
 /// The drag is the page's, `drag`, one for all its stacks: the page draws the held card and plays
-/// the haptics (`reorderDrag(_:card:entry:onCross:)`), and the stack only reports its rows' holds
-/// and shows its gap. Held over another stack, the row's own closes up as a gap opens there, both
-/// on `.nudge`, and let go it is that stack's; `onMove` is only for a drop in its own.
+/// the haptics (`reorderDrag(_:among:card:entry:onCross:)`), and the stack only reports its rows'
+/// holds and shows its gap. Held over another stack, the row's own closes up as a gap opens there,
+/// both on `.nudge`, and let go it is that stack's; `onMove` is only for a drop in its own.
 ///
 /// The row named by `arriving` is in the stack but takes no space, draws nothing, takes no hold,
 /// and VoiceOver does not reach it. Let go, it enters in one plain move on the change's own
