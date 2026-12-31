@@ -139,10 +139,6 @@ extension LogScreen {
     /// name and day (`LogScreen.delete(_:)`).
     private func workoutSessionRows(_ log: WorkoutLog) -> some View {
         let shown = log.workoutSessions.filter { !leaving.contains($0.id) }
-        // The system draws a swiped action inset from its row's end, so the row it swipes runs
-        // past Log's margin to that inset short of the screen's edge, and Delete ends in
-        // line with the line under the row, as on Workouts.
-        let overhang = Spacing.md - WorkoutsScreen.swipeInset
         return LazyVStack(alignment: .leading, spacing: 0) { ForEach(shown) { workoutSession in
             let name = workoutSession.listedName
             let spoken = workoutSession.spokenLogLine(locale: locale, calendar: calendar)
@@ -155,7 +151,7 @@ extension LogScreen {
                     spoken: "\(name), \(spoken)",
                 )
                 .overlay(alignment: .bottom) { RowLine() }
-                .padding(.trailing, overhang)
+                .padding(.trailing, Spacing.md - WorkoutsScreen.swipeInset)
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(.isButton)
@@ -165,6 +161,9 @@ extension LogScreen {
             }
             // Log's margins, inside the rows' stack: scrolled to its top, the list also brings the
             // stack's leading edge to the screen's, so margins around the stack were scrolled away.
+            // The system draws a swiped action inset from its row's end, so the row ends that
+            // inset short of the screen's edge, and Delete ends in line with the line under the
+            // row, as on Workouts.
             .padding(.leading, Spacing.md)
             .padding(.trailing, WorkoutsScreen.swipeInset)
             // Deleted, it goes as the Apple Health card does, so the row rising into its room
