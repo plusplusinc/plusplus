@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Where the Watch's crown stops: close together at small numbers, further apart at large ones.
 extension SetTurnTests {

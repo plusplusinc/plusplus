@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A row's values one part at a time, as its sheet shows, speaks, and steps them.
 @Suite("Plan values")

@@ -26,7 +26,7 @@ extension Workout {
 
 extension PlanNumbers {
     /// The numbers `plan` has, those of the other measures none.
-    init(_ plan: ExercisePlan) {
+    package init(_ plan: ExercisePlan) {
         self.init(
             sets: plan.sets,
             weight: plan.weight,

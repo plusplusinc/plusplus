@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// Rows a V32 store can hold that `StoreWholeFixture` has none of: the newest fields, and the

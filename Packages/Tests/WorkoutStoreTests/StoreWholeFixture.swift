@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// A store in V32's shape holding one of everything the app stores, all of it made up: two

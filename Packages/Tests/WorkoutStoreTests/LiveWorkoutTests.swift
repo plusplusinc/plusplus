@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A workout in progress: where it is, which rows show what, and what a log leads to.
 @Suite("Live workout")

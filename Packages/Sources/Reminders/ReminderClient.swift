@@ -1,5 +1,5 @@
 import Foundation
-import WorkoutStore
+import WorkoutRules
 
 /// Whether iOS lets the app send notifications, as it answers now.
 public enum ReminderAccess: Sendable {

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A timed set's count on the workout's clock: when it begins, "Start in", the time done at a
 /// log, +15 s, the rest after it, and a count that ran out while the app was away.

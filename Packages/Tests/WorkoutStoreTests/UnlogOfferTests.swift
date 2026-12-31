@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// What a set's sheet offers to take back, in which words, and what taking it back leaves.
 @Suite("Un-log in a set's sheet")

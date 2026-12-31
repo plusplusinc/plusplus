@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import Session
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 @Suite("A running workout's heart rate, kept for its graph")

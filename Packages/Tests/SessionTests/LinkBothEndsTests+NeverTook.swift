@@ -3,6 +3,7 @@ import Health
 import Synchronization
 import Testing
 @testable import Session
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// The phone's app quit and opened again with a workout the Watch never took, as one out of

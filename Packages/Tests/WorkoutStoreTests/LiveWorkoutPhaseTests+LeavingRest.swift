@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 extension LiveWorkoutPhaseTests {
     @Test("A rest's end plays a move's beats, its node unlit until the pulse lands, no round held")

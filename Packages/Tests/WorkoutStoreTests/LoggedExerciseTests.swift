@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 @Suite("An exercise as a workout did it")
 struct LoggedExerciseTests {

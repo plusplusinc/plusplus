@@ -1,5 +1,5 @@
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// An exercise's note as a value: whose it is, what it leaves alone, and that it is never a
 /// customization.

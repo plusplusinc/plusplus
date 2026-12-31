@@ -1,5 +1,5 @@
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A workout's estimated length, muscles, kind, and equipment, and the bar's scale.
 @Suite("Workout summary")

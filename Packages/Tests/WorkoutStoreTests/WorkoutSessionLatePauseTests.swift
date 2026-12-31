@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Pauses and a Finish heard out of order, as from two devices out of reach of each other: the
 /// workout keeps its whole time, counts a moment paused on both devices once, and still goes

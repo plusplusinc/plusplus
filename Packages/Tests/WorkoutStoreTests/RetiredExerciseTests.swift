@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// The walking lunge that shipped per side, which rows saved with it keep, beside the one offered

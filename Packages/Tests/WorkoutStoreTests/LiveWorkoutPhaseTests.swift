@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Where a workout on the workout screen is in its sequence, and what a log shows in turn.
 @Suite("Workout phase")

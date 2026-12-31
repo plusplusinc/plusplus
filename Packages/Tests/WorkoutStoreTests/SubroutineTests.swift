@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import WorkoutStore
+import WorkoutRules
 
 /// The week of the drawings: training Monday, Tuesday, Thursday, Friday, and Saturday; Push,
 /// Pull, Legs in that order; Monday is Nov 23, 2026.

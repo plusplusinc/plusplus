@@ -1,5 +1,5 @@
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 @Suite("Muscle groups")
 struct MuscleGroupTests {

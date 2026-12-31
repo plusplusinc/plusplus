@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// A routine of two subroutines as stored: `RoutineFixture`'s week at 6:00 PM, and a run every

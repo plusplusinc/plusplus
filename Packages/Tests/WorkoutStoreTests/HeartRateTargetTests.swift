@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The heart rate a ride is held to: which rows have one, what carries it, and the link's copy.
 @Suite("Heart rate target")

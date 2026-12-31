@@ -1,5 +1,5 @@
 import Foundation
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// What the walk checks each transition against: the table, the phase a screen opens on, and
 /// the invariants.

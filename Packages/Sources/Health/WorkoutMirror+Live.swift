@@ -3,7 +3,7 @@ import Foundation
 import HealthKit
 import OSLog
 import Synchronization
-import WorkoutStore
+import WorkoutRules
 
 extension WorkoutMirror {
     /// The link through HealthKit, in the order the link test proved on both devices

@@ -4,6 +4,7 @@ import SQLite3
 import SwiftData
 import Testing
 @testable import Session
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// A launch that can't read one of the things it opens with makes no session, so nothing shows

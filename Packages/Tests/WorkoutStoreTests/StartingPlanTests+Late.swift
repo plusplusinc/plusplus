@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A set logged on the Watch out of reach joins the workout out of order: after the phone's later
 /// sets, or, for an exercise removed there, before the phone's last (`LiveWorkout.joining(_:)`).

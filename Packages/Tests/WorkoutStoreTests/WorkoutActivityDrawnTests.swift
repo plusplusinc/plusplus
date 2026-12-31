@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// What the Live Activity draws once its content is stale, with the app asleep.
 extension WorkoutActivityTests {

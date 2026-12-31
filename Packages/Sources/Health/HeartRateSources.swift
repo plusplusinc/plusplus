@@ -1,5 +1,5 @@
 import Foundation
-import WorkoutStore
+import WorkoutRules
 
 /// The heart rate Health holds over a stretch of time, kept apart by what recorded it: a Watch, a
 /// chest strap, another app.

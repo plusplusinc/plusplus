@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// What the page after a workout reads: which rows it lists, and each exercise's sets.
 @Suite("A workout just finished")

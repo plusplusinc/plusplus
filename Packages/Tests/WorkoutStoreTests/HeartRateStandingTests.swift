@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Where the heart rate stands through a ride held to 120 to 140 beats a minute, whose set begins
 /// as the workout's clock reads 0.

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Which rows are done once, and what VoiceOver says of a superset by it.
 @Suite("Supersets of one round")

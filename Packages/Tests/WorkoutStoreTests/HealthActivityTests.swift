@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The type Apple Health gets for a workout: by the kind most of its exercises are, and for
 /// strength by how many of its strength exercises hold a weight.

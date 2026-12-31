@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Which plan the phone's state goes with (`LinkState.planRev`): a Watch that missed it asks
 /// again, and one paired with an older build, either way, reads and behaves as before.

@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// `Fixtures/V32` and `V33` hold a store each, `StoreWholeFixture`'s, written by the code at

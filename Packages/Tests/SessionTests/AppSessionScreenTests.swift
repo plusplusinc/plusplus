@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import Session
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// Where the session shows, one value: the workout, the Workouts screen, or a workout pushed on

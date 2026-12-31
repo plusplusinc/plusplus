@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// A set logged on the wrist in a row the phone has since removed: the Watch sends it as it
 /// logged it (`WireAction.logged`), and the phone keeps it. A build on either side without the

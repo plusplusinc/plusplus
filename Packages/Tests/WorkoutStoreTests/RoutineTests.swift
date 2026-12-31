@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import WorkoutStore
+import WorkoutRules
 
 /// Which comes first of several subroutines, in `RoutineFixture`'s week: evenings, Push, Pull,
 /// and Legs at 6:00 PM on Monday, Tuesday, Thursday, Friday, and Saturday; mornings, a run on

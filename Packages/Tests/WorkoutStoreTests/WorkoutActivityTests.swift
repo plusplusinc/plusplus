@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The Live Activity's value, read from the Watch's fixtures, in US English.
 @Suite("Workout activity")

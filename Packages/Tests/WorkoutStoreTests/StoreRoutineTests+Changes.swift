@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// Launch after a change on Routine: one that puts a new workout first opens it, and one that

@@ -1,5 +1,6 @@
 import SwiftData
 import Testing
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// A store syncs through CloudKit only when every attribute is optional or has a default, none is

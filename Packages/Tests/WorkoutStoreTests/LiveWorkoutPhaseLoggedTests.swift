@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// How far the screen has drawn a set just logged, in every phase and beat: what each reader
 /// says of it.

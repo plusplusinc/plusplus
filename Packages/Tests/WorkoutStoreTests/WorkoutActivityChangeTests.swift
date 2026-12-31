@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The Live Activity's value after a tap changes a rest or pauses a count.
 extension WorkoutActivityTests {

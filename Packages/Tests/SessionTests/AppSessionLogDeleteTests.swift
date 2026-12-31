@@ -2,6 +2,7 @@ import Foundation
 import SwiftData
 import Testing
 @testable import Session
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// Deleting a finished workout session from Log through `AppSession`: it leaves the log and the

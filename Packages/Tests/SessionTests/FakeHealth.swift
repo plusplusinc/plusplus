@@ -4,6 +4,7 @@ import SwiftData
 import Synchronization
 import Testing
 @testable import Session
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// A Health whose access is set by the test, and which records each removal and save it takes.

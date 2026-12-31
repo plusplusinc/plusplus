@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// The screen after a workout with sets by distance in it.
 extension FinishedWorkoutTests {

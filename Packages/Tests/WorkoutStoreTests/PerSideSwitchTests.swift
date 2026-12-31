@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import WorkoutStore
+@testable import WorkoutRules
 
 /// Turning Per side on or off mid-workout: the sets already done stay done, and the workout goes
 /// on from the first set not done.

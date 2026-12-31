@@ -1,5 +1,5 @@
 import Foundation
-import WorkoutStore
+import WorkoutRules
 
 /// Whether the app may save workouts to Apple Health, as the system answers it. Its names go to
 /// the Watch (`WatchQueue.tellHealth`).

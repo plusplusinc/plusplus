@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// Deleting a workout by id: it is gone after a relaunch, its rows with it, and its workout

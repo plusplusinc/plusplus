@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import WorkoutRules
 @testable import WorkoutStore
 
 /// A V32 store holding one of everything the app stores (`StoreWholeFixture`), opened under

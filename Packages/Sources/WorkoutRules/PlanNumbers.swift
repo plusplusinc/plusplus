@@ -1,19 +1,43 @@
 /// A plan's numbers as they are stored, on a workout's row or as an exercise's last: each nil if
 /// never stored, and reps and seconds apart, so a number keeps its meaning if the exercise's
 /// measure changes.
-struct PlanNumbers: Equatable {
-    var sets: Int?
-    var reps: Int?
-    var seconds: Int?
-    var weight: Weight?
-    var repsBySet = SetValues<Int>()
-    var secondsBySet = SetValues<Int>()
-    var distance: Distance?
+package struct PlanNumbers: Equatable {
+    package var sets: Int?
+    package var reps: Int?
+    package var seconds: Int?
+    package var weight: Weight?
+    package var repsBySet = SetValues<Int>()
+    package var secondsBySet = SetValues<Int>()
+    package var distance: Distance?
     /// Amounts in `distance`'s unit.
-    var distanceBySet = SetValues<Double>()
+    package var distanceBySet = SetValues<Double>()
     /// Amounts in `weight`'s unit.
-    var weightBySet = SetValues<Double>()
-    var heartRateTarget: HeartRateTarget?
+    package var weightBySet = SetValues<Double>()
+    package var heartRateTarget: HeartRateTarget?
+
+    package init(
+        sets: Int? = nil,
+        reps: Int? = nil,
+        seconds: Int? = nil,
+        weight: Weight? = nil,
+        repsBySet: SetValues<Int> = SetValues(),
+        secondsBySet: SetValues<Int> = SetValues(),
+        distance: Distance? = nil,
+        distanceBySet: SetValues<Double> = SetValues(),
+        weightBySet: SetValues<Double> = SetValues(),
+        heartRateTarget: HeartRateTarget? = nil,
+    ) {
+        self.sets = sets
+        self.reps = reps
+        self.seconds = seconds
+        self.weight = weight
+        self.repsBySet = repsBySet
+        self.secondsBySet = secondsBySet
+        self.distance = distance
+        self.distanceBySet = distanceBySet
+        self.weightBySet = weightBySet
+        self.heartRateTarget = heartRateTarget
+    }
 
     /// The plan these give `exercise`, its rest never set, field by field: a field never stored,
     /// out of range, or for another measure reads as the exercise's default, a weight in
@@ -22,7 +46,7 @@ struct PlanNumbers: Equatable {
     /// own numbers come as stored, one out of range read as the Constant number where it is asked
     /// for (`SetValues.own(round:within:)`); weights and distances by set are amounts in the
     /// stored weight's or distance's unit, so with none stored there are none.
-    func plan(for exercise: Exercise, weightUnit: WeightUnit) -> ExercisePlan {
+    package func plan(for exercise: Exercise, weightUnit: WeightUnit) -> ExercisePlan {
         let fallback = exercise.defaultPlan(in: weightUnit)
         let distance = distance.flatMap { $0.unit.readable.contains($0.amount) ? $0 : nil }
         let weight = weight.flatMap { PlanLimits.weight.contains($0.amount) ? $0 : nil }
@@ -58,7 +82,7 @@ struct PlanNumbers: Equatable {
     /// Whether the plan these give `exercise` has `numbers`' distance, and its weight, by set and
     /// not, so a save leaves the stored one: a default stands in for one this build can't read.
     /// Asked in either unit the app could have read them in, which changes the default.
-    func reads(
+    package func reads(
         _ numbers: Self,
         for exercise: Exercise,
     ) -> (distance: Bool, weight: Bool) {

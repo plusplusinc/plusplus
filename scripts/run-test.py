@@ -192,7 +192,7 @@ class Arguments(unittest.TestCase):
         arguments, _, _ = self.launch("--stress")
         ids = arguments[arguments.index("-seedExercises") + 1].split(",")
         sources = "".join(path.read_text() for path in
-                          (ROOT / "Packages/Sources/WorkoutStore").glob("BuiltInExercises*.swift"))
+                          (ROOT / "Packages/Sources/WorkoutRules").glob("BuiltInExercises*.swift"))
         built_in = set(re.findall(r'id: "([^"]+)"', sources))
         self.assertEqual([id for id in ids if id not in built_in], [])
 

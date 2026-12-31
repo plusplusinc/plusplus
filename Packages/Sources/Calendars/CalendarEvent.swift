@@ -1,5 +1,5 @@
 import Foundation
-import WorkoutStore
+import WorkoutRules
 
 /// A coming workout as its event in the calendar.
 public struct CalendarEvent: Codable, Equatable, Sendable {
