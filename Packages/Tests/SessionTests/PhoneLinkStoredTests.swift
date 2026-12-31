@@ -13,7 +13,7 @@ import Testing
 @Suite("Phone link, stored before confirmed")
 struct PhoneLinkStoredTests {
     /// Each test's own, as the link keeps what it applied there.
-    private let defaults = UserDefaults(suiteName: "PhoneLinkStoredTests.\(UUID())")!
+    private let defaults = MemoryDefaults()
 
     /// A workout under way on a phone where no write lands, with the Watch's first set heard.
     private struct Unstored {
