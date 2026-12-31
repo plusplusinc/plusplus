@@ -58,6 +58,7 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
     /// What the swap list offers, while it is pushed, and the height the sheet left for it.
     @State private var swapping: ExerciseSwap?
     @State private var heightBeforeSwap: PresentationDetent?
+    @State private var rise = SheetRise()
     /// The note as last saved, shown in place of the stored one until the sheet goes, so the
     /// words never flash back while the save lands.
     @State private var savedNote: String?
@@ -168,6 +169,7 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
             }
         }
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { sheetHeight = $0 }
+        .rises(by: rise)
         .sheet(isPresented: Binding { isWritingNote } set: { isWritingNote = $0 }) {
             NoteSheet(note: note, onSave: save)
         }
@@ -336,9 +338,11 @@ extension ExerciseSheet {
             }
             if let swap {
                 Button("Swap exercise…", systemImage: "arrow.left.arrow.right") {
-                    swapping = swap()
+                    // Before the push: after it, the push laid the list out in the sheet's rise.
+                    rise()
                     heightBeforeSwap = detent
                     detent = .large
+                    swapping = swap()
                 }
             }
             Button("Customize…", systemImage: "slider.horizontal.3") {
