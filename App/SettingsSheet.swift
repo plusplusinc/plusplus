@@ -195,6 +195,7 @@ struct HealthChoice: View {
         }
         return .button(
             access == .on ? "Manage in Apple Health" : "Enable in Apple Health",
+            symbol: "heart.fill",
             opens: "Apple Health",
             note: "Tap your picture,\u{A0}\(Self.stops)",
         ) { openURL(Self.healthApp) }

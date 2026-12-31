@@ -194,8 +194,15 @@ public struct SettingChange: View {
     /// The way to change the setting.
     public enum Way {
         /// A button: its words, the app it opens when it leaves this one, which VoiceOver hears
-        /// in its hint in place of the arrow, the line under it, and what it does.
-        case button(String, opens: String? = nil, note: String? = nil, action: () -> Void)
+        /// in its hint in place of the arrow, the line under it, and what it does. A symbol
+        /// leads the words in green on the neutral button, which without it reads as disabled.
+        case button(
+            String,
+            symbol: String? = nil,
+            opens: String? = nil,
+            note: String? = nil,
+            action: () -> Void,
+        )
         /// No button can take the person there: only the line on where to go.
         case directions(String)
     }
@@ -208,9 +215,14 @@ public struct SettingChange: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             switch way {
-            case let .button(title, opens, note, action):
+            case let .button(title, symbol, opens, note, action):
                 Button(action: action) {
                     HStack(spacing: Spacing.sm) {
+                        if isOn, let symbol {
+                            Image(systemName: symbol)
+                                .foregroundStyle(.pp(.accent))
+                                .accessibilityHidden(true)
+                        }
                         Text(title)
                         if opens != nil {
                             LeavingArrow()
@@ -250,7 +262,12 @@ public struct SettingChange: View {
             withAnimation(.tapChange) { open = open == 1 ? nil : 1 }
         } content: {
             SettingChange(
-                .button("Manage in Apple Health", opens: "Apple Health", note: path) { },
+                .button(
+                    "Manage in Apple Health",
+                    symbol: "heart.fill",
+                    opens: "Apple Health",
+                    note: path,
+                ) { },
                 isOn: true,
             )
         }
