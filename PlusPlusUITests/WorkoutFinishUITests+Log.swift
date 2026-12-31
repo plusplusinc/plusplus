@@ -174,8 +174,7 @@ extension WorkoutFinishUITests {
 
     /// A comment sent from the finished workout's exercise, then swiped away. The swipe is on
     /// SwiftUI rows in a UIKit scroll view inside a sheet, which only the running app composes;
-    /// what
-    /// each stores is `AppSessionCommentTests`'.
+    /// what each stores is `AppSessionCommentTests`'.
     private func commentsOnIt(_ exercise: XCUIElement, in app: XCUIApplication) {
         XCTContext.runActivity(named: "In Log, a comment is sent and swiped away") { _ in
             XCTAssertTrue(exercise.settles(), "The exercise kept moving")
@@ -192,7 +191,8 @@ extension WorkoutFinishUITests {
             XCTAssertTrue(comment.settles(), "The comment kept moving")
             comment.fullSwipeLeft()
             XCTAssertTrue(comment.disappears(), "The swipe left the comment there")
-            app.tapBack()
+            // The page under the sheet has a Back of its own.
+            app.navigationBars["Comments"].buttons["BackButton"].tap()
             XCTAssertEqual(card.value(becoming: "Add"), "Add")
             app.buttons["Close"].tap()
             XCTAssertTrue(card.disappears(), "Close left the sheet up")
