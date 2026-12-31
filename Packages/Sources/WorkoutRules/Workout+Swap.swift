@@ -30,6 +30,12 @@ extension Workout {
     }
 }
 
+/// What VoiceOver says once a row's exercise, named `old`, has given its place to the one named
+/// `new`.
+public func swapAnnouncement(from old: String, to new: String) -> String {
+    "Swapped \(old) for \(new)"
+}
+
 extension WorkoutExercise {
     /// This row doing `start`'s exercise, `start` a new row of it as an add makes one. Its sets
     /// stay, and what still means the same: its reps, time, or distance, and those by set, where

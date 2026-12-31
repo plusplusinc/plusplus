@@ -32,6 +32,12 @@ struct WorkoutSwapTests {
         #expect(before.rowsSwapped(in: workout) == [row.id])
     }
 
+    @Test("VoiceOver hears what became what")
+    func announcement() {
+        #expect(swapAnnouncement(from: "Push-up", to: "Decline push-up")
+            == "Swapped Push-up for Decline push-up")
+    }
+
     @Test("A row gone, or one of that exercise already, changes nothing")
     func nothingToSwap() throws {
         let workout = try Workout(exercises: [.builtIn("Push-up") { $0.target = .reps(17) }])
