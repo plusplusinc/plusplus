@@ -37,10 +37,11 @@ struct AppSessionEndAskTests {
         start.addingTimeInterval(seconds)
     }
 
-    /// Started at zero, its first set's count from 6 on the clock, each write counted from here.
+    /// Started so its first set begins at zero, each write counted from here.
     private func begin() {
-        session.start(on: Self.workout.id, at: Self.at(0))
-        session.landOnFirstSet(at: Self.at(0))
+        let landing = Self.at(-Double(LiveWorkout.startIn) - LiveWorkout.startInHold)
+        session.start(on: Self.workout.id, at: landing)
+        session.landOnFirstSet(at: landing)
         session.onWorkoutChange.append { _ in writes.count += 1 }
     }
 

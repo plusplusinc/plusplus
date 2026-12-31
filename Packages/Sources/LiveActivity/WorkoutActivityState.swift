@@ -142,7 +142,7 @@ public struct WorkoutActivityState: Codable, Hashable, Sendable {
     public var heldTime = 0.0
     /// The count that runs or holds large, if any.
     public var count: Count?
-    /// A "Start in" running before a timed set, to the moment it reads 0:00; nil otherwise.
+    /// A "Start in" running before the set, to the moment it reads 0:00; nil otherwise.
     public var startInEnd: Date?
     /// "Start in"'s seconds left while paused.
     public var heldStartIn: Double?

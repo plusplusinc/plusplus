@@ -4,12 +4,12 @@ import WorkoutStore
 
 /// "Start in" before a set, and a timed set running itself. As each exercise comes up (the
 /// workout's first set, on to another exercise, between a superset's members in every round),
-/// and before a set's other side, the figures' slot shows "Start in" over a 5 s count
-/// (`LiveWorkout.startIn(before:)`, after the set done last, so an exercise come back to gets
-/// it); between two sets of one exercise, none. A rest before it
-/// runs first, and "Start in" counts from where the rest moved on (`endRest()`), a full 5 s,
-/// after a Skip rest too. With no rest before it, the exercise opens on it held at its full
-/// count, and the count starts as the screen comes to rest on the set (`arrive(lead:)`). It
+/// and before a set's other side, the figures' slot shows "Start in" over a count, 10 s for
+/// another exercise and 5 s for the other side (`LiveWorkout.startIn(before:)`, after the set
+/// done last, so an exercise come back to gets it); between two sets of one exercise, none. A
+/// rest before it runs first, and "Start in" counts from where the rest moved on (`endRest()`),
+/// in full, after a Skip rest too. With no rest before it, the exercise opens on it held at its
+/// full count, and the count starts as the screen comes to rest on the set (`arrive(lead:)`). It
 /// reaches 0:00 and holds it a second (`LiveWorkout.startInHold`); as the hold ends and the set
 /// begins, the phone taps lightly. Nothing skips it (decided 2026-11-23): through it and its hold
 /// there is no key, the + sitting low as with none (`LiveWorkoutKey.waitsToStart`, decided
@@ -37,7 +37,7 @@ extension WorkoutScreen {
     /// Begins the current set's count as the screen comes to rest on it, when one is due and
     /// none is begun, and says the situation it lands in (`LiveWorkout.landing(at:)`): what each
     /// transition that lands at rest is given. `lead`, the seconds the slot takes to come in from
-    /// here: "Start in" counts from then, so its 0:05 shows a full second at full strength.
+    /// here: "Start in" counts from then, so its first second shows whole, at full strength.
     func arrive(lead: Double = 0) -> LiveWorkoutSituation {
         session.beginCount(at: .now.addingTimeInterval(lead))
         return live?.landing(at: .now) ?? .notStarted

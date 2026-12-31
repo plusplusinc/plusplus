@@ -93,16 +93,23 @@ final class WorkoutActivityKeeper {
     }
 
     /// Works the activity out again as `update` next changes, or at `due`, when a heart rate has
-    /// waited its turn, if that is sooner.
+    /// waited its turn, if that is sooner. While "Start in" runs, iOS is asked not to suspend the
+    /// app before that update is sent, or before the next `refresh` cancels this wake.
     private func refreshNext(after update: WorkoutActivityUpdate, orAt due: Date? = nil) {
         guard let date = [update.wake, due].compactMap(\.self).min() else { return }
         let starting = date == update.change
-        wake = Task { [weak self] in
-            // Just past it, so the situation read then is the one after it.
-            try? await Task.sleep(for: .seconds(date.timeIntervalSinceNow + 0.05))
+        let work: @MainActor () async -> Void = { [weak self] in
+            // Just past it, so the situation read then is the one after it. No tolerance: iOS
+            // would use it to run a locked phone's update late.
+            let wait = Duration.seconds(date.timeIntervalSinceNow + 0.05)
+            try? await Task.sleep(for: wait, tolerance: .zero)
             guard !Task.isCancelled else { return }
             self?.refresh(starting: starting)
+            await self?.sending?.value
         }
+        wake = update.holdsAppAwake
+            ? BackgroundLanding.land("Start in", work)
+            : Task { await work() }
     }
 
     /// Ends the activity at once: no summary stays on the Lock Screen.
