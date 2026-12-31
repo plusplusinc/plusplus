@@ -4,8 +4,9 @@ import SwiftUI
 /// A subroutine, in one card, always open: its name, and its menu (`SubroutineHeader`); its days
 /// (`DayToggles`, on the card's ground) with their times close under them (`DayTimes`), a button
 /// that sets them; its workouts, the `rows` given (`SubroutineRow`); and its last line, "Add
-/// workout" and Shuffle (`SubroutineLastLine`). The line over that one runs edge to edge across
-/// the card; those under the days and between the rows are inset, and with no row only it is there.
+/// workout" and Shuffle (`SubroutineLastLine`). The lines over the first row and over that last
+/// line run edge to edge across the card, one line with no row between them; those between the
+/// rows are inset.
 /// With no time to show, the times take no room: it opens as the first day is chosen and closes as
 /// the last is cleared, the times fading, on the change's own animation.
 public struct SubroutineCard<Rows: View>: View {
@@ -72,12 +73,17 @@ public struct SubroutineCard<Rows: View>: View {
                 }
             }
             .padding(.bottom, times.isEmpty ? Spacing.md : Spacing.sm)
-            .overlay(alignment: .bottom) { RowLine().opacity(hasRows ? 1 : 0) }
-            // Over the last line, which a held row's card can reach.
+            .overlay(alignment: .bottom) { fullLine.opacity(hasRows ? 1 : 0) }
+            // Over both full lines, which a held row's card can reach.
             rows.zIndex(1)
             SubroutineLastLine(shuffle: shuffle, addWorkout: addWorkout)
-                .overlay(alignment: .top) { RowLine().padding(.horizontal, -Spacing.md) }
+                .overlay(alignment: .top) { fullLine }
         }
+    }
+
+    /// A line past the card's padding, to its edges.
+    private var fullLine: some View {
+        RowLine().padding(.horizontal, -Spacing.md)
     }
 }
 
