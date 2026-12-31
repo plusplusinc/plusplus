@@ -102,6 +102,7 @@ struct SubroutineHeader: View {
     var body: some View {
         HStack(spacing: Spacing.sm) {
             Text(name)
+                .font(.ppSubroutineName)
                 .foregroundStyle(.pp(.textPrimary))
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
