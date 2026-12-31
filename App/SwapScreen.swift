@@ -42,7 +42,8 @@ struct ExerciseSwap: Hashable {
 /// groups and kind on in its filters (`ExerciseList.swapFilter(for:)`), so it shows the exercises
 /// like it, and Clear shows them all. A search looks through every exercise until those filters
 /// are changed. They are apart from Add exercise's, which stay as they were. Difficulty is in both
-/// views, the progression's one filter, and going to the other view turns it off.
+/// views, the progression's one filter, and going to the other view turns it off, by the control
+/// or by a search (`ExerciseFilter.moved(from:to:)`).
 ///
 /// The row's own exercise is checked wherever it is listed, and a tap on it does nothing. A tap on
 /// another, or Create, gives the row that exercise at once, and shows it in beats: the check moves

@@ -59,7 +59,33 @@ extension ExerciseList {
     }
 }
 
+/// The two views of Swap exercise's list, for an exercise with a progression.
+public enum SwapView: Hashable, Sendable {
+    /// The exercises that work up to the one swapped and on from it
+    /// (`ExerciseList.progression(with:by:)`).
+    case progression
+    /// The list as Add exercise's, narrowed by filters.
+    case all
+
+    /// The view showing with this one picked: typing searches every exercise from either, so while
+    /// something is typed it is all exercises, and with the search cleared or closed this one
+    /// again.
+    public func shown(matching query: String) -> Self {
+        ExerciseList.createdName(from: query).isEmpty ? self : .all
+    }
+}
+
 extension ExerciseFilter {
+    /// The filter as the list goes from showing one view to showing another, by a tap on their
+    /// control, or by a search starting or ending: Difficulty, which both have, is off in the new
+    /// one. Carried into a search, it hid the very exercise typed.
+    public func moved(from old: SwapView, to new: SwapView) -> Self {
+        guard new != old else { return self }
+        var moved = self
+        moved.difficulty = Difficulty.scale
+        return moved
+    }
+
     /// The filter as it narrows the list. Swap exercise's opens with filters nobody chose
     /// (`ExerciseList.swapFilter(for:)`), and until someone changes them, while they are still
     /// those opened for `current`, a search looks past them: an exercise outside them would look

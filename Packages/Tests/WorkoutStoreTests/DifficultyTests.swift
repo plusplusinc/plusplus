@@ -116,6 +116,39 @@ struct DifficultyTests {
         #expect(found.map(\.name) == ["Chin-up", "Pull-up", "Ring push-up", "Turkish get-up"])
     }
 
+    /// What is typed goes from `old` to `new`, with `picked` the view picked.
+    private func typed(
+        _ filter: ExerciseFilter,
+        from old: String,
+        to new: String,
+        in picked: SwapView,
+    ) -> ExerciseFilter {
+        filter.moved(from: picked.shown(matching: old), to: picked.shown(matching: new))
+    }
+
+    @Test("A search from a progression turns Difficulty off, and so does going back to it")
+    func searchFromProgression() throws {
+        let pushUp = try exercise("Push-up")
+        let opened = list.swapFilter(for: pushUp)
+        var filter = opened
+        filter.difficulty = 2 ... 2
+        filter = typed(filter, from: "", to: "r", in: .progression)
+        #expect(filter == opened)
+        #expect(list.filtered(by: filter, matching: "ring dip", openedFor: pushUp.id)
+            .matches.map(\.name) == ["Ring dip"])
+        // Chosen while searching, it holds as more is typed, until the progression is back.
+        filter.difficulty = 5 ... 5
+        #expect(typed(filter, from: "r", to: "ring", in: .progression).difficulty == 5 ... 5)
+        #expect(typed(filter, from: "ring", to: "", in: .progression) == opened)
+    }
+
+    @Test("Chosen in All exercises, Difficulty stays on as a search starts and ends")
+    func searchFromAll() {
+        let filter = ExerciseFilter(muscleGroups: [.chest], difficulty: 2 ... 2)
+        #expect(typed(filter, from: "", to: "ring", in: .all) == filter)
+        #expect(typed(filter, from: "ring", to: "", in: .all) == filter)
+    }
+
     @Test("A progression keeps its own order, narrowed by nothing but Difficulty")
     func progression() throws {
         let filter = ExerciseFilter(

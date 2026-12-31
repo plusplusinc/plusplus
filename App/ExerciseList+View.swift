@@ -101,7 +101,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     }
 
     var body: some View {
-        let shown = swapping?.shown(isSearching: isSearching) ?? .all
+        let shown = swapping?.shown(matching: query) ?? .all
         // The list's identity is its filter and resets (`list(_:)`); in a container of its own, so
         // a new one replaces the list alone. Straight on the list, the bar was replaced with it,
         // and its buttons popped where they should slide.
@@ -169,10 +169,6 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         .animation(.filterChange(reduceMotion: reduceMotion), value: filterInForce)
     }
 
-    private var isSearching: Bool {
-        !ExerciseList.createdName(from: query).isEmpty
-    }
-
     /// The filter as it narrows the list, and so as its buttons draw it: a swap's search looks
     /// past the filters its list opened with.
     private var filterInForce: ExerciseFilter {
@@ -187,7 +183,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     /// The control of a swap's views, whose tap closes a search: the view tapped is what shows,
     /// all of it, with Difficulty off.
     private func viewChoice(of swapping: Swapping) -> Binding<SwapView> {
-        let shown = swapping.shown(isSearching: isSearching)
+        let shown = swapping.shown(matching: query)
         return Binding { shown } set: { picked in
             guard picked != shown else {
                 // All exercises, showing for a search, is then where the search is left to.
@@ -196,7 +192,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
             }
             withAnimation(.filterChange(reduceMotion: reduceMotion)) {
                 swapping.view = picked
-                filter.difficulty = Difficulty.scale
+                filter = filter.moved(from: shown, to: picked)
                 query = ""
                 searchPhase = .closed
             }
@@ -206,10 +202,14 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     /// The search's text, each change to it also showing the list from its top, on the first
     /// match, since a list keeps its scroll as its rows change (`showingTop(of:)`, for a `List`).
     /// At the write, not from a change of the text, which can be skipped. A list at its top
-    /// stays there and keeps its rows: a new one at every key doubled a key's work.
+    /// stays there and keeps its rows: a new one at every key doubled a key's work. A swap's
+    /// search that takes the list to its other view, or back, turns Difficulty off with it.
     private var search: Binding<String> {
         Binding { query } set: { changed in
             guard changed != query else { return }
+            if let swapping {
+                filter = swapping.filter(filter, typedFrom: query, to: changed)
+            }
             query = changed
             if top.isScrolled {
                 top.isScrolled = false
@@ -252,7 +252,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
             let isDifficultyAlone = changed.isSameButDifficulty(as: filterInForce)
             var kept = isDifficultyAlone ? filter : changed
             kept.difficulty = changed.difficulty
-            let shown = if let swapping, swapping.shown(isSearching: isSearching) == .progression {
+            let shown = if let swapping, swapping.shown(matching: query) == .progression {
                 exercises.progression(with: swapping.current, by: kept)
             } else {
                 exercises.filtered(

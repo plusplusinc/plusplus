@@ -2,20 +2,13 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-/// The two views of Swap exercise's list, for an exercise with a progression.
-enum SwapView: Hashable {
-    /// The exercises that work up to the one swapped and on from it (`ProgressionList`).
-    case progression
-    /// The list as Add exercise's, narrowed by filters.
-    case all
-}
-
 /// What Swap exercise adds to the list it shares with Add exercise (`ExerciseListView`): the
 /// exercise being swapped marked where it is listed (`ExerciseListRow`), and for one with a
 /// progression, a control of the two views over the list.
 ///
 /// Typing searches every exercise from either view, so while something is typed the control and
-/// the list are All exercises'; with the search cleared or closed, both are back as they were.
+/// the list are All exercises'; with the search cleared or closed, both are back as they were,
+/// but for Difficulty, off each time the view changes.
 struct Swapping {
     let current: Exercise
     /// The exercise the check is on: `current`, then the one picked; none once one is created.
@@ -33,9 +26,19 @@ struct Swapping {
         exercise == checked ? .on : .off
     }
 
-    /// The view showing, given whether something is typed.
-    func shown(isSearching: Bool) -> SwapView {
-        isSearching || !hasProgression ? .all : view
+    /// The view showing with `query` typed.
+    func shown(matching query: String) -> SwapView {
+        hasProgression ? view.shown(matching: query) : .all
+    }
+
+    /// `filter` as what is typed goes from `old` to `new`, which can take the list to its other
+    /// view.
+    func filter(
+        _ filter: ExerciseFilter,
+        typedFrom old: String,
+        to new: String,
+    ) -> ExerciseFilter {
+        filter.moved(from: shown(matching: old), to: shown(matching: new))
     }
 }
 
