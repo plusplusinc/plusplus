@@ -32,6 +32,8 @@ public struct ValueRuler: View {
     /// A weight's: wide enough to drag a tick at a time, narrow enough that a flick covers tens
     /// of pounds.
     public static let weightSpacing: CGFloat = 8
+    /// Wide enough to drag a 5 s tick, a minute, or a tenth of a mile, at a time.
+    public static let timeSpacing: CGFloat = 10
     static let minorHeight: CGFloat = 10
     static let mediumHeight: CGFloat = 16
     static let majorHeight: CGFloat = 24
@@ -59,6 +61,24 @@ public struct ValueRuler: View {
         _spacing = ScaledMetric(wrappedValue: spacing, relativeTo: Self.labelStyle)
         self.label = label
         self.onChange = onChange
+    }
+
+    /// A ruler in minutes, a reminder's: a tick each minute, taller each five, where its − / +
+    /// go, and tallest, labeled, each ten.
+    public static func minutes(
+        _ minutes: Int,
+        range: ClosedRange<Int>,
+        set: @escaping (Int) -> Void,
+    ) -> Self {
+        Self(
+            value: Double(minutes),
+            range: Double(range.lowerBound) ... Double(range.upperBound),
+            tick: 1,
+            medium: 5,
+            major: 10,
+            spacing: timeSpacing,
+            onChange: { set(Int($0.rounded())) },
+        )
     }
 
     /// The labels' text style, which `ppRowDetailNumber` is set in and the spacing scales with.

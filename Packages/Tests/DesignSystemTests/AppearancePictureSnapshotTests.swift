@@ -5,31 +5,35 @@ import SwiftUI
 import Testing
 @testable import DesignSystem
 
-/// Settings' two looks as their card draws them. The card itself, its switches, and Void's row
-/// coming and going are the app's (`AppearanceChoice`), which no snapshot reaches.
+/// What Settings' Appearance row opens to, on a row's fill.
 @Suite("Appearance pictures")
 struct AppearancePictureSnapshotTests {
-    /// Each tiny phone in its own look whatever the page's, the chosen one outlined and
-    /// checked, and with Void on the dark phone true black. At AX5 the phones stop growing and
-    /// the names grow. In light too, where the check, cut out of its green, was the card's white
-    /// at 1.8:1, with every dark reference matching.
-    @Test("Light, and Dark chosen, plain and with Void")
+    /// Each tiny phone in its own look whatever the page's, Automatic's half of each, the chosen
+    /// one outlined, and with Void on, what is dark true black. Light chosen has no Void row. At
+    /// AX5 the pictures stack and stop growing, and the names grow.
+    @Test("Dark chosen, Automatic with Void on, and Light with no Void to switch")
     func pictures() {
-        let pictures = VStack(spacing: Spacing.md) {
-            ForEach([false, true], id: \.self) { isVoid in
-                HStack(spacing: 0) {
-                    AppearancePicture(.light, isChosen: false, isVoid: isVoid) { }
-                        .frame(maxWidth: .infinity)
-                    AppearancePicture(.dark, isChosen: true, isVoid: isVoid) { }
-                        .frame(maxWidth: .infinity)
-                }
-            }
+        let options = VStack(spacing: Spacing.sm) {
+            options(.dark)
+            options(.automatic, isVoid: true)
+            options(.light)
         }
-        .padding(Spacing.md)
-        .background(Color.pp(.surface))
-        .padding(Spacing.md)
-        .background(Color.pp(.background))
-        assertThemedSnapshots(of: pictures, width: 390, includingLight: true)
+        assertThemedSnapshots(of: options.onSnapshotSheet(), width: 390, includingLight: true)
+    }
+
+    /// The largest the pictures grow to, still side by side.
+    @Test("Three across at the largest size short of the accessibility ones, narrowest phone")
+    func narrowest() {
+        assertThemedSnapshots(
+            of: options(.automatic).onSnapshotSheet().dynamicTypeSize(TinyPhone.largest),
+            width: 375,
+            atLargestSize: false,
+        )
+    }
+
+    private func options(_ chosen: AppearanceChoice, isVoid: Bool = false) -> some View {
+        AppearanceOptions(chosen: chosen, isVoid: .constant(isVoid)) { _ in }
+            .valueRowFill()
     }
 }
 

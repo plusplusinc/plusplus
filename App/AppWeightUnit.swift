@@ -2,7 +2,7 @@ import SwiftUI
 import WorkoutStore
 
 /// The unit weights read and are entered in across the app, but on equipment with a unit of its
-/// own (`EquipmentList.weightUnit(of:)`): the one chosen in Settings (`UnitsChoice`), else, until
+/// own (`EquipmentList.weightUnit(of:)`): the one chosen in Settings (`SettingsSheet`), else, until
 /// someone chooses, the phone's region's. Set at the root, so every screen and sheet reads
 /// `\.weightUnit`; the session is told too (`AppSession.useWeightUnit(_:)`), which reads what is
 /// open and listed in it.

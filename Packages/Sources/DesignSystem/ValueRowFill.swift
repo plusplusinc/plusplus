@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The rounded fill a `ValueRow` sits on, and the inset of everything in it; the cues above a
-/// sheet's rows (`CuesCard`) sit on the same, so the two read as one stack.
+/// The rounded fill a sheet's row sits on (`ValueRow`, `SettingRow`), and the inset of everything
+/// in it; the cues above an exercise's rows (`CuesCard`) sit on the same, so they read as one
+/// stack.
 enum ValueRowFill {
     static let inset = Spacing.md
     /// The controls' own inset, at which a key's corners are concentric with the fill's.
@@ -15,6 +16,20 @@ extension View {
     /// Puts the view on a `ValueRow`'s fill.
     func valueRowFill() -> some View {
         background(Color.pp(.surface), in: .rect(cornerRadius: ValueRowFill.cornerRadius))
+    }
+
+    /// What a row holds under its header, always laid out: only as much of it shows as its height
+    /// allows, so nothing draws past the row's edges, and it fades, held to its top, as the row
+    /// opens and closes. It is at its own height even while closed, so nothing in it, and no gap
+    /// measured from it, changes as it opens. What is in it leaves VoiceOver by
+    /// `accessibilityShown(_:)`.
+    func opensInPlace(_ isOpen: Bool) -> some View {
+        fixedSize(horizontal: false, vertical: true)
+            .opacity(isOpen ? 1 : 0)
+            .allowsHitTesting(isOpen)
+            .frame(maxWidth: .infinity)
+            .frame(height: isOpen ? nil : 0, alignment: .top)
+            .clipped()
     }
 }
 
