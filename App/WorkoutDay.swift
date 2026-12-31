@@ -76,7 +76,7 @@ struct WorkoutDay: View {
             length: shown == nil ? session.current.length : nil,
             showing: shown.map { .log($0.id) } ?? .workout,
             next: next,
-            subroutines: session.routine.subroutines.filter { $0.order.contains(workout) }
+            subroutines: session.routine.subroutines(having: workout)
                 .map { session.routine.name(of: $0.id) },
             logs: session.logRows(of: workout, showing: shown?.id, locale: locale),
             adding: adding(workout),
@@ -88,15 +88,15 @@ struct WorkoutDay: View {
         )
     }
 
-    /// The subroutines that `workout` can be added to, in the order of their cards.
+    /// Add to routine, for a workout in no subroutine (`Routine.subroutinesOffered(to:)`).
     private func adding(_ workout: Workout.ID) -> WorkoutMenu.Adding? {
         let routine = session.routine
-        let lacking = routine.subroutines.filter { !$0.order.contains(workout) }
-        guard let first = lacking.first else { return nil }
-        guard routine.subroutines.count > 1 else {
+        let offered = routine.subroutinesOffered(to: workout)
+        guard let first = offered.first else { return nil }
+        guard offered.count > 1 else {
             return .toRoutine { addToRoutine(workout, in: first.id) }
         }
-        return .toOne(of: lacking.map { .init(id: $0.id, name: routine.name(of: $0.id)) }) {
+        return .toOne(of: offered.map { .init(id: $0.id, name: routine.name(of: $0.id)) }) {
             addToRoutine(workout, in: $0)
         }
     }

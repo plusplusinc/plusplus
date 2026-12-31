@@ -12,10 +12,10 @@ public enum PlaceSymbol: String {
 /// opens on (Dave, 2026-12-31): "Next", with when that is and how long the workout takes, or "Not
 /// scheduled" with how long; or "Log", the day, and how long it took. It is a row that only closes
 /// the menu, as a checked one does: the system draws a section's title gray whatever color it is
-/// given, and a disabled row dimmed. Its rows are what it can do from there: Add to
-/// routine, for a workout the routine doesn't have, or, with several subroutines, a submenu of
-/// those that don't, by name, left out once all do; then, apart, the other places it has: from a
-/// log, the workout, with when it is up next; Routine, with the names of the subroutines it is in;
+/// given, and a disabled row dimmed. Its rows are what it can do from there: Add to routine, for a
+/// workout in no subroutine, or, with several subroutines, a submenu of them by name; then, apart,
+/// the other places it has: from a log, the workout, with when it is up next; Routine, with the
+/// names of the subroutines it is in;
 /// and Logs, a submenu of the other times it was done, the newest first, left out while there are
 /// none. A place is its name alone, no verb and no arrow, since the system marks only a row that
 /// opens a submenu.
