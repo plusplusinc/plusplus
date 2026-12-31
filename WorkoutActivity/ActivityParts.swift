@@ -331,14 +331,19 @@ struct HeartRateText: View {
     }
 }
 
-/// "Start in 0:04", small, before a timed set: its count runs to `startInEnd`. The font is the
-/// caller's.
+/// "Start in 0:04", small, before a set: its count runs to `startInEnd`. The font is the
+/// caller's. Where it `stacks`, short of room beside a set's numbers, its time goes under its
+/// words, as a name goes under "next".
 struct StartInText: View {
     let state: WorkoutActivityState
+    let stacks: Bool
 
     var body: some View {
         if let end = state.startInEnd {
-            HStack(spacing: 4) {
+            let layout = stacks
+                ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 2))
+                : AnyLayout(HStackLayout(spacing: 4))
+            layout {
                 Text("Start in")
                 if let held = state.heldStartIn {
                     Text(CountText.text(held))
@@ -353,6 +358,8 @@ struct StartInText: View {
             }
             .monospacedDigit()
             .foregroundStyle(Color.pp(.textSecondary))
+            .lineLimit(1)
+            .fixedSize()
         }
     }
 }

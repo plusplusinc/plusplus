@@ -47,10 +47,25 @@ func lettersAndDigits(_ text: String) -> String {
 extension Sequence {
     /// The elements whose `name` contains the query, in order: how the searches of Add exercise,
     /// Equipment, and the Workouts screen match. It ignores case, diacritics, and everything but
-    /// letters and digits; a query with nothing left to match matches them all.
+    /// letters and digits; a query with nothing left to match matches them all. When none contains
+    /// it, those with a word starting with each of its words, in any order: "forward arm" finds
+    /// Arm circles forward.
     func matching(_ query: String, name: (Element) -> String) -> [Element] {
-        let query = lettersAndDigits(query)
-        guard !query.isEmpty else { return Array(self) }
-        return filter { lettersAndDigits(name($0)).localizedStandardContains(query) }
+        let letters = lettersAndDigits(query)
+        guard !letters.isEmpty else { return Array(self) }
+        let whole = filter { lettersAndDigits(name($0)).localizedStandardContains(letters) }
+        guard whole.isEmpty else { return whole }
+        let asked = words(of: query) { $0.isWhitespace || $0.isPunctuation }
+        return filter { element in
+            let name = name(element)
+            // "Push-up" is push, up, and pushup, as it may be typed.
+            let named = words(of: name) { $0.isWhitespace || $0.isPunctuation }
+                + words(of: name, splitAt: \.isWhitespace)
+            return asked.allSatisfy { word in named.contains { $0.hasPrefix(word) } }
+        }
     }
+}
+
+private func words(of text: String, splitAt isSplit: (Character) -> Bool) -> [String] {
+    text.split(whereSeparator: isSplit).map(FilterOffer.folded).filter { !$0.isEmpty }
 }

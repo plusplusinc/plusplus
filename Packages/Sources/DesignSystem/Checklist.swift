@@ -123,6 +123,15 @@ public struct Checklist<Item: Hashable>: View {
     }
 }
 
+extension Image {
+    /// A filled check mark, its check dark on the green, as a + is: cut out of the fill, it was
+    /// the row's white on the green in Light, too faint to read.
+    fileprivate func checkOnAccent() -> some View {
+        symbolRenderingMode(.palette)
+            .foregroundStyle(Color.pp(.onAccent), Color.pp(.accent))
+    }
+}
+
 /// A checklist's last row, which makes a new item: its words and what it does.
 public struct ChecklistCreate {
     let title: String

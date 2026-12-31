@@ -281,14 +281,14 @@ extension Exercise {
         ),
         Self(
             id: "forward-arm-circles",
-            name: "Forward arm circles",
+            name: "Arm circles forward",
             muscleGroups: [.shoulders],
             plan: .init(sets: 1, target: .time(seconds: 30)),
             tags: .init(nil, [.sideDelts, .frontDelts], [.rearDelts], .stretch),
         ),
         Self(
             id: "backward-arm-circles",
-            name: "Backward arm circles",
+            name: "Arm circles backward",
             muscleGroups: [.shoulders],
             plan: .init(sets: 1, target: .time(seconds: 30)),
             tags: .init(nil, [.sideDelts, .rearDelts], [.frontDelts], .stretch),

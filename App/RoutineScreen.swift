@@ -9,12 +9,11 @@ import WorkoutStore
 /// tall as its rows, and the title goes small into the bar, as on Workouts.
 ///
 /// The cards stay in the order they were made, whatever their times. A card's times open theirs to
-/// set (`TimeSheet`), and the bar's trailing button what holds for every card
-/// (`RoutineSheet`). "Add subroutine", under them, puts in a card with no days and no workouts
+/// set (`TimeSheet`). "Add subroutine", under them, puts in a card with no days and no workouts
 /// (`addSubroutine()`). A card's menu renames it or, while there is another, deletes it, each
 /// asking first (`subroutineAlerts(_:session:onDelete:)`, `deleteSubroutine(_:)`). A workout drags
 /// from one card into another, so the page holds the drag and draws the held row over them all
-/// (`ReorderDrag`).
+/// (`ReorderDrag`). What holds for every card, reminders and Calendar, is in Settings.
 ///
 /// "Add workout" opens its own (`AddWorkoutSheet`), the saved workouts not in the card's order: a
 /// tap adds one to the end and closes the sheet, with a light impact at the tap, and its row
@@ -34,7 +33,6 @@ struct RoutineScreen: View {
     enum Sheet: Hashable, Identifiable {
         case addWorkout(Subroutine.ID)
         case time(Subroutine.ID)
-        case routine
 
         var id: Self {
             self
@@ -133,13 +131,6 @@ struct RoutineScreen: View {
                 ToolbarItem(placement: .topBarLeading) {
                     MenuButton(session: session)
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Reminder and calendar", systemImage: "slider.horizontal.3") {
-                        sheet = .routine
-                    }
-                    .hiddenBehindDrawer()
-                    .accessibilityIdentifier("routine.settings")
-                }
             }
             .sheet(item: $sheet, content: content)
         }
@@ -176,8 +167,6 @@ struct RoutineScreen: View {
             .sheetGround(filled: false)
         case let .time(id):
             TimeSheet(session: session, id: id)
-        case .routine:
-            RoutineSheet(session: session)
         }
     }
 

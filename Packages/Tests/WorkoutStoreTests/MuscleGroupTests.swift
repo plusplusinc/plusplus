@@ -19,7 +19,7 @@ struct MuscleGroupTests {
                 "Overhead press", "Barbell overhead press", "Lateral raise", "Face pull",
                 "Band pull-apart", "Cross-body shoulder stretch", "Band shoulder dislocate",
                 "Incline reverse fly", "Band external rotation", "Band internal rotation",
-                "Forward arm circles", "Backward arm circles", "Waiter carry",
+                "Arm circles forward", "Arm circles backward", "Waiter carry",
             ],
             .arms: ["Biceps curl", "Hammer curl", "Triceps extension"],
             .legs: [

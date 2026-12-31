@@ -52,7 +52,7 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
     }
 
     /// From one saved workout, the drawer, a second workout made and both opened from the
-    /// Workouts screen, and both deleted.
+    /// Workouts screen, and both deleted; then Settings, from the drawer.
     @MainActor
     func testDrawerSwitchesWorkouts() {
         let app = XCUIApplication()
@@ -76,6 +76,7 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
         }
         workoutsScreenDrillsIn(in: app, title: title)
         workoutsDeleteWorkouts(in: app, title: title)
+        settingsOpenInPlace(in: app)
     }
 
     /// The Workouts screen lists every workout, alphabetically; a row or + pushes a workout with a
@@ -320,14 +321,5 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
         let keyboard = app.keyboards.element
         XCTAssertNoThrow(try app.workoutTitle.typeOver(old, with: name, keyboard: keyboard))
         XCTAssertEqual(app.workoutTitle.value(becoming: name), name)
-    }
-
-    @MainActor
-    private func openDrawer(in app: XCUIApplication) {
-        app.buttons["Menu"].tap()
-        XCTAssertTrue(app.drawerTitle.appears(), "++ did not open the drawer")
-        // The bars are hosted apart from the screen, and their controls leave the tree on their
-        // own, so the drawer's buttons are read only once they have.
-        XCTAssertTrue(app.buttons["Menu"].disappears(), "VoiceOver reaches ++ behind the drawer")
     }
 }
