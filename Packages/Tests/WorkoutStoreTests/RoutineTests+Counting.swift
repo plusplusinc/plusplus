@@ -71,7 +71,7 @@ extension RoutineTests {
     @Test("A workout's day is its turn's, whichever subroutine it is in, once finishes are read")
     func turnsDay() {
         func outlook(_ routine: Routine, isRead: Bool = true) -> Routine.Outlook {
-            Routine.Outlook(routine.cards.map { subroutine in
+            Routine.Outlook(routine.subroutines.map { subroutine in
                 .init(subroutine, isRead ? subroutine.outlook(
                     finishes: [Week.done(Week.push, 23)],
                     now: Week.nov(24),

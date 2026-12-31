@@ -1,15 +1,7 @@
 import Foundation
 
-/// The subroutines as Routine shows them, a card for each: their order, and their names.
+/// The subroutines' names, as Routine's cards and wherever else show them.
 extension Routine {
-    /// By the time of day each is at (`Subroutine.mainTime`), the earliest first; at one time, in
-    /// the order they were made.
-    public var cards: [Subroutine] {
-        subroutines.enumerated()
-            .sorted { ($0.element.mainTime, $0.offset) < ($1.element.mainTime, $1.offset) }
-            .map(\.element)
-    }
-
     /// The name the first subroutine is made with.
     static let mainName = "Main"
     /// The name every added one is made with, however many there are.
@@ -42,14 +34,6 @@ extension Routine {
 }
 
 extension Subroutine {
-    /// The time most of its training days have, the earliest of those that tie; with no day
-    /// chosen, the usual one.
-    var mainTime: Int {
-        let days = Dictionary(grouping: usedTimes) { $0 }
-        let most = days.max { ($0.value.count, $1.key) < ($1.value.count, $0.key) }
-        return most?.key ?? times.usual
-    }
-
     /// Each training day's time; with no day chosen, the usual one alone.
     var usedTimes: [Int] {
         trainingDays.isEmpty ? [times.usual] : trainingDays.map(times.time(on:))

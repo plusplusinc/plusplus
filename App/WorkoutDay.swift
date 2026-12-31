@@ -88,7 +88,7 @@ struct WorkoutDay: View {
     /// The subroutines that `workout` can be added to, in the order of their cards.
     private func adding(_ workout: Workout.ID) -> WorkoutMenu.Adding? {
         let routine = session.routine
-        let lacking = routine.cards.filter { !$0.order.contains(workout) }
+        let lacking = routine.subroutines.filter { !$0.order.contains(workout) }
         guard let first = lacking.first else { return nil }
         guard routine.subroutines.count > 1 else {
             return .toRoutine { addToRoutine(workout, in: first.id) }

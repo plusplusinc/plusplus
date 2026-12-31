@@ -73,9 +73,10 @@ extension RoutineScreen {
         )
     }
 
-    /// Adds a subroutine, with a light impact at the tap. Its card goes to its time's place among
-    /// the others and enters as an added row does (`enterArriving(added:waitingFor:)`): the page
-    /// scrolls to where it will be, then its room opens there as it fades in.
+    /// Adds a subroutine, with a light impact at the tap. Its card goes under the
+    /// others and enters as an added row does (`enterArriving(added:waitingFor:)`): the page
+    /// scrolls
+    /// to where it will be, then its room opens there as it fades in.
     func addSubroutine() {
         landings += 1
         let id = session.addSubroutine()

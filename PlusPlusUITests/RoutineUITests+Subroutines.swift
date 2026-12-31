@@ -25,10 +25,10 @@ extension RoutineUITests {
         XCTContext.runActivity(named: "Routine has a card for each, with a row up in each") { _ in
             app.openDrawer(andTap: "Routine")
             XCTAssertTrue(app.buttons["Morning"].appears(), "No card for the runs")
-            XCTAssertEqual(cards(["Evening", "Morning"], in: app), ["Morning", "Evening"])
+            XCTAssertEqual(cards(["Evening", "Morning"], in: app), ["Evening", "Morning"])
             let up = app.snapshots(identified: "routine.row")
                 .filter { ($0.value as? String)?.hasPrefix("Up today, ") == true }
-            XCTAssertEqual(up.map(\.label), ["1, Easy run", "1, Push"])
+            XCTAssertEqual(up.map(\.label), ["1, Push", "1, Easy run"])
         }
         addAndName(in: app)
         XCTContext.runActivity(named: "Remove subroutine asks first, then its card goes") { _ in
@@ -67,7 +67,7 @@ extension RoutineUITests {
         }
     }
 
-    /// Adds a subroutine, which goes between the two, at noon, and names it Lunch break.
+    /// Adds a subroutine, which goes last, at noon, and names it Lunch break.
     private func addAndName(in app: XCUIApplication) {
         XCTContext.runActivity(named: "Add subroutine's card is named for its time") { _ in
             let add = app.buttons["routine.addSubroutine"]
@@ -77,7 +77,7 @@ extension RoutineUITests {
             XCTAssertTrue(app.buttons["Afternoon"].appears(), "No card came")
             XCTAssertEqual(
                 cards(["Morning", "Evening", "Afternoon"], in: app),
-                ["Morning", "Afternoon", "Evening"],
+                ["Evening", "Morning", "Afternoon"],
             )
         }
         XCTContext.runActivity(named: "A name typed in its sheet shows on the card") { _ in

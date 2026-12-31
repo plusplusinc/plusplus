@@ -8,8 +8,8 @@ import WorkoutStore
 /// workouts in the order they come up, "Add workout", and Shuffle. The page scrolls, each card as
 /// tall as its rows, and the title goes small into the bar, as on Workouts.
 ///
-/// The cards go by time of day (`Routine.cards`), one moving as its time does. A card's times open
-/// theirs to set (`TimeSheet`), and the bar's trailing button what holds for every card
+/// The cards stay in the order they were made, whatever their times. A card's times open theirs to
+/// set (`TimeSheet`), and the bar's trailing button what holds for every card
 /// (`RoutineSheet`). "Add subroutine", under them, puts in a card with no days and no workouts
 /// (`addSubroutine()`). A card's menu renames it or, while there is another, deletes it, each
 /// asking first (`subroutineAlerts(_:session:onDelete:)`, `deleteSubroutine(_:)`).
@@ -176,7 +176,7 @@ struct RoutineScreen: View {
             session.listed(heldWhilePushed: held).map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first },
         )
-        let rows = session.routine.cards.flatMap { subroutine in
+        let rows = session.routine.subroutines.flatMap { subroutine in
             subroutine.order.map { RowID(workout: $0, subroutine: subroutine.id) }
         }
         let summaries = Dictionary(
@@ -199,7 +199,7 @@ struct RoutineScreen: View {
                 .fadesUnderBar()
                 .marksTitle(underBar: $isTitleUnderBar)
                 .padding(.bottom, Spacing.md)
-            ForEach(session.routine.cards) { subroutine in
+            ForEach(session.routine.subroutines) { subroutine in
                 card(
                     of: subroutine,
                     workouts: workouts,

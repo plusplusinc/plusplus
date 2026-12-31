@@ -161,7 +161,7 @@ extension AppSession {
     /// Every subroutine as `outlook(of:)` reads it, for the workout screen's day and Workouts'
     /// rows.
     public func outlook() -> Routine.Outlook {
-        Routine.Outlook(routine.cards.map { .init($0, outlook(of: $0)) }, calendar: .current)
+        Routine.Outlook(routine.subroutines.map { .init($0, outlook(of: $0)) }, calendar: .current)
     }
 
     /// The workout the routine has next, and whether it is up today, from the finished workouts

@@ -2,7 +2,7 @@ import Foundation
 
 /// Everything a person has scheduled: one or more subroutines, each with its own days, times,
 /// and workouts, none ever moving another. What it adds to them is which comes first: the
-/// soonest, and at one time, the one whose card is higher on Routine (`cards`). With one
+/// soonest, and at one time, the one made first, whose card is higher on Routine. With one
 /// subroutine, every answer is that one's.
 public struct Routine: Equatable, Sendable {
     /// In the order they were made; never empty.
@@ -72,7 +72,7 @@ public struct Routine: Equatable, Sendable {
     /// its subroutine's next is a later day's. Nil with nothing scheduled.
     public func next(finishes: [WorkoutFinish], now: Date, calendar: Calendar) -> UpNext? {
         let today = calendar.startOfDay(for: now)
-        let coming = cards.compactMap { subroutine -> (upNext: UpNext, startsAt: Date)? in
+        let coming = subroutines.compactMap { subroutine -> (upNext: UpNext, startsAt: Date)? in
             let up = subroutine.upNext(finishes: finishes, now: now, calendar: calendar)
             guard let up, let upFrom = up.upFrom else { return nil }
             let day = max(upFrom, today)
@@ -116,7 +116,7 @@ public struct Routine: Equatable, Sendable {
         now: Date,
         calendar: Calendar,
     ) -> Subroutine.ID? {
-        let parts = cards.map {
+        let parts = subroutines.map {
             Outlook.Part($0, $0.outlook(finishes: finishes, now: now, calendar: calendar))
         }
         return Outlook(parts, calendar: calendar)

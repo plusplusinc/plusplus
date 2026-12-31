@@ -7,8 +7,7 @@ import WorkoutStore
 /// every training day, or one for each, picked on its tile, set on a clock's wheel in five-minute
 /// steps (`TimeCard`). A time is saved as the wheel settles, or, still turning, as the sheet closes
 /// or the app leaves the front, the one it shows then (`WorkoutLauncher` holds off suspension until
-/// it is stored); behind the sheet, the card goes to its time's place among the others. The sheet
-/// is as tall as what it holds, growing and shrinking with it.
+/// it is stored). The sheet is as tall as what it holds, growing and shrinking with it.
 struct TimeSheet: View {
     let session: AppSession
     let id: Subroutine.ID
