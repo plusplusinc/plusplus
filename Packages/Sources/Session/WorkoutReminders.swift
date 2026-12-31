@@ -10,8 +10,7 @@ public enum ReminderStatus: Sendable {
     case off
     case on
     /// Turned on, with notifications off for the app in iOS Settings, where alone they can be
-    /// turned
-    /// on.
+    /// turned on.
     case refused
 }
 

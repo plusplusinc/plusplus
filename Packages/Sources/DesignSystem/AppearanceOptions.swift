@@ -4,8 +4,7 @@ import SwiftUI
 /// side (`AppearancePicture`), or one over another at the accessibility sizes, where a third of
 /// the row is too narrow for "Automatic"; then, past a separator, the Void switch, which draws the
 /// pictures' dark in its colors. Void's row shows only where it can do something
-/// (`Look.offersVoid`):
-/// it fades as Light is chosen, in the motion of the change.
+/// (`Look.offersVoid`): it fades as Light is chosen, in the motion of the change.
 public struct AppearanceOptions: View {
     private let chosen: AppearanceChoice
     private let isVoid: Binding<Bool>
