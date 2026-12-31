@@ -38,6 +38,20 @@ extension Routine {
         subroutines.filter { $0.id != source && $0.taking(workout) != .refused }.map(\.id)
     }
 
+    /// What VoiceOver calls `destination`, one of the `destinations` offered with it: its name
+    /// (`name(of:)`), and, where another of them has the same one, its card's place on the page,
+    /// "New subroutine, number 3".
+    public func spokenName(
+        of destination: Subroutine.ID,
+        among destinations: [Subroutine.ID],
+    ) -> String {
+        let name = name(of: destination)
+        guard destinations.count(where: { self.name(of: $0) == name }) > 1,
+              let place = subroutines.firstIndex(where: { $0.id == destination })
+        else { return name }
+        return "\(name), number \(place + 1)"
+    }
+
     /// Moves `workout` out of the subroutine `source` and into `target`, in one change: `source`
     /// is left as Routine's remove leaves it (`Subroutine.remove(_:finishes:now:calendar:)`), and
     /// `target` takes it where it was dropped among its `rows`, or, given none, as an added one

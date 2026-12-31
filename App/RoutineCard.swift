@@ -34,9 +34,10 @@ import WorkoutStore
 /// While its own card's Shuffle is on, the order does nothing, so a hold moves nothing.
 /// VoiceOver reads a row as a button that opens the workout and moves it with Move up and Move
 /// down, saying which workout it passed, and, for each subroutine that would take it, "Move to"
-/// that one, saying "Moved to" it (`RoutineScreen.move(_:from:to:)`). Swiped left it shows a gray
-/// Remove, as the workout stays in Workouts: tapped, the row fades out quickly and what is below
-/// closes the gap on `.snappy`, as a Workouts row's delete does.
+/// that one, saying "Moved to" it (`RoutineScreen.move(_:from:to:)`), by its name and, where two
+/// would read alike, its card's number too (`Routine.spokenName(of:among:)`). Swiped left it shows
+/// a gray Remove, as the workout stays in Workouts: tapped, the row fades out quickly and what is
+/// below closes the gap on `.snappy`, as a Workouts row's delete does.
 struct RoutineCard: View {
     let session: AppSession
     let namer: WorkoutNamer
@@ -204,11 +205,12 @@ struct RoutineCard: View {
                     if place + 1 < movable.count {
                         Button("Move down") { step(movable, at: place, wentUp: false) }
                     }
-                    ForEach(
-                        session.routine.destinations(for: id, from: subroutine.id),
-                        id: \.self,
-                    ) { other in
-                        Button("Move to \(session.routine.name(of: other))") { move(id, other) }
+                    let routine = session.routine
+                    let others = routine.destinations(for: id, from: subroutine.id)
+                    ForEach(others, id: \.self) { other in
+                        Button("Move to \(routine.spokenName(of: other, among: others))") {
+                            move(id, other)
+                        }
                     }
                 }
             }

@@ -266,3 +266,24 @@ struct RoutineMoveTests {
         }
     }
 }
+
+extension RoutineMoveTests {
+    @Test("Of the places it can go, those named the same are told apart by where their cards are")
+    func spokenNames() {
+        let named = Subroutine(name: "Morning", seed: 2)
+        let added = (3 ... 5).map { Subroutine(seed: $0) }
+        func spoken(_ subroutines: [Subroutine], from source: Subroutine) -> [String] {
+            let routine = Routine(subroutines)
+            let destinations = routine.destinations(for: UUID(), from: source.id)
+            return destinations.map { routine.spokenName(of: $0, among: destinations) }
+        }
+        let main = Self.evening
+        #expect(spoken([main, added[0], named, added[1]], from: main)
+            == ["New subroutine, number 2", "Morning", "New subroutine, number 4"])
+        // The one it is in isn't offered, so its name repeats only among the others.
+        #expect(spoken([main, added[0], named, added[1]], from: added[0])
+            == ["Main", "Morning", "New subroutine"])
+        #expect(spoken([main, added[0], added[1], added[2]], from: added[0])
+            == ["Main", "New subroutine, number 3", "New subroutine, number 4"])
+    }
+}

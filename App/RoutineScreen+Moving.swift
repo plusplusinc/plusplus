@@ -38,13 +38,18 @@ extension RoutineScreen {
     /// and goes last in `target`'s order, or where Shuffle deals it, its row entering there as an
     /// added one does (`enterArriving`), the page scrolling to it. No haptic, as Move up has none.
     func move(_ id: Workout.ID, from source: Subroutine.ID, to target: Subroutine.ID) {
+        // As the action read it: once moved, `target` has it and is no destination.
+        let name = session.routine.spokenName(
+            of: target,
+            among: session.routine.destinations(for: id, from: source),
+        )
         arrival.wait(for: RowID(workout: id, subroutine: target))
         withAnimation(reduceMotion ? nil : .snappy) {
             session.moveInRoutine(id, from: source, to: target)
         }
         enterArriving(added: .now, waitingFor: .zero, landsWithImpact: false)
         // The row VoiceOver was on is gone: what it reads next would cut this off.
-        var moved = AttributedString("Moved to \(session.routine.name(of: target))")
+        var moved = AttributedString("Moved to \(name)")
         moved.accessibilitySpeechAnnouncementPriority = .high
         AccessibilityNotification.Announcement(moved).post()
     }
