@@ -16,7 +16,11 @@ struct SimilarExerciseTests {
 
     @Test("A created exercise with no muscles finds the one its name holds, and is found by it")
     func byName() throws {
-        #expect(try similar(to: "Depth pushup").first == "Push-up")
+        let depth = try similar(to: "Depth pushup")
+        #expect(depth.first == "Push-up")
+        for name in ["Incline push-up", "Decline push-up", "Ring push-up"] {
+            #expect(depth.contains(name), "\(name)")
+        }
         let found = try similar(to: "Push-up")
         for name in ["Incline push-up", "Decline push-up", "Ring push-up", "Depth pushup"] {
             #expect(found.contains(name), "\(name)")
