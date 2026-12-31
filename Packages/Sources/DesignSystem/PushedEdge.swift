@@ -24,33 +24,50 @@ private struct PushedEdge: UIViewControllerRepresentable {
 private final class PushedEdgeController: UIViewController {
     override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
-        drawEdge()
+        drawEdge(arriving: true)
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        drawEdge()
+        drawEdge(arriving: false)
     }
 
-    private func drawEdge() {
+    /// Goes before the screen lands, and comes as it leaves: at rest the line runs around the
+    /// whole sheet, and under the comments' field, where it blinked on and off.
+    private func drawEdge(arriving: Bool) {
         guard let transitionCoordinator else { return }
         var edge: (layer: CALayer, shadow: Float)?
-        let draw = { [self] (container: UIView) in
-            guard edge == nil, let layer = card(in: container)?.layer else { return }
+        let draw = { [self] (context: any UIViewControllerTransitionCoordinatorContext) in
+            guard edge == nil, let layer = card(in: context.containerView)?.layer else { return }
             edge = (layer, layer.shadowOpacity)
+            let line = UIColor(.pp(.separator)).resolvedColor(with: traitCollection).cgColor
             layer.shadowOpacity = Self.shadow
             layer.borderWidth = 2 / traitCollection.displayScale
-            layer.borderColor = UIColor(.pp(.separator)).resolvedColor(with: traitCollection)
-                .cgColor
-        }
-        draw(transitionCoordinator.containerView)
-        transitionCoordinator.animate { draw($0.containerView) } completion: { _ in
-            edge?.layer.borderWidth = 0
-            if let edge {
-                edge.layer.shadowOpacity = edge.shadow
+            layer.borderColor = line
+            let fade = { (key: String, shown: Any, gone: Any) in
+                let fade = CAKeyframeAnimation(keyPath: key)
+                fade.values = arriving ? [shown, shown, gone] : [gone, shown, shown]
+                fade.keyTimes = arriving ? [0, 0.35, 0.7] : [0, 0.2, 1]
+                fade.duration = context.transitionDuration
+                // Held until the completion clears both.
+                fade.fillMode = .forwards
+                fade.isRemovedOnCompletion = false
+                layer.add(fade, forKey: Self.fade + key)
             }
+            fade("borderColor", line, line.copy(alpha: 0) as Any)
+            fade("shadowOpacity", Self.shadow, 0)
+        }
+        draw(transitionCoordinator)
+        transitionCoordinator.animate(alongsideTransition: draw) { _ in
+            guard let (layer, shadow) = edge else { return }
+            layer.borderWidth = 0
+            layer.shadowOpacity = shadow
+            layer.removeAnimation(forKey: Self.fade + "borderColor")
+            layer.removeAnimation(forKey: Self.fade + "shadowOpacity")
         }
     }
+
+    private static let fade = "pushedEdge."
 
     /// The view directly in the transition's container that holds this screen.
     private func card(in container: UIView) -> UIView? {
