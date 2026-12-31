@@ -60,4 +60,25 @@ public struct LoggedSet: Identifiable, Equatable, Sendable {
     public var planned: PlannedSet {
         PlannedSet(row: row, round: round, side: side)
     }
+
+    /// This set with the exercise and numbers of `other`, the same set as the other device
+    /// logged it, and its own times.
+    func done(as other: Self) -> Self {
+        var set = Self(
+            id: id,
+            row: row,
+            exerciseID: other.exerciseID,
+            exerciseName: other.exerciseName,
+            round: round,
+            side: side,
+            numbers: other.numbers,
+            plannedNumbers: other.plannedNumbers,
+            loggedAt: loggedAt,
+        )
+        set.clockWhenLogged = clockWhenLogged
+        set.restAdjustment = restAdjustment
+        set.restSkippedAt = restSkippedAt
+        set.timeAdded = other.timeAdded
+        return set
+    }
 }

@@ -33,7 +33,7 @@ extension AppSession {
     /// An action from the Watch applied whole (`LiveWorkout.isAppliedWhole(_:)`), with nothing
     /// for the screen to play. A Continue that ends the wrist's own pause, not the one in
     /// progress here: that pause is kept, and one in progress here goes on. A set logged in an
-    /// exercise since removed here: it is kept under the exercise's name.
+    /// exercise since removed or swapped here: it is kept under the exercise's name.
     func receiveWhole(_ action: LinkAction) {
         guard let workoutSession, let live else { return }
         var applied = live

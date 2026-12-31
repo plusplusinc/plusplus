@@ -21,11 +21,22 @@ extension LiveWorkout {
         return action.action.logged?.logged
     }
 
+    /// The set `action`, from the other device, logged as an exercise its row here no longer is,
+    /// as that device logged it before it heard of the swap (`Workout.swap(_:for:in:)`); nil for
+    /// one of the row's own exercise, or as `loggedInRowGone(_:)` says.
+    func loggedAsAnother(_ action: LinkAction) -> LoggedSet? {
+        guard case let .log(set, _) = action.action.action, let row = row(of: set),
+              let logged = action.action.logged?.logged, logged.planned == set,
+              logged.exerciseID != row.exercise.id
+        else { return nil }
+        return logged
+    }
+
     /// Whether `action`, from the other device, holds more than its `LiveWorkoutAction` says, so
     /// only `applying(_:)` below applies it: a Continue for that device's own pause, or a set
-    /// logged in a row gone here.
+    /// logged in a row gone here, or as an exercise its row no longer is.
     public func isAppliedWhole(_ action: LinkAction) -> Bool {
-        isOwnPause(action) || loggedInRowGone(action) != nil
+        isOwnPause(action) || loggedInRowGone(action) != nil || loggedAsAnother(action) != nil
     }
 
     /// The workout session with the other device's `action` applied at its own time; nil once
@@ -39,7 +50,14 @@ extension LiveWorkout {
         if let logged = loggedInRowGone(action) {
             return keepingLogged(logged)
         }
-        return applying(wanted, at: action.at)
+        guard let applied = applying(wanted, at: action.at) else { return nil }
+        // Logged as any set is, then named for what was done.
+        guard let done = loggedAsAnother(action), applied.sets.count > workoutSession.sets.count,
+              let index = applied.sets.firstIndex(where: { $0.planned == done.planned })
+        else { return applied }
+        var kept = applied
+        kept.sets[index] = kept.sets[index].done(as: done)
+        return kept
     }
 
     /// The finished workout session with the other device's `late` actions joined, as if heard
