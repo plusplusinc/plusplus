@@ -10,8 +10,8 @@ import WorkoutStore
 ///    there (`swapPicked`).
 /// 2. The whole sheet closes to the workout, whose row still shows the exercise it had.
 /// 3. The sheet gone, a row not whole in view is scrolled to, as little as shows it, and after a
-///    rest (`addPause`) its name rolls to the new one in its place (`RowLabel.subject`), and its
-///    plan, its sets, and the workout's equipment change with it.
+///    rest (`addPause`) its name rolls to the new one in its place (`RowLabel.subject`), and of
+///    its plan, its sets, and the workout's equipment, what differs changes with it.
 ///
 /// Only what is drawn waits (`drawnWorkout`). The key, the Watch, and every write have the new
 /// exercise from the tap, and a set logged or Start pressed meanwhile shows it at once.
@@ -70,11 +70,9 @@ extension WorkoutScreen {
             try await beat(until: .now + Self.addPause)
         } catch { return }
         if reduceMotion {
-            // As a deleted exercise's rows go: the list crossfades to the row changed.
-            withAnimation(Self.crossfadeCurve) {
-                listChanges += 1
-                swapHold = nil
-            }
+            // The words that change crossfade in their place (`RollingLines`), and the rows are
+            // where they go at once. The whole list crossfading, the ones that stay dimmed.
+            swapHold = nil
         } else {
             withAnimation(.roll) { swapHold?.isShown = true }
         }
