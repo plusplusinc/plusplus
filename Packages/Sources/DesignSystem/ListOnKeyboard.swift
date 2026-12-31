@@ -31,8 +31,15 @@ struct ListOnKeyboard<List: View, Bar: View>: UIViewControllerRepresentable {
         controller.show(list: part(list, in: context), bar: part(bar, in: context))
     }
 
+    /// With what a hosted view doesn't get from UIKit by itself: the app's own values, for the
+    /// colors. All of the environment, copied in, brought whether accessibility is on too, and
+    /// what `accessibilityShown(_:)` then took out stayed in the tree.
     private func part(_ view: some View, in context: Context) -> AnyView {
-        AnyView(view.environment(\.self, context.environment))
+        AnyView(
+            view
+                .environment(\.isVoid, context.environment.isVoid)
+                .environment(\.isOnSheet, context.environment.isOnSheet),
+        )
     }
 }
 

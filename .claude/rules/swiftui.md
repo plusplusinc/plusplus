@@ -40,10 +40,9 @@ Leaf views take plain values and closures so they preview and snapshot without a
 - Every tappable element other than a `Button` gets `.accessibilityAddTraits(.isButton)`;
   icon-only controls get `.accessibilityLabel`; decorative images get
   `.accessibilityHidden(true)`, but a view already `.hidden()` gets nothing more: the modifier
-  gives the empty view an unlabeled element of its own. What must leave automation's tree, the
-  finish's "++" or a closed row's keys, goes through `accessibilityShown(_:)`: marked
-  `accessibilityHidden`, it stays in the tree `axe describe-ui` reads. It keeps the view's
-  state, so screens use it too.
+  gives the empty view an unlabeled element of its own. What must leave automation's tree
+  goes through `accessibilityShown(_:)`: marked
+  `accessibilityHidden`, it stays in the tree `axe describe-ui` reads.
 - Motion and haptics come from `Tokens+Motion.swift` (the Watch's haptics, `WatchHaptic`): the
   token named for what the motion is for (`.tapChange`, `.nudge`, `.scroll`, `.fade`) or the
   moment (`.picked`, `.made`), else `.snappy`; never a bare `withAnimation` or the default
@@ -88,7 +87,7 @@ of the types that draw it, with its timings in named constants. Change them with
   `ExerciseForm`, `EquipmentChecklist`, `EquipmentEditor`, `BarSearchField` (`BarSearchPhase`), `FilterBar`, `ChipSheet`, `FilterButtonRow`, `CreateLabel`.
 - The title, the day and length in the bar (`WorkoutDay`, `BarDay`, `BarEnd`), its small copy (`BarTitle`), and a generated name typing in: `TitleTextView`, `EditableTitle+Typing.swift`,
   `SuggestionTiming`. The exercise sheet: `ValueRow`, `ValueRuler` (`RulerScale`), `TimePiece`,
-  `PlanValueRow`, each set's `SetSteps`, `SegmentedChoice`, `SideChoice`, `PiecedValue`, `ExerciseSheet.swift`, its cues `CuesCard`, `CuesSheet`, sets `SheetSets`; a set's, `SetSheet`. The current exercise's
+  `PlanValueRow`, each set's `SetSteps`, `SegmentedChoice`, `SideChoice`, `PiecedValue`, `ExerciseSheet.swift`, its cues `CuesCard`, `CuesSheet`, comments `CommentsCard`, `CommentLog` (`ListOnKeyboard`), sets `SheetSets`; a set's, `SetSheet`. The current exercise's
   numbers: `CurrentFigures`, sized by `CurrentFigure`; `LoggedSets`.
 - Settings: `SettingsSheet` (`AppearanceChoice`, `UnitsChoice`, `HealthChoice`), `AppWeightUnit`, `AboutScreen`, `SettingRow`, `ChoiceRow`, `InfoRow`, `AppearancePicture`, `PhoneScheme`,
   `Appearance`, `Look`, `Palette`, `sheetGround(filled:)`. Under every bar: `headerGround()`.

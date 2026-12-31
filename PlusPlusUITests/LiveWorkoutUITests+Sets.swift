@@ -154,6 +154,7 @@ extension LiveWorkoutUITests {
                 discard.tap()
                 XCTAssertTrue(note.disappears(), "Discard Changes left the note's sheet up")
                 XCTAssertEqual(card.value as? String, "Seat on 4\n\nlow", "The × kept the change")
+                aCommentIsSent(in: app)
                 app.buttons["Close"].tap()
                 XCTAssertTrue(card.disappears(), "Close left the exercise's sheet up")
                 XCTAssertTrue(
@@ -161,6 +162,34 @@ extension LiveWorkoutUITests {
                     "The saved note is not under the name, its lines kept",
                 )
             }
+    }
+
+    /// In Pull-up's sheet, its first comment: the keyboard comes up by itself, the arrow sends
+    /// what it wrote, the field empties with the keyboard still up, and the card shows it. What
+    /// only the running app shows: the real keyboard with the field on it, inside the sheet.
+    private func aCommentIsSent(in app: XCUIApplication) {
+        XCTContext.runActivity(named: "A comment written and sent shows on its card") { _ in
+            let card = app.buttons["Comments"]
+            XCTAssertEqual(card.value as? String, "Add")
+            card.tap()
+            let field = app.descendants(matching: .any)["comments.field"]
+            let keyboard = app.keyboards.element
+            XCTAssertTrue(keyboard.appears(), "With no comments, the keyboard stayed down")
+            field.typeText("Felt easy")
+            let send = app.buttons["comments.send"]
+            XCTAssertTrue(send.appears(), "Words in the field brought no arrow")
+            XCTAssertLessThanOrEqual(
+                field.frame.maxY,
+                keyboard.frame.minY,
+                "The keyboard covers the field",
+            )
+            send.tap()
+            XCTAssertTrue(app.staticTexts["Now, Felt easy"].appears(), "It isn't in the list")
+            XCTAssertTrue(send.disappears(), "The field kept what it sent")
+            XCTAssertTrue(keyboard.exists, "Sending put the keyboard away")
+            app.tapBack()
+            XCTAssertEqual(card.value(becoming: "1, Now, Felt easy"), "1, Now, Felt easy")
+        }
     }
 
     /// At rest on Pull-up's Log set, its measure switched to Time in Customize begins its count
