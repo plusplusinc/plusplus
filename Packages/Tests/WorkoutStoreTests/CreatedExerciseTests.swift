@@ -95,7 +95,6 @@ struct CreatedExerciseTests {
         #expect(Self.exercise([.core, .chest], weighted).defaultRest(for: .reps(10)) == 90)
         // Else single-joint: 60 s.
         #expect(Self.exercise([.arms, .core], weighted).defaultRest(for: .reps(10)) == 60)
-        // A French press, as most shoulder exercises are.
         #expect(Self.exercise([.shoulders, .arms], weighted).defaultRest(for: .reps(10)) == 60)
         // No weight, one step shorter, as for one group.
         #expect(Self.exercise([.back, .shoulders], [.rings]).defaultRest(for: .reps(10)) == 60)

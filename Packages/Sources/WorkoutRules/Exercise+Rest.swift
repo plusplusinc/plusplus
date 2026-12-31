@@ -60,8 +60,7 @@ enum RestKind: Int, Sendable {
 
     /// For an exercise known only by its groups, the longest-resting of them, each as most
     /// built-ins of that group rest: any legs as a lower-body compound; else any chest or back as
-    /// an upper-body one; else (shoulders, arms, core) single-joint. Only two built-ins for
-    /// shoulders are presses, and one someone makes that presses the chest too says so.
+    /// an upper-body one; else (shoulders, arms, core) single-joint.
     init(groups: Set<MuscleGroup>) {
         if groups.contains(.legs) {
             self = .lowerCompound

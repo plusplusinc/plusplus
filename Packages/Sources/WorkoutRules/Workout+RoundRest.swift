@@ -119,22 +119,29 @@ extension Exercise {
     /// muscles each mostly works, or, where either has none known (one someone created), by
     /// muscle group. Work for the chest loads the front of the shoulders too, about as hard as
     /// the chest in a push-up (59% and 64% of maximum, Snarr and Esco 2013,
-    /// https://doi.org/10.2478/hukin-2013-0070), and a superset for one muscle loses volume that
-    /// one for opposing muscles keeps (Zhang et al. 2025,
-    /// https://pmc.ncbi.nlm.nih.gov/articles/PMC12011898/).
+    /// https://doi.org/10.2478/hukin-2013-0070).
     fileprivate func loadsSameMuscle(as other: Exercise) -> Bool {
-        guard !tags.primary.isEmpty, !other.tags.primary.isEmpty else {
-            return !muscleGroups.adding(.shoulders, with: .chest)
-                .isDisjoint(with: other.muscleGroups.adding(.shoulders, with: .chest))
+        if worksChest && other.worksFrontDelts || worksFrontDelts && other.worksChest {
+            return true
         }
-        return !tags.primary.adding(.frontDelts, with: .chest)
-            .isDisjoint(with: other.tags.primary.adding(.frontDelts, with: .chest))
+        guard !tags.primary.isEmpty, !other.tags.primary.isEmpty else {
+            return !muscleGroups.isDisjoint(with: other.muscleGroups)
+        }
+        return !tags.primary.isDisjoint(with: other.tags.primary)
     }
-}
 
-extension Set {
-    /// This set, and `extra` where it holds `element`.
-    fileprivate func adding(_ extra: Element, with element: Element) -> Self {
-        contains(element) ? union([extra]) : self
+    /// Work, not a stretch, mostly for the chest, or for it at all where only groups are known.
+    private var worksChest: Bool {
+        guard !isStretch else { return false }
+        return tags.primary.contains(.chest)
+            || tags.primary.isEmpty && muscleGroups.contains(.chest)
+    }
+
+    /// Work, not a stretch, mostly for the front of the shoulders, or for the shoulders at all
+    /// where only groups are known: a pull for their back rests while the chest works.
+    private var worksFrontDelts: Bool {
+        guard !isStretch else { return false }
+        return tags.primary.contains(.frontDelts)
+            || tags.primary.isEmpty && muscleGroups.contains(.shoulders)
     }
 }
