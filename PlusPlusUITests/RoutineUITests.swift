@@ -173,9 +173,12 @@ final nonisolated class RoutineUITests: XCTestCase {
             line.tap()
             let add = app.buttons["Add to routine"]
             XCTAssertTrue(add.appears(), "The line opened no Add to routine")
-            let heading = app.staticTexts
-                .matching(NSPredicate(format: "label LIKE %@", "Workout?Not?scheduled*5?min"))
-            XCTAssertTrue(heading.firstMatch.exists, "The menu isn't headed by the workout")
+            let heading = app.buttons
+                .matching(NSPredicate(format: "label LIKE %@", "Not scheduled, 5?min"))
+            XCTAssertTrue(
+                heading.firstMatch.exists,
+                "The menu isn't headed by Not scheduled and the length",
+            )
             add.tap()
             // Legs is up today, Thursday; Push, Pull, then Core follow on the training days.
             let monday = "Up Monday, 6\u{A0}AM"

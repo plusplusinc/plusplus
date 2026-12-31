@@ -8,10 +8,11 @@ public enum PlaceSymbol: String {
     case log = "book.closed"
 }
 
-/// A workout's menu, on the workout's day and a finished one's (`BarDay`). Its heading, the
-/// system's, is the place it opens on and what goes with it (Dave, 2026-12-31): "Workout", when it
-/// is up next, and how long it takes; or "Log", the day, and how long it took. The heading and not
-/// a dimmed row, which read as one switched off. Its rows are what it can do from there: Add to
+/// A workout's menu, on the workout's day and a finished one's (`BarDay`). Its heading is what it
+/// opens on (Dave, 2026-12-31): "Next", with when that is and how long the workout takes, or "Not
+/// scheduled" with how long; or "Log", the day, and how long it took. It is a row that only closes
+/// the menu, as a checked one does: the system draws a section's title gray whatever color it is
+/// given, and a disabled row dimmed. Its rows are what it can do from there: Add to
 /// routine, for a workout the routine doesn't have, or, with several subroutines, a submenu of
 /// those that don't, by name, left out once all do; then, apart, the other places it has: from a
 /// log, the workout, with when it is up next; Routine, with the names of the subroutines it is in;
@@ -91,11 +92,14 @@ public struct WorkoutMenu: View {
 
     private static let addSymbol = "calendar.badge.plus"
 
-    /// The place it opens on, and on a second line what goes with it, set apart by space.
-    var heading: (place: String, detail: String) {
+    /// What it opens on, and on a second line what goes with it, set apart by space.
+    var heading: (title: String, detail: String) {
         switch showing {
         case .workout:
-            ("Workout", Self.detail([next.words, length]))
+            switch next {
+            case .up, .coming: ("Next", Self.detail([next.words, length]))
+            case .notScheduled, .doneToday: (next.words, Self.detail([length]))
+            }
         case let .log(id):
             ("Log", Self.detail(logs.first { $0.id == id }.map { [$0.day, $0.length] } ?? []))
         }
@@ -111,13 +115,17 @@ public struct WorkoutMenu: View {
     }
 
     public var body: some View {
-        // The system draws the line between two sections, and a section's title over its rows.
-        if let adding {
-            Section(heading.place + "\n" + heading.detail) { addRow(adding) }
-            Section { places }
-        } else {
-            Section(heading.place + "\n" + heading.detail) { places }
+        // The system draws the line between two sections.
+        Section {
+            Button { } label: {
+                Text(heading.title)
+                Text(heading.detail)
+            }
         }
+        if let adding {
+            Section { addRow(adding) }
+        }
+        Section { places }
     }
 
     @ViewBuilder private func addRow(_ adding: Adding) -> some View {

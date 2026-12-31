@@ -83,20 +83,25 @@ struct FinishedSnapshotTests {
         )
     }
 
-    @Test("The menu is headed by the place it opens on, which is none of its rows")
+    @Test("The menu is headed by what it opens on, a log not among its Logs")
     func menuHeading() {
         let logs = ["Mon, Dec 28", "Mon, Dec 21"].map {
             WorkoutMenu.Log(id: UUID(), day: $0, length: "42 min")
         }
-        func menu(_ showing: WorkoutMenu.Showing) -> WorkoutMenu {
-            WorkoutMenu(length: "45 min", showing: showing, next: .up("Today"), logs: logs)
+        func menu(
+            _ showing: WorkoutMenu.Showing,
+            next: WorkoutRow.Next = .up("Today"),
+        ) -> WorkoutMenu {
+            WorkoutMenu(length: "45 min", showing: showing, next: next, logs: logs)
         }
         let workout = menu(.workout), log = menu(.log(logs[0].id))
-        #expect(workout.heading.place == "Workout")
+        #expect(workout.heading.title == "Next")
         #expect(workout.heading.detail.hasPrefix("Today"))
         #expect(workout.heading.detail.hasSuffix("45\u{A0}min"))
         #expect(workout.otherLogs.map(\.id) == logs.map(\.id))
-        #expect(log.heading.place == "Log")
+        let unscheduled = menu(.workout, next: .notScheduled).heading
+        #expect(unscheduled == ("Not scheduled", "45\u{A0}min"))
+        #expect(log.heading.title == "Log")
         #expect(log.heading.detail.hasSuffix("42\u{A0}min"))
         #expect(log.otherLogs.map(\.id) == [logs[1].id])
     }
