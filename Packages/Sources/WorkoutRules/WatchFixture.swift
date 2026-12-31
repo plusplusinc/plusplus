@@ -29,6 +29,11 @@ public enum WatchFixture: String, CaseIterable, Sendable {
     /// Resting before the next exercise, after another: "next" over its name, its place and
     /// short plan under its bars.
     case next
+    /// The same before a light weight on a name that takes two lines, and before a dumbbell in
+    /// each hand; and "Start in" before a set done a side at a time.
+    case nextLight
+    case nextPair
+    case startInSide
     case superset
     /// Resting between a superset's two rounds, the first done: the push-up comes next.
     case supersetRest
@@ -75,6 +80,9 @@ public enum WatchFixture: String, CaseIterable, Sendable {
         case .longNamePausedRest: Self.pausedInRest(Self.singleArmWorkout, sets: 2, then: 10)
         case .longNameNext: Self.run(Self.benchThenSingleArmWorkout, sets: 1, then: 32)
         case .next: Self.run(Self.pushDayWorkout, sets: 3, then: 10)
+        case .nextLight: Self.run(Self.shoulderWorkout, sets: 1, then: 10)
+        case .nextPair: Self.run(Self.shoulderWorkout, sets: 4, then: 10)
+        case .startInSide: Self.run(Self.singleArmWorkout, sets: 0, then: 0)
         case .superset: Self.run(Self.supersetWorkout, sets: 2, then: 40)
         case .supersetRest: Self.run(Self.supersetDemo, sets: 2, then: 14)
         case .supersetRestPaused: Self.pausedInRest(Self.supersetDemo, sets: 2, then: 14)
@@ -155,21 +163,53 @@ public enum WatchFixture: String, CaseIterable, Sendable {
 
     static let supersetWorkout = Workout(name: "Upper body", exercises: supersetRows(sets: 3))
 
+    /// A light weight on a name that takes two lines, then a dumbbell in each hand.
+    static let shoulderWorkout = Workout(name: "Shoulders", exercises: [
+        row("push-up", sets: 1, .reps(12), nil, rest: 60),
+        createdRow(
+            "Chest-supported dumbbell lateral raise",
+            sets: 3,
+            .reps(10),
+            pounds: 2.5,
+            rest: 60,
+        ),
+        createdRow("Dumbbell squat", sets: 3, .reps(10), pounds: 30, rest: 60),
+    ])
+
     /// A created exercise with a long name, done a side at a time.
     private static func singleArmRow(sets: Int, rest: Int) -> WorkoutExercise {
+        createdRow(
+            "Single-arm dumbbell bench press",
+            sets: sets,
+            .reps(8),
+            pounds: 30,
+            rest: rest,
+            isPerSide: true,
+        )
+    }
+
+    /// A created exercise with dumbbells: one in each hand, or, a side at a time, one.
+    private static func createdRow(
+        _ name: String,
+        sets: Int,
+        _ target: SetTarget,
+        pounds: Double,
+        rest: Int,
+        isPerSide: Bool = false,
+    ) -> WorkoutExercise {
         WorkoutExercise(
             exercise: Exercise(created: CreatedExercise(
-                id: "created:single-arm-dumbbell-bench-press",
-                name: "Single-arm dumbbell bench press",
+                id: "created:" + name.lowercased().replacing(" ", with: "-"),
+                name: name,
                 muscleGroups: [.chest],
                 equipment: [.dumbbells],
-                isPerSide: true,
+                isPerSide: isPerSide,
                 createdAt: start,
             )),
             plan: ExercisePlan(
                 sets: sets,
-                target: .reps(8),
-                weight: Weight(30, .pounds),
+                target: target,
+                weight: Weight(pounds, .pounds),
                 rest: .byHand(seconds: rest),
             ),
         )

@@ -5,8 +5,8 @@ import CoreGraphics
 /// before it, its letters set closer (`closeTracking`) where only that leaves it; then at the end
 /// of a wrapped caption's last line, where the heart rate's room after it (`roomy`, a little
 /// wider than the heart rate) keeps the caption's height (`alone`); else on the row under the
-/// caption. Never a line more. Before that, whether the whole caption fits on one line
-/// (`wholeFits`), which decides what of it shows.
+/// caption. Never a line more. Before that, which way of showing the caption fits on one line
+/// (`fits(_:)`).
 public struct CaptionFit: Equatable, Sendable {
     public enum Place: Equatable, Sendable {
         /// At the line's end; `close`, the caption's letters set closer to leave the room.
@@ -17,8 +17,6 @@ public struct CaptionFit: Equatable, Sendable {
 
     /// The width across the caption's line.
     public var room: CGFloat = 0
-    /// The whole caption's width on one line, with any run that fits or goes (", 2 × 12").
-    public var whole: CGFloat = 0
     /// The caption's size on one line, and its width with its letters set closer.
     public var oneLine: CGSize = .zero
     public var oneLineClose: CGFloat = 0
@@ -38,11 +36,11 @@ public struct CaptionFit: Equatable, Sendable {
 
     public init() { }
 
-    /// Whether the whole caption fits on one line, as its letters are usually set; else the runs
-    /// that fit or go are left off, so it never wraps for them. The heart rate's place follows
+    /// Whether a caption `width` wide fits on one line, as its letters are usually set, which
+    /// decides how much of it shows; not until it is measured. The heart rate's place follows
     /// from the caption as shown.
-    public var wholeFits: Bool {
-        whole <= room
+    public func fits(_ width: CGFloat?) -> Bool {
+        width.map { $0 <= room } ?? false
     }
 
     public var place: Place {

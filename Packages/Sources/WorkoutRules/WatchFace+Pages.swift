@@ -98,6 +98,13 @@ extension WorkoutExercise {
     /// "3 × 10/side × 25 lb", "3 × 1m"; where its sets differ, their range, since the line is
     /// short however few they are: "3 × 8–12 × 30–40 lb".
     func compactPlan(locale: Locale) -> String {
+        compactParts(locale: locale).joined(separator: Self.compactJoin)
+    }
+
+    static let compactJoin = "\(noBreakSpace)× "
+
+    /// `compactPlan`'s values, the weight last where the exercise holds one.
+    func compactParts(locale: Locale) -> [String] {
         var parts: [PlanPart] = [.sets, .target]
         if shownWeight != nil {
             parts.append(.weight)
@@ -110,7 +117,6 @@ extension WorkoutExercise {
             }
             return (range ?? first.plan.target.number(locale: locale)) + wholeSide
         }
-        .joined(separator: "\(noBreakSpace)× ")
     }
 }
 

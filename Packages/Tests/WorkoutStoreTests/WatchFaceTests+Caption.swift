@@ -78,4 +78,51 @@ extension WatchFaceTests {
         #expect(Self.colored(face).isEmpty)
         #expect(face.spokenCaption == "Set " + face.caption)
     }
+
+    /// The ways the caption can show, as they read, the whole one first.
+    static func fits(_ face: WatchFace) -> [String] {
+        face.captionFits.map { plain(WatchFace.words(of: $0)) }
+    }
+
+    @Test("Resting before an exercise, its weight stays as the caption shortens to one line")
+    func weightBeforeExercise() throws {
+        let face = try Self.face(.nextLight)
+        #expect(Self.fits(face) == [
+            "1 of 3, 3 × 10 × 2.5 lb/side", "1 of 3, 2.5 lb/side", "2.5 lb/side",
+        ])
+        #expect(face.captionFits.allSatisfy { $0.last?.isWeight == true })
+        #expect(try Self.fits(Self.face(.next)) == ["1 of 3, 3 × 12", "1 of 3"], "No weight")
+    }
+
+    @Test("\"Start in\" before another exercise shows its weight, past the side; not the next side")
+    func weightInStartIn() throws {
+        let first = try Self.face(.startInSide)
+        #expect(Self.fits(first) == [
+            "1 of 3 \u{2002}Left, 30 lb", "1 of 3, 30 lb", "30 lb",
+        ])
+        #expect(Self.plain(first.spokenCaption) == "Set 1 of 3, Left, 30 lb")
+        let (right, _) = try Self.face(WatchFixture.singleArmWorkout, sets: 1, then: 0)
+        #expect(right.middle == .count(label: "Start in", time: "0:05"))
+        #expect(Self.fits(right) == ["1 of 3 \u{2002}Right"])
+    }
+
+    @Test("Where an exercise's sets differ in weight, the coming set's alone")
+    func weightOfComingSet() throws {
+        var workout = WatchFixture.shoulderWorkout
+        workout.exercises[1].plan.weightBySet = SetValues(isVariable: true, values: [55, 58.5, 60])
+        #expect(try Self.fits(Self.face(workout, sets: 1, then: 10).face) == [
+            "1 of 3, 55 lb/side", "55 lb/side",
+        ])
+        // A superset's second round comes back to it, by a rest and then by none.
+        let group = UUID()
+        for index in 0 ... 1 {
+            workout.exercises[index].plan.sets = 3
+            workout.exercises[index].plan.rest = .byHand(seconds: 0)
+            workout.exercises[index].supersetID = group
+            workout.exercises[index].roundRest = .byHand(seconds: 30)
+        }
+        let (between, _) = try Self.face(workout, sets: 3, then: 0)
+        #expect(between.middle == .count(label: "Start in", time: "0:05"))
+        #expect(Self.fits(between) == ["2 of 3, 58.5 lb/side", "58.5 lb/side"])
+    }
 }

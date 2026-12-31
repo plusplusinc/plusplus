@@ -23,7 +23,7 @@ struct WatchFaceTests {
         #expect(face.name == "Barbell bench press")
         #expect(face.dot == .active)
         #expect(face.bars == [[.current], [.toDo], [.toDo]])
-        #expect(face.caption == "1 of 3")
+        #expect(Self.plain(face.caption) == "1 of 3, 45 lb")
         #expect(face.middle == .count(label: "Start in", time: "0:05"))
         #expect(face.key == nil)
     }
@@ -238,10 +238,7 @@ struct WatchFaceTests {
         #expect(next.name == "Single-arm dumbbell bench press")
         #expect(Self.plain(next.caption) == "1 of 3, 3 × 8/side × 30 lb")
         #expect(next.caption.contains("8\u{2060}/\u{2060}side"))
-        // Where that doesn't fit one line, the place alone; VoiceOver still hears the plan.
-        let fitted = next.fittedRuns(wholeFits: false)
-        #expect(fitted.map(\.text).joined() == "1 of 3")
-        #expect(next.fittedRuns(wholeFits: true) == next.shownRuns)
+        // VoiceOver hears the plan whatever of it fits.
         #expect(Self.plain(next.spokenCaption) == "Set 1 of 3, 3 × 8/side × 30 lb")
     }
 
