@@ -5,8 +5,8 @@ import SwiftUI
 import Testing
 @testable import DesignSystem
 
-/// When workouts start, from plain values: the times under a subroutine's days, the day tiles of
-/// its sheet, and the reminder's card in Routine's.
+/// When workouts start, from plain values: the times under a subroutine's days, and the day tiles
+/// of its sheet.
 @MainActor
 @Suite("Workout times, drawn")
 struct TimeSnapshotTests {
@@ -54,18 +54,6 @@ struct TimeSnapshotTests {
             .environment(\.locale, Self.us)
     }
 
-    private func reminder(_ lead: Int, isRefused: Bool = false) -> some View {
-        ReminderCard(
-            choices: [(0, "Off"), (5, "5 min before"), (10, "10 min before")],
-            selection: .constant(lead),
-            isRefused: isRefused,
-        ) { }
-    }
-
-    private func onSheet(_ content: some View) -> some View {
-        content.padding(Spacing.md).sheetGround()
-    }
-
     @Test("Times centered under their days, none under a day off, on a 24-hour clock too")
     func underDays() {
         let rows = VStack(spacing: Spacing.md) {
@@ -83,17 +71,7 @@ struct TimeSnapshotTests {
 
     @Test("A tile a day, the picked one filled, seven to a line or three")
     func tiles() {
-        assertThemedSnapshots(of: onSheet(dayTiles), width: 375, includingLight: true)
-    }
-
-    @Test("A reminder off, ten minutes before, and with notifications refused")
-    func reminders() {
-        let cards = VStack(spacing: Spacing.sm) {
-            reminder(0)
-            reminder(10)
-            reminder(10, isRefused: true)
-        }
-        assertThemedSnapshots(of: onSheet(cards), width: Self.width, includingLight: true)
+        assertThemedSnapshots(of: dayTiles.onSnapshotSheet(), width: 375, includingLight: true)
     }
 
     @Test("VoiceOver reads the times as one button, each day by full name")

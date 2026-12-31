@@ -113,10 +113,10 @@ final nonisolated class WorkoutFinishUITests: XCTestCase {
     /// drop, which only the running app shows: on this list, shorter than the screen, the room a
     /// held row adds below it once left it shorter than the screen for a pass on the drop, and
     /// the list jumped to its top. Read against where the row was, not the bar, so it holds
-    /// wherever Start left it. Taken through "Start in", which it ends inside with about 2 s to
-    /// spare on Xcode Cloud, so it costs no wait of its own: the exercise is already the current
-    /// one there, and the key's room is kept, as through the count. A hold that outlasts it
-    /// fails here by name, not as the count's checks after it.
+    /// wherever Start left it. Taken through "Start in", which it ends well inside, so it costs
+    /// no wait of its own: the exercise is already the current one there, and the key's room is
+    /// kept, as through the count. A hold that outlasts it fails here by name, not as the
+    /// count's checks after it.
     @MainActor
     private func heldInPlaceStaysPut(_ row: XCUIElement, in app: XCUIApplication) {
         XCTContext.runActivity(named: "Held and let go in place, the exercise stays put") { _ in

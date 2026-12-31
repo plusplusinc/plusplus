@@ -23,7 +23,7 @@ extension WorkoutActivityTests {
             Self.row("barbell-bench-press", sets: 1, .reps(5), rest: 0),
             Self.row("overhead-press", sets: 2, .reps(8), rest: 60),
         ])
-        let state = try Self.state(workout, sets: 0, then: 6)
+        let state = try Self.state(workout, sets: 0, then: WatchFixture.lead)
         #expect(state.line == "Barbell bench press")
         #expect(state.next?.whole == "next Overhead press")
     }
@@ -33,7 +33,7 @@ extension WorkoutActivityTests {
         let workout = try Workout(name: "Push", exercises: [
             Self.row("barbell-bench-press", sets: 3, .reps(5), rest: 0),
         ])
-        let state = try Self.state(workout, sets: 0, then: 6)
+        let state = try Self.state(workout, sets: 0, then: WatchFixture.lead)
         #expect(state.next?.whole == "next 5 reps")
     }
 
@@ -44,7 +44,7 @@ extension WorkoutActivityTests {
             Self.row("pull-up", sets: 2, .reps(5), rest: 0),
         ])
         workout.join(workout.exercises[0].id, .below)
-        let state = try Self.state(workout, sets: 1, then: 6)
+        let state = try Self.state(workout, sets: 1, then: WatchFixture.lead)
         #expect(state.line == "Pull-up")
         #expect(state.next?.whole == "next Barbell bench press")
     }

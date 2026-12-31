@@ -1,11 +1,26 @@
 import Foundation
 import WorkoutRules
 
-/// How long before a workout its reminder comes; off until chosen. Stored as its minutes.
-public enum ReminderLead: Int, CaseIterable, Sendable {
-    case off = 0
-    case fiveMinutes = 5
-    case tenMinutes = 10
+/// How long before a workout its reminder comes, in whole minutes; at 0, as it starts.
+public struct ReminderLead: Equatable, Sendable {
+    public static let range = 0 ... 60
+    /// Until one is chosen.
+    public static let initial = Self(minutes: 10)
+    private static let step = 5
+
+    public let minutes: Int
+
+    /// Held to the range.
+    public init(minutes: Int) {
+        self.minutes = min(max(minutes, Self.range.lowerBound), Self.range.upperBound)
+    }
+
+    /// Moved to the next 5 minutes that way, so 37 goes to 40 or 35; nil at the end it moves
+    /// toward.
+    public func stepped(by direction: StepDirection) -> Self? {
+        let mark = minutes.nextMark(of: Self.step, by: direction)
+        return minutes.stepped(delta: mark - minutes, within: Self.range).map(Self.init)
+    }
 }
 
 /// A reminder of one coming workout, as the system is handed it.
@@ -33,7 +48,7 @@ public struct Reminder: Equatable, Sendable {
         locale: Locale,
     ) -> [Self] {
         upcoming.compactMap { workout in
-            let at = workout.startsAt.addingTimeInterval(-Double(lead.rawValue * 60))
+            let at = workout.startsAt.addingTimeInterval(-Double(lead.minutes * 60))
             guard at > now else { return nil }
             let time = workout.timeText(locale: locale, calendar: calendar)
             return Self(

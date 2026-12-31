@@ -79,16 +79,10 @@ extension LiveWorkout {
             }
             return state
         case let .countingIn(setCount):
-            // A reps set's "Start in" is too short to show; a timed set shows its own count
-            // held whole, starting by itself as "Start in" ends, and "Start in" small beside it.
+            // "Start in" small beside the set's numbers, or beside a timed set's own count, held
+            // whole and starting by itself as "Start in" ends.
             var state = activitySet(setCount.set, locale: locale)
-            guard let timed = timedSet else { return state }
-            state.count = activityCount(
-                .timedSet,
-                timed.startClock,
-                timed.endClock,
-                left: Double(timed.length),
-            )
+            state.count = timedSet.map { activityCount(of: $0, clock: clock) }
             // "Start in" reads 0:00 its hold ahead of the set's start.
             let startInEnd = setCount.startClock - Self.startInHold
             state.startInEnd = workoutSession.date(ofClock: startInEnd)
@@ -96,14 +90,7 @@ extension LiveWorkout {
             return state
         case let .doing(set, timed):
             var state = activitySet(set, locale: locale)
-            state.count = timed.map { timed in
-                activityCount(
-                    .timedSet,
-                    timed.startClock,
-                    timed.endClock,
-                    left: timed.remaining(atClock: clock),
-                )
-            }
+            state.count = timed.map { activityCount(of: $0, clock: clock) }
             if let timed, !workoutSession.isPaused, !timed.isOver(atClock: clock) {
                 state.whenCountEnds = activityWhenCountEnds(timed, locale: locale)
             }
@@ -191,6 +178,16 @@ extension LiveWorkout {
             ? timedSet?.startClock ?? rest.leaveClock
             : rest.leaveClock + countLead(before: rest.next)
         return activityCount(.timedSet, start, start + length, left: length)
+    }
+
+    /// A timed set's own count, held whole until its "Start in" ends.
+    private func activityCount(of timed: TimedSet, clock: Double) -> WorkoutActivityState.Count {
+        activityCount(
+            .timedSet,
+            timed.startClock,
+            timed.endClock,
+            left: timed.remaining(atClock: clock),
+        )
     }
 
     /// A count from `start` to `end` on the workout's clock, running, or holding `left` while

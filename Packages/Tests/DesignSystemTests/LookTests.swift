@@ -61,19 +61,8 @@ struct LookTests {
             let look = Look(defaults: defaults)
             #expect(look.isAutomatic)
             #expect(look.colorScheme == nil)
-            #expect(look.shown(phone: .light) == .light)
             look.isVoid = true
             #expect(Choice(Look(defaults: defaults)) == Choice(.dark, automatic: true, void: true))
-        }
-    }
-
-    @Test("On a new install, turning Automatic off holds the look on screen")
-    func newInstallHoldsWhatShows() throws {
-        for phone in [ColorScheme.light, .dark] {
-            try withDefaults { defaults in
-                Look(defaults: defaults).setAutomatic(false, phone: phone)
-                #expect(Choice(Look(defaults: defaults)) == Choice(Appearance(phone)))
-            }
         }
     }
 
@@ -94,51 +83,38 @@ struct LookTests {
         }
     }
 
-    @Test("Automatic leaves the window free, and Light and Dark hold it")
-    func heldSchemes() throws {
+    /// Settings' Appearance. Automatic leaves the look last held in place, stored with it, as the
+    /// switch it was before did.
+    @Test("Automatic leaves the window free, Light and Dark hold it, and each reopens as chosen")
+    func choices() throws {
         try withDefaults { defaults in
-            let look = Look(defaults: defaults)
-            look.choose(.light)
-            #expect(look.colorScheme == .light)
-            look.choose(.dark)
-            #expect(look.colorScheme == .dark)
-            look.isAutomatic = true
-            #expect(look.colorScheme == nil)
+            Look(defaults: defaults).isVoid = true
+            let made: [(AppearanceChoice, Choice)] = [
+                (.light, Choice(.light, void: true)),
+                (.automatic, Choice(.light, automatic: true, void: true)),
+                (.dark, Choice(.dark, void: true)),
+                (.automatic, Choice(.dark, automatic: true, void: true)),
+            ]
+            for (choice, stored) in made {
+                Look(defaults: defaults).choose(choice)
+                let reopened = Look(defaults: defaults)
+                #expect(reopened.choice == choice)
+                #expect(Choice(reopened) == stored)
+                let held = stored.isAutomatic ? nil : stored.appearance.colorScheme
+                #expect(reopened.colorScheme == held)
+            }
         }
     }
 
-    /// As iOS's own Display & Brightness: with Automatic on the pictures show the phone's look,
-    /// a picture's tap holds it, and turning Automatic off keeps the look in effect.
-    @Test("Automatic shows the phone's look; a picture or turning it off holds what shows")
-    func automaticAndPictures() throws {
-        try withDefaults { defaults in
-            let look = Look(defaults: defaults)
-            look.choose(.dark)
-            look.setAutomatic(true, phone: .light)
-            #expect(look.shown(phone: .light) == .light)
-            #expect(look.shown(phone: .dark) == .dark)
-            look.setAutomatic(false, phone: .light)
-            #expect(Choice(look) == Choice(.light))
-            look.setAutomatic(true, phone: .light)
-            look.choose(.dark)
-            #expect(Choice(look) == Choice(.dark))
-        }
-    }
-
-    /// The switch only changes a dark app, so it is offered only where the app can be dark; its
-    /// value is kept while it is not, so it comes back as it was.
-    @Test("Void is offered only where the app can be dark, and kept while it isn't")
-    func voidOffered() throws {
+    /// Its switch goes with Light, and comes back as it was.
+    @Test("Void is kept while Light is chosen")
+    func voidKept() throws {
         try withDefaults { defaults in
             let look = Look(defaults: defaults)
             look.choose(.dark)
             look.isVoid = true
-            #expect(look.offersVoid)
             look.choose(.light)
-            #expect(!look.offersVoid)
             #expect(look.isVoid)
-            look.isAutomatic = true
-            #expect(look.offersVoid)
         }
     }
 }
