@@ -229,6 +229,7 @@ struct RoutineScreen: View {
         }
         .padding(.bottom, Spacing.sm + Spacing.xs)
         .arrivesAsCard(isArriving: isArriving)
+        .risesOverSiblings()
         .transition(.asymmetric(
             insertion: .identity,
             removal: reduceMotion ? .fade : AnyTransition(.cutAway),

@@ -104,10 +104,16 @@ public struct Subroutine: Identifiable, Equatable, Sendable {
         order.removeAll { $0 == id }
     }
 
-    /// The plan with only the workouts in `kept` in its order: a workout deleted drops out.
+    /// The plan with only the workouts in `kept` in its order: a workout deleted drops out. Where
+    /// that leaves too few for the Shuffle chosen, the draw's start goes, or it would hold the
+    /// first listed next (`heldFirst(after:)`), even the one just done: the one after the last
+    /// finished is next.
     public func keeping(_ kept: Set<Workout.ID>) -> Self {
         var plan = self
         plan.order = order.filter(kept.contains)
+        if plan.inEffect != inEffect, let seed {
+            plan.shuffle = holdDraw(from: nil, seed: seed)
+        }
         return plan
     }
 

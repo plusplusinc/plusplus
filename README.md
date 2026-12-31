@@ -56,7 +56,7 @@ set in a sheet, and put in order by holding and dragging them. Every change save
 unnamed workout is named for its exercises, and nothing syncs yet. The ++ drawer opens
 Workouts, Routine, Log, and Settings. Workouts lists your saved workouts A to Z,
 each with its length and the muscles it works, filters them by muscle, equipment, and
-length, opens one with a tap, and starts a new one. Routine picks the days you train and puts workouts in an order, in turn or shuffled, the next one up on your next training day until you do it. Start runs a workout, logged set by set
+length, opens one with a tap, and starts a new one. Routine holds one or more subroutines, each with its own days, times, and workouts, in turn or shuffled, the next one up on its next training day until you do it. Start runs a workout, logged set by set
 with a tap, moving on through its exercises in order, from the phone or the Apple Watch. Status, architecture, and the branching rules are in
 [CLAUDE.md](CLAUDE.md); the PR check in
 [docs/pr-check.md](docs/pr-check.md); Xcode Cloud and TestFlight builds in

@@ -39,6 +39,16 @@ struct SubroutineFewWorkoutsTests {
         }
     }
 
+    @Test("Down to two as one is no longer saved, the one just done isn't next again")
+    func downToTwoUnsaved() {
+        let finishes = [Week.done(Week.push, 22)]
+        for seed in UInt64(0) ..< 30 {
+            let plan = shuffled(seed, finishes).keeping([Week.push, Week.pull])
+            #expect(plan.inEffect == .loop)
+            #expect(rows(plan, finishes) == [Week.pull, Week.push])
+        }
+    }
+
     @Test("With two left, a drag puts the row dropped on top next, until a workout is finished")
     func dragWithTwo() {
         var plan = shuffled(1)

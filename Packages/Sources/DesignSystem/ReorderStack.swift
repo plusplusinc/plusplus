@@ -168,6 +168,7 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
             }
         }
         .coordinateSpace(.named(RailDrag.space))
+        .preference(key: HoldsRow.self, value: drag != nil)
         // Torn down mid-hold, the list stops scrolling for it.
         .onDisappear {
             if drag != nil {

@@ -223,15 +223,24 @@ extension AppSession {
     ) async {
         guard await startNew(named: name, pushing: .routineWorkout) else { return }
         openedFrom = subroutine
+        let before = routine
         addToRoutine(current.id, in: subroutine)
+        madeInRoutine = (before, routine)
     }
 
     /// Takes the open workout out of every order if it is empty, as it is left from Routine:
-    /// never stored, it has no row to show there.
+    /// never stored, it has no row to show there. With nothing else changed since it was made
+    /// there, the routine goes back to as it was, a drag's hold too, which a third workout's turn
+    /// to Shuffle drops.
     func leaveRoutineIfEmpty() {
+        let made = madeInRoutine
+        madeInRoutine = nil
         guard current.holdsNothing,
               routine.subroutines.contains(where: { $0.order.contains(current.id) })
         else { return }
+        if let made, made.after == routine {
+            return setRoutine(made.before)
+        }
         editRoutine { [id = current.id, finishes = readFinishes, now = now()] in
             $0.editEach { $0.remove(id, finishes: finishes, now: now) }
         }

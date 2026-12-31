@@ -147,6 +147,9 @@ public final class AppSession {
     /// Start counts for it, and the workout screen says its turn, where it has the workout. Nil
     /// opened from anywhere else, for the workout's soonest turn.
     public internal(set) var openedFrom: Subroutine.ID?
+    /// The routine before and after the new workout made from Routine's Add workout went in, for
+    /// `leaveRoutineIfEmpty()`.
+    @ObservationIgnored var madeInRoutine: (before: Routine, after: Routine)?
 
     /// Saving finished workouts to Apple Health.
     public let health: HealthSaving
