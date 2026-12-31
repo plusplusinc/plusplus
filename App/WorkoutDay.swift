@@ -4,9 +4,9 @@ import SwiftUI
 import WorkoutStore
 
 /// In the top row, left of its last button: when the workout comes up next or, on a finished one's
-/// page, the day it was, one button opening the workout's menu (`BarDay`), headed by how long it
-/// takes or took. As the page and the workout turn into each other, one day rolls to the other
-/// where it is.
+/// page, the day it was, one button opening the workout's menu (`BarDay`), whose heading has how
+/// long it takes or took. As the page and the workout turn into each other, one day rolls to the
+/// other where it is.
 struct WorkoutDay: View {
     let session: AppSession
     /// The finished workout showing, or nil for the open workout itself.
@@ -73,9 +73,11 @@ struct WorkoutDay: View {
             : WorkoutNext(session, openedFrom: openedFrom, calendar: .current)
             .screenLine(of: workout, locale: locale)?.words ?? .notScheduled
         return WorkoutMenu(
-            length: shown?.minutesText(locale: locale) ?? session.current.length,
+            length: shown == nil ? session.current.length : nil,
             showing: shown.map { .log($0.id) } ?? .workout,
             next: next,
+            subroutines: session.routine.subroutines.filter { $0.order.contains(workout) }
+                .map { session.routine.name(of: $0.id) },
             logs: session.logRows(of: workout, showing: shown?.id, locale: locale),
             adding: adding(workout),
             openWorkout: { shown.map(openWorkout) },

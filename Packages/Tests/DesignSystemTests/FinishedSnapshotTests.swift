@@ -83,14 +83,22 @@ struct FinishedSnapshotTests {
         )
     }
 
-    @Test("The menu says when the workout is next, never a week late", arguments: [
-        (WorkoutRow.Next.coming("Thursday, 6:00 PM"), "Next: Thursday, 6:00 PM"),
-        (.coming("Next Thursday, 6:00 PM"), "Next Thursday, 6:00 PM"),
-        (.up("Today"), "Next: Today"),
-        (.notScheduled, "Not scheduled"),
-    ])
-    func nextLine(next: WorkoutRow.Next, line: String) {
-        #expect(WorkoutMenu.line(for: next) == line)
+    @Test("The menu is headed by the place it opens on, which is none of its rows")
+    func menuHeading() {
+        let logs = ["Mon, Dec 28", "Mon, Dec 21"].map {
+            WorkoutMenu.Log(id: UUID(), day: $0, length: "42 min")
+        }
+        func menu(_ showing: WorkoutMenu.Showing) -> WorkoutMenu {
+            WorkoutMenu(length: "45 min", showing: showing, next: .up("Today"), logs: logs)
+        }
+        let workout = menu(.workout), log = menu(.log(logs[0].id))
+        #expect(workout.heading.place == "Workout")
+        #expect(workout.heading.detail.hasPrefix("Today"))
+        #expect(workout.heading.detail.hasSuffix("45\u{A0}min"))
+        #expect(workout.otherLogs.map(\.id) == logs.map(\.id))
+        #expect(log.heading.place == "Log")
+        #expect(log.heading.detail.hasSuffix("42\u{A0}min"))
+        #expect(log.otherLogs.map(\.id) == [logs[1].id])
     }
 
     @Test("A set's two sides, the left picked and the right, at one weight and at two")
