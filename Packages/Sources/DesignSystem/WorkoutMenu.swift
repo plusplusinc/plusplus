@@ -95,6 +95,8 @@ public struct WorkoutMenu: View {
         switch showing {
         case let .workout(length):
             switch next {
+            // A day that says next itself, "Next Wednesday, 6 PM", is the title.
+            case let .coming(day) where day.hasPrefix("Next "): (day, Self.detail([length]))
             case .up, .coming: ("Next", Self.detail([next.words, length]))
             case .notScheduled, .doneToday: (next.words, Self.detail([length]))
             }
