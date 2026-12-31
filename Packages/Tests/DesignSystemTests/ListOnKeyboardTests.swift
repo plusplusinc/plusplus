@@ -179,7 +179,8 @@ struct ListOnKeyboardTests {
             changed.traitOverrides.preferredContentSizeCategory = size
             let opened = window(at: size)
             defer { opened.isHidden = true }
-            #expect(try heights(changed) == heights(opened), "\(size.rawValue)")
+            let (now, asOpened) = try (heights(changed), heights(opened))
+            #expect(now == asOpened, "\(size.rawValue): \(now), \(asOpened)")
         }
     }
 

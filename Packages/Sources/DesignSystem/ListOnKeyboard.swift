@@ -21,10 +21,10 @@ import UIKit
 /// height it had before it is given its new one, and an animation shows that step. The list keeps
 /// its rows at its top through one taken out (`FromTheTop`).
 struct ListOnKeyboard<List: View, Bar: View>: UIViewControllerRepresentable {
-    /// Runs once it is on screen: pushed, as the push ends.
-    let onAppeared: () -> Void
     @ViewBuilder let list: List
     @ViewBuilder let bar: Bar
+    /// Runs once it is on screen: pushed, as the push ends.
+    var onAppeared: () -> Void = { }
 
     func makeUIViewController(context: Context) -> ListOnKeyboardController {
         ListOnKeyboardController(
@@ -88,6 +88,8 @@ final class ListOnKeyboardController: UIViewController, UIScrollViewDelegate {
     private var keyboard: (frame: CGRect, screen: UIScreen)?
     /// The width the list and the bar were last measured at; nil once either has changed since.
     private var measuredWidth: CGFloat?
+    /// Whether the text size has changed since they were measured.
+    private var textSizeChanged = false
     /// The animation the list last changed in.
     private var listAnimation: Animation?
     /// Whether the list stays at its end: until a finger scrolls it off, and again once one
@@ -124,6 +126,12 @@ final class ListOnKeyboardController: UIViewController, UIScrollViewDelegate {
             name: UIResponder.keyboardWillChangeFrameNotification,
             object: nil,
         )
+        let textSize = [UITraitPreferredContentSizeCategory.self]
+        registerForTraitChanges(textSize) { (self: Self, _) in
+            self.measuredWidth = nil
+            self.textSizeChanged = true
+            self.view.setNeedsLayout()
+        }
         scroll.delegate = self
         scroll.alwaysBounceVertical = true
         scroll.keyboardDismissMode = .interactive
@@ -178,6 +186,11 @@ final class ListOnKeyboardController: UIViewController, UIScrollViewDelegate {
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
         if measuredWidth != view.bounds.width {
+            if textSizeChanged {
+                // A field that grows with its words measures by the text it last laid out: not
+                // laid out at the new size first, it stayed as tall as at a larger one.
+                bar.view.layoutIfNeeded()
+            }
             barHeight.constant = height(of: bar)
         }
     }
@@ -231,16 +244,19 @@ final class ListOnKeyboardController: UIViewController, UIScrollViewDelegate {
         case shrank
     }
 
-    /// Whether it grew or shrank, by a row added or taken out; nil as it opens.
+    /// Whether it grew or shrank, by a row added or taken out; nil as it opens, and at a new
+    /// width or text size.
     private func layOutList() -> Change? {
         let width = view.bounds.width
         guard measuredWidth != width else { return nil }
         measuredWidth = width
+        defer { textSizeChanged = false }
         let size = CGSize(width: width, height: height(of: list))
         let before = scroll.contentSize
         list.view.frame = CGRect(origin: .zero, size: size)
         scroll.contentSize = size
-        guard before.width == width, before.height != size.height else { return nil }
+        guard before.width == width, before.height != size.height, !textSizeChanged
+        else { return nil }
         return size.height > before.height ? .grew : .shrank
     }
 

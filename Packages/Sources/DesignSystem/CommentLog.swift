@@ -43,10 +43,6 @@ public struct CommentLog: View {
 
     public var body: some View {
         ListOnKeyboard(
-            onAppeared: {
-                onPushed?()
-                isPushed = true
-            },
             list: {
                 CommentList(comments: comments ?? []) { id in
                     withAnimation(reduceMotion ? nil : .snappy) { onDelete(id) }
@@ -62,6 +58,10 @@ public struct CommentLog: View {
                 .padding(.horizontal, Spacing.md)
                 .padding(.vertical, Spacing.sm)
                 .background(alignment: .top) { fieldGround }
+            },
+            onAppeared: {
+                onPushed?()
+                isPushed = true
             },
         )
         .onChange(of: comments?.isEmpty == false, initial: true) { _, isSome in
