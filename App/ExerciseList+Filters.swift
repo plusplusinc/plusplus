@@ -126,7 +126,7 @@ struct FilterBar: View {
     /// A filter's button: its choice, or its name while none is chosen, lit while on. VoiceOver
     /// reads its name, then the choice (in `spoken` words where given), and selected while on.
     private func label(_ name: String, choice: String?, spoken: String? = nil) -> some View {
-        FilterLabel(choice ?? name, isOn: choice != nil)
+        FilterLabel(choice ?? name, isOn: choice != nil, lead: name)
             .accessibilityLabel(name)
             .accessibilityValue(spoken ?? choice ?? "")
             .accessibilityAddTraits(choice != nil ? .isSelected : [])

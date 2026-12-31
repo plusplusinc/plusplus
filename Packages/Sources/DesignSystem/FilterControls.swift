@@ -29,13 +29,26 @@ private struct FilterCapsule: ViewModifier {
 /// overlapped mid-way. The words are one `Text` whose string changes, so they ride the capsule
 /// as it moves (a new `Text` showed at its end place while the capsule was still on its way),
 /// cut at the capsule's easing width, so a longer word never runs under the chevron. Words that
-/// stay as only the weight changes don't fade.
+/// stay as only the weight changes don't fade. Nor do words that go on starting with `lead`,
+/// "Difficulty 3–5" to "Difficulty 4–5": they change where they stand, or a finger dragging a
+/// range blinked the whole button at every number.
 public struct FilterLabel: View {
     let text: String
     let isOn: Bool
-    public init(_ text: String, isOn: Bool) {
+    let lead: String?
+
+    public init(_ text: String, isOn: Bool, lead: String? = nil) {
         self.text = text
         self.isOn = isOn
+        self.lead = lead
+    }
+
+    /// The part of the words whose change fades them. `lead` alone, the filter off, is not the
+    /// `lead` words go on from: turning on or off changes the words' color too, which would show
+    /// on the old fill.
+    private var fading: String {
+        guard let lead, text.hasPrefix(lead + " ") else { return text }
+        return lead + " "
     }
 
     public var body: some View {
@@ -44,7 +57,7 @@ public struct FilterLabel: View {
                 .fontWeight(isOn ? .semibold : .medium)
                 .fixedSize()
                 .contentTransition(.identity)
-                .modifier(WordsFade(text))
+                .modifier(WordsFade(fading))
                 // Laid out at full width at once; drawn only as far as the frame has eased.
                 .clipped()
             Image(systemName: "chevron.down")
