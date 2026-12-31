@@ -45,20 +45,10 @@ public struct ScrollExtent: Equatable, Sendable {
         max(contentHeight - containerHeight, 0)
     }
 
-    /// How far apart two lengths can be and count as the same: a scroll view lays out and rests
-    /// on fractions of a point.
-    static let slack: CGFloat = 1
-
     /// The scroll nearest this one that shows the content from `top` to `bottom` whole, as far as
     /// the content reaches now: its top where it is taller than the container.
     public func scrolledY(showing top: CGFloat, to bottom: CGFloat) -> CGFloat {
         let nearest = min(max(scrolledY, bottom - containerHeight), top)
         return min(max(nearest, 0), endY)
-    }
-
-    /// Whether the content is pulled up past its end, overflowing or not: Routine's page bounces
-    /// either way.
-    public var isPulledPastEnd: Bool {
-        scrolledY - endY > Self.slack
     }
 }

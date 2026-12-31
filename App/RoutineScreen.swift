@@ -6,8 +6,7 @@ import WorkoutStore
 /// Routine, the drawer's place between Workouts and Log: what you train and when (`Routine`).
 /// Under the large title, a card for each subroutine (`RoutineCard`): its days and times, its
 /// workouts in the order they come up, "Add workout", and Shuffle. The page scrolls, each card as
-/// tall as its rows, and the title goes small into the bar, as on Workouts. It bounces whether or
-/// not the cards fill it, so pulled past its end it always shows a few words there (`PullWords`).
+/// tall as its rows, and the title goes small into the bar, as on Workouts.
 ///
 /// The cards go by time of day (`Routine.cards`), one moving as its time does. A card's times open
 /// theirs to set (`TimeSheet`), and the bar's trailing button what holds for every card
@@ -56,8 +55,6 @@ struct RoutineScreen: View {
     /// The page's scroll, and how far it reaches.
     @State var pagePosition = ScrollPosition()
     @State var pageExtent: ScrollExtent?
-    /// The words past the page's end, picked as a pull past it starts.
-    @State private var pullWords = PullWords()
     /// Whether the title has scrolled out of sight under the bar, for its small copy to show,
     /// as on Workouts.
     @State private var isTitleUnderBar = false
@@ -71,36 +68,19 @@ struct RoutineScreen: View {
 
     var body: some View {
         NavigationStack {
-            GeometryReader { page in
-                ScrollView {
-                    cards
-                        .padding(.horizontal, Spacing.md)
-                        .padding(.bottom, Spacing.xl)
-                        // At least the screen's height, so the words past its end are off it.
-                        .frame(minHeight: page.size.height, alignment: .top)
-                        .pastEnd(words: pullWords.shown, below: page.safeAreaInsets.bottom)
-                        .coordinateSpace(.named(Self.pageSpace))
-                }
-                .scrollBounceBehavior(.always)
-                .scrollPosition($pagePosition)
-                .railAutoscroll($pagePosition)
-                .onScrollGeometryChange(for: ScrollExtent.self, of: ScrollExtent.init) {
-                    pageExtent = $1
-                    keepArrivalInView(on: $1)
-                }
-                .onScrollGeometryChange(for: Bool.self) {
-                    ScrollExtent($0).isPulledPastEnd
-                } action: { _, isPulled in
-                    let isShuffled = session.routine.subroutines
-                        .contains { $0.inEffect == .shuffle }
-                    pullWords.pull(
-                        isPulled: isPulled,
-                        among: PullWords.words(isShuffled: isShuffled),
-                    )
-                }
-                .onScrollPhaseChange { pullWords.isTouched = $1 == .interacting }
-                .headerGround()
+            ScrollView {
+                cards
+                    .padding(.horizontal, Spacing.md)
+                    .padding(.bottom, Spacing.xl)
+                    .coordinateSpace(.named(Self.pageSpace))
             }
+            .scrollPosition($pagePosition)
+            .railAutoscroll($pagePosition)
+            .onScrollGeometryChange(for: ScrollExtent.self, of: ScrollExtent.init) {
+                pageExtent = $1
+                keepArrivalInView(on: $1)
+            }
+            .headerGround()
             // One row open at a time, closed by a scroll or a tap anywhere else.
             .swipeActionsContainer()
             .background { Color.pp(.background).ignoresSafeArea() }

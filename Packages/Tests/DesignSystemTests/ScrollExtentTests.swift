@@ -24,17 +24,6 @@ struct ScrollExtentTests {
         #expect(extent(at: 0).scrolledY(showing: 300, to: 800) == 300)
     }
 
-    @Test("Content shorter than its container counts as pulled past its end, as it bounces")
-    func shortContentIsPulled() {
-        let isPulled = { scrolledY in
-            ScrollExtent(contentHeight: 200, containerHeight: 400, scrolledY: scrolledY)
-                .isPulledPastEnd
-        }
-        #expect(isPulled(30))
-        #expect(!isPulled(0))
-        #expect(!isPulled(-30))
-    }
-
     @Test("A stretch past the content's end now goes only as far as the end")
     func pastEndStopsAtEnd() {
         #expect(extent(at: 0).scrolledY(showing: 1000, to: 1100) == 600)

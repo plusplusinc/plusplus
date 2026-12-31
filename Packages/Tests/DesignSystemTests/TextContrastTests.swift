@@ -85,13 +85,11 @@ nonisolated struct TextContrastTests {
     }
 
     /// A finished exercise's details once read at 3.4:1 on white. Light only: in the dark looks
-    /// they keep the rail's gray, at about 3.9:1, which `VoidTests` holds in Void. Routine's words
-    /// past its end share the gray, on the same ground.
-    @Test("In Light, a finished exercise's details and Routine's end words read at 4.5:1")
+    /// they keep the rail's gray, at about 3.9:1, which `VoidTests` holds in Void.
+    @Test("In Light, a finished exercise's details read at 4.5:1")
     @MainActor func quietWordsRead() {
         let light = Self.looks[0]
-        for ink in [RowLabel.doneDetailInk, PastEndNote.ink] {
-            #expect(wcagContrast(light.color(ink), light.color(.background)) >= 4.5)
-        }
+        let ink = light.color(RowLabel.doneDetailInk)
+        #expect(wcagContrast(ink, light.color(.background)) >= 4.5)
     }
 }
