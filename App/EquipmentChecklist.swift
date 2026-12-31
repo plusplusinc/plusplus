@@ -15,9 +15,9 @@ import WorkoutStore
 /// Delete, which asks first, with how many exercises use it, when any does. Holding a built-in
 /// that holds a weight, as Kettlebell, offers Edit… alone, for the unit it weighs in.
 ///
-/// While a created exercise's dumbbells hold its weight, a choice of One or Two is open under
-/// Dumbbells (`ChecklistChoice`), on the number the exercise counts as until one is picked. Beside
-/// a barbell, which holds the weight instead, there is none.
+/// While a created exercise's dumbbells hold its weight, the Dumbbells row has a menu of One and
+/// Two (`ChecklistChoice`), on the number the exercise counts as until one is picked. Beside a
+/// barbell, which holds the weight instead, there is none.
 struct EquipmentChecklist: View {
     let exercises: ExerciseList
     @Binding var checked: Set<Equipment>
@@ -103,7 +103,7 @@ struct EquipmentChecklist: View {
     private static func choice(of dumbbells: Binding<Dumbbells>) -> ChecklistChoice {
         let numbers = Dumbbells.allCases
         return ChecklistChoice(
-            label: "How many dumbbells",
+            "How many dumbbells",
             options: numbers.map(\.name),
             picked: Binding {
                 numbers.firstIndex(of: dumbbells.wrappedValue) ?? 0

@@ -17,11 +17,11 @@ import SwiftUI
 /// that starts where the rows' words do, at the +, not past it. Given `menu`, holding an item that
 /// has one opens the system's context
 /// menu: Edit… and, where it can go, in red, Delete. Muscle groups have neither, and draw as
-/// before. An item `choice` gives one has it open under its row while it does, the rows below
-/// moving down for it (`ChecklistChoice`). Given a
-/// `revealed` item, the list scrolls it to the middle, or as near as its ends allow, once it is in
-/// the list: an item just created, which would otherwise sit below the fold as search closes and
-/// the list fills back in from its top.
+/// before. An item `choice` gives one shows it as a menu before its circle while it does, or
+/// under its name where the two don't fit on a line (`ChecklistChoice`); a tap on it opens it, and
+/// one anywhere else on the row toggles the item. Given a `revealed` item, the list scrolls it to
+/// the middle, or as near as its ends allow, once it is in the list: an item just created, which
+/// would otherwise sit below the fold as search closes and the list fills back in from its top.
 public struct Checklist<Item: Hashable>: View {
     let title: String
     let items: [Item]
@@ -32,7 +32,9 @@ public struct Checklist<Item: Hashable>: View {
     let choice: ((Item) -> ChecklistChoice?)?
     let revealed: Item?
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// A line of a row's words, about: what the choice's menu takes of the row's height, its touch
+    /// reaching past it, so the row is as tall with it as without.
+    @ScaledMetric(relativeTo: .body) private var lineHeight: CGFloat = 20
 
     public init(
         title: String,
@@ -58,25 +60,14 @@ public struct Checklist<Item: Hashable>: View {
         ScrollViewReader { proxy in
             List {
                 ForEach(items, id: \.self) { item in
-                    let choice = choice?(item)
                     row(item)
                         .modifier(ChecklistHold(menu: menu?(item)))
                         // No line over the first row, ruling off the title, as in Add exercise.
                         .listRowSeparator(item == items.first ? .hidden : .automatic, edges: .top)
-                        .listRowSeparator(choice == nil ? .automatic : .hidden, edges: .bottom)
-                    if let choice {
-                        ChecklistChoiceRow(choice: choice)
-                    }
                 }
                 create.map(createRow)
             }
             .listStyle(.plain)
-            // On the choices open alone, not on `items`, so search narrows the list at once.
-            // With Reduce Motion the rows are where they go at once, and the circle crossfades.
-            .animation(
-                reduceMotion ? nil : .tapChange,
-                value: checked.filter { choice?($0) != nil },
-            )
             .headerGround()
             // Once the item is in the list: a created item can reach `items` an update after
             // it is revealed, and a scroll to an id the list lacks does nothing.
@@ -110,34 +101,70 @@ public struct Checklist<Item: Hashable>: View {
 
     private func row(_ item: Item) -> some View {
         let isChecked = checked.contains(item)
-        return Button {
-            if isChecked {
-                checked.remove(item)
-            } else {
-                checked.insert(item)
-            }
-        } label: {
-            HStack {
-                Text(name(item))
-                    .foregroundStyle(Color.pp(.textPrimary))
-                Spacer()
-                ZStack {
-                    Image(systemName: "circle")
-                        .foregroundStyle(Color.pp(.textSecondary))
-                        .opacity(isChecked ? 0 : 1)
-                    Image(systemName: "checkmark.circle.fill")
-                        .checkOnAccent()
-                        .opacity(isChecked ? 1 : 0)
+        let choice = choice?(item)
+        return HStack {
+            LineOrStack(spacing: choice == nil ? 0 : Spacing.sm) {
+                // The list gives it the whole row's taps but the menu's. The menu is beside it,
+                // not in its label, which would make the row a pop-up button to VoiceOver.
+                Button {
+                    if isChecked {
+                        checked.remove(item)
+                    } else {
+                        checked.insert(item)
+                    }
+                } label: {
+                    Text(name(item))
+                        .foregroundStyle(Color.pp(.textPrimary))
                 }
-                .font(.ppCheckMark)
-                // Set where it is drawn: a tap's own animation is lost on the way back to a
-                // pushed list whose `checked` is the state of the screen under it.
-                .animation(.tapChange, value: isChecked)
-                .accessibilityHidden(true)
+                // Beside a menu, VoiceOver's target would be no more than the words.
+                .contentShape(.accessibility, .rect.inset(by: -Spacing.md))
+                .accessibilityAddTraits(isChecked ? .isSelected : [])
+                ZStack {
+                    if let choice {
+                        choiceMenu(choice)
+                    }
+                }
             }
+            ZStack {
+                Image(systemName: "circle")
+                    .foregroundStyle(Color.pp(.textSecondary))
+                    .opacity(isChecked ? 0 : 1)
+                Image(systemName: "checkmark.circle.fill")
+                    .checkOnAccent()
+                    .opacity(isChecked ? 1 : 0)
+            }
+            .font(.ppCheckMark)
+            // Set where it is drawn: a tap's own animation is lost on the way back to a pushed
+            // list whose `checked` is the state of the screen under it, and so is one set on the
+            // whole row.
+            .animation(.tapChange, value: isChecked)
+            .accessibilityHidden(true)
         }
         .listRowBackground(Color.pp(.background))
-        .accessibilityAddTraits(isChecked ? .isSelected : [])
+    }
+
+    private func choiceMenu(_ choice: ChecklistChoice) -> some View {
+        ChoiceMenu(
+            title: choice.title,
+            value: choice.picked,
+            values: Array(choice.options.indices),
+        ) { choice.options[$0] }
+            .frame(height: lineHeight)
+    }
+}
+
+/// A choice a checked item of a `Checklist` has: how many dumbbells, One or Two.
+public struct ChecklistChoice {
+    /// What is chosen, "How many dumbbells", which only VoiceOver reads.
+    let title: LocalizedStringKey
+    let options: [String]
+    /// The place in `options` of the one picked.
+    let picked: Binding<Int>
+
+    public init(_ title: LocalizedStringKey, options: [String], picked: Binding<Int>) {
+        self.title = title
+        self.options = options
+        self.picked = picked
     }
 }
 
@@ -202,16 +229,25 @@ private struct ChecklistHold: ViewModifier {
 }
 
 #Preview("Equipment of your own") {
-    @Previewable @State var checked: Set = ["Dowel"]
+    @Previewable @State var checked: Set = ["Dowel", "Dumbbells"]
+    @Previewable @State var picked = 1
     NavigationStack {
         Checklist(
             title: "Equipment",
-            items: ["Balance board", "Blocks", "Dowel", "Pull-up bar", "Rings"],
+            items: ["Balance board", "Blocks", "Dowel", "Dumbbells", "Pull-up bar", "Rings"],
             checked: $checked,
             create: ChecklistCreate(title: "Create equipment") { },
             menu: { item in
                 ["Blocks", "Dowel"].contains(item)
                     ? ChecklistMenu(onEdit: { }, onDelete: { }) : nil
+            },
+            choice: { item in
+                item == "Dumbbells" && checked.contains(item)
+                    ? ChecklistChoice(
+                        "How many dumbbells",
+                        options: ["One", "Two"],
+                        picked: $picked,
+                    ) : nil
             },
             name: { $0 },
         )
