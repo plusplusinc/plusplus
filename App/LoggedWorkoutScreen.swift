@@ -22,6 +22,7 @@ struct LoggedWorkoutScreen: View {
     @State private var toTop = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.weightUnit) private var weightUnit
+    @Environment(\.screenWidth) private var screenWidth
 
     var body: some View {
         let isWorkout = session.screen == .loggedWorkout(id)
@@ -45,7 +46,6 @@ struct LoggedWorkoutScreen: View {
         }
         .animation(.fade, value: isWorkout)
         .background { Color.pp(.background).ignoresSafeArea() }
-        .onGeometryChange(for: CGFloat.self, of: \.size.width) { barWidths.screen = $0 }
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -70,13 +70,13 @@ struct LoggedWorkoutScreen: View {
             ToolbarItem(placement: .principal) {
                 BarTitle(name, isShown: isTitleUnderBar) { toTop += 1 }
                     .inBarTitle(
-                        screenWidth: barWidths.screen,
+                        screenWidth: screenWidth,
                         leading: barWidths.leading,
                         trailing: (barWidths.day ?? 0) + BarEnd.glass,
                     )
             }
             ToolbarItem(placement: .topBarTrailing) {
-                BarEnd(beside: 0, room: barWidths.trailingRoom) {
+                BarEnd(beside: 0, room: barWidths.trailingRoom(on: screenWidth)) {
                     WorkoutDay(
                         session: session,
                         log: id,

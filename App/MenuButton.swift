@@ -17,7 +17,7 @@ struct MenuButton: View {
 
     private static let markWidth: CGFloat = 20
     /// The glass's width as the bar draws it: the mark and the bar's padding on either side.
-    private static let glassWidth: CGFloat = markWidth + 2 * Spacing.md
+    static let glassWidth: CGFloat = markWidth + 2 * Spacing.md
     /// A plus sits on the font's math axis, about a point below the middle of its line, so the
     /// mark is lifted to look centered in the round button.
     private static let markLift: CGFloat = 1
