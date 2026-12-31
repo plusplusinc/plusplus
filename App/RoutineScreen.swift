@@ -12,7 +12,9 @@ import WorkoutStore
 /// set (`TimeSheet`), and the bar's trailing button what holds for every card
 /// (`RoutineSheet`). "Add subroutine", under them, puts in a card with no days and no workouts
 /// (`addSubroutine()`). A card's menu renames it or, while there is another, deletes it, each
-/// asking first (`subroutineAlerts(_:session:onDelete:)`, `deleteSubroutine(_:)`).
+/// asking first (`subroutineAlerts(_:session:onDelete:)`, `deleteSubroutine(_:)`). A workout drags
+/// from one card into another, so the page holds the drag and draws the held row over them all
+/// (`ReorderDrag`).
 ///
 /// "Add workout" opens its own (`AddWorkoutSheet`), the saved workouts not in the card's order: a
 /// tap adds one to the end and closes the sheet, with a light impact at the tap, and its row

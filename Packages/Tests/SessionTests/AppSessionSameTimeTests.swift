@@ -124,6 +124,29 @@ struct AppSessionSameTimeTests: StoreFixture {
         #expect(phone.phone.withLock { $0.changes.last?.added.isEmpty } == true)
     }
 
+    @Test("One moved to the other takes that one's time, for its reminder and its event")
+    func moved() async {
+        let session = await session(on: stretch)
+        session.setTimes(WorkoutTimes(.constant, usual: 1080), in: running.id)
+        await session.calendar.choose(true)
+        await session.landCalendar()
+        session.moveInRoutine(
+            push.id,
+            from: lifting.id,
+            to: running.id,
+            droppedAs: [push.id, run.id],
+        )
+        // Push alone is up in the runs today, and the lifting left empty has none.
+        #expect(await reminded(session) == ["Push"])
+        #expect(Set(fake.waiting?.map(\.subroutineID) ?? []) == [running.id])
+        await session.landCalendar()
+        let events = phone.ours.first?.events.map(\.event) ?? []
+        let today = events.filter { $0.startsAt < Self.today(24) }
+        #expect(today.map(\.title) == ["Push"])
+        #expect(today.map(\.startsAt) == [Self.today(18)])
+        #expect(events.count == 14)
+    }
+
     @Test("Removed while Calendar is refused, it keeps its past done day from an older build")
     func removedWhileRefused() async throws {
         let session = await session(on: push)

@@ -99,7 +99,120 @@ struct RoutineMoveTests {
         }
     }
 
-    @Test("One that has it refuses it; with Shuffle chosen and three with it, it is dealt a place")
+    @Test("Into one that shuffles, it goes where an added one would, wherever it was dropped")
+    func dealt() {
+        // Four with it, and three, which turn a Shuffle chosen back on.
+        for runs in [[Self.easy, Self.long, UUID()], [Self.easy, Self.long]] {
+            let target = Subroutine(order: runs, ordering: .shuffle, seed: 5)
+            var added = target
+            added.add(Week.pull, finishes: [], now: Week.nov(24), calendar: Week.calendar)
+            #expect(added.inEffect == .shuffle)
+            for rows in [[Week.pull] + runs, runs + [Week.pull]] {
+                var routine = Routine([Self.evening, target])
+                routine.move(
+                    Week.pull,
+                    from: Self.evening.id,
+                    to: target.id,
+                    droppedAs: rows,
+                    finishes: [],
+                    now: Week.nov(24),
+                    calendar: Week.calendar,
+                )
+                #expect(routine[target.id] == added)
+            }
+        }
+    }
+
+    @Test("Out of three that shuffle, the two left take turns, as with one removed")
+    func outOfShuffle() {
+        let source = Subroutine(
+            order: [Week.push, Week.pull, Week.legs],
+            ordering: .shuffle,
+            seed: 5,
+        )
+        let finishes = [Week.done(Week.push, 23, for: source.id)]
+        var routine = Routine([source, Self.morning])
+        routine.move(
+            Week.pull,
+            from: source.id,
+            to: Self.morning.id,
+            finishes: finishes,
+            now: Week.nov(24),
+            calendar: Week.calendar,
+        )
+        #expect(routine[source.id]?.inEffect == .loop)
+        #expect(rows(of: source.id, in: routine, after: finishes) == [Week.legs, Week.push])
+    }
+
+    @Test("Done today where it was, it isn't done where it goes, unless no subroutine was named")
+    func finishStays() {
+        for (named, isDone) in [(Self.evening.id, false), (nil, true)] as [(UUID?, Bool)] {
+            let finishes = [Week.done(Week.pull, 24, 8, for: named)]
+            let routine = moved(after: finishes)
+            let target = routine[Self.morning.id]?
+                .outlook(finishes: finishes, now: Week.nov(24), calendar: Week.calendar)
+            #expect(target?.doneToday == (isDone ? [Week.pull] : []))
+        }
+    }
+
+    @Test("What is coming has it on its new days, at its new time, and no longer on the old")
+    func upcoming() {
+        let evening = Subroutine(
+            trainingDays: [3, 5],
+            order: [Week.push, Week.pull],
+            seed: 1,
+            times: WorkoutTimes(.constant, usual: 1080),
+        )
+        let morning = Subroutine(
+            trainingDays: [2, 4, 6],
+            order: [Self.easy],
+            seed: 2,
+            times: WorkoutTimes(.constant, usual: 420),
+        )
+        func coming(_ routine: Routine) -> [UpcomingWorkout] {
+            routine.upcoming(
+                finishes: [],
+                now: Week.nov(24),
+                calendar: Week.calendar,
+                minutes: { _ in 30 },
+                name: { _ in "" },
+            )
+            .filter { $0.workoutID == Week.pull }
+        }
+        var routine = Routine([evening, morning])
+        #expect(Set(coming(routine).map(\.subroutineID)) == [evening.id])
+        routine.move(
+            Week.pull,
+            from: evening.id,
+            to: morning.id,
+            finishes: [],
+            now: Week.nov(24),
+            calendar: Week.calendar,
+        )
+        let moved = coming(routine)
+        #expect(Set(moved.map(\.subroutineID)) == [morning.id])
+        // Tuesday, Nov 24: the run is Wednesday's, so it is Friday's.
+        #expect(moved.first?.startsAt == Week.nov(27, 7))
+    }
+
+    @Test("The only one moved out leaves its subroutine empty, with nothing up")
+    func leavesEmpty() {
+        let alone = Subroutine(trainingDays: Set(1 ... 7), order: [Week.pull], seed: 1)
+        var routine = Routine([alone, Self.morning])
+        routine.move(
+            Week.pull,
+            from: alone.id,
+            to: Self.morning.id,
+            finishes: [],
+            now: Week.nov(24),
+            calendar: Week.calendar,
+        )
+        #expect(routine[alone.id]?.order.isEmpty == true)
+        #expect(routine[alone.id]?.isSet == false)
+        #expect(routine[alone.id]?.trainingDays == alone.trainingDays)
+    }
+
+    @Test("One that has it refuses it;with Shuffle chosen and three with it, it is dealt a place")
     func taking() {
         #expect(Self.morning.taking(Self.easy) == .refused)
         #expect(Self.morning.taking(Week.pull) == .placed)

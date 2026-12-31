@@ -7,10 +7,10 @@ import Testing
 
 /// A subroutine's rows in a `ReorderStack` on its card, each with its grip, some with a day line
 /// and some without, so their heights differ: at rest; the last held over the second's place, its
-/// card raised as a rail's is; the second waiting to enter, its place shut, and, by itself
-/// (`PlainArrival`), waiting and entered; and a rearrangement as it starts and halfway
-/// (`RearrangeLift`, `LeavingLines`). The hold, the finger, and the haptics are the phone's; where
-/// the gap opens is `RailDragTests`'.
+/// card raised as a rail's is; one held over the next card's rows; the second waiting to enter, its
+/// place shut, and, by itself (`PlainArrival`), waiting and entered; and a rearrangement as it
+/// starts and halfway (`RearrangeLift`, `LeavingLines`). The hold, the finger, and the haptics are
+/// the phone's; where the gap opens is `RailDragTests`', and in which card `ReorderDragTests`'.
 @Suite("Reorder stack, drawn")
 struct ReorderStackSnapshotTests {
     private struct Item: Identifiable {
@@ -66,6 +66,48 @@ struct ReorderStackSnapshotTests {
         var held = ReorderHold(lifted: 4, home: 0, origin: .end)
         held.slot = .before(2)
         assertThemedSnapshots(of: stack(drag: ReorderDrag(held: held, cardOffset: 12)), width: 390)
+    }
+
+    /// Two cards, one of three rows and one of two, a page's stacks 0 and 1.
+    private func cards(drag: ReorderDrag<Int, Int>) -> some View {
+        let more = [
+            Item(id: 5, title: "Easy run", length: "30 min"),
+            Item(id: 6, title: "Long run", next: .coming("Saturday"), length: "1 hr 10 min"),
+        ]
+        let stacks = [Array(Self.items.prefix(3)), more]
+        return VStack(spacing: Spacing.md) {
+            ForEach(0 ..< 2) { id in
+                Card {
+                    ReorderStack(stacks[id], id: id, drag: drag, onMove: { _ in }, row: { row($0) })
+                }
+            }
+        }
+        .reorderDrag(drag) { id, _ in
+            Self.items.first { $0.id == id }.map { row($0) }
+        }
+        .onSnapshotScreen()
+    }
+
+    @Test("A row of one card held over a place in the next, its own closed up")
+    func heldOverAnother() {
+        var held = ReorderHold(lifted: 2, home: 0, origin: .before(3))
+        held.over = 1
+        held.slot = .before(6)
+        assertThemedSnapshots(of: cards(drag: ReorderDrag(held: held, cardOffset: 12)), width: 390)
+    }
+
+    /// The largest size adds only taller rows to the one above.
+    @Test("A row held over a card that shuffles, its one gap under the last row")
+    func heldOverShuffle() {
+        var held = ReorderHold(lifted: 2, home: 0, origin: .before(3))
+        held.over = 1
+        held.entry = .last
+        held.slot = .before(5)
+        assertThemedSnapshots(
+            of: cards(drag: ReorderDrag(held: held, cardOffset: -40)),
+            width: 390,
+            atLargestSize: false,
+        )
     }
 
     @Test("A row waiting to enter takes no room and draws nothing")
