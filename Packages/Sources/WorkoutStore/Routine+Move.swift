@@ -27,8 +27,17 @@ extension Subroutine {
     }
 }
 
-/// A workout dragged from one subroutine into another.
+/// A workout moved from one subroutine into another.
 extension Routine {
+    /// The subroutines `workout` could move to from `source`, in their cards' order: every other
+    /// that doesn't have it already.
+    public func destinations(
+        for workout: Workout.ID,
+        from source: Subroutine.ID,
+    ) -> [Subroutine.ID] {
+        subroutines.filter { $0.id != source && $0.taking(workout) != .refused }.map(\.id)
+    }
+
     /// Moves `workout` out of the subroutine `source` and into `target`, in one change: `source`
     /// is left as Routine's remove leaves it (`Subroutine.remove(_:finishes:now:calendar:)`), and
     /// `target` takes it where it was dropped among its `rows`, or, given none, as an added one

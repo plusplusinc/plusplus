@@ -33,9 +33,10 @@ import WorkoutStore
 /// gap opens under the last row, and the shuffle deals its place (`Subroutine.taking(_:)`).
 /// While its own card's Shuffle is on, the order does nothing, so a hold moves nothing.
 /// VoiceOver reads a row as a button that opens the workout and moves it with Move up and Move
-/// down, saying which workout it passed. Swiped left it shows a gray Remove, as the workout stays
-/// in Workouts: tapped, the row fades out quickly and what is below closes the gap on `.snappy`,
-/// as a Workouts row's delete does.
+/// down, saying which workout it passed, and, for each subroutine that would take it, "Move to"
+/// that one, saying "Moved to" it (`RoutineScreen.move(_:from:to:)`). Swiped left it shows a gray
+/// Remove, as the workout stays in Workouts: tapped, the row fades out quickly and what is below
+/// closes the gap on `.snappy`, as a Workouts row's delete does.
 struct RoutineCard: View {
     let session: AppSession
     let namer: WorkoutNamer
@@ -49,6 +50,8 @@ struct RoutineCard: View {
     /// An added row's way in, which the page scrolls for.
     let arrival: RowArrival<RoutineScreen.RowID, ClosedRange<CGFloat>>
     let scrollToArrival: (ClosedRange<CGFloat>) -> ContinuousClock.Instant?
+    /// Moves a workout to another subroutine, for VoiceOver.
+    let move: (Workout.ID, Subroutine.ID) -> Void
     let addWorkout: () -> Void
     /// Opens its times to set.
     let setTime: () -> Void
@@ -191,13 +194,22 @@ struct RoutineCard: View {
             }
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("routine.row")
-            // None where it would do nothing: at an end, with one row, or while Shuffle is on.
+            // None where it would do nothing: at an end, to a subroutine that has it, or, as a
+            // hold does nothing then, while Shuffle is on.
             .accessibilityActions {
-                if !movable.isEmpty, place > 0 {
-                    Button("Move up") { step(movable, at: place, wentUp: true) }
-                }
-                if place + 1 < movable.count {
-                    Button("Move down") { step(movable, at: place, wentUp: false) }
+                if !movable.isEmpty {
+                    if place > 0 {
+                        Button("Move up") { step(movable, at: place, wentUp: true) }
+                    }
+                    if place + 1 < movable.count {
+                        Button("Move down") { step(movable, at: place, wentUp: false) }
+                    }
+                    ForEach(
+                        session.routine.destinations(for: id, from: subroutine.id),
+                        id: \.self,
+                    ) { other in
+                        Button("Move to \(session.routine.name(of: other))") { move(id, other) }
+                    }
                 }
             }
             // The system draws a swiped action `WorkoutsScreen.swipeInset` from the end of the

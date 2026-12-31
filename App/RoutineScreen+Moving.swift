@@ -33,6 +33,21 @@ extension RoutineScreen {
         let saved = Set(session.listed.map(\.id))
         return session.outlook(of: target).rows.filter(saved.contains)
     }
+
+    /// VoiceOver's "Move to" another subroutine: `id` leaves `source`'s card as a removed row does
+    /// and goes last in `target`'s order, or where Shuffle deals it, its row entering there as an
+    /// added one does (`enterArriving`), the page scrolling to it. No haptic, as Move up has none.
+    func move(_ id: Workout.ID, from source: Subroutine.ID, to target: Subroutine.ID) {
+        arrival.wait(for: RowID(workout: id, subroutine: target))
+        withAnimation(reduceMotion ? nil : .snappy) {
+            session.moveInRoutine(id, from: source, to: target)
+        }
+        enterArriving(added: .now, waitingFor: .zero, landsWithImpact: false)
+        // The row VoiceOver was on is gone: what it reads next would cut this off.
+        var moved = AttributedString("Moved to \(session.routine.name(of: target))")
+        moved.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(moved).post()
+    }
 }
 
 /// `RoutineScreen`'s held row. Its own view, so what it reads of the routine redraws only it.

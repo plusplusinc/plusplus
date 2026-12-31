@@ -111,6 +111,20 @@ struct RoutineMoveTests {
         #expect(one.taking(Week.pull) == .placed)
     }
 
+    @Test("It can go to every other that lacks it, in the cards' order")
+    func destinations() {
+        let empty = Subroutine(seed: 3)
+        var shared = Subroutine(seed: 4)
+        shared.add(Week.pull)
+        let routine = Routine([empty, Self.evening, shared, Self.morning])
+        #expect(routine.destinations(for: Week.pull, from: Self.evening.id)
+            == [empty.id, Self.morning.id])
+        #expect(routine.destinations(for: Week.push, from: Self.evening.id)
+            == [empty.id, shared.id, Self.morning.id])
+        #expect(Routine([Self.evening]).destinations(for: Week.pull, from: Self.evening.id)
+            .isEmpty)
+    }
+
     @Test("A hold moves two or more with Shuffle off, and one alone only beside another")
     func rowsMove() {
         for (count, alone, beside) in [(0, false, false), (1, false, true), (2, true, true)] {

@@ -212,6 +212,7 @@ struct RoutineScreen: View {
             drag: drag,
             arrival: arrival,
             scrollToArrival: scrollToArrival,
+            move: { move($0, from: id, to: $1) },
             addWorkout: {
                 addDetent = .medium
                 sheet = .addWorkout(id)
