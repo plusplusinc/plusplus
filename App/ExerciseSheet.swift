@@ -9,8 +9,10 @@ import WorkoutStore
 /// changes away.
 /// A row's stepper opens one at a time. Changes apply as they're made, a ruler's drag at the
 /// lift and as it comes to rest, not on every tick. The More menu
-/// holds Jump to here, in a workout with somewhere to go (`onJump`); Customize…, which pushes the
-/// exercise's Customize form inside the sheet (its back
+/// holds Jump to here, in a workout with somewhere to go (`onJump`); Swap exercise…, while a set
+/// is left to do, which pushes the list to pick another from inside the sheet at full height
+/// (`SwapScreen`), and a pick comes back to the sheet at its old height, on the new exercise;
+/// Customize…, which pushes the exercise's Customize form inside the sheet (its back
 /// chevron returns to the sheet, the change showing), and Remove. Each opening starts afresh,
 /// on the row's values, even one asked for as the last sheet goes down; after Create, the new
 /// row's sheet opens with that form already pushed.
@@ -32,6 +34,9 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
     /// Makes this exercise the current one, the sheet gone; nil where that does nothing: with no
     /// workout running, on the current exercise, or with its sets all logged.
     var onJump: (() -> Void)?
+    /// Makes what Swap exercise… lists, as it's tapped; nil where the row can't be swapped, its
+    /// sets all logged.
+    var swap: (() -> ExerciseSwap)?
     /// Its sets, some logged, in a workout (`SheetSets`); nothing otherwise.
     @ViewBuilder let sets: () -> Sets
     /// Told as a ruler starts moving, as the finger lifts, and as it comes to rest, once the
@@ -50,6 +55,9 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
     @State var hold = RulerHold<WorkoutExercise>()
     @State var roundRestHold = RulerHold<Int>()
     @State private var isCustomizing = false
+    /// What the swap list offers, while it is pushed, and the height the sheet left for it.
+    @State private var swapping: ExerciseSwap?
+    @State private var heightBeforeSwap: PresentationDetent?
     /// The note as last saved, shown in place of the stored one until the sheet goes, so the
     /// words never flash back while the save lands.
     @State private var savedNote: String?
@@ -110,6 +118,13 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: $isCustomizing) {
                 customize()
+            }
+            .navigationDestination(item: Binding { swapping } set: { if $0 == nil { endSwap() } }) {
+                SwapScreen(swap: $0) {
+                    open = nil
+                    savedNote = nil
+                    endSwap()
+                }
             }
             .toolbar {
                 // A long name wraps to a second line, its two lines about the same length,
@@ -319,6 +334,13 @@ extension ExerciseSheet {
                     onJump()
                 }
             }
+            if let swap {
+                Button("Swap exercise…", systemImage: "arrow.left.arrow.right") {
+                    swapping = swap()
+                    heightBeforeSwap = detent
+                    detent = .large
+                }
+            }
             Button("Customize…", systemImage: "slider.horizontal.3") {
                 isCustomizing = true
             }
@@ -328,6 +350,15 @@ extension ExerciseSheet {
             }
         }
         .accessibilityIdentifier("exerciseSheet.more")
+    }
+
+    /// Back from the swap list, the sheet at the height it had, unless dragged to another since.
+    private func endSwap() {
+        swapping = nil
+        if let height = heightBeforeSwap, detent == .large {
+            detent = height
+        }
+        heightBeforeSwap = nil
     }
 
     /// The note as last saved here, else the stored one.

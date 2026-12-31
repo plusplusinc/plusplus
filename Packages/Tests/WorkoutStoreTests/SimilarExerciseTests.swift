@@ -56,6 +56,15 @@ struct SimilarExerciseTests {
         }
     }
 
+    @Test("The list to pick from leaves out the exercise swapped, built in or created")
+    func leavesOutItself() throws {
+        for name in ["Push-up", "Depth pushup"] {
+            let id = try #require(list.all.first { $0.name == name }).id
+            let shown = list.filtered(by: ExerciseFilter(), matching: "", besides: id).matches
+            #expect(shown.map(\.id) == list.all.map(\.id).filter { $0 != id }, "\(name)")
+        }
+    }
+
     @Test("A name of a letter or two is alike to none by its name")
     func shortName() throws {
         let short = CreatedExercise(name: "Up", muscleGroups: [])

@@ -33,7 +33,8 @@ struct SheetSets<SetSheet: View>: View {
 
 extension WorkoutScreen {
     /// `item`'s sets in its sheet, where the workout lists them there
-    /// (`LiveWorkout.listsSets(of:)`).
+    /// (`LiveWorkout.listsSets(of:)`); and, after a swap, which were done as what, a line for each
+    /// exercise: "Set 1 done as Push-up".
     @ViewBuilder
     func sheetSets(of item: WorkoutExercise) -> some View {
         if let live, live.listsSets(of: item.id) {
@@ -53,6 +54,16 @@ extension WorkoutScreen {
                 },
                 sheet: { setSheet($0, of: item.id) },
             )
+        }
+        if let others = live?.doneAsOthers(in: item.id), !others.isEmpty {
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                ForEach(others, id: \.exerciseID) { other in
+                    Text(other.text(inRounds: workout.goesInRounds(item.id), locale: locale))
+                }
+            }
+            .font(.ppRowDetail)
+            .foregroundStyle(.pp(.textSecondary))
+            .padding(.bottom, Spacing.xs)
         }
     }
 }

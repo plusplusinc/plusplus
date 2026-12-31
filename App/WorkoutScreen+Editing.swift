@@ -98,6 +98,7 @@ extension WorkoutScreen {
                 },
                 onDelete: { delete(id, footDelay: Self.exerciseSheetGone) },
                 onJump: live?.offersJump(to: id) == true ? { jump(to: id) } : nil,
+                swap: exerciseSwap(of: id),
                 sets: { sheetSets(of: item.wrappedValue) },
                 onRulerMotion: { motion in
                     switch motion {
@@ -138,7 +139,7 @@ extension WorkoutScreen {
     /// is its own otherwise (`AddExerciseSheet.id`), so search starts empty.
     func picker(_ opening: AddExerciseSheet) -> some View {
         ExercisePicker(
-            exercises: leavingExercise.map(session.exercises.removing) ?? session.exercises,
+            exercises: offeredExercises,
             filter: Bindable(session).addExerciseFilter,
             onPick: addPicked,
             // Full height with search (decided 2026-11-17) and with a filter's tap (decided

@@ -3,7 +3,8 @@ import SwiftUI
 import WorkoutStore
 
 /// Every exercise, built-in and created, A to Z under letter headings, narrowed by search and
-/// by filters: the list Add exercise (`ExercisePicker`) shows.
+/// by filters: the list Add exercise (`ExercisePicker`) and Swap exercise (`SwapScreen`) show,
+/// the latter with the exercises like the one swapped at its top (`SimilarExercises`).
 ///
 /// Under the bar, the filters' buttons, Muscle, Kind, and Equipment (`FilterBar`), read and
 /// write the host's filter through a binding, so it outlives the list. While one is on, the
@@ -42,6 +43,10 @@ import WorkoutStore
 /// host.
 struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     let exercises: ExerciseList
+    /// The exercise the list leaves out: the one being swapped.
+    let leavingOut: Exercise.ID?
+    /// Those to pick from first, over the letters while no search or filter is on.
+    let similar: [Exercise]
     /// What a tap on a row does.
     let onTap: (Exercise) -> Void
     /// What else a row does, on its row: Add exercise's hold menu.
@@ -52,6 +57,8 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     /// The host's leading bar button, drawn by the bar's search in its own item so its field
     /// takes the button's place as it opens; the host puts none in its toolbar.
     let barLeading: BarLeading
+    /// The bar's room for the system's back button on a pushed list (`BarSearch.leadingRoom`).
+    let leadingRoom: CGFloat
     /// Runs as search opens, or Muscle's or Equipment's button is tapped, in the tap's own
     /// transaction, so what it changes moves with the field or the filter: Add exercise's sheet
     /// goes to full height.
@@ -74,26 +81,32 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
 
     init(
         exercises: ExerciseList,
+        leavingOut: Exercise.ID? = nil,
+        similar: [Exercise] = [],
         filter: Binding<ExerciseFilter>,
         onTap: @escaping (Exercise) -> Void,
         rowActions: @escaping (Exercise) -> RowActions,
         barTitle: LocalizedStringKey,
         barLeading: BarLeading,
+        leadingRoom: CGFloat = 0,
         onExpand: @escaping () -> Void = { },
         onCreate: @escaping (CreatedExercise, _ needsName: Bool) async -> Void,
     ) {
         self.exercises = exercises
+        self.leavingOut = leavingOut
+        self.similar = similar
         _filter = filter
         self.onTap = onTap
         self.rowActions = rowActions
         self.barTitle = barTitle
         self.barLeading = barLeading
+        self.leadingRoom = leadingRoom
         self.onExpand = onExpand
         self.onCreate = onCreate
     }
 
     var body: some View {
-        let filtered = exercises.filtered(by: filter, matching: query)
+        let filtered = filtered(by: filter)
         // The list's identity is its filter and resets (`list(_:)`); in a container of its own, so
         // a new one replaces the list alone. Straight on the list, the bar was replaced with it,
         // and its buttons popped where they should slide.
@@ -141,7 +154,12 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                 title: barTitle,
                 leading: barLeading,
                 onOpen: onExpand,
+                leadingRoom: leadingRoom,
             ))
+    }
+
+    private func filtered(by filter: ExerciseFilter) -> FilteredExercises {
+        exercises.filtered(by: filter, matching: query, besides: leavingOut)
     }
 
     /// The search's text, each change to it also showing the list from its top, on the first
@@ -187,7 +205,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     private var announcedFilter: Binding<ExerciseFilter> {
         Binding { filter } set: { changed in
             withAnimation(.filterChange(reduceMotion: reduceMotion)) { filter = changed }
-            let count = exercises.filtered(by: changed, matching: query).matches.count
+            let count = filtered(by: changed).matches.count
             AccessibilityNotification.Announcement(FilterBar.countText(count)).post()
         }
     }
@@ -221,22 +239,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                     }
                 }
             } else {
-                // With no filter on, the matches are the search's alone.
-                ForEach(filtered.matches.lettered()) { section in
-                    Section {
-                        ForEach(section.exercises, content: row)
-                    } header: {
-                        Text(section.letter)
-                            .font(.ppRowDetail)
-                            .fontWeight(.semibold)
-                            .foregroundStyle(.pp(.textSecondary))
-                            .modifier(PinnedHeading())
-                    }
-                    .indexLabel(section.letter, isShown: showsIndex)
-                }
-                if exercises.offersCreate(for: query) {
-                    createRow(isFirst: filtered.matches.isEmpty)
-                }
+                lettered(filtered.matches)
             }
         }
         .listStyle(.plain)
@@ -268,6 +271,26 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         .containerBackground(Color.pp(.background), for: .navigation)
     }
 
+    /// The list with no filter on, when the matches are the search's alone: with nothing typed,
+    /// the similar ones first.
+    @ViewBuilder
+    private func lettered(_ matches: [Exercise]) -> some View {
+        if !similar.isEmpty, query.isEmpty {
+            SimilarExercises(exercises: similar, equipment: exercises.equipment, onTap: onTap)
+        }
+        ForEach(matches.lettered()) { section in
+            Section {
+                ForEach(section.exercises, content: row)
+            } header: {
+                ExerciseListHeading(title: section.letter)
+            }
+            .indexLabel(section.letter, isShown: showsIndex)
+        }
+        if exercises.offersCreate(for: query) {
+            createRow(isFirst: matches.isEmpty)
+        }
+    }
+
     /// Not under a filter's sheet either: the sheet floats clear of the screen's edges, and the
     /// index's letters showed down its side.
     private var showsIndex: Bool {
@@ -275,15 +298,10 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     }
 
     private func row(_ exercise: Exercise) -> some View {
-        Button {
-            UIApplication.shared.dropKeyboard()
-            onTap(exercise)
-        } label: {
-            RowLabel(title: exercise.name, detail: exercises.equipment.line(of: exercise.equipment))
-        }
-        .modifier(rowActions(exercise))
-        .listRowBackground(Color.pp(.background))
-        .accessibilityIdentifier("exercises.row")
+        ExerciseRow(exercise: exercise, equipment: exercises.equipment, onTap: onTap)
+            .modifier(rowActions(exercise))
+            .listRowBackground(Color.pp(.background))
+            .accessibilityIdentifier("exercises.row")
     }
 
     /// Create: with something typed, Create "…" makes an exercise of that name; with nothing
@@ -344,21 +362,6 @@ extension View {
         } else {
             self
         }
-    }
-}
-
-/// A heading's ground as it pins under the filters, the list's width, so the rows go under it as
-/// they do under the filters and never show through its words.
-private struct PinnedHeading: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                Color.pp(.background)
-                    .padding(.horizontal, -Spacing.xl)
-                    .padding(.top, -Spacing.md)
-                    .padding(.bottom, -Spacing.sm)
-            }
     }
 }
 

@@ -7,6 +7,15 @@ public struct DoneAsOther: Equatable, Sendable {
     public let name: String
     /// In the order logged. One done a side at a time can be in another exercise's too.
     public internal(set) var rounds: [Int]
+
+    /// Them in words, for the exercise's sheet: "Set 1 done as Push-up", "Rounds 1 and 2 done as
+    /// Push-up".
+    public func text(inRounds: Bool, locale: Locale = .current) -> String {
+        let word = WorkoutExercise.progressWord(inRounds: inRounds) + (rounds.count == 1 ? "" : "s")
+        let numbers = rounds.sorted().map { $0.localized(locale) }
+            .formatted(.list(type: .and).locale(locale))
+        return "\(word) \(numbers) done as \(name)"
+    }
 }
 
 /// A workout under way whose row was given another exercise (`Workout.swap(_:for:in:)`).

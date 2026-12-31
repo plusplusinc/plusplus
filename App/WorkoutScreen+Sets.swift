@@ -75,13 +75,15 @@ extension WorkoutScreen {
             case .toCome: .toCome
             }
             let name = "\(word) \(line.round.localized(locale))"
+            let set = PlannedSet(row: item.id, round: line.round, side: nil)
+            let doneAs = shown?.doneAsAnother(set)?.exerciseName.map { ", done as \($0)" } ?? ""
             return SetMark(
                 full: label.full,
                 short: label.short,
                 state: state,
                 opens: line.set != nil,
                 isSide: label.isSide,
-                spoken: "\(name), \(line.spoken(resting: resting, locale: locale))",
+                spoken: "\(name), \(line.spoken(resting: resting, locale: locale))\(doneAs)",
             )
         }
     }
@@ -131,6 +133,33 @@ extension WorkoutScreen {
         }
     }
 
+    /// `set` for its sheet to step, at its own numbers: as its row's exercise, or, done before a
+    /// swap, as the one it was done as; nil where that one has been deleted.
+    private func editable(_ set: PlannedSet, of item: WorkoutExercise) -> SetSheet.Editable? {
+        guard live?.doneAsAnother(set) != nil else {
+            return SetSheet.Editable(
+                id: set,
+                item: Binding {
+                    live?.sheetRow(of: set) ?? item
+                } set: { changed in
+                    session.change(set, to: changed.plannedNumbers(round: set.round))
+                },
+                parts: live?.sheetParts(of: set) ?? [],
+            )
+        }
+        return live?.editableAsDone(set, in: session.exercises).map { done in
+            SetSheet.Editable(
+                id: set,
+                item: Binding {
+                    live?.editableAsDone(set, in: session.exercises)?.row ?? done.row
+                } set: { changed in
+                    session.change(set, to: changed.plannedNumbers(round: 1))
+                },
+                parts: done.parts,
+            )
+        }
+    }
+
     /// A set's own sheet: its reps or time and its weight, at the set's own numbers, or each of
     /// its sides', each change sent for that set or side alone, the row's plan untouched.
     @ViewBuilder
@@ -143,18 +172,11 @@ extension WorkoutScreen {
             )
             SetSheet(
                 title: place.text,
-                sets: (live?.setsToStep(in: opening.set) ?? []).map { set in
-                    SetSheet.Editable(
-                        id: set,
-                        item: Binding {
-                            live?.sheetRow(of: set) ?? item
-                        } set: { changed in
-                            session.change(set, to: changed.plannedNumbers(round: set.round))
-                        },
-                        parts: live?.sheetParts(of: set) ?? [],
-                    )
+                sets: (live?.setsToStep(in: opening.set) ?? []).compactMap {
+                    editable($0, of: item)
                 },
                 plan: item.plannedNumbers(round: opening.set.round).planText(locale: locale),
+                doneAs: { live?.doneAsAnother($0).map { $0.exerciseName ?? "Exercise" } },
                 opensOn: (opening.set, opening.part),
                 unlogOffer: live?.unlogOffer(for: opening.set),
                 onUnlog: unlog,
