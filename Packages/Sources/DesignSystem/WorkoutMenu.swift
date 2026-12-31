@@ -9,7 +9,8 @@ public enum PlaceSymbol: String {
 }
 
 /// A workout's menu, the same rows wherever it opens (Dave, 2026-12-29), on the
-/// workout's day and a finished one's (`BarDay`): Add to routine, for a workout the routine
+/// workout's day and a finished one's (`BarDay`), headed by how long the workout takes or the
+/// finished one took, "45 min": Add to routine, for a workout the routine
 /// doesn't have, or, with several subroutines, a submenu of those that don't, by name, left out
 /// once all do; then, apart, the places it has: the workout, saying when it is up next,
 /// Routine, and Logs, a submenu of the times it was done, the newest first, left out while there
@@ -55,6 +56,7 @@ public struct WorkoutMenu: View {
         case log(Log.ID)
     }
 
+    private let length: String?
     private let showing: Showing
     private let next: WorkoutRow.Next
     private let logs: [Log]
@@ -64,6 +66,7 @@ public struct WorkoutMenu: View {
     private let openLog: (Log.ID) -> Void
 
     public init(
+        length: String? = nil,
         showing: Showing = .workout,
         next: WorkoutRow.Next,
         logs: [Log] = [],
@@ -72,6 +75,7 @@ public struct WorkoutMenu: View {
         openRoutine: @escaping () -> Void = { },
         openLog: @escaping (Log.ID) -> Void = { _ in },
     ) {
+        self.length = length
         self.showing = showing
         self.next = next
         self.logs = logs
@@ -94,19 +98,43 @@ public struct WorkoutMenu: View {
     }
 
     public var body: some View {
+        // The system draws the line between two sections, and a section's title over its rows.
         if let adding {
-            switch adding {
-            case let .toRoutine(add):
-                Button("Add to routine", systemImage: Self.addSymbol, action: add)
-            case let .toOne(subroutines, add):
-                Menu("Add to routine", systemImage: Self.addSymbol) {
-                    ForEach(subroutines) { subroutine in
-                        Button(subroutine.name) { add(subroutine.id) }
-                    }
+            Section {
+                addRow(adding)
+            } header: {
+                heading
+            }
+            Section { places }
+        } else {
+            Section {
+                places
+            } header: {
+                heading
+            }
+        }
+    }
+
+    @ViewBuilder private var heading: some View {
+        if let length {
+            Text(length)
+        }
+    }
+
+    @ViewBuilder private func addRow(_ adding: Adding) -> some View {
+        switch adding {
+        case let .toRoutine(add):
+            Button("Add to routine", systemImage: Self.addSymbol, action: add)
+        case let .toOne(subroutines, add):
+            Menu("Add to routine", systemImage: Self.addSymbol) {
+                ForEach(subroutines) { subroutine in
+                    Button(subroutine.name) { add(subroutine.id) }
                 }
             }
-            Divider()
         }
+    }
+
+    @ViewBuilder private var places: some View {
         PlaceButton(isShowing: showing == .workout, action: openWorkout) {
             Text("Workout")
             Text(Self.line(for: next))
@@ -146,7 +174,7 @@ private struct PlaceButton<Label: View>: View {
 
 #Preview {
     Menu("Open") {
-        WorkoutMenu(next: .coming("Thursday"), logs: [
+        WorkoutMenu(length: "45 min", next: .coming("Thursday"), logs: [
             .init(id: UUID(), day: "Mon, Dec 28", length: "42 min"),
             .init(id: UUID(), day: "Mon, Dec 21", length: "45 min"),
         ])

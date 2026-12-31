@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// What is under a finished workout's name: nothing, its day and length being in the bar. As the
-/// page turns into the workout (`isPlan`), what the workout has there, `plan`, fades in as its
-/// room opens; and back again.
+/// What is under a finished workout's name: nothing, its day being in the bar and its length in the
+/// day's menu. As the page turns into the workout (`isPlan`), what the workout has there, `plan`,
+/// fades in as its room opens; and back again.
 public struct FinishedHead<Plan: View>: View {
     private let isPlan: Bool
     private let plan: Plan

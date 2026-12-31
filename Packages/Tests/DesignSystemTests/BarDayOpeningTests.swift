@@ -21,8 +21,7 @@ struct BarDayOpeningTests {
 
     private static let day = BarDay(
         .init(.coming("Thursday")),
-        time: "6:30 PM",
-        length: "20m",
+        detail: "6:30 PM",
         spoken: "",
         menu: WorkoutMenu(next: .notScheduled),
     )

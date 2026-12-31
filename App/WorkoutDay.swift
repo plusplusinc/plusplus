@@ -3,10 +3,10 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// In the top row, left of its last button: when the workout comes up next and how long it takes
-/// or, on a finished one's page, the day it was and how long it took, one button opening the
-/// workout's menu (`BarDay`).
-/// As the page and the workout turn into each other, one day rolls to the other where it is.
+/// In the top row, left of its last button: when the workout comes up next or, on a finished one's
+/// page, the day it was, one button opening the workout's menu (`BarDay`), headed by how long it
+/// takes or took. As the page and the workout turn into each other, one day rolls to the other
+/// where it is.
 struct WorkoutDay: View {
     let session: AppSession
     /// The finished workout showing, or nil for the open workout itself.
@@ -42,14 +42,14 @@ struct WorkoutDay: View {
         if log == nil || workoutSession != nil {
             let line = line ?? WorkoutNext.Line(next: .notScheduled, spoken: "Not scheduled")
             let workout = workoutSession.map { session.workout(of: $0)?.id } ?? session.current.id
-            let length = workoutSession?.length ?? session.current.estimate
+            // With its workout deleted there is no menu to head, so the bar has the length.
+            let barLength = workout == nil ? workoutSession?.length : nil
             BarDay(
                 workoutSession.map { .init(done: $0.dayText(locale: locale)) } ?? .init(line.next),
-                time: workoutSession == nil ? line.time : nil,
-                length: length?.shortLength(locale: locale),
+                detail: workoutSession == nil ? line.time : barLength?.shortLength(locale: locale),
                 spoken: [
                     workoutSession?.spokenDay(locale: locale) ?? line.spoken,
-                    length?.spokenLength(locale: locale),
+                    barLength?.spokenLength(locale: locale),
                 ].compactMap(\.self).joined(separator: ", "),
                 // Its rows only while they can be opened.
                 menu: workout.map {
@@ -73,6 +73,7 @@ struct WorkoutDay: View {
             : WorkoutNext(session, openedFrom: openedFrom, calendar: .current)
             .screenLine(of: workout, locale: locale)?.words ?? .notScheduled
         return WorkoutMenu(
+            length: shown?.minutesText(locale: locale) ?? session.current.length,
             showing: shown.map { .log($0.id) } ?? .workout,
             next: next,
             logs: session.logRows(of: workout, showing: shown?.id, locale: locale),

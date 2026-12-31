@@ -21,7 +21,7 @@ extension RoutineUITests {
         XCTContext.runActivity(named: "Launch opens the earlier of the two up today") { _ in
             XCTAssertEqual(app.workoutTitle.value(becoming: "Easy run"), "Easy run")
             XCTAssertTrue(line.appears(), "No day in the bar")
-            XCTAssertTrue(line.label.hasPrefix("Up today, 7\u{A0}AM, "), line.label)
+            XCTAssertEqual(line.label, "Up today, 7\u{A0}AM")
         }
         XCTContext.runActivity(named: "Routine has a card for each, with a row up in each") { _ in
             app.openDrawer(andTap: "Routine")
