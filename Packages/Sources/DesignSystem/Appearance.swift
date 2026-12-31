@@ -2,8 +2,7 @@ import SwiftUI
 
 /// One of the app's two looks, light or dark, which Settings holds it to or leaves to the phone
 /// (`AppearanceChoice`). PlusPlus's own colors are the asset catalog's colorsets; with Void on,
-/// dark draws
-/// `Palette.void` instead.
+/// dark draws `Palette.void` instead.
 public nonisolated enum Appearance: String, CaseIterable, Sendable {
     case light
     case dark
