@@ -68,8 +68,11 @@ struct WorkoutLogTextTests {
             Fixture.set("pull-up", round: 1, .reps(8)),
             Fixture.set("pull-up", round: 2, .reps(6)),
         ])
-        #expect(workoutSession.spokenLogLine(locale: locale, calendar: calendar)
+        #expect(workoutSession.spokenLogLine(now: Fixture.now, locale: locale, calendar: calendar)
             == "Thursday, November 19, 51 minutes")
+        #expect(Fixture.workoutSession(daysAgo: 0, [])
+            .spokenLogLine(now: Fixture.now, locale: locale, calendar: calendar)
+            == "Today, 51 minutes")
         #expect(workoutSession.spokenDay(locale: locale, calendar: calendar)
             == "Thursday, November 19")
         let pullUp = workoutSession.loggedExercises(in: .builtIn)[0]
@@ -81,7 +84,7 @@ struct WorkoutLogTextTests {
         let workoutSession = Fixture.workoutSession(daysAgo: 2, [])
         let calendar = Fixture.calendar
         #expect(workoutSession.dayText(locale: locale, calendar: calendar) == "Thu, Nov 19")
-        #expect(workoutSession.logParts(locale: locale, calendar: calendar)
+        #expect(workoutSession.logParts(now: Fixture.now, locale: locale, calendar: calendar)
             == ["Thu, Nov 19", "51 min"])
     }
 }
