@@ -90,6 +90,36 @@ struct ListOnKeyboardTests {
         }
     }
 
+    /// As a screen pushed while the keyboard lifts its sheet is until the push ends: the bar rode
+    /// at the short screen's foot, over the keyboard, then dropped onto it.
+    @Test("On a screen that ends above the keyboard, the bar still sits on the keyboard")
+    func reachesAKeyboardBelowIt() throws {
+        let content = Content(rows: 1)
+        let window = UIWindow.sceneless(
+            hosting: UIHostingController(
+                rootView: Screen(content: content)
+                    .frame(height: 400)
+                    .frame(maxHeight: .infinity, alignment: .top),
+            ),
+            at: .large,
+        )
+        defer { window.isHidden = true }
+        window.settle()
+        let scroll = try #require(window.scrollView)
+        let foot = scroll.convert(scroll.bounds, to: window).maxY
+        #expect(foot < window.bounds.height - 40)
+        let keyboard = CGRect(x: 0, y: foot + 40, width: window.bounds.width, height: 300)
+        NotificationCenter.default.post(
+            name: UIResponder.keyboardWillChangeFrameNotification,
+            object: window.screen,
+            userInfo: [UIResponder.keyboardFrameEndUserInfoKey: keyboard],
+        )
+        content.barHeight = 70
+        window.settle()
+        let barTop = foot - scroll.contentInset.bottom
+        #expect(abs(barTop + content.barHeight - keyboard.minY) < 1)
+    }
+
     /// Through the comments' own screen: the arrow was still in the tree with nothing to send.
     @Test("VoiceOver finds the comments' Send only while there are words to send")
     func sendIsThereWithWords() throws {
