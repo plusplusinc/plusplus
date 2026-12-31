@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import WorkoutRules
 
@@ -65,6 +66,16 @@ struct DumbbellsTests {
         #expect(line(.one, [.bench]) == "Bench")
         #expect(line(.one, [.dumbbells, .barbell]) == "Barbell, dumbbells")
         #expect(line(.one, []) == nil)
+    }
+
+    @Test("The Watch reads one dumbbell's weight plain and two's per side", arguments: [
+        (Dumbbells.one, "lb"), (.two, "lb/side"),
+    ])
+    func watch(dumbbells: Dumbbells, unit: String) throws {
+        let row = WorkoutExercise(exercise: Self.exercise(dumbbells), weightUnit: .pounds)
+        let sent = try JSONEncoder().encode(WirePlan(Workout(name: "Push", exercises: [row])))
+        let heard = try JSONDecoder().decode(WirePlan.self, from: sent).workout.exercises.first
+        #expect(heard?.figures(locale: Locale(identifier: "en_US")).last?.unit == unit)
     }
 
     @Test("Looking changes nothing: only a number picked is kept, even the one it counted as")
