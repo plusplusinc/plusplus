@@ -43,12 +43,17 @@ private nonisolated struct SheetRoom: Equatable {
 /// which keeps them and closes, and is disabled while nothing differs from what the sheet opened
 /// with. Close drops them. A drag down doesn't close the sheet while there are any: where changes
 /// are kept as they are made, it means done.
+///
+/// While its content shows a page of its own, pushed over it (`showsPage`), the sheet is no
+/// shorter than the system's medium, and goes to large with the keyboard or a drag, as the
+/// exercise's own sheet does; back from it, it fits its content again.
 struct FittingSheet<Content: View>: View {
     let title: String
     /// Smaller, under the title.
     var subtitle: String?
     var needsEnd = false
     var confirming: Confirming?
+    var showsPage = false
     @ViewBuilder let content: Content
 
     struct Confirming {
@@ -57,6 +62,12 @@ struct FittingSheet<Content: View>: View {
     }
 
     @State private var fitted = SheetFit()
+    /// The height that fits its content, whether or not a page is over it.
+    @State private var contentHeight: CGFloat?
+    /// The system's medium, inside the safe area: the sheet's height before it is first fitted.
+    @State private var medium: CGFloat?
+    /// Dragged to large, with a page over its content.
+    @State private var isLarge = false
     @State private var position = ScrollPosition()
     @State private var room = SheetRoom()
     /// `needsEnd` has turned true, and the sheet hasn't come to its new height: scrolled to before
@@ -76,7 +87,14 @@ struct FittingSheet<Content: View>: View {
             .onChange(of: needsEnd) { owesEnd = needsEnd }
             .scrollBounceBehavior(.basedOnSize)
             .onScrollGeometryChange(for: CGFloat?.self, of: fittingHeight) { _, height in
-                fit(height)
+                contentHeight = height ?? contentHeight
+                if !showsPage {
+                    fit(height)
+                }
+            }
+            .onChange(of: showsPage) {
+                isLarge = false
+                fit(showsPage ? [contentHeight, medium].compactMap(\.self).max() : contentHeight)
             }
             .headerGround()
             .background(Color.pp(.background))
@@ -119,7 +137,12 @@ struct FittingSheet<Content: View>: View {
         }
         .interactiveDismissDisabled(confirming?.isChanged == true)
         .onGeometryChange(for: SheetRoom.self, of: SheetRoom.init) { room = $0 }
-        .modifier(FittedSheet(shown: fitted.height ?? 0, fit: fitted))
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { medium = medium ?? $0 }
+        .modifier(FittedSheet(
+            shown: fitted.height ?? 0,
+            fit: fitted,
+            isLarge: showsPage ? $isLarge : nil,
+        ))
         .presentationDragIndicator(.visible)
         .sheetGround()
     }
@@ -154,10 +177,12 @@ struct FittingSheet<Content: View>: View {
 /// The height as drawn, which the animation runs from the old one to the new one. Until it is
 /// there the old one is a detent too: at no detent as it set off, the sheet jumped to its new
 /// height in one frame, ahead of its rows. Then the new one is alone, so a drag has one height
-/// to rest at.
+/// to rest at, and large besides where it may go there (`isLarge`).
 private struct FittedSheet: ViewModifier, Animatable {
     var shown: CGFloat
     let fit: SheetFit
+    /// Whether it is at large; nil where it can't be.
+    let isLarge: Binding<Bool>?
 
     var animatableData: CGFloat {
         get { shown }
@@ -165,12 +190,22 @@ private struct FittedSheet: ViewModifier, Animatable {
     }
 
     func body(content: Content) -> some View {
-        content.presentationDetents(detents, selection: .constant(detent(fit.height)))
+        content.presentationDetents(detents, selection: Binding {
+            isLarge?.wrappedValue == true ? .large : detent(fit.height)
+        } set: {
+            isLarge?.wrappedValue = $0 == .large
+        })
     }
 
     private var detents: Set<PresentationDetent> {
-        guard let left = fit.left, shown != fit.height else { return [detent(fit.height)] }
-        return [detent(left), detent(fit.height)]
+        var detents: Set = [detent(fit.height)]
+        if let left = fit.left, shown != fit.height {
+            detents.insert(detent(left))
+        }
+        if isLarge != nil {
+            detents.insert(.large)
+        }
+        return detents
     }
 
     private func detent(_ height: CGFloat?) -> PresentationDetent {

@@ -48,6 +48,58 @@ struct AppSessionCommentTests {
         #expect(try await stored(on: "plank").map(\.workoutSessionID) == [running])
     }
 
+    @Test("Written in a finished workout, a comment keeps that one's id, with another in progress")
+    func finishedWorkout() async throws {
+        let session = try await fixture.launched()
+        session.start(on: fixture.upper.id)
+        let finished = try #require(session.workoutSession?.id)
+        session.logNext()
+        session.finish()
+        session.start(on: fixture.upper.id)
+        #expect(session.workoutSession?.id != finished)
+        session.comment("30 went up fine", on: Self.bench, in: finished)
+        await session.writesLanded()
+        #expect(try await stored().map(\.workoutSessionID) == [finished])
+    }
+
+    @Test("A deleted comment goes at once, alone, and stays gone from the store and later reads")
+    func deletes() async throws {
+        let session = try await fixture.launched()
+        session.comment("Felt easy at 25", on: Self.bench)
+        session.comment("Shoulder pinched", on: Self.bench)
+        await session.writesLanded()
+        let newest = try #require(session.comments[Self.bench]?.last?.id)
+        await fixture.refuse("StoredExerciseComment")
+        session.deleteComment(newest, on: Self.bench)
+        #expect(session.comments[Self.bench]?.map(\.text) == ["Felt easy at 25"])
+        // Read from a store that still has it.
+        await session.writesTried()
+        #expect(try await stored().count == 2)
+        await session.readComments(on: Self.bench)
+        #expect(session.comments[Self.bench]?.map(\.text) == ["Felt easy at 25"])
+        await fixture.allow()
+        await session.landWritesForLeaving()
+        #expect(try await stored().map(\.text) == ["Felt easy at 25"])
+    }
+
+    @Test("Deleted while its save waits, or before it is made, a comment never lands")
+    func deletedBeforeItLands() async throws {
+        let session = try await fixture.launched()
+        await fixture.refuse("StoredExerciseComment")
+        session.comment("Felt easy at 25", on: Self.bench)
+        session.comment("Shoulder pinched", on: Self.bench)
+        await session.writesTried()
+        let first = try #require(session.comments[Self.bench]?.first?.id)
+        session.deleteComment(first, on: Self.bench)
+        await fixture.allow()
+        session.comment("Sent and deleted at once", on: Self.bench)
+        let newest = try #require(session.comments[Self.bench]?.last?.id)
+        session.deleteComment(newest, on: Self.bench)
+        await session.landWritesForLeaving()
+        #expect(session.writes.waiting.isEmpty)
+        #expect(try await stored().map(\.text) == ["Shoulder pinched"])
+    }
+
     @Test("Opening an exercise's sheet reads its comments, and a new one goes after them")
     func readsOnOpening() async throws {
         let old = ExerciseComment(

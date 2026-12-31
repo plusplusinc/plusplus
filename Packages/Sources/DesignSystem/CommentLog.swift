@@ -6,33 +6,52 @@ import SwiftUI
 /// (`CommentField`), which sits on the keyboard, and at the screen's foot with the keyboard down
 /// (`ListOnKeyboard`).
 ///
-/// The keyboard comes up by itself only with no comments yet, and stays up after a send, whose
-/// comment fades in under the others, scrolled to. With Reduce Motion the list jumps there.
+/// The keyboard comes up by itself only as it opens with no comments yet, and stays up after a
+/// send, whose comment fades in under the others, scrolled to. With Reduce Motion the list jumps
+/// there. One deleted (`CommentList`) goes as the ones under it close over its room; with Reduce
+/// Motion the list as it was fades into the list without it.
 public struct CommentLog: View {
     /// nil until they are read, for the moment that can take.
     private let comments: [WrittenComment]?
     @Binding private var draft: String
     private let onSend: () -> Void
+    private let onDelete: (WrittenComment.ID) -> Void
+
+    /// Whether it has shown any, so deleting the last doesn't bring the keyboard up.
+    @State private var hasShownSome = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(
         _ comments: [WrittenComment]?,
         draft: Binding<String>,
         onSend: @escaping () -> Void,
+        onDelete: @escaping (WrittenComment.ID) -> Void,
     ) {
         self.comments = comments
         _draft = draft
         self.onSend = onSend
+        self.onDelete = onDelete
     }
 
     public var body: some View {
         ListOnKeyboard {
-            CommentList(comments: comments ?? [])
-                .padding(Spacing.md)
+            CommentList(comments: comments ?? []) { id in
+                withAnimation(reduceMotion ? nil : .snappy) { onDelete(id) }
+            }
         } bar: {
-            CommentField(text: $draft, opensWriting: comments?.isEmpty == true, onSend: onSend)
-                .padding(.horizontal, Spacing.md)
-                .padding(.vertical, Spacing.sm)
-                .background(alignment: .top) { fieldGround }
+            CommentField(
+                text: $draft,
+                opensWriting: comments?.isEmpty == true && !hasShownSome,
+                onSend: onSend,
+            )
+            .padding(.horizontal, Spacing.md)
+            .padding(.vertical, Spacing.sm)
+            .background(alignment: .top) { fieldGround }
+        }
+        .onChange(of: comments?.isEmpty == false, initial: true) { _, isSome in
+            if isSome {
+                hasShownSome = true
+            }
         }
         .ignoresSafeArea()
         .overlay(alignment: .top) { fade(from: .top) }
@@ -69,17 +88,33 @@ public struct CommentLog: View {
     private static let groundDepth: CGFloat = 2000
 }
 
-/// Comments under each other, in the order given.
+/// Comments under each other, in the order given, across the screen. One swiped left shows the
+/// system's red Delete, which a swipe all the way across does too; it asks nothing first.
 struct CommentList: View {
     let comments: [WrittenComment]
+    let onDelete: (WrittenComment.ID) -> Void
+
+    /// The system draws a swiped action this far in from its row's end, so the row ends as far
+    /// short of the screen's edge, and Delete in line with the field.
+    private static let swipeInset = Spacing.sm
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.md) {
+        VStack(spacing: 0) {
             ForEach(comments) { comment in
                 CommentWords(comment: comment)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, Spacing.sm)
+                    .padding(.trailing, Spacing.md - Self.swipeInset)
+                    .contentShape(.rect)
+                    .rowSwipe("Delete", value: comment.id, action: onDelete)
+                    // As a row deleted from Log goes, so the ones under it never show through it.
+                    .transition(.asymmetric(insertion: .identity, removal: AnyTransition(.cutAway)))
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, Spacing.md)
+        .padding(.trailing, Self.swipeInset)
+        .padding(.vertical, Spacing.sm)
+        .swipeActionsContainer()
     }
 }
 
@@ -169,14 +204,16 @@ struct CommentField: View {
                 ),
             ],
             draft: $draft,
-        ) { }
+            onSend: { },
+            onDelete: { _ in },
+        )
     }
 }
 
 #Preview("None") {
     @Previewable @State var draft = ""
     NavigationStack {
-        CommentLog([], draft: $draft) { }
+        CommentLog([], draft: $draft, onSend: { }, onDelete: { _ in })
     }
 }
 #endif

@@ -120,7 +120,36 @@ struct ListOnKeyboardTests {
         @Bindable var draft: Draft
 
         var body: some View {
-            CommentLog([], draft: $draft.words) { }
+            CommentLog([], draft: $draft.words, onSend: { }, onDelete: { _ in })
+        }
+    }
+
+    /// The field, once grown for a larger text size, stayed as tall back at the smaller one.
+    @Test("At a text size changed while it shows, the list and bar are as tall as opened at it")
+    func followsTheTextSize() throws {
+        func window(at size: UIContentSizeCategory) -> UIWindow {
+            .sceneless(
+                hosting: UIHostingController(rootView: ListOnKeyboard {
+                    Text(verbatim: "Felt easy at 25")
+                } bar: {
+                    CommentField(text: .constant("Slow")) { }
+                }.ignoresSafeArea()),
+                at: size,
+            )
+        }
+        func heights(_ window: UIWindow) throws -> [CGFloat] {
+            window.settle()
+            let scroll = try #require(window.scrollView)
+            return [scroll.contentSize.height, scroll.contentInset.bottom]
+        }
+        let changed = window(at: .large)
+        defer { changed.isHidden = true }
+        for size in [UIContentSizeCategory.accessibilityExtraLarge, .extraLarge] {
+            _ = try heights(changed)
+            changed.traitOverrides.preferredContentSizeCategory = size
+            let opened = window(at: size)
+            defer { opened.isHidden = true }
+            #expect(try heights(changed) == heights(opened), "\(size.rawValue)")
         }
     }
 

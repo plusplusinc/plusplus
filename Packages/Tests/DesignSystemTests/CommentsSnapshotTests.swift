@@ -54,8 +54,7 @@ struct CommentsSnapshotTests {
     @Test("The list: each one's time over its words, the newest at the bottom")
     func list() {
         assertThemedSnapshots(
-            of: CommentList(comments: Self.written)
-                .padding(Spacing.md)
+            of: CommentList(comments: Self.written) { _ in }
                 .background(Color.pp(.background)),
             width: Self.width,
             includingLight: true,

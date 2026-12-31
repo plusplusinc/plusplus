@@ -57,6 +57,19 @@ struct StoreCommentTests: StoreFixture {
         #expect(try await relaunch().comments(on: Self.benchID) == [comment])
     }
 
+    @Test("Deleting a comment deletes it alone, and one not stored is nothing to delete")
+    func deleteOne() async throws {
+        let store = relaunch()
+        let kept = Self.comment("Felt easy at 25", at: 10)
+        let deleted = Self.comment("Shoulder pinched", at: 20)
+        for comment in [kept, deleted] {
+            try await store.save(comment)
+        }
+        try await store.deleteComment(deleted.id)
+        try await store.deleteComment(UUID())
+        #expect(try await relaunch().comments(on: Self.benchID) == [kept])
+    }
+
     @Test("Comments written at one instant, or after the clock went back, keep their order")
     func order() async throws {
         let store = relaunch()

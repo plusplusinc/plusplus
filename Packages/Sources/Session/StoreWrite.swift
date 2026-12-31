@@ -91,8 +91,8 @@ enum StoreWrite {
         case let .delete(.exercise(id)): try await store.deleteExercise(id)
         case let .delete(.equipment(id)):
             try await store.deleteEquipment(Equipment(rawValue: id))
-        case .delete(.opened), .delete(.weekPlan), .delete(.customization), .delete(.note),
-             .delete(.comment): break
+        case let .delete(.comment(id)): try await store.deleteComment(id)
+        case .delete(.opened), .delete(.weekPlan), .delete(.customization), .delete(.note): break
         }
     }
 }

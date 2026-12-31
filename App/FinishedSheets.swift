@@ -1,15 +1,92 @@
 import DesignSystem
+import Session
 import SwiftUI
 import WorkoutStore
+
+/// A finished workout's exercise, opened from its row: its sets (`DoneSets`), one alone opening at
+/// once (`FinishedSetSheet`), over its cues and comments as they are now.
+struct FinishedExerciseSheet: View {
+    let item: FinishedItem
+    /// The workout it was done in.
+    let finished: WorkoutSession.ID
+    let session: AppSession
+
+    @State private var isShowingComments = false
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let sets = item.logged.sets(locale: locale)
+        if sets.count == 1, !sets[0].editable.isEmpty {
+            FinishedSetSheet(
+                name: item.name,
+                set: sets[0],
+                correct: correct,
+                showsPage: isShowingComments,
+            ) { words }
+        } else {
+            FittingSheet(title: item.name, showsPage: isShowingComments) {
+                VStack(alignment: .leading, spacing: Spacing.sm) {
+                    DoneSets(item: item, correct: correct)
+                        .padding(.vertical, Spacing.sm)
+                    words
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var words: some View {
+        if let exercise = item.logged.exercise {
+            FinishedCues(exercise: exercise, session: session)
+            ExerciseComments(id: exercise.id, session: session, finished: finished) {
+                isShowingComments = $0
+            }
+        }
+    }
+
+    private func correct(_ set: PlannedSet, to numbers: SetNumbers) {
+        session.correct(set, to: numbers, in: finished)
+    }
+}
+
+/// An exercise's cues under its sets in a finished workout, opened for writing as in its own sheet
+/// (`ExerciseSheet`).
+private struct FinishedCues: View {
+    let exercise: Exercise
+    let session: AppSession
+
+    @State private var isWriting = false
+    /// As last saved here, shown while the save lands.
+    @State private var saved: String?
+    @Environment(\.weightUnit) private var weightUnit
+
+    var body: some View {
+        let cues = saved ?? exercise.note
+        CuesCard(text: cues) { isWriting = true }
+            .sheet(isPresented: $isWriting) {
+                CuesSheet(text: cues) { draft in
+                    let trimmed = draft.trimmedNote
+                    guard trimmed != cues else { return }
+                    saved = trimmed
+                    Task {
+                        await session.setNote(trimmed, of: exercise.id, weightUnit: weightUnit)
+                    }
+                }
+            }
+    }
+}
 
 /// A set of a finished workout, to put right, opened from its sets (`DoneSets`): the workout's own
 /// rows for its
 /// reps, time, or distance and its weight, or each of its sides'. The checkmark keeps what was
-/// changed, of both sides (`FittingSheet`).
-struct FinishedSetSheet: View {
+/// changed, of both sides (`FittingSheet`). An exercise's one set has what else its sheet holds
+/// under it (`FinishedExerciseSheet`).
+struct FinishedSetSheet<Under: View>: View {
     let name: String
     let set: ReviewedSet
     let correct: (PlannedSet, SetNumbers) -> Void
+    /// Whether `under` shows a page of its own.
+    var showsPage = false
+    @ViewBuilder let under: Under
 
     /// The set, or each side of it, as changed here.
     @State private var changed: [PlannedSet: WorkoutExercise] = [:]
@@ -36,6 +113,7 @@ struct FinishedSetSheet: View {
                     correct(edit.id, edit.numbers)
                 }
             },
+            showsPage: showsPage,
         ) {
             VStack(alignment: .leading, spacing: Spacing.sm) {
                 if let shown = set.editable.first(where: { $0.id == picked }) ?? set.editable
@@ -57,6 +135,7 @@ struct FinishedSetSheet: View {
                         .id(shown.id)
                         .transition(.identity)
                 }
+                under
             }
         }
         // Not from the first layout, before the sheet has its width: a ruler then landed off its
@@ -116,7 +195,7 @@ struct DoneSets: View {
         ) { opened = Opened(id: sets[$0].id) }
             .sheet(item: $opened) { opened in
                 if let set = sets.first(where: { $0.id == opened.id }) {
-                    FinishedSetSheet(name: item.name, set: set, correct: correct)
+                    FinishedSetSheet(name: item.name, set: set, correct: correct) { }
                 }
             }
     }

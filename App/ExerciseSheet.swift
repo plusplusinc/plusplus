@@ -89,7 +89,7 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
                             open = nil
                             isWritingNote = true
                         }
-                        ExerciseComments(id: item.exercise.id, session: session) { open = nil }
+                        ExerciseComments(id: item.exercise.id, session: session) { _ in open = nil }
                         ForEach(parts, id: \.self) { part in
                             row(
                                 part,

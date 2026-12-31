@@ -7,8 +7,9 @@ import UIKit
 ///
 /// It opens at the list's end, and stays there as the keyboard comes and goes and as the bar
 /// grows, until a finger scrolls it off. A row added fades in and scrolls it back there, at once
-/// with Reduce Motion. A list shorter than its room stays at the top. The list,
-/// the bar, and the keyboard move as one, a drag that takes the keyboard down included.
+/// with Reduce Motion. A row taken out in an animation goes in it, the list scrolling with it no
+/// farther than its end; in none, the list fades. A list shorter than its room stays at the top.
+/// The list, the bar, and the keyboard move as one, a drag that takes the keyboard down included.
 ///
 /// Both are laid out in UIKit, by its keyboard guide. With SwiftUI's own keyboard avoidance
 /// (`safeAreaInset`, or a stack), in a sheet that the keyboard lifts from medium to large, the bar
@@ -16,19 +17,27 @@ import UIKit
 /// at the large height it led the keyboard by some 20 pt; and a scroll to the list's end as the
 /// room changed lost its animation, the rows jumping ahead of the bar.
 ///
-/// Animate nothing in either that changes its height: a part is laid out in the height it had
-/// before it is given its new one, and an animation shows that step.
+/// Animate nothing in the bar that changes its height, nor a row added: a part is laid out in the
+/// height it had before it is given its new one, and an animation shows that step. The list keeps
+/// its rows at its top through one taken out (`FromTheTop`).
 struct ListOnKeyboard<List: View, Bar: View>: UIViewControllerRepresentable {
     @ViewBuilder let list: List
     @ViewBuilder let bar: Bar
 
     func makeUIViewController(context: Context) -> ListOnKeyboardController {
-        ListOnKeyboardController(list: part(list, in: context), bar: part(bar, in: context))
+        ListOnKeyboardController(
+            list: part(FromTheTop { list }, in: context),
+            bar: part(bar, in: context),
+        )
     }
 
     func updateUIViewController(_ controller: ListOnKeyboardController, context: Context) {
         controller.reduceMotion = context.environment.accessibilityReduceMotion
-        controller.show(list: part(list, in: context), bar: part(bar, in: context))
+        controller.show(
+            list: part(FromTheTop { list }, in: context),
+            bar: part(bar, in: context),
+            animation: context.transaction.animation,
+        )
     }
 
     /// With what a hosted view doesn't get from UIKit by itself: the app's own values, for the
@@ -43,6 +52,25 @@ struct ListOnKeyboard<List: View, Bar: View>: UIViewControllerRepresentable {
     }
 }
 
+/// A list as tall as it is when asked, and at the top of whatever height it is given, where a
+/// hosting view centers what doesn't fill it.
+private struct FromTheTop: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        let size = subviews.first?.sizeThatFits(.init(width: proposal.width, height: nil)) ?? .zero
+        guard let height = proposal.height, height.isFinite else { return size }
+        return CGSize(width: size.width, height: height)
+    }
+
+    func placeSubviews(
+        in bounds: CGRect,
+        proposal _: ProposedViewSize,
+        subviews: Subviews,
+        cache _: inout (),
+    ) {
+        subviews.first?.place(at: bounds.origin, proposal: .init(width: bounds.width, height: nil))
+    }
+}
+
 final class ListOnKeyboardController: UIViewController, UIScrollViewDelegate {
     var reduceMotion = false
 
@@ -52,6 +80,8 @@ final class ListOnKeyboardController: UIViewController, UIScrollViewDelegate {
     private lazy var barHeight = bar.view.heightAnchor.constraint(equalToConstant: 0)
     /// The width the list and the bar were last measured at; nil once either has changed since.
     private var measuredWidth: CGFloat?
+    /// The animation the list last changed in.
+    private var listAnimation: Animation?
     /// Whether the list stays at its end: until a finger scrolls it off, and again once one
     /// brings it back.
     private var isAtEnd = true
@@ -67,9 +97,13 @@ final class ListOnKeyboardController: UIViewController, UIScrollViewDelegate {
         fatalError("Made in code")
     }
 
-    func show(list: AnyView, bar: AnyView) {
-        self.list.rootView = list
+    /// `animation` is for the list alone, on its way out of a row.
+    func show(list: AnyView, bar: AnyView, animation: Animation?) {
+        withAnimation(animation) {
+            self.list.rootView = list
+        }
         self.bar.rootView = bar
+        listAnimation = animation
         measuredWidth = nil
         viewIfLoaded?.setNeedsLayout()
     }
@@ -115,7 +149,8 @@ final class ListOnKeyboardController: UIViewController, UIScrollViewDelegate {
     /// Runs in the keyboard's own animation as that moves the bar, so the list moves in it too.
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let grew = layOutList()
+        let change = layOutList()
+        let grew = change == .grew
         scroll.frame = view.bounds
         let room = UIEdgeInsets(
             top: view.safeAreaInsets.top,
@@ -129,13 +164,20 @@ final class ListOnKeyboardController: UIViewController, UIScrollViewDelegate {
         }
         if grew {
             isAtEnd = true
-            fadeIn()
+        }
+        if grew || (change == .shrank && listAnimation == nil) {
+            fade()
         }
         let end = endY
         let y = isAtEnd ? end : min(scroll.contentOffset.y, end)
         guard grew || !isUnderFinger, scroll.contentOffset.y != y else { return }
-        if grew, !reduceMotion {
-            UIView.animate(springDuration: Motion.scroll) {
+        let animation = switch change {
+        case .grew: reduceMotion ? nil : Animation.spring(duration: Motion.scroll)
+        case .shrank: listAnimation
+        case nil: Animation?.none
+        }
+        if let animation {
+            UIView.animate(animation) {
                 scroll.contentOffset.y = y
             }
         } else {
@@ -143,20 +185,26 @@ final class ListOnKeyboardController: UIViewController, UIScrollViewDelegate {
         }
     }
 
-    /// Whether it grew, by a row added; never as it opens.
-    private func layOutList() -> Bool {
+    private enum Change {
+        case grew
+        case shrank
+    }
+
+    /// Whether it grew or shrank, by a row added or taken out; nil as it opens.
+    private func layOutList() -> Change? {
         let width = view.bounds.width
-        guard measuredWidth != width else { return false }
+        guard measuredWidth != width else { return nil }
         measuredWidth = width
         let size = CGSize(width: width, height: height(of: list))
         let before = scroll.contentSize
         list.view.frame = CGRect(origin: .zero, size: size)
         scroll.contentSize = size
-        return before.width == width && size.height > before.height
+        guard before.width == width, before.height != size.height else { return nil }
+        return size.height > before.height ? .grew : .shrank
     }
 
-    /// What is new in the list; what it held already stays as it is.
-    private func fadeIn() {
+    /// Fades to the list as it is now; what it held already stays as it is.
+    private func fade() {
         let fade = CATransition()
         fade.type = .fade
         fade.duration = Motion.fade

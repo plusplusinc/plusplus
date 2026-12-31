@@ -4,7 +4,8 @@ import SwiftData
 typealias StoredExerciseComment = StoreSchemaV35.StoredExerciseComment
 
 /// The comments on exercises. Nothing else stored holds them, so deleting a workout or a time
-/// through one leaves them; only a created exercise's go, with it (`deleteExercise(_:)`).
+/// through one leaves them: one goes on its own (`deleteComment(_:)`), and a created exercise's
+/// all go with it (`deleteExercise(_:)`).
 extension Store {
     /// The exercise `id`'s comments, in the order written.
     public func comments(on id: Exercise.ID) throws -> [ExerciseComment] {
@@ -24,6 +25,17 @@ extension Store {
             new.writtenAt = comment.writtenAt
             new.workoutSessionID = comment.workoutSessionID
             modelContext.insert(new)
+        }
+    }
+
+    /// Deletes the comment `id`; nothing if it isn't stored.
+    public func deleteComment(_ id: ExerciseComment.ID) throws {
+        let stored = try modelContext.fetch(FetchDescriptor<StoredExerciseComment>(
+            predicate: #Predicate { $0.id == id },
+        ))
+        guard !stored.isEmpty else { return }
+        try saveOrRollback {
+            stored.forEach(modelContext.delete)
         }
     }
 

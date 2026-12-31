@@ -10,8 +10,8 @@ public struct ExerciseComment: Identifiable, Hashable, Sendable {
     public let text: String
     /// Orders an exercise's comments.
     public let writtenAt: Date
-    /// The workout it was written during, which may since have been deleted; nil when none was in
-    /// progress.
+    /// The workout it was written during, or the finished one it was written in from Log, which may
+    /// since have been deleted; nil when it was neither.
     public let workoutSessionID: WorkoutSession.ID?
 
     public init(

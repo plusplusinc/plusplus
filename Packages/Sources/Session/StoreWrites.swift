@@ -50,8 +50,11 @@ final class StoreWrites {
     }
 
     /// Sends `write`, its turn taken before this returns, for a caller with nothing to do once it
-    /// lands.
+    /// lands. What it deletes is gone from here on, even to a read that lands before it.
     func send(_ write: StoreWrite) {
+        if write.isDelete {
+            gone.insert(write.key)
+        }
         _ = takeTurn { await self.make(write, waits: true) }
     }
 
@@ -112,6 +115,11 @@ final class StoreWrites {
             }
             return rest
         }
+    }
+
+    /// An exercise's comments read from the store, without any deleted since.
+    func over(_ read: [ExerciseComment]) -> [ExerciseComment] {
+        read.filter { !gone.contains(.comment($0.id)) }
     }
 
     /// What `load` reads from the store, read again if a write that waited landed meanwhile: the

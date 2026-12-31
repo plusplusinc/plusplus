@@ -5,36 +5,44 @@ import WorkoutStore
 
 /// An exercise's Comments card in its sheet (`CommentsCard`), and the screen it pushes
 /// (`CommentLog`), wired to the session. Both read the session's comments themselves, so a
-/// comment redraws neither the sheet nor the workout behind it.
+/// comment redraws neither the sheet nor what is behind it.
 struct ExerciseComments: View {
     let id: Exercise.ID
     let session: AppSession
-    /// Runs with the tap that opens the comments.
-    let onOpen: () -> Void
+    /// The finished workout it is looked back at in, which a comment written here is then of.
+    var finished: WorkoutSession.ID?
+    /// Told true with the tap that opens the comments, and false as they are left.
+    let onShow: (Bool) -> Void
 
     @State private var isShown = false
 
     var body: some View {
         WrittenComments(comments: session.comments[id]) { comments in
-            CommentsCard(comments) {
-                onOpen()
-                isShown = true
-            }
+            CommentsCard(comments) { show(true) }
         }
-        .navigationDestination(isPresented: $isShown) {
-            ExerciseCommentsScreen(id: id, session: session)
+        .navigationDestination(isPresented: Binding { isShown } set: { show($0) }) {
+            ExerciseCommentsScreen(id: id, session: session, finished: finished)
         }
+    }
+
+    private func show(_ shows: Bool) {
+        guard shows != isShown else { return }
+        isShown = shows
+        onShow(shows)
     }
 }
 
 private struct ExerciseCommentsScreen: View {
     let id: Exercise.ID
     let session: AppSession
+    let finished: WorkoutSession.ID?
 
     var body: some View {
         WrittenComments(comments: session.comments[id]) { comments in
             CommentLog(comments, draft: draft) {
-                session.comment(draft.wrappedValue, on: id)
+                session.comment(draft.wrappedValue, on: id, in: finished)
+            } onDelete: { comment in
+                session.deleteComment(comment, on: id)
             }
         }
     }
@@ -55,14 +63,19 @@ private struct WrittenComments<Content: View>: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
+        let newest = comments?.last
         TimelineView(.periodic(
-            from: comments?.last?.writtenAt ?? openedAt,
+            from: newest?.writtenAt ?? openedAt,
             by: ExerciseComment.nowLength,
         )) { context in
             content(comments?.map { comment in
                 WrittenComment(
                     id: comment.id,
-                    when: comment.whenText(at: context.date, locale: locale),
+                    when: comment.whenText(
+                        at: context.date,
+                        isNewest: comment.id == newest?.id,
+                        locale: locale,
+                    ),
                     words: comment.text,
                 )
             })

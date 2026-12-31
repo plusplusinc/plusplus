@@ -14,7 +14,11 @@ struct ExerciseCommentTextTests {
     /// 3:42 PM on December 24, 2026, in the calendar's own time zone.
     private static let written = Date(timeIntervalSince1970: 1_798_126_920)
 
-    private static func text(after seconds: TimeInterval, in locale: String = "en_US") -> String {
+    private static func text(
+        after seconds: TimeInterval,
+        isNewest: Bool = true,
+        in locale: String = "en_US",
+    ) -> String {
         let comment = ExerciseComment(
             exerciseID: "push-up",
             text: "Slow",
@@ -22,6 +26,7 @@ struct ExerciseCommentTextTests {
         )
         return comment.whenText(
             at: written + seconds,
+            isNewest: isNewest,
             locale: Locale(identifier: locale),
             calendar: calendar,
         )
@@ -44,6 +49,12 @@ struct ExerciseCommentTextTests {
     @Test("A comment a moment ahead of the clock reads Now")
     func aheadOfTheClock() {
         #expect(Self.text(after: -1) == "Now")
+    }
+
+    @Test("Only the newest reads Now, so two written in one minute never both do")
+    func onlyTheNewest() {
+        #expect(Self.text(after: 5, isNewest: false) == "3:42 PM")
+        #expect(Self.text(after: 9 * Self.hour, isNewest: false) == "Dec 24")
     }
 
     @Test("The time and date follow the phone's region")
