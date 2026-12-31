@@ -11,7 +11,7 @@ public struct SceneReturn {
     /// iOS 27, 2026-12-31).
     public private(set) var hasLeftBackground = false
     /// Whether the next `.active` is a return.
-    public private(set) var wasInBackground = false
+    private var wasInBackground = false
 
     public init() { }
 

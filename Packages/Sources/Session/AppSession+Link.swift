@@ -6,15 +6,25 @@ import WorkoutStore
 /// the Watch ran (`LiveWorkout.applying`), at the wrist's own time.
 extension AppSession {
     /// An action from the Watch, stored here once, at `date`: by the workout screen as it shows it,
-    /// when one does (`ShownScreen.showAction`), else here.
+    /// when one does (`ShownScreen.showAction`), else here. A finish goes on to Log, a trip the
+    /// screen makes: with none, as after a launch in the background, the app opens there, and Log
+    /// brings the workout in then.
     public func receive(_ action: LiveWorkoutAction, at date: Date) {
+        guard let shownScreen else {
+            let wasInProgress = isInProgress
+            send(.did(action), at: date)
+            if action == .finish, wasInProgress, !isInProgress {
+                showLog()
+            }
+            return
+        }
         var isStored = false
         func store() {
             guard !isStored else { return }
             isStored = true
             send(.did(action), at: date)
         }
-        shownScreen?.showAction(action, store)
+        shownScreen.showAction(action, store)
         store()
     }
 

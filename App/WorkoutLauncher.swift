@@ -13,6 +13,8 @@ struct WorkoutLauncher: View {
 
     /// The launch's session, once this scene shows it.
     @State private var session: AppSession?
+    /// Whether the session was made before this scene could show it (`AppLaunch.openScene()`).
+    @State private var isLate = false
     /// A finish's two impacts, held here so they outlive the workout screen.
     @State private var finishBeats = FinishBeats()
     /// Whether the app has been in the background since it was last active, so the Watch is
@@ -84,7 +86,7 @@ struct WorkoutLauncher: View {
             }
             // From the phase it opens in where a return is owed, as after a launch in the
             // background: with the scene active by then, no change follows.
-            .onChange(of: scenePhase, initial: sceneReturn.wasInBackground) { _, phase in
+            .onChange(of: scenePhase, initial: isLate) { _, phase in
                 // Fed every phase, the background included, or it never knows the app left.
                 let comesBack = sceneReturn.comesBack(at: phase)
                 if phase != .active {
@@ -132,11 +134,12 @@ struct WorkoutLauncher: View {
                 }
                 .task(id: tryDue) { [tryDue] in
                     guard let tryDue else { return }
-                    guard let opened = await launch.openScene(after: tryDue) else {
+                    guard let opened = await launch.openScene() else {
                         failedTry = tryDue
                         return
                     }
                     if opened.isLate {
+                        isLate = true
                         sceneReturn.noteBackground()
                     }
                     session = opened.session

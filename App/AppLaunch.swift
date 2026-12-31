@@ -28,6 +28,10 @@ final class AppLaunch {
     /// Whether the session was made out of the background and no scene shows it yet: the first to
     /// has missed nothing.
     @ObservationIgnored private var isFresh = false
+    #if DEBUG
+    /// The tries a scene has seen fail, which `-failLaunches` counts.
+    @ObservationIgnored private var failuresSeen = 0
+    #endif
 
     init(
         namer: WorkoutNamer,
@@ -38,13 +42,12 @@ final class AppLaunch {
     }
 
     /// The try under way, or the one that opened the session; with neither, one started now.
-    /// `earlierTries`, how many a scene has seen fail.
     @discardableResult
-    func start(after earlierTries: Int = 0) -> Task<AppSession?, Never> {
+    func start() -> Task<AppSession?, Never> {
         if let opening {
             return opening
         }
-        let opening = Task { await open(after: earlierTries) }
+        let opening = Task { await open() }
         self.opening = opening
         return opening
     }
@@ -54,18 +57,26 @@ final class AppLaunch {
     /// not unlocked since it restarted, is no try the scene saw: it gets one of its own. `isLate`:
     /// the session was made in the background, or for a scene before this one, so the scene also
     /// does what coming back does.
-    func openScene(after earlierTries: Int) async -> (session: AppSession, isLate: Bool)? {
-        guard let session = await start(after: earlierTries).value else { return nil }
-        defer { isFresh = false }
-        session.catchUp()
-        return (session, isLate: !isFresh)
+    func openScene() async -> (session: AppSession, isLate: Bool)? {
+        guard let session = await start().value else {
+            #if DEBUG
+            failuresSeen += 1
+            #endif
+            return nil
+        }
+        let isLate = !isFresh
+        isFresh = false
+        if isLate {
+            session.catchUp()
+        }
+        return (session, isLate)
     }
 
     /// One try: everything the first frame shows is read before it returns the session, and the
     /// rest after.
-    private func open(after earlierTries: Int) async -> AppSession? {
+    private func open() async -> AppSession? {
         let weightUnit = AppWeightUnit.current
-        guard let session = await openSession(after: earlierTries, weightUnit: weightUnit) else {
+        guard let session = await openSession(weightUnit: weightUnit) else {
             opening = nil
             return nil
         }
@@ -115,13 +126,10 @@ final class AppLaunch {
     /// no workout beside what it couldn't read, and saves nothing over it. The store is let go
     /// then, so the next try opens it again rather than reading through one that may be what
     /// failed.
-    private func openSession(
-        after earlierTries: Int,
-        weightUnit: WeightUnit,
-    ) async -> AppSession? {
+    private func openSession(weightUnit: WeightUnit) async -> AppSession? {
         do {
             #if DEBUG
-            if earlierTries < LaunchOptions.failedLaunches {
+            if failuresSeen < LaunchOptions.failedLaunches {
                 throw LaunchOptions.FailedLaunch()
             }
             #endif
