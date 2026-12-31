@@ -1,12 +1,12 @@
 #if os(iOS)
 import SwiftUI
 
-/// A subroutine, in one card, always open: its name, and its menu (`SubroutineHeader`); its days
-/// (`DayToggles`, on the card's ground) with their times close under them (`DayTimes`), a button
-/// that sets them; its workouts, the `rows` given (`SubroutineRow`); and its last line, "Add
-/// workout" and Shuffle (`SubroutineLastLine`). The lines over the first row and over that last
-/// line run edge to edge across the card, one line with no row between them; those between the
-/// rows are inset.
+/// A subroutine, in one card, always open: its name, and its menu, with Shuffle
+/// (`SubroutineHeader`); its days (`DayToggles`, on the card's ground) with their times close
+/// under them (`DayTimes`), a button that sets them; its workouts, the `rows` given
+/// (`SubroutineRow`); and "Add workout" (`AddWorkoutRow`). The lines over the first workout and
+/// over "Add workout" run edge to edge across the card, one line with no workout between them;
+/// those between the workouts are inset.
 /// With no time to show, the times take no room: it opens as the first day is chosen and closes as
 /// the last is cleared, the times fading, on the change's own animation.
 public struct SubroutineCard<Rows: View>: View {
@@ -58,7 +58,7 @@ public struct SubroutineCard<Rows: View>: View {
 
     public var body: some View {
         Card {
-            SubroutineHeader(name: name, rename: rename, delete: delete)
+            SubroutineHeader(name: name, shuffle: shuffle, rename: rename, delete: delete)
             VStack(spacing: Spacing.xs) {
                 DayToggles(
                     days: days,
@@ -76,7 +76,7 @@ public struct SubroutineCard<Rows: View>: View {
             .overlay(alignment: .bottom) { fullLine.opacity(hasRows ? 1 : 0) }
             // Over both full lines, which a held row's card can reach.
             rows.zIndex(1)
-            SubroutineLastLine(shuffle: shuffle, addWorkout: addWorkout)
+            AddWorkoutRow(add: addWorkout)
                 .overlay(alignment: .top) { fullLine }
         }
     }
@@ -88,9 +88,11 @@ public struct SubroutineCard<Rows: View>: View {
 }
 
 /// The top of a subroutine's card: its name on one line, cut where it runs out, which VoiceOver
-/// reads as the card's header, and at the other end its menu: Rename, and, given it, Delete.
+/// reads as the card's header, and at the other end its menu: given it, Shuffle, with the
+/// system's checkmark while it is on; then, apart, Rename, and, given it, Delete.
 struct SubroutineHeader: View {
     let name: String
+    let shuffle: Binding<Bool>?
     let rename: () -> Void
     let delete: (() -> Void)?
 
@@ -105,6 +107,10 @@ struct SubroutineHeader: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
             Menu {
+                if let shuffle {
+                    Toggle("Shuffle", systemImage: "shuffle", isOn: shuffle)
+                    Divider()
+                }
                 Button("Rename", systemImage: "pencil", action: rename)
                 delete.map {
                     Button("Delete", systemImage: "trash", role: .destructive, action: $0)
@@ -121,7 +127,7 @@ struct SubroutineHeader: View {
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
-            // Rename first where it opens upward too.
+            // In this order where it opens upward too.
             .menuOrder(.fixed)
             .accessibilityLabel("More")
             .accessibilityIdentifier("routine.more")
@@ -131,37 +137,31 @@ struct SubroutineHeader: View {
     }
 }
 
-/// The foot of a subroutine's card: "Add workout", a gray capsule as wide as its words, and at
-/// the other end, given one, Shuffle on the system's switch. Where the two don't fit side by
-/// side, at the largest text sizes, Shuffle goes under, across the card (`LineOrStack`).
-struct SubroutineLastLine: View {
-    let shuffle: Binding<Bool>?
-    let addWorkout: () -> Void
+/// The last row of a subroutine's card, "Add workout", a button all across: a green + centered
+/// where the rows' grips are, and its words where their names start beside one.
+struct AddWorkoutRow: View {
+    let add: () -> Void
 
     var body: some View {
-        LineOrStack {
-            Button(action: addWorkout) {
-                PlusLabel("Add workout")
+        Button(action: add) {
+            GripRoom(shown: 1) {
+                DotGrip()
+                    .hidden()
+                    .overlay {
+                        Image(systemName: "plus")
+                            .fontWeight(.semibold)
+                            .foregroundStyle(.pp(.accentThin))
+                            .accessibilityHidden(true)
+                    }
+                Text("Add workout")
+                    .foregroundStyle(.pp(.textPrimary))
             }
-            .buttonStyle(.snugPill)
-            .accessibilityIdentifier("routine.add")
-            shuffle.map { isOn in
-                Toggle(isOn: isOn) {
-                    Text("Shuffle")
-                        .font(.ppWorkoutName)
-                        .foregroundStyle(.pp(.textPrimary))
-                }
-                .accessibilityIdentifier("routine.shuffle")
-                // The system draws its switch this far past the toggle's own edge: in line with
-                // the rows' lines and minutes.
-                .padding(.trailing, Spacing.xxs)
-                .transition(.opacity)
-            }
+            .font(.ppWorkoutName)
+            .padding(.vertical, Spacing.md)
+            .contentShape(.rect)
         }
-        .padding(.vertical, Spacing.sm + Spacing.xs)
-        // Moved as one: Shuffle, fading out as a row goes, stayed where it was while the line
-        // rose with the card's foot.
-        .geometryGroup()
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("routine.add")
     }
 }
 

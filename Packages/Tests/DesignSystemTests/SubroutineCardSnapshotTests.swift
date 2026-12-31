@@ -64,12 +64,12 @@ struct SubroutineCardSnapshotTests {
         }
     }
 
-    @Test("Names on one line, minutes trailing, Today green; Shuffle under Add workout at AX5")
+    @Test("Names on one line, minutes trailing, Today green, no grips under Shuffle")
     func longNamesShuffled() {
         assertThemedSnapshots(of: longNames, width: 390, includingLight: true)
     }
 
-    @Test("Just added: no room for times, no rows, no Shuffle, one line over Add workout")
+    @Test("Just added: no room for times, no rows, one line over Add workout")
     func justAdded() {
         assertThemedSnapshots(of: card("Morning", times: [:]) { }, width: 390)
     }

@@ -83,14 +83,23 @@ final nonisolated class RoutineUITests: XCTestCase {
     /// `RoutineShuffleTests`', and every stored field's round trip `StoreRoutineTests`'.
     @MainActor
     private func shuffleSurvivesRelaunch(_ app: XCUIApplication) {
-        let shuffle = app.switches["routine.shuffle"]
-        XCTAssertEqual(shuffle.value as? String, "0", "Shuffle starts on")
-        shuffle.switches.firstMatch.tap()
-        XCTAssertEqual(shuffle.value(becoming: "1"), "1", "The tap didn't turn Shuffle on")
+        let more = app.buttons["routine.more"]
+        let shuffle = app.buttons["Shuffle"]
+        more.tap()
+        XCTAssertTrue(shuffle.appears(), "The card's menu has no Shuffle")
+        XCTAssertFalse(shuffle.isSelected, "Shuffle starts on")
+        XCTAssertTrue(shuffle.settles(), "The menu kept moving")
+        shuffle.tap()
+        XCTAssertTrue(shuffle.disappears(), "Shuffle's tap left the menu open")
         app.relaunch()
         app.openDrawer(andTap: "Routine")
-        XCTAssertTrue(shuffle.appears(), "No Shuffle on Routine after the relaunch")
-        XCTAssertEqual(shuffle.value as? String, "1", "Shuffle wasn't kept")
+        XCTAssertTrue(more.appears(), "No menu on Routine after the relaunch")
+        more.tap()
+        XCTAssertTrue(shuffle.appears(), "No Shuffle in the menu after the relaunch")
+        XCTAssertTrue(shuffle.isSelected, "Shuffle wasn't kept")
+        // Closed without changing it.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        XCTAssertTrue(shuffle.disappears(), "A tap outside left the menu open")
     }
 
     /// Thursday, with Pull done on Wednesday's rest day: launch opens Legs, up today at the

@@ -28,14 +28,13 @@ extension RoutineUITests {
     /// From Thursday's Routine with Legs, Pull, and Push in that order and Legs up since
     /// Tuesday. Leaves Legs, Push, and Pull; the rows stay where they showed throughout.
     func removeAndAdd(in app: XCUIApplication) {
-        XCTContext.runActivity(named: "Swiped, Remove takes Pull out, and Shuffle goes") { _ in
+        XCTContext.runActivity(named: "Swiped, Remove takes Pull out") { _ in
             app.buttons["2, Pull"].swipeOpen()
             let remove = app.buttons["Remove"]
             XCTAssertTrue(remove.appears(), "The swipe showed no Remove")
             remove.tap()
             let left = ["1, Legs", "2, Push"]
             XCTAssertEqual(reading(routineRowLabels(app), becoming: left, within: 2), left)
-            XCTAssertTrue(app.switches["routine.shuffle"].disappears(), "Two still show Shuffle")
         }
         XCTContext.runActivity(named: "On Workouts, each row says when it comes up") { _ in
             app.openDrawer(andTap: "Workouts")

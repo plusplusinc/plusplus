@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// "Add subroutine", under Routine's cards: the capsule "Add workout" is, as wide as the cards,
-/// its + and words centered.
+/// "Add subroutine", under Routine's cards: a capsule as wide as they are and in their fill, a
+/// green + and its words centered.
 public struct AddSubroutineButton: View {
     private let add: () -> Void
 
@@ -11,30 +11,17 @@ public struct AddSubroutineButton: View {
 
     public var body: some View {
         Button(action: add) {
-            PlusLabel("Add subroutine")
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
+                Image(systemName: "plus")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.pp(.accentThin))
+                    .accessibilityHidden(true)
+                Text("Add subroutine")
+                    .foregroundStyle(.pp(.textPrimary))
+            }
+            .font(.ppWorkoutName)
         }
-        .buttonStyle(.widePill)
-    }
-}
-
-/// A green + and what it adds, in primary text at a workout's name's size.
-struct PlusLabel: View {
-    private let title: String
-
-    init(_ title: String) {
-        self.title = title
-    }
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
-            Image(systemName: "plus")
-                .fontWeight(.semibold)
-                .foregroundStyle(.pp(.accentThin))
-                .accessibilityHidden(true)
-            Text(title)
-                .foregroundStyle(.pp(.textPrimary))
-        }
-        .font(.ppWorkoutName)
+        .buttonStyle(.cardPill)
     }
 }
 

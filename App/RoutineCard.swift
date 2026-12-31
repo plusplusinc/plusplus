@@ -10,9 +10,9 @@ import WorkoutStore
 /// around, the one done last at the bottom; a row dragged to the top is next until a workout is
 /// finished, and a drop that leaves the top alone keeps it next, so no row moves once dropped;
 /// with Shuffle on, each by when it next comes up, one done today at the bottom reading "Done
-/// today" (`WorkoutNext`). Shuffle is offered from three workouts, its switch fading in as the
-/// third enters and out as it is removed; two take turns and drag, as with it off, and a third
-/// brings it back as it was left (`Subroutine.inEffect`). Turning it on shuffles the rows onto a
+/// today" (`WorkoutNext`). Shuffle is in the card's menu from three workouts; two take turns and
+/// drag, as with it off, and a third brings it back as it was left (`Subroutine.inEffect`). Turning
+/// it on shuffles the rows onto a
 /// fresh draw, and off moves them back to the loop's order (`choose(_:)`).
 ///
 /// With a day chosen, each row's last line says when it comes up (`WorkoutNext`): the one up
@@ -64,7 +64,7 @@ struct RoutineCard: View {
         let ordered = outlook.rows.compactMap { workouts[$0] }
         let row = arrival.arriving
         let arriving = row?.subroutine == subroutine.id ? row?.workout : nil
-        // A row waiting to enter counts only as it enters, so the switch fades in with it.
+        // A row waiting to enter counts only as it enters.
         let shownCount = ordered.count { $0.id != arriving }
         SubroutineCard(
             name,
@@ -226,8 +226,8 @@ extension RoutineCard {
     /// places in one move on `.rearrange`, each that moves rising onto a held card's shadow as it
     /// leaves and settling as it arrives (`ReorderStack`'s `isRearranging`), as plain blocks: the
     /// lines under them fade where they are as the move starts and back once the rows land, and a
-    /// day line's old word rolls to its new one as the move starts (`rollsWords(on:)`). No haptic:
-    /// the switch is the tap. With Reduce Motion, all at once: nothing rises, and the new order
+    /// day line's old word rolls to its new one as the move starts (`rollsWords(on:)`). No haptic,
+    /// as with any menu's row. With Reduce Motion, all at once: nothing rises, and the new order
     /// crossfades in on `.fade`.
     private func choose(_ ordering: Subroutine.Ordering) {
         shuffleTurn.play(
