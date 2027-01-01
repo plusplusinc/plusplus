@@ -173,17 +173,15 @@ extension WorkoutScreen {
     /// runs past its end in its hold while its count holds the time at the tap, so the fill
     /// reads what the count shows, not what is left.
     var restKeyFill: KeyFill {
-        if let (_, workoutSession) = phase.restLeft,
-           let left = LiveWorkout(workout: workout, workoutSession: workoutSession)
-               .rest()
-        {
+        if let (_, workoutSession) = phase.restLeft, let left = inParts(workoutSession).rest() {
             return KeyFill(
                 length: Double(left.length),
                 state: Self.countState(of: left, on: workoutSession, stopped: true),
             )
         }
         guard let rest = phase.drawnRest, rest.beat < .returning,
-              let (resting, workoutSession) = drawnResting,
+              let (resting, workoutSession) = drawnResting
+                  .map({ ($0.rest, $0.live.workoutSession) }),
               resting.shownLeft(atClock: workoutSession.clock(at: .now)) > 0
         else { return .over }
         return KeyFill(

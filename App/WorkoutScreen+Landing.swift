@@ -13,7 +13,7 @@ extension WorkoutScreen {
         guard let nextTop = rowFrames.tops[next], let leavingTop = rowFrames.tops[leaving]
         else { return nil }
         guard nextTop > leavingTop else { return max(nextTop, 0) }
-        guard let after = workout.neighbor(of: leaving, .below).flatMap({ rowFrames.tops[$0.id] }),
+        guard let after = listed.neighbor(of: leaving, .below).flatMap({ rowFrames.tops[$0.id] }),
               let resting = rowFrames.restingPitch[leaving]
         else { return nil }
         return max(nextTop - (after - leavingTop - resting), 0)

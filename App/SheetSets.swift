@@ -40,12 +40,12 @@ extension WorkoutScreen {
         if let live, live.listsSets(of: item.id) {
             SheetSets(
                 progress: setProgress(
-                    workout.progress(of: item.id, logged: live.workoutSession.sets),
+                    live.workout.progress(of: item.id, logged: live.workoutSession.sets),
                 ),
                 marks: setMarks(
                     of: item,
                     in: live,
-                    inRounds: workout.goesInRounds(item.id),
+                    inRounds: live.workout.goesInRounds(item.id),
                     resting: false,
                 ),
                 openings: live.line(of: item.id).map { line in

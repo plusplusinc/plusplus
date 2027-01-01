@@ -187,8 +187,7 @@ struct WorkoutScreen: View {
         _turn = State(initialValue: turns ? page.map { .toWorkout($0.id, isUnderWay: false) } : nil)
         _opensOnCurrent = State(initialValue: session.workoutSession != nil)
         _phase = State(initialValue: LiveWorkoutPhase(
-            resuming: session.workoutSession
-                .map { LiveWorkout(workout: workout, workoutSession: $0) },
+            resuming: session.parts?.shown,
             at: .now,
         ))
         _footShowsEmpty = State(initialValue: workout.exercises.isEmpty)

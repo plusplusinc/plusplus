@@ -132,17 +132,12 @@ extension LiveSwapTests {
         #expect(plain.editableAsDone(plain.planned(0, 1), in: .builtIn) == nil)
     }
 
-    @Test("Of a set done a side at a time, the side done before the swap is the old exercise's")
-    func halfDone() throws {
+    @Test("Between a set's two sides no swap is offered, and it is once the other is done")
+    func betweenSides() throws {
         let live = try JumpFixture.sides().logged(1)
-            .swapped(0, for: "Dumbbell row", at: 300).logged(at: 310)
         let row = live.workout.exercises[0].id
-        #expect(live.workoutSession.sets.map(\.planned)
-            == [live.planned(0, 1, .left), live.planned(0, 1, .right)])
-        #expect(live.doneAsOthers(in: row).map(\.rounds) == [[1]])
-        #expect(live.editableAsDone(live.planned(0, 1, .left), in: .builtIn)?.id
-            == live.planned(0, 1, .left))
-        #expect(live.editableAsDone(live.planned(0, 1, .right), in: .builtIn) == nil)
+        #expect(!live.offersSwap(of: row))
+        #expect(live.logged(at: 200).offersSwap(of: row))
     }
 }
 

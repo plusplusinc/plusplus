@@ -1,0 +1,65 @@
+import Foundation
+import WorkoutStore
+
+/// The workout in progress as it was done today (`WorkoutParts`), and every change a screen
+/// showing it makes. Screens hold shown sets and rows alone, and each method here finds the
+/// workout's own before anything is sent (`send(_:at:)`), so this is the one place the two meet.
+/// The Watch's actions come as the workout's own (`receive(_:at:)`).
+extension AppSession {
+    /// Nil with no workout in progress, whose rows are then the workout's own.
+    public var parts: WorkoutParts? {
+        live?.parts
+    }
+
+    /// Whether the rows shown are the workout's own, which a move or a superset drawn on them
+    /// changes: not while an exercise shows in parts.
+    public var canReorder: Bool {
+        parts?.isSplit != true
+    }
+
+    /// Sends `action`, one on shown sets and rows, as the workout's own.
+    private func send(shown action: LiveWorkoutAction, at now: Date) {
+        send(.did(parts?.planned(action) ?? action), at: now)
+    }
+
+    /// Logs `set`, a shown one, at the numbers its row plans now, or a timed set at the time its
+    /// count has run (`LiveWorkout.logging`). Only the current set: a jump, or a set taken back,
+    /// may have moved on since the key that sent it was drawn, and it would log the exercise
+    /// left. The Watch's logs come another way, and are all kept.
+    public func log(_ set: PlannedSet, at now: Date = .now) {
+        guard parts?.shown.currentSet == set else { return }
+        send(shown: .log(set), at: now)
+    }
+
+    /// Goes to the first set not done of the exercise `row` shows, logging nothing
+    /// (`LiveWorkout.jumping(to:at:)`).
+    public func jump(to row: WorkoutExercise.ID, at now: Date = .now) {
+        send(shown: .jump(to: row), at: now)
+    }
+
+    /// Takes back `set`, a logged one as shown, and with no side, both its sides
+    /// (`LiveWorkout.unlogging(_:at:)`).
+    public func unlog(_ set: PlannedSet, at now: Date = .now) {
+        send(shown: .unlog(set), at: now)
+    }
+
+    /// Changes `set`, a shown one, to `numbers`: a logged set's numbers as done, or what the set
+    /// whose turn it is will be logged at (`LiveWorkoutAction.change`). The row's plan stays.
+    public func change(_ set: PlannedSet, to numbers: SetNumbers, at now: Date = .now) {
+        send(shown: .change(set, to: numbers), at: now)
+    }
+
+    /// Saves `row`, a shown one as edited, in the workout `id`, as `edit(_:to:storing:)` does an
+    /// edit of the whole: an exercise shown in parts takes it as an edit of the sets it has left
+    /// (`WorkoutParts.storing(_:)`). Nothing for a part already done, which plans none.
+    public func edit(
+        _ id: Workout.ID,
+        row: WorkoutExercise,
+        storing: (() -> Void) -> Void = { $0() },
+    ) {
+        guard let own = parts.map({ $0.storing(row) }) ?? row else { return }
+        var edited = current
+        edited.update(own)
+        edit(id, to: edited, storing: storing)
+    }
+}

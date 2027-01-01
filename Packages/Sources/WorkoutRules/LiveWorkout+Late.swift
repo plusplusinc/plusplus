@@ -42,7 +42,7 @@ extension LiveWorkout {
     /// The workout session with the other device's `action` applied at its own time; nil once
     /// discarded.
     public func applying(_ action: LinkAction) -> WorkoutSession? {
-        guard let wanted = action.action.action else { return workoutSession }
+        guard !isShown(), let wanted = action.action.action else { return workoutSession }
         if isOwnPause(action) {
             let resumed = workoutSession.resuming(at: action.at, since: action.action.since)
             return keepingGoing(resumed, at: action.at)
@@ -78,7 +78,7 @@ extension LiveWorkout {
         _ late: [LinkAction],
         leftOpen: LeftOpenFinish? = nil,
     ) -> WorkoutSession {
-        guard let endedAt = workoutSession.endedAt else { return workoutSession }
+        guard !isShown(), let endedAt = workoutSession.endedAt else { return workoutSession }
         let end = leftOpen.map { finish in
             late.last { $0.action.action == .finish && $0.at <= finish.at }?.at ?? finish.at
         } ?? endedAt
@@ -153,7 +153,7 @@ extension LiveWorkout {
         let isResting = rest().map { !$0.isOver(atClock: workoutSession.clock(at: now)) } ?? false
         var index = kept.sets.lastIndex { $0.loggedAt <= late.loggedAt }.map { $0 + 1 } ?? 0
         let changesStartIn = currentSet.map {
-            Workout.startIn(before: $0, after: late.planned) != startIn(before: $0)
+            startIn(before: $0, after: late.planned) != startIn(before: $0)
         } ?? false
         if !kept.sets.isEmpty, isResting || changesStartIn {
             index = min(index, kept.sets.count - 1)

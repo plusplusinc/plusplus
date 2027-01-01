@@ -34,17 +34,38 @@ extension WorkoutScreen {
     /// until its beat. False, with nothing changed, for a row whose last set was logged on the
     /// Watch while the list was up, or for an exercise whose delete is confirmed.
     private func swap(_ id: WorkoutExercise.ID, for exercise: Exercise) -> Bool {
-        guard let old = row(id)?.wrappedValue, canSwap(id),
+        // The saved row, whole: it is what a part is cut from, held or not.
+        guard let old = workout.exercises.first(where: { $0.id == id }), canSwap(id),
               old.exercise.id != exercise.id, !session.isDeleting(exercise.id)
         else { return false }
-        swapHold = SwapHold(row: old, newName: exercise.name)
+        let before = session.parts
+        var hold = SwapHold(row: old, newName: exercise.name)
+        swapHold = hold
         workout.swap(
             id,
             for: session.newRow(of: exercise, weightUnit: weightUnit),
             in: session.exercises.equipment,
         )
+        // Swapped back with no set done as the other, it is the exercise it was before the first
+        // swap, drawn so from the sheet's first frame down: there is nothing to roll to.
+        if let before, session.parts?.joins(id, since: before) == true {
+            hold.isShown = true
+        }
+        // Again: the screen settling on the parts a swap makes lets go of any hold.
+        swapHold = hold
         return true
     }
+
+    /// Begins the count a swap leaves due on the set the screen is up on, so its "Start in" counts
+    /// from where the new name lands, standing full until then. During a rest, or on the way to a
+    /// set, its end and its landing begin it as ever.
+    func beginSwapCount() {
+        guard heldRow != nil, phase.isAtRest else { return }
+        session.beginCount(at: .now.addingTimeInterval(Self.swapShows / .seconds(1)))
+    }
+
+    /// From a pick to the new exercise showing, with the row in view.
+    private static let swapShows = swapPicked + exerciseSheetGone + addPause
 
     private func canSwap(_ id: WorkoutExercise.ID) -> Bool {
         live?.offersSwap(of: id) ?? true
@@ -52,7 +73,12 @@ extension WorkoutScreen {
 
     /// The workout as the screen draws it: a row just swapped as it was until its beat.
     var drawnWorkout: Workout {
-        workout.drawing(swapHold.flatMap { $0.isShown ? nil : $0.row })
+        workout.drawing(heldRow)
+    }
+
+    /// The row swapped and not yet drawn so, as it was.
+    var heldRow: WorkoutExercise? {
+        swapHold.flatMap { $0.isShown ? nil : $0.row }
     }
 
     /// Shows the swap held once the sheet has gone, on deadlines from its tap. The screen's own

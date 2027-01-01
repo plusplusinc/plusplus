@@ -50,6 +50,24 @@ struct StoreSwapTests: StoreFixture {
         #expect(launch.workoutSession?.sets.first?.exerciseName == "Push-up")
     }
 
+    @Test(
+        "Reopened partway, it reads in the same parts, each the same row as before",
+        arguments: [PartsFixture.firstOfSuperset, .secondOfSuperset, .swappedBack],
+    )
+    func partsReopen(fixture: PartsFixture) async throws {
+        let live = try fixture.live()
+        let store = relaunch()
+        try await store.save(live.workout, at: Self.at(1))
+        try await store.save(live.workoutSession)
+        let launch = try await relaunch().launch(weightUnit: .pounds)
+        let reopened = try LiveWorkout(
+            workout: #require(launch.workout),
+            workoutSession: #require(launch.workoutSession),
+        )
+        #expect(reopened.parts.isSplit)
+        #expect(reopened.parts.shown == live.parts.shown)
+    }
+
     @Test("None of the old exercise's numbers stay stored for the new one to come back with")
     func oldNumbersGo() async throws {
         var workout = try Workout(exercises: [.builtIn("Biceps curl")])

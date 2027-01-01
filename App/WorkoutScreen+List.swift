@@ -18,7 +18,9 @@ extension WorkoutScreen {
             comingUp: comingUp,
             swapped: swapHold?.row.id,
         )
-        let drawn = drawnWorkout
+        let drawn = shown?.workout ?? drawnWorkout
+        let onMove: ((WorkoutExercise.ID, RailSlot<WorkoutExercise.ID>) -> Void)? =
+            session.canReorder ? { move($0, to: $1) } : nil
         let underBar = underBarCut
         let captionInPlace = captionInPlace(in: shown, current: currentID, rows: rows)
         return ScrollView {
@@ -31,7 +33,7 @@ extension WorkoutScreen {
                     Rail(
                         drawn.exercises,
                         links: drawn.joinedToNext,
-                        doneOnce: drawn.doneOnce,
+                        doneOnce: shown?.doneOnce ?? drawn.doneOnce,
                         arriving: arriving,
                         current: litID,
                         done: shown?.finishedRows ?? [],
@@ -39,8 +41,8 @@ extension WorkoutScreen {
                         pulse: railPulse,
                         restDot: restDotRow,
                         isMoving: isMovingOn || swapHold != nil,
-                        onMove: move,
-                        regroup: regroup,
+                        onMove: onMove,
+                        regroup: onMove == nil ? nil : regroup,
                     ) { item in
                         listRow(
                             item,

@@ -8,6 +8,9 @@ import OSLog
 public struct LiveWorkout: Equatable, Sendable {
     public var workout: Workout
     public var workoutSession: WorkoutSession
+    /// The workout this one shows as it was done today (`WorkoutParts`); nil on the workout itself,
+    /// the only one that changes.
+    var origin: LiveWorkoutOrigin?
 
     public init(workout: Workout, workoutSession: WorkoutSession) {
         self.workout = workout
@@ -17,7 +20,7 @@ public struct LiveWorkout: Equatable, Sendable {
     /// The set it does next: the first left to do (`Workout.setsLeft`), from where the person
     /// jumped, if they did. None once every one is logged.
     public var currentSet: PlannedSet? {
-        workout.nextSet(after: workoutSession.sets, jump: workoutSession.jump)
+        setsLeft(notIn: Set(workoutSession.sets.map(\.planned))).first
     }
 
     /// The exercise it is on: the row of the set it does next.
@@ -61,11 +64,12 @@ public struct LiveWorkout: Equatable, Sendable {
     }
 
     /// The set bars a row shows: on the current exercise always, from its first set; on any other
-    /// only once started and until finished, where its node shows it done. Nil for none.
+    /// only once started and until finished, where its node shows it done. Nil for none. A part of
+    /// an exercise started in the part before is started too (`goesOn(_:)`).
     public func bars(of id: WorkoutExercise.ID) -> RowProgress? {
         let progress = workout.progress(of: id, logged: workoutSession.sets)
-        guard id == currentSet?.row
-            || workout.isStarted(id, logged: workoutSession.sets) && progress.done < progress.total
+        let isStarted = workout.isStarted(id, logged: workoutSession.sets) || goesOn(id)
+        guard id == currentSet?.row || isStarted && progress.done < progress.total
         else { return nil }
         return progress
     }
@@ -80,8 +84,11 @@ public struct LiveWorkout: Equatable, Sendable {
     /// set's first side is before its second.
     public func step(logging set: PlannedSet, after earlier: [PlannedSet] = []) -> Step {
         let done = Set(workoutSession.sets.map(\.planned)).union(earlier).union([set])
-        guard let next = workout.nextSet(notIn: done, jump: workoutSession.jump)
-        else { return .last }
+        return setsLeft(notIn: done).first.map { step(from: set, to: $0) } ?? .last
+    }
+
+    /// What going on from `set` to `next` is.
+    func step(from set: PlannedSet, to next: PlannedSet) -> Step {
         guard next.row != set.row else { return .nextSet }
         let rows = workout.exercises.map(\.id)
         // A set of a row the workout no longer has, as one deleted as it was logged, moves on.
@@ -122,6 +129,7 @@ public struct LiveWorkout: Equatable, Sendable {
                 over: followed ?? last.plannedNumbers,
             )
         }
+        hidden.hideInOrigin(unshown)
         return hidden
     }
 }

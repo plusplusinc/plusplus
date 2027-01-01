@@ -11,17 +11,6 @@ extension WorkoutScreen {
         session.rowSheet
     }
 
-    /// The row with this id, bound by id rather than by index, so a sheet still showing it
-    /// never reads past the end of the rows once it is deleted.
-    func row(_ id: WorkoutExercise.ID) -> Binding<WorkoutExercise>? {
-        guard let current = workout.exercises.first(where: { $0.id == id }) else { return nil }
-        return Binding {
-            workout.exercises.first { $0.id == id } ?? current
-        } set: { item in
-            workout.update(item)
-        }
-    }
-
     /// The rest of `id`'s superset, read and stepped on every member; nil for a plain row.
     func roundSteps(of id: WorkoutExercise.ID) -> RoundSteps? {
         guard workout.isInSuperset(id) else { return nil }

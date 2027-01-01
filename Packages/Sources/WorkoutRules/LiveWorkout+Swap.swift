@@ -60,9 +60,12 @@ extension LiveWorkout {
             .sets().lazy.flatMap(\.editable).first { $0.id == set }
     }
 
-    /// Whether `row` can be given another exercise: while it has a set left for that to be done.
+    /// Whether `row` can be given another exercise: while it has a set left for that to be done,
+    /// but not with one side of a set done, which the other side finishes as the same exercise;
+    /// and, of an exercise shown in parts, by the one its plan's edits go to.
     public func offersSwap(of row: WorkoutExercise.ID) -> Bool {
-        !finishedRows.contains(row)
+        !finishedRows.contains(row) && parts.isOpen(row)
+            && workout.progress(of: row, logged: workoutSession.sets).halfSets.isEmpty
     }
 
     /// The workout session with the rest running at `now` as long as it was, where `edited` gives

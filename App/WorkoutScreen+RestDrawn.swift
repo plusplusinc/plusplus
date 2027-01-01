@@ -9,13 +9,13 @@ extension WorkoutScreen {
     /// the block, open once it shows; worked out once for all the rows. Nil with none drawn.
     func drawnRestBlock() -> DrawnRestBlock? {
         if let rest = phase.drawnRest, !rest.isWithinExercise, rest.beat >= .shown,
-           let (resting, workoutSession) = drawnResting,
-           let row = restRow(of: rest, in: workoutSession)
+           let (resting, shown) = drawnResting,
+           let row = restRow(of: rest, in: shown)
         {
             let block = RestBlock(
                 stage: .open,
                 length: resting.length,
-                state: Self.countState(of: resting, on: workoutSession, end: phase.drawnEnd),
+                state: Self.countState(of: resting, on: shown.workoutSession, end: phase.drawnEnd),
             )
             return DrawnRestBlock(row: row, above: rest.isBack, block: block)
         }
@@ -24,7 +24,7 @@ extension WorkoutScreen {
         if let leaving = phase.leavingRest, leaving.beat != nil, let live,
            let skippedAt = live.workoutSession.sets.last?.restSkippedAt,
            let skipped = live.rest(), skipped.after == leaving.set,
-           let row = restRow(after: leaving.set, isBack: leaving.isBack, in: live.workoutSession)
+           let row = restRow(after: leaving.set, isBack: leaving.isBack, in: live)
         {
             // Held as a pause holds it, where the skip came in one: the time left at the tap.
             let left = skipped.remaining(atClock: skippedAt)
@@ -37,9 +37,8 @@ extension WorkoutScreen {
         }
         // Ended mid-rest, its room closes with the list showing the time it had.
         if let (rest, workoutSession) = phase.restLeft, !rest.isWithinExercise,
-           let row = restRow(of: rest, in: workoutSession),
-           let left = LiveWorkout(workout: workout, workoutSession: workoutSession)
-               .rest()
+           let row = restRow(of: rest, in: inParts(workoutSession)),
+           let left = inParts(workoutSession).rest()
         {
             let block = RestBlock(
                 stage: .none,
@@ -79,18 +78,22 @@ extension WorkoutScreen {
     /// member up again in its next round, as a reorder mid-round leaves it, rests the round's
     /// rest there (`Workout.restBetweenSets(after:)`).
     func setRest(of id: WorkoutExercise.ID, current: WorkoutExercise.ID?) -> SlotCount? {
-        guard id == current, shown != nil else { return nil }
+        guard id == current, let shown else { return nil }
         if let within = phase.drawnRest, within.isWithinExercise, within.beat >= .shown,
-           let (resting, workoutSession) = drawnResting
+           let resting = drawnResting?.rest
         {
-            let state = Self.countState(of: resting, on: workoutSession, end: phase.drawnEnd)
+            let state = Self.countState(
+                of: resting,
+                on: shown.workoutSession,
+                end: phase.drawnEnd,
+            )
             return SlotCount(
                 length: resting.length,
                 state: within.beat == .returning ? .over(from: state) : state,
                 turns: within.beat == .settled,
             )
         }
-        let gap = workout.restBetweenSets(of: id).map(LiveWorkout.running(rest:)) ?? 0
+        let gap = shown.workout.restBetweenSets(of: id).map(LiveWorkout.running(rest:)) ?? 0
         return gap > 0 ? SlotCount(length: gap, state: .waiting) : nil
     }
 }

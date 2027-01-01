@@ -12,18 +12,26 @@ extension WorkoutScreen {
 
     func unlog(_ set: PlannedSet) {
         go { session.unlog(set) }
+        // Its exercise's last set done, the part of it that was done is gone, and its sheet.
+        if let sheet = session.rowSheet, !listed.exercises.contains(where: { $0.id == sheet.id }) {
+            session.closeRowSheet()
+        }
     }
 
-    /// Changes the workout by `storing`, then lands the list on where it now is, the set or a
-    /// rest still running, from wherever it was scrolled, as a relaunch opens on it. The rows are
-    /// new ones, in the same update: a rest still closing went on closing in the old, so the list
-    /// landed low and followed its row up. The new row's first report of its place lands it.
     private func go(_ storing: () -> Void) {
         withTransaction(\.disablesAnimations, true) {
             storing()
-            settleAtOnce()
-            opensOnCurrent = true
-            listChanges += 1
+            landAtOnce()
         }
+    }
+
+    /// Lands the list on where the workout now is, the set or a rest still running, from wherever
+    /// it was scrolled, as a relaunch opens on it. The rows are new ones, in the same update: a
+    /// rest still closing went on closing in the old, so the list landed low and followed its row
+    /// up. The new row's first report of its place lands it. In a transaction with animations off.
+    func landAtOnce() {
+        settleAtOnce()
+        opensOnCurrent = true
+        listChanges += 1
     }
 }
