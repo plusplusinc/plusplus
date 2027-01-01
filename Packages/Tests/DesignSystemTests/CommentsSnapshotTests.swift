@@ -31,7 +31,9 @@ struct CommentsSnapshotTests {
 
     private func sheet(_ comments: [WrittenComment]...) -> some View {
         VStack(spacing: Spacing.sm) {
-            ForEach(comments.indices, id: \.self) { CommentsCard(comments[$0]) { } }
+            ForEach(comments.indices, id: \.self) {
+                CommentsCard(count: comments[$0].count, newest: comments[$0].last) { }
+            }
         }
         .padding(Spacing.md)
         .background(Color.pp(.background))

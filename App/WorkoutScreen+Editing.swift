@@ -144,10 +144,8 @@ extension WorkoutScreen {
                 add(exercise, created: .init(wasIdle: wasIdle, needsName: needsName))
             },
             deleteMessage: { id in
-                DeleteQuestion.message(
-                    workoutCount: session.workouts(using: id).count,
-                    usedByOpenWorkout: session.openWorkoutUses(id),
-                )
+                await session.readComments(on: id)
+                return session.deleteQuestion(for: id)
             },
             onDelete: { await deleteExercise($0, closing: .nothing) },
             customize: { id, back in

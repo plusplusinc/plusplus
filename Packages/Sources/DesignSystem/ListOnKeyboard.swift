@@ -3,7 +3,9 @@ import SwiftUI
 import UIKit
 
 /// A list that reads down to its newest row, over a bar that sits on the keyboard, or at the foot
-/// of the safe area with the keyboard down. Lay it over the whole screen (`ignoresSafeArea()`).
+/// of the safe area with the keyboard down. Lay it over the whole screen (`ignoresSafeArea()`), its
+/// rows inset
+/// by `Spacing.md`: a touch nearer the leading edge is the swipe back's.
 ///
 /// It opens at the list's end, and stays there as the keyboard comes and goes and as the bar
 /// grows, until the person scrolls it off, by finger or VoiceOver. A row added fades in and
@@ -231,6 +233,7 @@ final class ListOnKeyboardController: UIViewController, UIScrollViewDelegate {
         let y = isAtEnd ? end : min(scroll.contentOffset.y, end)
         guard grew || !isUnderFinger, scroll.contentOffset.y != y else { return }
         let animation = switch change {
+        // Not `.scroll`, whose bounce would take the newest row past the bar.
         case .grew: reduceMotion ? nil : Animation.spring(duration: Motion.scroll)
         case .shrank: listAnimation
         case nil: Animation?.none

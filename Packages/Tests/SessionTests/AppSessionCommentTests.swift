@@ -138,6 +138,22 @@ struct AppSessionCommentTests {
         #expect(session.writes.waiting.isEmpty)
     }
 
+    @Test("After a relaunch, Delete's question names the comments once they are read, if any")
+    func deleteQuestion() async throws {
+        let before = try await fixture.launched()
+        let created = await before.create(
+            CreatedExercise(name: "Ring row with rotation", muscleGroups: [.back]),
+        )
+        before.comment("Feet higher", on: created.id)
+        await before.writesLanded()
+        let session = try await fixture.launched()
+        await session.readComments(on: created.id)
+        #expect(session.deleteQuestion(for: created.id).contains("comments"))
+        let comment = try #require(session.comments[created.id]?.first)
+        session.deleteComment(comment.id, on: created.id)
+        #expect(!session.deleteQuestion(for: created.id).contains("comments"))
+    }
+
     @Test("A refused comment goes with its exercise, deleted since, and never lands after it")
     func refusedThenDeleted() async throws {
         let session = try await fixture.launched()

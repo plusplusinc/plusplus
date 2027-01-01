@@ -3,12 +3,10 @@ import SwiftUI
 /// An exercise's cues at the top of its sheet: the person's own words on how to do it, written
 /// once and shown on the exercise in every workout.
 ///
-/// A card on the same rounded fill and inset as the value rows beneath it (`WordsCard`), labeled
-/// "Cues" as they are labeled. The words start on the line under the label and take the card's
-/// whole width, whether they are one word or a list, so nothing moves from beside the label to
-/// under it as they grow. They are plain body text in the secondary gray, their line breaks and
-/// empty lines as written. With none, the card is one row, "Add" where a row's value goes; at the
-/// accessibility sizes "Add" goes under the label, as a value does. A tap anywhere on it opens the
+/// A `WordsCard`, labeled "Cues". The words start under the label whether they are one word or a
+/// list, so nothing moves from beside the label to under it as they grow. They are plain body text
+/// in the secondary gray, their line breaks and empty lines as written. With none, the card is one
+/// row, with "Add". A tap anywhere on it opens the
 /// cues for writing in a page of their own (`CuesPage`), pushed in the exercise's sheet.
 public struct CuesCard: View {
     private let text: String

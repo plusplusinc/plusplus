@@ -27,6 +27,16 @@ extension AppSession {
         writes.send(.comment(newest))
     }
 
+    /// What Delete asks before the created exercise `id` goes, its comments named once they are
+    /// read (`readComments(on:)`).
+    public func deleteQuestion(for id: Exercise.ID) -> String {
+        DeleteQuestion.message(
+            workoutCount: workouts(using: id).count,
+            usedByOpenWorkout: openWorkoutUses(id),
+            hasComments: comments[id]?.isEmpty == false,
+        )
+    }
+
     /// Deletes a comment, at once here, and in the store after whatever was sent before; its own
     /// save still waiting never lands.
     public func deleteComment(_ comment: ExerciseComment.ID, on id: Exercise.ID) {
@@ -34,7 +44,8 @@ extension AppSession {
         writes.send(.delete(.comment(comment)))
     }
 
-    /// Reads the exercise `id`'s comments, as its sheet is asked for. Any sent that the store lacks
+    /// Reads the exercise `id`'s comments, as its sheet or Delete's question
+    /// is asked for. Any sent that the store lacks
     /// so far stay among them, and none deleted comes back. A read that fails leaves what was
     /// known, to be read again at the sheet's next opening.
     public func readComments(on id: Exercise.ID) async {

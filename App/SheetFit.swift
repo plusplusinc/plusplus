@@ -79,7 +79,6 @@ struct FittingSheet<Content: View>: View {
     }
 
     @State private var fitted = SheetFit()
-    @State private var rise = SheetRise()
     @State private var room = SheetRoom()
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -137,12 +136,8 @@ struct FittingSheet<Content: View>: View {
         .interactiveDismissDisabled(confirming?.isChanged == true)
         .onGeometryChange(for: SheetRoom.self, of: SheetRoom.init) { room = $0 }
         .environment(\.fillSheet, SheetFill { isFull in
-            if isFull {
-                rise()
-            }
             withAnimation(motion) { fitted.fill(isFull) }
         })
-        .rises(by: rise)
         .modifier(FittedSheet(moved: fitted.moves, fit: fitted))
         .presentationDragIndicator(.visible)
         .sheetGround()

@@ -50,7 +50,6 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
     @State private var isCustomizing = false
     /// The height the sheet left for the page pushed at full height.
     @State private var heightBeforePage: PresentationDetent?
-    @State private var rise = SheetRise()
     /// `detent` once changed; nil reads as it opened, so the first layout is already final: set
     /// from `onAppear`, the sheet laid out twice in its first frame, an `OnScrollGeometryChange`
     /// fault.
@@ -152,7 +151,6 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
             }
         }
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { sheetHeight = $0 }
-        .rises(by: rise)
         .presentationDetents(detents, selection: Binding { detent } set: { detent = $0 })
         .presentationDragIndicator(.visible)
         .sheetGround()
@@ -347,7 +345,6 @@ extension ExerciseSheet {
 
     /// To full height for a page about to be pushed.
     private func fill() {
-        rise()
         heightBeforePage = detent
         detent = .large
     }

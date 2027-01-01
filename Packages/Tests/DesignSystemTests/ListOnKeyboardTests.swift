@@ -49,7 +49,7 @@ struct ListOnKeyboardTests {
         )
         defer { window.isHidden = true }
         window.settle()
-        try body(window, #require(window.scrollView))
+        try body(window, #require(window.firstScrollView))
     }
 
     /// How far the list's end is under the top of the bar; 0 is on it.
@@ -118,7 +118,7 @@ struct ListOnKeyboardTests {
                 window.settle()
                 // The field is hosted apart from the screen, under a view of its own.
                 let send = try #require(
-                    window.allViews.flatMap(AccessibilityTree.leaves(under:))
+                    window.views(of: UIView.self).lazy.flatMap(AccessibilityTree.leaves(under:))
                         .first { $0.accessibilityLabel == "Send" },
                 )
                 #expect(send.accessibilityTraits.contains(.notEnabled) == !isOn, "\(words)")
@@ -154,7 +154,7 @@ struct ListOnKeyboardTests {
         }
         func heights(_ window: UIWindow) throws -> [CGFloat] {
             window.settle()
-            let scroll = try #require(window.scrollView)
+            let scroll = try #require(window.firstScrollView)
             return [scroll.contentSize.height, scroll.contentInset.bottom]
         }
         let changed = window(at: .large)
@@ -178,17 +178,6 @@ struct ListOnKeyboardTests {
             window.settle()
             #expect(scroll.contentOffset.y == -scroll.contentInset.top)
         }
-    }
-}
-
-extension UIView {
-    /// This view and every one under it, depth first.
-    fileprivate var allViews: [UIView] {
-        [self] + subviews.flatMap(\.allViews)
-    }
-
-    fileprivate var scrollView: UIScrollView? {
-        allViews.lazy.compactMap { $0 as? UIScrollView }.first
     }
 }
 

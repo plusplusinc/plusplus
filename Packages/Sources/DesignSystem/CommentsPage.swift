@@ -17,8 +17,8 @@ public struct CommentsPage: View {
     private let onSend: () -> Void
     private let onDelete: (WrittenComment.ID) -> Void
 
-    /// Whether it has shown any, so deleting the last doesn't bring the keyboard up.
-    @State private var hasShownSome = false
+    /// So deleting the last doesn't bring the keyboard up.
+    @State private var hasDeleted = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(
@@ -36,22 +36,18 @@ public struct CommentsPage: View {
     public var body: some View {
         ListOnKeyboard {
             CommentList(comments: comments ?? []) { id in
+                hasDeleted = true
                 withAnimation(reduceMotion ? nil : .snappy) { onDelete(id) }
             }
         } bar: {
             CommentField(
                 text: $draft,
-                opensWriting: comments?.isEmpty == true && !hasShownSome,
+                opensWriting: comments?.isEmpty == true && !hasDeleted,
                 onSend: onSend,
             )
             .padding(.horizontal, Spacing.md)
             .padding(.vertical, Spacing.sm)
             .background(alignment: .top) { fieldGround }
-        }
-        .onChange(of: comments?.isEmpty == false, initial: true) { _, isSome in
-            if isSome {
-                hasShownSome = true
-            }
         }
         .ignoresSafeArea()
         .overlay(alignment: .top) { fade(from: .top) }
@@ -90,8 +86,7 @@ public struct CommentsPage: View {
 
 /// Comments under each other, in the order given, across the screen. One swiped left shows the
 /// system's red Delete, which a swipe all the way across does too, and one held, the system's
-/// menu with Delete; neither asks anything first. Held, it lifts on a rounded platter in the
-/// screen's own color, as a listed workout does.
+/// menu with Delete (`deleteOnHold(_:)`); neither asks anything first.
 struct CommentList: View {
     let comments: [WrittenComment]
     let onDelete: (WrittenComment.ID) -> Void
@@ -99,7 +94,6 @@ struct CommentList: View {
     /// The system draws a swiped action this far in from its row's end, so the row ends as far
     /// short of the screen's edge, and Delete in line with the field.
     private static let swipeInset = Spacing.sm
-    private static let platter = RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
 
     var body: some View {
         VStack(spacing: 0) {
@@ -109,15 +103,8 @@ struct CommentList: View {
                     .padding(.vertical, Spacing.sm)
                     .padding(.leading, Spacing.md)
                     .padding(.trailing, Spacing.md - Self.swipeInset)
-                    .background(Color.pp(.background), in: Self.platter)
                     .contentShape(.rect)
-                    .contentShape(.contextMenuPreview, Self.platter)
-                    .contextMenu {
-                        Button("Delete", systemImage: "trash", role: .destructive) {
-                            onDelete(comment.id)
-                        }
-                        .tint(nil)
-                    }
+                    .deleteOnHold { onDelete(comment.id) }
                     .rowSwipe("Delete", value: comment.id, action: onDelete)
                     // As a row deleted from Log goes, so the ones under it never show through it.
                     .transition(.asymmetric(insertion: .identity, removal: AnyTransition(.cutAway)))
@@ -144,7 +131,7 @@ struct CommentField: View {
     @ScaledMetric(relativeTo: .body) private var height = Touch.minimum
 
     private var hasWords: Bool {
-        text.contains { !$0.isWhitespace }
+        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var body: some View {

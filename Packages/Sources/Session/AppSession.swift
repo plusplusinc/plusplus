@@ -110,8 +110,8 @@ public final class AppSession {
     /// The exercises whose delete is confirmed and not yet stored
     /// (`deleteExercise(_:weightUnit:once:)`). Read only by taps, never by a view's body.
     @ObservationIgnored var deleting: Set<Exercise.ID> = []
-    /// Each exercise's comments, in the order written, once its sheet has asked for them
-    /// (`openRowSheet(_:)`), with any sent since; nil until they are read.
+    /// Each exercise's comments, in the order written, once something has asked for them
+    /// (`readComments(on:)`), with any sent since; nil until they are read.
     public internal(set) var comments: [Exercise.ID: [ExerciseComment]] = [:]
     /// The comment being written on each exercise and not yet sent, so closing its sheet loses no
     /// words. Never stored.

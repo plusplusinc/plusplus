@@ -29,6 +29,7 @@ struct ExerciseWords: View {
     @State private var draft: String?
     /// The cues as last stored from here.
     @State private var saved: String?
+    @State private var rise = SheetRise()
     @Environment(\.fillSheet) private var fillSheet
     @Environment(\.weightUnit) private var weightUnit
 
@@ -51,10 +52,12 @@ struct ExerciseWords: View {
         // As far apart as the sheet's other cards.
         VStack(spacing: Spacing.sm) {
             CuesCard(text: cues.trimmedNote) { open(.cues) }
-            WrittenComments(comments: session.comments[exercise.id]) { comments in
-                CommentsCard(comments) { open(.comments) }
+            let comments = session.comments[exercise.id]
+            WrittenComments(comments: comments?.suffix(1)) { newest in
+                CommentsCard(count: comments?.count, newest: newest?.last) { open(.comments) }
             }
         }
+        .rises(by: rise)
         .navigationDestination(item: Binding { page } set: { if $0 == nil { close() } }) { page in
             switch page {
             case .cues:
@@ -76,7 +79,8 @@ struct ExerciseWords: View {
 
     private func open(_ page: Page) {
         onOpen()
-        // Before the push (`SheetRise`).
+        // Both before the push (`SheetRise`).
+        rise()
         fillSheet(true)
         self.page = page
     }
@@ -112,7 +116,7 @@ private struct ExerciseComments: View {
     let finished: WorkoutSession.ID?
 
     var body: some View {
-        WrittenComments(comments: session.comments[id]) { comments in
+        WrittenComments(comments: session.comments[id]?[...]) { comments in
             CommentsPage(comments, draft: draft) {
                 session.comment(draft.wrappedValue, on: id, in: finished)
             } onDelete: { comment in
@@ -130,7 +134,7 @@ private struct ExerciseComments: View {
 /// Comments as they are drawn, each with when it was written as that reads now: on the newest
 /// one's own minutes, so its "Now" goes as its first minute ends.
 private struct WrittenComments<Content: View>: View {
-    let comments: [ExerciseComment]?
+    let comments: ArraySlice<ExerciseComment>?
     @ViewBuilder let content: ([WrittenComment]?) -> Content
 
     @State private var openedAt = Date.now

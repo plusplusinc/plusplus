@@ -36,23 +36,24 @@ struct CommentWords: View {
 /// and "Add"; with some, how many, where "Add" was, and the newest whole under the label. A tap
 /// anywhere on it opens them all, in a page of their own (`CommentsPage`).
 public struct CommentsCard: View {
-    private let comments: [WrittenComment]?
+    private let count: Int?
+    private let newest: WrittenComment?
     private let onTap: () -> Void
     @Environment(\.locale) private var locale
 
     static let label = "Comments"
 
-    /// `comments` oldest first; nil until they are read, for the moment that can take: the label
+    /// `count` is nil until they are read, for the moment that can take: the label
     /// alone, so "Add" never shows on an exercise that has some.
-    public init(_ comments: [WrittenComment]?, onTap: @escaping () -> Void) {
-        self.comments = comments
+    public init(count: Int?, newest: WrittenComment?, onTap: @escaping () -> Void) {
+        self.count = count
+        self.newest = newest
         self.onTap = onTap
     }
 
     public var body: some View {
-        let newest = comments?.last
-        let value = comments.map {
-            $0.isEmpty ? CuesCard.add : $0.count.formatted(.number.locale(locale))
+        let value = count.map {
+            $0 == 0 ? CuesCard.add : $0.formatted(.number.locale(locale))
         }
         WordsCard(
             label: Self.label,
@@ -69,14 +70,15 @@ public struct CommentsCard: View {
 
 #Preview {
     VStack(spacing: Spacing.sm) {
-        CommentsCard([]) { }
-        CommentsCard([
-            WrittenComment(
+        CommentsCard(count: 0, newest: nil) { }
+        CommentsCard(
+            count: 1,
+            newest: WrittenComment(
                 id: UUID(),
                 when: "Dec 24",
                 words: "Left shoulder pinched on the last set, so I dropped to 20 and it went away",
             ),
-        ]) { }
+        ) { }
     }
     .padding(Spacing.md)
     .frame(maxHeight: .infinity, alignment: .top)

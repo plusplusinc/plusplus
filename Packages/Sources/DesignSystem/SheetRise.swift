@@ -10,7 +10,6 @@ import UIKit
 /// lower half, and the rest showed all at once 0.6 s after the tap. Told here, UIKit has laid
 /// the sheet out at its full height, rising to it, before the push begins. Set the detent too, in
 /// the same tap, so SwiftUI has the height the sheet is at.
-@MainActor
 public final class SheetRise {
     fileprivate weak var controller: UIViewController?
 
