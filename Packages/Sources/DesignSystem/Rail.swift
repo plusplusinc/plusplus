@@ -285,7 +285,7 @@ public struct Rail<
                         row(item)
                             .environment(\.railPlace, place)
                             .onPreferenceChange(RailRowSwiped.self) { noteSwipe(item.id, $0) }
-                            .modifier(RowInCard(inset: rowInset))
+                            .modifier(inCard(item.id))
                     }
                     .entry(RailEntry.space(reduceMotion: reduceMotion), value: isArriving)
                     .offset(y: shift)

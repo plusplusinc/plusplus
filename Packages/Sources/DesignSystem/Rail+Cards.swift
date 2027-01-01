@@ -56,6 +56,11 @@ extension Rail {
         cards.isEmpty ? 0 : RailCardMetrics.rowInset
     }
 
+    /// How `id`'s row sits in its card.
+    func inCard(_ id: RowID) -> RowInCard {
+        RowInCard(inset: rowInset, isSwiped: swiped.contains(id))
+    }
+
     /// The cards as they show: with a row held, as they would be if it were dropped now.
     var shownCards: [RailCard<RowID>] {
         guard let drag else { return cards }
@@ -316,15 +321,18 @@ private struct RailStretch: View {
     }
 }
 
-/// A row `inset` from its card's sides, shown no further than them, which a row swiped open slides
-/// past. With no inset there is no card, and it shows everywhere.
+/// A row `inset` from its card's sides, shown no further than them while it is swiped open, when it
+/// slides past them. Only then: cut to its card at rest, every row was drawn through a mask, which
+/// doubled what each frame of a move cost to draw. With no inset there is no card, and it shows
+/// everywhere.
 struct RowInCard: ViewModifier {
     let inset: CGFloat
+    let isSwiped: Bool
 
     func body(content: Content) -> some View {
         content
             .padding(.horizontal, inset)
-            .clipShape(CardSides(isInCard: inset > 0))
+            .clipShape(CardSides(isInCard: inset > 0 && isSwiped))
     }
 }
 
