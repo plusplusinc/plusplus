@@ -1,11 +1,12 @@
 import XCTest
 
 extension WorkoutAutosaveUITests {
-    /// The created exercise's row, as the workout reads it.
-    static let ringRow = "Ring row with rotation, 3 sets of 10 reps"
-    /// Its Equipment row on Customize, Rings carried from the filter, Bench checked there, and
-    /// Blocks created there, keeping its capital.
-    static let ringEquipment = "Equipment, Bench, Blocks, rings"
+    /// The created exercise's row, as the workout reads it: with two dumbbells, its weight would
+    /// read per side.
+    static let ringRow = "Ring row with rotation, 3 sets of 10 reps, 10 pounds"
+    /// Its Equipment row on Customize, Rings carried from the filter, Bench and one dumbbell
+    /// checked there, and Blocks created there, keeping its capital.
+    static let ringEquipment = "Equipment, Bench, Blocks, one dumbbell, rings"
 
     /// A search with no exact name offers Create as the list's last row, and one with no match
     /// narrows the list down to it; with Back and Rings chosen in the filters' sheets, the row
@@ -15,7 +16,8 @@ extension WorkoutAutosaveUITests {
     /// checklist marks what is checked for VoiceOver and the form reads it back; back goes to
     /// the row's values, and
     /// Close leaves the workout with the row in. The relaunch after it lists the exercise with
-    /// the equipment checked here, so each change was stored as made. The rule for Create, the
+    /// the equipment checked here, and its row still on one dumbbell, so each change was stored
+    /// as made. The rule for Create, the
     /// derived plan, and the store's round trip are the package's (`CreatedExerciseTests`,
     /// `StoreExerciseTests`, `AppSessionTests`); this holds the wire through the
     /// sheets, the search, and the pushed screens.
@@ -61,7 +63,7 @@ extension WorkoutAutosaveUITests {
                 XCTAssertFalse(app.buttons["Done"].exists, "Create's Customize has a Done")
                 // Carried from the filters, with no tap here.
                 XCTAssertTrue(app.buttons["Muscle groups, Back"].exists, "Back wasn't carried")
-                // In view in the half sheet, and holds no weight, so the row reads no load.
+                // In view in the half sheet.
                 check("Bench", andCreate: "Blocks", in: app, from: "Equipment, Rings")
                 XCTAssertTrue(app.buttons[Self.ringEquipment].exists)
                 XCTAssertTrue(app.buttons["Measure, Reps"].exists, "Measure reads no value")
@@ -147,9 +149,30 @@ extension WorkoutAutosaveUITests {
         XCTAssertTrue(clear.disappears(), "Clear left a filter on")
     }
 
-    /// Opens the row labeled `row`, checks `item` there, then creates a piece of equipment named
-    /// `created`: typed in the bar's search, lowercase, Create reads it capitalized and pushes
-    /// New equipment with it filled in and the keyboard down, and ✓ makes the piece, back on
+    /// On the equipment list, checks Dumbbells, whose row then has a menu, on Two, and picks One
+    /// there, which leaves Dumbbells checked. Only the running app shows the menu taking its tap
+    /// from the row, whose own tap would uncheck it. What the number changes is the package's
+    /// (`DumbbellsTests`).
+    @MainActor
+    private func checkOneDumbbell(in app: XCUIApplication) {
+        let dumbbells = app.buttons["Dumbbells"]
+        let count = app.buttons["How many dumbbells"]
+        XCTAssertFalse(count.exists, "Dumbbells asks how many while unchecked")
+        dumbbells.tap()
+        XCTAssertTrue(count.appears(), "Checking Dumbbells brought no menu")
+        XCTAssertEqual(count.value as? String, "Two")
+        count.tap()
+        let one = app.buttons["One"]
+        XCTAssertTrue(one.appears(), "The menu opened with no One")
+        one.tap()
+        XCTAssertEqual(count.value(becoming: "One"), "One")
+        XCTAssertTrue(dumbbells.isSelected, "Picking One unchecked Dumbbells")
+    }
+
+    /// Opens the row labeled `row`, checks `item` there, and one dumbbell, then creates a piece of
+    /// equipment named `created`: typed in the bar's search, lowercase, Create reads it
+    /// capitalized and pushes New equipment with it filled in and the keyboard down, and ✓ makes
+    /// the piece, back on
     /// the list, checked. Then comes back to the form. It runs the push from the open search,
     /// where XCTest once lost track of UIKit's animations
     /// (`LaunchOptions.turnsOffUIKitAnimations`). The list's rules and the session's writes are the
@@ -170,6 +193,7 @@ extension WorkoutAutosaveUITests {
             reading(button.isSelected, becoming: true, within: 2),
             "\(item) does not read as selected",
         )
+        checkOneDumbbell(in: app)
         // Search takes the half sheet to full height, and closing it, by its button here and by
         // ✓ below, leaves the sheet there, as Add exercise's does.
         let back = app.buttons["BackButton"]
