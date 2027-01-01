@@ -13,8 +13,6 @@ public actor Store {
     static let schema = Schema(versionedSchema: StoreMigrationPlan.current)
 
     private let queue = DispatchSerialQueue(label: "fit.plusplus.store")
-    /// The saved workouts' sections, by workout (`keepSections(of:)`).
-    var keptSections: [Workout.ID: KeptSections] = [:]
 
     public nonisolated var unownedExecutor: UnownedSerialExecutor {
         queue.asUnownedSerialExecutor()
@@ -173,7 +171,7 @@ public actor Store {
     /// two writes.
     private func deleteIfCleared(workoutID: UUID) throws {
         guard let workout = try stored(id: workoutID),
-              holdsNothing(workout, rowCount: workout.exercises?.count ?? 0)
+              workout.holdsNothing(rowCount: workout.exercises?.count ?? 0)
         else { return }
         try dropFromRoutine(workoutID)
         modelContext.delete(workout)
@@ -234,19 +232,14 @@ public actor Store {
             }()
             target.name = workout.name
             target.editedAt = now
+            target.write(workout.sections)
             let rowCount = try writeRows(workout.exercises, of: target)
             // Left in the routine's order, which reads back only saved workouts: one cleared
             // while open and built again keeps its place.
-            let isCleared = Workout.holdsNothing(
-                name: workout.name,
-                rowCount: rowCount,
-                sectionCount: workout.sections.count,
-            )
-            if isCleared, !keepsEmpty {
+            if target.holdsNothing(rowCount: rowCount), !keepsEmpty {
                 modelContext.delete(target)
             }
         }
-        keepSections(of: workout)
     }
 
     /// Every exercise there is to pick: the built-ins, as customized, and each created one this
@@ -323,6 +316,7 @@ public actor Store {
                 plan: row.plan(for: exercise, weightUnit: weightUnit),
                 supersetID: row.supersetID,
                 roundRest: row.storedRoundRest,
+                sectionID: row.sectionID,
             )
         }
         var workout = Workout(
@@ -331,7 +325,7 @@ public actor Store {
             exercises: exercises,
             unreadableCount: rows.count - exercises.count,
         )
-        restoreSections(of: &workout)
+        workout.sections = stored.sections
         // A row left out, or a store written elsewhere, can leave a superset broken or of one.
         workout.normalizeSections()
         return workout

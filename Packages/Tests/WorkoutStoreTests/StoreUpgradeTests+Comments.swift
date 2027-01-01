@@ -16,7 +16,7 @@ private enum PlanToV33: SchemaMigrationPlan {
 }
 
 /// The app's plan as it was at V34, before comments were kept.
-private enum PlanToV34: SchemaMigrationPlan {
+enum PlanToV34: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
         PlanToV33.schemas + [StoreSchemaV34.self]
     }

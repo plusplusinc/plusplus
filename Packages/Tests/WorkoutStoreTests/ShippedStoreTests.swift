@@ -4,14 +4,15 @@ import Testing
 @testable import WorkoutStore
 
 /// `Fixtures/V32` and `V33` hold a store each, `StoreWholeFixture`'s, written by the code at
-/// fb128929; `V34` holds the same and an exercise on one dumbbell, and `V35` that and a comment,
-/// each written by the code that added it. The upgrade tests write a shape with the classes they
+/// fb128929; `V34` holds the same and an exercise on one dumbbell, `V35` that and a comment, and
+/// `V36` that and the garage workout in sections, each written by the code that added it. The
+/// upgrade tests write a shape with the classes they
 /// open it with, so a shipped model changed in place passes them; a file written before the change
 /// doesn't open.
 @Suite("Shipped stores")
 struct ShippedStoreTests {
     @Test("A store file each shipped version wrote still opens, with all it held", arguments: [
-        "V32", "V33", "V34", "V35",
+        "V32", "V33", "V34", "V35", "V36",
     ])
     func opens(version: String) async throws {
         let fixtures = try #require(Bundle.module.url(forResource: "Fixtures", withExtension: nil))
@@ -42,6 +43,10 @@ struct ShippedStoreTests {
         #expect(chosen == (version >= "V34" ? [["French press": .one]] : []))
         let comments = try await store.comments(on: Self.commented.exerciseID)
         #expect(comments == (version >= "V35" ? [Self.commented] : []))
+        let garage = try #require(workouts.last)
+        let sections = garage.sections.map { [$0.name: garage.rows(in: $0.id).count] }
+        #expect(sections == (version >= "V36" ? [["Heavy, doors open": 2], ["": 2], ["Later": 0]]
+                : []))
     }
 
     /// The comment in V35's file.
