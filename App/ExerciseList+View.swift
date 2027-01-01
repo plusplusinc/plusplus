@@ -231,41 +231,44 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     /// keyboard up. The text changes first, so the count VoiceOver hears is the list's. The choice
     /// joins the filters lit as it was tapped, not ones a swap's search was looking past.
     private func take(_ offer: FilterOffer) {
-        var changed = filterInForce
+        // Read before the text goes, which brings back the filters a swap's search looks past: a
+        // choice among those would then be no change, and not kept.
+        let lit = filterInForce
+        var changed = lit
         changed.turnOn(offer.choice)
         // One transaction for both: the offer line leaving with its words and the filter's
         // change. The text alone, outside it, took the line away at once and the buttons moved
         // frames later.
         withAnimation(.filterChange(reduceMotion: reduceMotion)) {
             query = offer.remainingText
-            announcedFilter.wrappedValue = changed
+            change(from: lit, to: changed)
         }
     }
 
-    /// The filter, written through one place, which tells VoiceOver how many exercises show
-    /// after each change: it cannot glance at the list behind a filter's sheet. At the write,
+    private var announcedFilter: Binding<ExerciseFilter> {
+        Binding { filterInForce } set: { change(from: filterInForce, to: $0) }
+    }
+
+    /// Writes the filter, `lit` the one in force until then, and tells VoiceOver how many
+    /// exercises show after each change, all through this one place: it cannot glance at the list
+    /// behind a filter's sheet. At the write,
     /// not from a change of the filter, which can be skipped. Every change, Clear, an offer, a
     /// chip, is one `.tapChange` transaction, so the filter buttons move alike on and off.
     /// Level alone changed leaves the rest as they are, a swap's search looking past them too
     /// (`ExerciseFilter.keeping(_:from:)`).
-    private var announcedFilter: Binding<ExerciseFilter> {
-        Binding { filterInForce } set: { changed in
-            let (kept, isLevelAlone) = filter.keeping(changed, from: filterInForce)
-            let shown = if let swapping, swapping.shown(matching: query) == .progression {
-                exercises.progression(with: swapping.current, by: kept)
-            } else {
-                exercises.filtered(
-                    by: kept,
-                    matching: query,
-                    openedFor: isLevelAlone ? openedFor : nil,
-                ).matches
-            }
-            withAnimation(.filterChange(reduceMotion: reduceMotion)) {
-                filter = kept
-                if !isLevelAlone { swapping?.filterChosen() }
-            }
-            AccessibilityNotification.Announcement(FilterBar.countText(shown.count)).post()
+    private func change(from lit: ExerciseFilter, to changed: ExerciseFilter) {
+        let (kept, isLevelAlone) = filter.keeping(changed, from: lit)
+        let opened = isLevelAlone ? openedFor : nil
+        let shown = if let swapping, swapping.shown(matching: query) == .progression {
+            exercises.progression(with: swapping.current, by: kept)
+        } else {
+            exercises.filtered(by: kept, matching: query, openedFor: opened).matches
         }
+        withAnimation(.filterChange(reduceMotion: reduceMotion)) {
+            filter = kept
+            if !isLevelAlone { swapping?.filterChosen() }
+        }
+        AccessibilityNotification.Announcement(FilterBar.countText(shown.count)).post()
     }
 
     private func list(_ filtered: FilteredExercises) -> some View {
