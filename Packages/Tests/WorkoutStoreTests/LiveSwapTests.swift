@@ -78,35 +78,6 @@ struct LiveSwapTests {
 // MARK: - What was done
 
 extension LiveSwapTests {
-    @Test("The rounds done as other exercises read by each, and none once swapped back")
-    func doneAsOthers() throws {
-        let live = try JumpFixture.live(Workout(exercises: [JumpFixture.row("Push-up", sets: 4)]))
-            .logged(2)
-        let row = live.workout.exercises[0].id
-        #expect(live.doneAsOthers(in: row).isEmpty)
-        let once = try live.swapped(0, for: "Incline push-up", at: 300)
-        #expect(once.doneAsOthers(in: row).map(\.name) == ["Push-up"])
-        #expect(once.doneAsOthers(in: row).map(\.rounds) == [[1, 2]])
-        let twice = try once.logged(at: 310).swapped(0, for: "Decline push-up", at: 400)
-        #expect(twice.doneAsOthers(in: row).map(\.name) == ["Push-up", "Incline push-up"])
-        #expect(twice.doneAsOthers(in: row).map(\.rounds) == [[1, 2], [3]])
-        let back = try live.swapped(0, for: "Incline push-up", at: 300)
-            .swapped(0, for: "Push-up", at: 310)
-        #expect(back.doneAsOthers(in: row).isEmpty)
-    }
-
-    @Test("The sheet says which sets, or rounds, were done as what")
-    func doneAsOthersInWords() {
-        let locale = Locale(identifier: "en_US")
-        func text(_ rounds: [Int], inRounds: Bool = false) -> String {
-            DoneAsOther(exerciseID: "push-up", name: "Push-up", rounds: rounds)
-                .text(inRounds: inRounds, locale: locale)
-        }
-        #expect(text([1]) == "Set 1 done as Push-up")
-        #expect(text([2, 1], inRounds: true) == "Rounds 1 and 2 done as Push-up")
-        #expect(text([1, 2, 3]) == "Sets 1, 2, and 3 done as Push-up")
-    }
-
     @Test("A set done before is put right as the exercise it was, with its weight, or with none")
     func editableAsDone() throws {
         let weighted = try JumpFixture.plain().logged(1).swapped(0, for: "Push-up", at: 300)

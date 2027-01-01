@@ -75,15 +75,13 @@ extension WorkoutScreen {
             case .toCome: .toCome
             }
             let name = "\(word) \(line.round.localized(locale))"
-            let set = PlannedSet(row: item.id, round: line.round, side: nil)
-            let doneAs = shown?.doneAsAnother(set)?.exerciseName.map { ", done as \($0)" } ?? ""
             return SetMark(
                 full: label.full,
                 short: label.short,
                 state: state,
                 opens: line.set != nil,
                 isSide: label.isSide,
-                spoken: "\(name), \(line.spoken(resting: resting, locale: locale))\(doneAs)",
+                spoken: "\(name), \(line.spoken(resting: resting, locale: locale))",
             )
         }
     }
@@ -180,8 +178,8 @@ extension WorkoutScreen {
                 sets: (live?.setsToStep(in: opening.set) ?? []).compactMap {
                     editable($0, of: item)
                 },
-                plan: item.plannedNumbers(round: opening.set.round).planText(locale: locale),
-                doneAs: { live?.doneAsAnother($0).map { $0.exerciseName ?? "Exercise" } },
+                plan: session.parts?.isOpen(id) == false ? nil
+                    : item.plannedNumbers(round: opening.set.round).planText(locale: locale),
                 opensOn: (opening.set, opening.part),
                 unlogOffer: live?.unlogOffer(for: opening.set),
                 onUnlog: unlog,
