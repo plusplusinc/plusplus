@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-/// Customize, an exercise's six settings, and no more, pushed from a workout row's Customize…
+/// Customize, an exercise's settings, and no more, pushed from a workout row's Customize…
 /// in its sheet (the sheet a created exercise's row opens on after Create), or from Customize…
 /// in a row's hold menu in Add exercise. Name (`ExerciseNameRow`), not focused, since the next
 /// thing to set is the
@@ -32,10 +32,6 @@ struct ExerciseForm: View {
     enum Ending {
         case delete(question: String, () async -> Void)
         case clear(original: ExerciseSettings, () async -> Void)
-
-        var isForCreated: Bool {
-            if case .delete = self { true } else { false }
-        }
     }
 
     /// The exercise customized, which its name may stay the name of.
@@ -197,7 +193,7 @@ struct ExerciseForm: View {
                 ExerciseFormEquipmentRow(
                     exercises: exercises,
                     settings: saving(\.self),
-                    isCreated: ending.isForCreated,
+                    isCreated: exercises.original(id: id) == nil,
                     editing: afterSaves(equipmentEditing),
                 )
             }

@@ -105,19 +105,20 @@ extension LiveWorkoutUITests {
                 let reps = app.buttons["Reps"]
                 XCTAssertEqual(reps.value as? String, "6 reps", "The set's change reached the plan")
                 // The note, written in its own page on the real keyboard; Return starts a new
-                // line and keeps writing, and Back keeps it, the line it left trimmed.
+                // line and keeps writing, and Back keeps it, the line it left trimmed. Its "4"
+                // is typed as the app is left (`editsStayOn`).
                 let note = app.textViews["Cues"]
                 app.buttons["Cues"].tap()
                 XCTAssertTrue(app.keyboards.element.appears(), "A tap on the note wrote nothing")
-                note.typeText("Seat on 4\n")
-                XCTAssertEqual(note.value(becoming: "Seat on 4\n"), "Seat on 4\n")
+                note.typeText("Seat on\n")
+                XCTAssertEqual(note.value(becoming: "Seat on\n"), "Seat on\n")
                 XCTAssertTrue(app.keyboards.element.exists, "Return ended the writing")
                 app.navigationBars["Cues"].buttons["BackButton"].tap()
                 XCTAssertTrue(note.disappears(), "Back left the note's page up")
                 app.buttons["Close"].tap()
                 XCTAssertTrue(reps.disappears(), "Close left the exercise's sheet up")
                 XCTAssertTrue(
-                    app.buttons["Cues, Seat on 4"].appears(),
+                    app.buttons["Cues, Seat on"].appears(),
                     "The note is not under the current exercise's name",
                 )
             }
@@ -156,13 +157,23 @@ extension LiveWorkoutUITests {
             }
     }
 
-    /// In Pull-up's sheet, its first comment: the keyboard comes up by itself, the arrow sends
-    /// what it wrote, the field empties with the keyboard still up, and the card shows it. What
-    /// only the running app shows: the real keyboard with the field on it, in a sheet.
+    /// In Pull-up's sheet, its first comment, on the card under Cues: the keyboard comes up by
+    /// itself, words left unsent by Back are in the field when the page opens again, the arrow
+    /// sends them, the field empties with the keyboard still up, and the card shows it, in a
+    /// sheet as tall as before the page. What only the running app shows: the real keyboard with
+    /// the field on it, in a sheet, and the page's wire to the draft the session keeps.
     private func aCommentIsSent(in app: XCUIApplication) {
         XCTContext.runActivity(named: "A comment written and sent shows on its card") { _ in
             let card = app.buttons["Comments"]
             XCTAssertEqual(card.value as? String, "Add")
+            XCTAssertLessThanOrEqual(
+                app.buttons["Cues"].frame.maxY,
+                card.frame.minY,
+                "Comments is not under Cues",
+            )
+            let grabber = app.buttons["SheetGrabber"]
+            let height = grabber.value as? String ?? ""
+            XCTAssertFalse(height.isEmpty, "The sheet's grabber reads no height")
             card.tap()
             let field = app.descendants(matching: .any)["comments.field"]
             let keyboard = app.keyboards.element
@@ -177,6 +188,16 @@ extension LiveWorkoutUITests {
                 keyboard.frame.minY,
                 "The keyboard covers the field",
             )
+            app.navigationBars["Comments"].buttons["BackButton"].tap()
+            XCTAssertTrue(field.disappears(), "Back left the comments' page up")
+            XCTAssertEqual(card.value as? String, "Add", "Words not sent show as a comment")
+            card.tap()
+            XCTAssertEqual(
+                field.value(becoming: "Felt easy"),
+                "Felt easy",
+                "Words left unsent are not in the field",
+            )
+            XCTAssertTrue(keyboard.appears(), "Opened again with no comments, it stayed down")
             send.tap()
             let comment = app.staticTexts["Now, Felt easy"]
             XCTAssertTrue(comment.appears(), "It isn't in the list")
@@ -186,6 +207,11 @@ extension LiveWorkoutUITests {
             app.edgeSwipe(at: comment.frame.midY)
             XCTAssertTrue(field.disappears(), "A swipe back over a comment left its page up")
             XCTAssertEqual(card.value(becoming: "1, Now, Felt easy"), "1, Now, Felt easy")
+            XCTAssertEqual(
+                grabber.value(becoming: height),
+                height,
+                "Back from the page, the sheet is not as tall as it was",
+            )
         }
     }
 

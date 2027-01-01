@@ -119,9 +119,11 @@ public struct Checklist<Item: Hashable>: View {
                 // Beside a menu, VoiceOver's target would be no more than the words.
                 .contentShape(.accessibility, .rect.inset(by: -Spacing.md))
                 .accessibilityAddTraits(isChecked ? .isSelected : [])
+                // Always there: `LineOrStack` draws two views or none.
                 ZStack {
                     if let choice {
-                        choiceMenu(choice)
+                        ChoiceMenu(choice: choice)
+                            .frame(height: lineHeight)
                     }
                 }
             }
@@ -141,15 +143,6 @@ public struct Checklist<Item: Hashable>: View {
             .accessibilityHidden(true)
         }
         .listRowBackground(Color.pp(.background))
-    }
-
-    private func choiceMenu(_ choice: ChecklistChoice) -> some View {
-        ChoiceMenu(
-            title: choice.title,
-            value: choice.picked,
-            values: Array(choice.options.indices),
-        ) { choice.options[$0] }
-            .frame(height: lineHeight)
     }
 }
 

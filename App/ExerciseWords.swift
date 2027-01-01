@@ -25,8 +25,8 @@ struct ExerciseWords: View {
 
     @State private var page: Page?
     /// The cues as typed here, shown until the sheet goes, so the stored ones never flash back
-    /// while a save lands; nil until the first change.
-    @State private var draft: String?
+    /// while a save lands; nil until their page first opens.
+    @State private var draft: CuesDraft?
     /// The cues as last stored from here.
     @State private var saved: String?
     @State private var rise = SheetRise()
@@ -46,12 +46,13 @@ struct ExerciseWords: View {
         self.finished = finished
         self.onOpen = onOpen
         _page = State(initialValue: page)
+        _draft = State(initialValue: page == .cues ? CuesDraft(exercise.note) : nil)
     }
 
     var body: some View {
         // As far apart as the sheet's other cards.
         VStack(spacing: Spacing.sm) {
-            CuesCard(text: cues.trimmedNote) { open(.cues) }
+            WrittenCues(draft: draft, stored: exercise.note) { open(.cues) }
             let comments = session.comments[exercise.id]
             WrittenComments(comments: comments?.suffix(1)) { newest in
                 CommentsCard(count: comments?.count, newest: newest?.last) { open(.comments) }
@@ -61,20 +62,18 @@ struct ExerciseWords: View {
         .navigationDestination(item: Binding { page } set: { if $0 == nil { close() } }) { page in
             switch page {
             case .cues:
-                CuesPage(text: Binding { cues } set: { draft = $0 })
-                    .onDisappear { save() }
-                    .onReceive(
-                        NotificationCenter.default
-                            .publisher(for: UIApplication.willResignActiveNotification),
-                    ) { _ in saveForLeaving() }
+                if let draft {
+                    CuesPage(draft)
+                        .onDisappear { save() }
+                        .onReceive(
+                            NotificationCenter.default
+                                .publisher(for: UIApplication.willResignActiveNotification),
+                        ) { _ in saveForLeaving() }
+                }
             case .comments:
                 ExerciseComments(id: exercise.id, session: session, finished: finished)
             }
         }
-    }
-
-    private var cues: String {
-        draft ?? exercise.note
     }
 
     private func open(_ page: Page) {
@@ -82,6 +81,9 @@ struct ExerciseWords: View {
         // Both before the push (`SheetRise`).
         rise()
         fillSheet(true)
+        if page == .cues, draft == nil {
+            draft = CuesDraft(exercise.note)
+        }
         self.page = page
     }
 
@@ -100,11 +102,23 @@ struct ExerciseWords: View {
     /// The save under way; nil with nothing changed.
     @discardableResult
     private func save() -> Task<Void, Never>? {
-        guard let words = draft?.trimmedNote, words != saved ?? exercise.note else { return nil }
+        guard let words = draft?.words.trimmedNote,
+              words != saved ?? exercise.note else { return nil }
         saved = words
         return Task { [session, id = exercise.id, weightUnit] in
             await session.setNote(words, of: id, weightUnit: weightUnit)
         }
+    }
+}
+
+/// The cues' card, which redraws as they are typed so that the sheet doesn't.
+private struct WrittenCues: View {
+    let draft: CuesDraft?
+    let stored: String
+    let onTap: () -> Void
+
+    var body: some View {
+        CuesCard(text: (draft?.words ?? stored).trimmedNote, onTap: onTap)
     }
 }
 

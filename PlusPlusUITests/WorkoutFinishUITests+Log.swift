@@ -190,6 +190,12 @@ extension WorkoutFinishUITests {
             let card = app.buttons["Comments"]
             XCTAssertTrue(card.appears(), "The exercise's sheet shows no Comments")
             XCTAssertTrue(card.settles(), "The sheet kept moving")
+            // Cues, Comments under it, and both above the set's numbers.
+            let numbers = app.buttons["Increase"].firstMatch
+            XCTAssertTrue(numbers.exists, "The sheet shows no numbers")
+            let (cues, done) = (app.buttons["Cues"].frame, numbers.frame)
+            XCTAssertLessThanOrEqual(cues.maxY, card.frame.minY, "Comments is not under Cues")
+            XCTAssertLessThanOrEqual(card.frame.maxY, done.minY, "Comments is not above the set")
             card.tap()
             XCTAssertTrue(app.keyboards.element.appears(), "The keyboard stayed down")
             app.descendants(matching: .any)["comments.field"].typeText("Hips dropped")
