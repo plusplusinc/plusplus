@@ -351,4 +351,11 @@ extension XCUICoordinate {
     func down(_ points: CGFloat) -> XCUICoordinate {
         withOffset(CGVector(dx: 0, dy: points))
     }
+
+    /// Where to drag a held row to move it by `points` down, or up when negative: toward the
+    /// trailing edge too, past the side of the menu its hold opens above or below it, since a
+    /// drag that ends in the menu picks from it.
+    func besideMenu(down points: CGFloat) -> XCUICoordinate {
+        withOffset(CGVector(dx: 150, dy: points))
+    }
 }

@@ -12,12 +12,15 @@ import UIKit
 ///
 /// A press on the node, in the rail column, holds the node when `allowsColumn`; otherwise it
 /// fails as the hold fires, so it lifts nothing and can still scroll. Either way a press that
-/// moves first scrolls.
+/// moves first scrolls. A press on the content lifts the row at once, or, where rows have a menu,
+/// is left to the system's own hold (`RailMenuDrag`).
 struct RailLiftGesture: UIGestureRecognizerRepresentable {
     var isEnabled: Bool
     /// How wide the rail column is, where a press holds the node rather than lifting the row.
     var columnWidth: CGFloat
     var allowsColumn: Bool
+    /// Whether a press on the row's content lifts it: not where that opens a menu.
+    var allowsContent = true
     /// The space of the scroll view a held row scrolls (`RailEdges.space`); none, none scrolls.
     var scrollSpace: ObjectIdentifier?
     /// Each step of the drag, with where the finger is.
@@ -42,6 +45,7 @@ struct RailLiftGesture: UIGestureRecognizerRepresentable {
         recognizer.isEnabled = isEnabled
         context.coordinator.columnWidth = columnWidth
         context.coordinator.allowsColumn = allowsColumn
+        context.coordinator.allowsContent = allowsContent
     }
 
     func handleUIGestureRecognizerAction(
@@ -67,13 +71,15 @@ struct RailLiftGesture: UIGestureRecognizerRepresentable {
         private let converter: CoordinateSpaceConverter
         var columnWidth: CGFloat = 0
         var allowsColumn = false
+        var allowsContent = true
 
         init(converter: CoordinateSpaceConverter) {
             self.converter = converter
         }
 
         func gestureRecognizerShouldBegin(_: UIGestureRecognizer) -> Bool {
-            allowsColumn || converter.location(in: .named(RailDrag.space)).x > columnWidth
+            converter.location(in: .named(RailDrag.space)).x > columnWidth
+                ? allowsContent : allowsColumn
         }
     }
 }

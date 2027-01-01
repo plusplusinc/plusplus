@@ -72,7 +72,7 @@ of the types that draw it, with its timings in named constants. Change them with
 - Heart rate: `HeartRateButton`, `HeartMark`, `HeartRateCard`; a ride's target, `HeartRateBar`, `HeartRateTargetRow`.
 - Rests: `WorkoutScreen+Resting.swift`, `+RestDrawn.swift`, `RestBlock`, `SlotCount`, `LiveWorkoutRest`. "Start in"
   and a timed set's count: `WorkoutScreen+Timing.swift`, `TimedSet`; keys, `CountKeys`.
-- Dragging a row, and supersets: `RailDrag`, `RailLiftGesture`, `RailAutoscroll`, `LoopPen`
+- Dragging a row, its menu, supersets: `RailDrag`, `RailMenuDrag`, `RailLiftGesture`, `RailAutoscroll`, `LoopPen`
   (`LoopHeads.swift`), `RailPairing`, `RailWell.swift`, `RailRegroup`, `RailStrokes.swift`.
 - The Watch: `SetPage`, `AroundPages.swift`, `WatchKey`, `WatchMotion`, `WatchFace`.
 - The Lock Screen card, the island, and the Watch's Smart Stack card: `LockScreenCard`,
@@ -167,8 +167,8 @@ The code at each named spot works around it.
 - `ViewThatFits` on the workout screen hung the app as the title took focus; use a small
   `Layout` (`FigureLayout`).
 - A hold on a row in a scroll view is a UIKit long press (`RailLiftGesture`) outside the row's
-  SwiftUI tap and swipe actions: SwiftUI's long press stops the scroll view scrolling, and
-  inside a SwiftUI tap the UIKit one never begins.
-- An edge swipe is a plain pan that checks where the touch came down (`DrawerSwipe`):
+  SwiftUI tap and swipe actions: SwiftUI's stops the scrolling, and inside a SwiftUI tap UIKit's
+  never begins. One opening a menu is `RailMenuDrag`.
+- An edge swipe is a pan that checks where it began (`DrawerSwipe`):
   `UIScreenEdgePanGestureRecognizer` never begins on the simulator's synthesized touches.
 - `SensoryFeedback.alignment` plays nothing on iPhone; a tick is `.slotPassed`.

@@ -6,6 +6,8 @@ import WorkoutStore
 public struct RowSheet: Identifiable {
     public let id: WorkoutExercise.ID
     public var opensCustomizing: Bool
+    /// Whether it opens on the list to swap the exercise from.
+    public var opensSwapping: Bool
     /// Whether Customize opens with the name selected to type over, as after a Create with
     /// nothing typed.
     public var namesIt: Bool
@@ -27,12 +29,14 @@ public struct RowSheet: Identifiable {
     public init(
         id: WorkoutExercise.ID,
         opensCustomizing: Bool = false,
+        opensSwapping: Bool = false,
         namesIt: Bool = false,
         set: SetOpening? = nil,
         editsNote: Bool = false,
     ) {
         self.id = id
         self.opensCustomizing = opensCustomizing
+        self.opensSwapping = opensSwapping
         self.namesIt = namesIt
         self.set = set
         self.editsNote = editsNote
