@@ -1,12 +1,13 @@
 #if os(iOS)
 import SwiftUI
 
-/// The capsule a filter's button and a sheet's chip both are: one line of `.ppRowDetail` in
+/// The capsule a filter's button, a sheet's chip, and a section's name over the keyboard
+/// (`SectionNameChips`) are: one line of `.ppRowDetail` in
 /// the same insets, off in the `pill` gray, on in the primary key's fill, so the two are one
 /// height. (A chip sheet that floats clear of the screen's edges is drawn at about 96% by the
 /// system, so its chips measure a point shorter on screen than the buttons behind it.)
-private struct FilterCapsule: ViewModifier {
-    let isOn: Bool
+struct FilterCapsule: ViewModifier {
+    var isOn = false
 
     func body(content: Content) -> some View {
         content

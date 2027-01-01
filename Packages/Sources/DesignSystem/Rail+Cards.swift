@@ -16,16 +16,6 @@ nonisolated enum RailCardMetrics {
     static let lineBreak: CGFloat = 12
 }
 
-extension AnyTransition {
-    /// A card going, as an empty one does at Start, and one coming. Each fades where it was or
-    /// will be, as the rows below move over it or off it, so it goes before they reach it and
-    /// comes once most of their way is behind them: crossfaded, their words print over each other.
-    fileprivate static let railCard = AnyTransition.asymmetric(
-        insertion: .opacity.animation(.fade.delay(0.25)),
-        removal: .opacity.animation(.fadeOut),
-    )
-}
-
 /// One view in the rail's stack: a row, or a card's head or foot. One list of them rather than
 /// one for each card, so a row that goes from one card to another stays the same view, its hold
 /// with it.
@@ -171,7 +161,7 @@ extension Rail {
                 noteRemeasured()
             }
             .offset(y: shift)
-            .transition(.railCard)
+            .transition(RailCardFade())
     }
 
     /// The bottom of a card: in an empty one what is given for it, then the card's own room. What
@@ -181,7 +171,7 @@ extension Rail {
         drawsLine: Bool,
         shift: CGFloat,
     ) -> some View {
-        CardFootLayout(showsEmpty: edge.showsEmpty) {
+        CardFootLayout(openness: edge.showsEmpty ? 1 : 0) {
             cardViews.empty(edge.card)
                 .environment(\.railPlace.inset, rowInset)
                 .padding(.horizontal, rowInset)
@@ -194,16 +184,21 @@ extension Rail {
                         noteRemeasured()
                     }
                 }
-                .opacity(edge.showsEmpty ? 1 : 0)
+                .animation(reduceMotion ? nil : .nudge) { $0.opacity(edge.showsEmpty ? 1 : 0) }
                 .allowsHitTesting(edge.showsEmpty)
                 .accessibilityShown(edge.showsEmpty)
+        }
+        // Closing as an added row's own place opens; else at once, a held row's gap having traded
+        // places with it.
+        .transaction(value: edge.showsEmpty) {
+            $0.animation = $0.isRailEntry ? RailEntry.space(reduceMotion: reduceMotion) : nil
         }
         .anchorPreference(key: CardEdges.self, value: .bottom) {
             [edge.card: CardEdges.Ends(bottom: $0)]
         }
         .background(alignment: .topLeading) { stretch(edge, isDrawn: drawsLine) }
         .offset(y: shift)
-        .transition(.railCard)
+        .transition(RailCardFade())
     }
 
     /// How far down an empty card's row the line breaks around its +, which sits where a row's
@@ -249,7 +244,12 @@ extension Rail {
     private func stretch(_ edge: RailPiece<Data.Element>.Edge, isDrawn: Bool) -> some View {
         RailStretch()
             .padding(.leading, rowInset)
-            .opacity(edge.isOnLine ? 1 : 0)
+            .scaleEffect(y: edge.isOnLine ? 1 : 0, anchor: .top)
+            .transaction(value: edge.isOnLine) { transaction in
+                if transaction.isRailEntry {
+                    transaction.animation = RailEntry.acrossCards(reduceMotion: reduceMotion)
+                }
+            }
             .opacity(isDrawn ? 1 : 0)
             .transaction(value: isDrawn) { $0.animation = nil }
     }
@@ -264,7 +264,7 @@ extension Rail {
             if let ends = edges[card.id], let top = ends.top, let bottom = ends.bottom {
                 CardGround(top: proxy[top].y, bottom: proxy[bottom].y, radius: Radius.card)
                     .fill(.pp(.surface))
-                    .transition(.railCard)
+                    .transition(RailCardFade(isGround: true))
             }
         }
         .allowsHitTesting(false)
@@ -296,38 +296,6 @@ private struct RailStretch: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-}
-
-/// What an empty card holds, over the card's room under its rows: in a card with rows, it takes no
-/// room. It sits on the card's bottom room either way, so as it comes and goes while a row takes
-/// its place, or leaves it, and the card stays as tall, it stays where it is.
-private struct CardFootLayout: Layout {
-    let showsEmpty: Bool
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
-        let empty = subviews.first?.sizeThatFits(offer(proposal.width)) ?? .zero
-        return CGSize(
-            width: proposal.width ?? empty.width,
-            height: (showsEmpty ? empty.height : 0) + RailCardMetrics.bottom,
-        )
-    }
-
-    func placeSubviews(
-        in bounds: CGRect,
-        proposal _: ProposedViewSize,
-        subviews: Subviews,
-        cache _: inout (),
-    ) {
-        subviews.first?.place(
-            at: CGPoint(x: bounds.minX, y: bounds.maxY - RailCardMetrics.bottom),
-            anchor: .bottomLeading,
-            proposal: offer(bounds.width),
-        )
-    }
-
-    private func offer(_ width: CGFloat?) -> ProposedViewSize {
-        ProposedViewSize(width: width, height: nil)
     }
 }
 

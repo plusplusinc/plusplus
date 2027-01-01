@@ -50,6 +50,14 @@ enum RailEntry {
         shot(from: 0, to: 1, reduceMotion: reduceMotion)
     }
 
+    /// The line running on through the ends of the cards between the node above and the new one:
+    /// once the shot has all but crossed the row above, so the line never shows ahead of itself.
+    static func acrossCards(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .linear(duration: crossing).delay(shot - crossing)
+    }
+
+    private static let crossing: TimeInterval = 0.05
+
     /// How much of `railJoin` a group a node's drag made shows: none while the field fades, then
     /// all of it at once, through the pop and the hold, as a new node does, then none.
     @KeyframesBuilder<Double>

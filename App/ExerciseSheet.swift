@@ -8,7 +8,8 @@ import WorkoutStore
 /// each opening in a page pushed in the sheet (`ExerciseWords`).
 /// A row's stepper opens one at a time. Changes apply as they're made, a ruler's drag at the
 /// lift and as it comes to rest, not on every tick. The More menu
-/// holds Jump to here, in a workout with somewhere to go (`onJump`); Customize…, which pushes the
+/// holds Jump to here, in a workout with somewhere to go (`onJump`); New section, outside one,
+/// where a section can start (`onNewSection`); Customize…, which pushes the
 /// exercise's Customize form inside the sheet (its back
 /// chevron returns to the sheet, the change showing), and Remove. Each opening starts afresh,
 /// on the row's values, even one asked for as the last sheet goes down; after Create, the new
@@ -32,6 +33,8 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
     /// Makes this exercise the current one, the sheet gone; nil where that does nothing: with no
     /// workout running, on the current exercise, or with its sets all logged.
     var onJump: (() -> Void)?
+    /// Starts a section at this exercise, the sheet gone; nil where none can start.
+    var onNewSection: (() -> Void)?
     /// Its sets, some logged, in a workout (`SheetSets`); nothing otherwise.
     @ViewBuilder let sets: () -> Sets
     /// Told as a ruler starts moving, as the finger lifts, and as it comes to rest, once the
@@ -330,6 +333,12 @@ extension ExerciseSheet {
                 Button("Jump to here", systemImage: "arrow.right.circle") {
                     dismiss()
                     onJump()
+                }
+            }
+            if let onNewSection {
+                Button("New section", systemImage: "rectangle") {
+                    dismiss()
+                    onNewSection()
                 }
             }
             Button("Customize…", systemImage: "slider.horizontal.3") {

@@ -308,7 +308,7 @@ public struct Rail<
                 }
             }
             // Between the last row and the end view, as the design has it.
-            end.padding(.top, data.isEmpty ? 0 : Spacing.xxs)
+            end.padding(.top, data.isEmpty && cards.isEmpty ? 0 : Spacing.xxs)
                 .offset(y: shifts.end)
                 .reportingFrame { heights.end = $0 }
         }

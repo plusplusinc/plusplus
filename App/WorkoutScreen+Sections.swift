@@ -2,7 +2,13 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-/// The workout's sections as cards on the rail.
+/// The workout's sections as cards on the rail, and making, removing, and filling them. Naming one
+/// is `WorkoutScreen+Naming.swift`'s.
+///
+/// "New section" in an exercise's sheet puts that exercise, and all below it in its section, in a
+/// card of their own, and "Add section", under the cards, an empty one at the bottom; either way
+/// its name is then ready to type. None of it is offered during a workout, where a card shows its
+/// name and no menu.
 extension WorkoutScreen {
     /// One for each section, none for a workout that has none.
     var sectionCards: [RailCard<WorkoutExercise.ID>] {
@@ -24,13 +30,92 @@ extension WorkoutScreen {
             uniquingKeysWith: { first, _ in first },
         )
         return RailCardViews(hidesEmpty: isWorkingOut) { id in
-            SectionHead(name: names[id] ?? "", showsPlaceholder: !isWorkingOut)
-                .landingMark(id == tracking.section)
-                .reportingFrame(tracking.isOn) {
-                    placeCard(of: id, at: $0.minY, placing: tracking.placing)
-                }
-        } empty: { _ in
-            AddExerciseRow()
+            SectionHead(
+                id,
+                name: names[id] ?? "",
+                isEditable: !isWorkingOut,
+                focus: $namedSection,
+                touches: naming.touches,
+                rename: { typed(name: $0, of: id) },
+                remove: { removeSection(id) },
+            )
+            .landingMark(id == tracking.section)
+            .reportingFrame(tracking.isOn || id == namedSection) {
+                placeCard(of: id, at: $0.minY, placing: tracking.placing)
+                placeName(of: id, at: $0)
+            }
+        } empty: { id in
+            AddExerciseRow { tappedToAdd(in: id) }
         }
     }
+
+    /// Under the cards, the button that adds one, as far from them as they are from each other.
+    @ViewBuilder
+    func addSectionButton(isWorkingOut: Bool) -> some View {
+        if !workout.sections.isEmpty, !isWorkingOut {
+            AddSectionButton(add: addSection)
+                .accessibilityIdentifier("workout.addSection")
+                .padding(.top, Spacing.sm + Spacing.xxs)
+                .transition(.opacity)
+        }
+    }
+
+    /// "New section" for `id`'s sheet; nil where none can start: in a workout, and on the exercise,
+    /// or superset, already first in its section.
+    func newSection(at id: WorkoutExercise.ID) -> (() -> Void)? {
+        guard live == nil, workout.canStartSection(at: id) else { return nil }
+        return { startSection(at: id) }
+    }
+
+    /// The card forms as the sheet goes down, and its name takes the caret once the sheet has
+    /// gone, so the keyboard never crosses it.
+    private func startSection(at id: WorkoutExercise.ID) {
+        let tapped = ContinuousClock.now
+        if let section = changeSections({ $0.startSection(at: id) }) {
+            nameSection(section, at: tapped + Self.exerciseSheetGone)
+        }
+    }
+
+    private func addSection() {
+        nameSection(changeSections { $0.addSection() }, at: .now)
+    }
+
+    /// Its exercises stay, in the card above or below.
+    private func removeSection(_ id: WorkoutSection.ID) {
+        changeSections { $0.removeSection(id) }
+    }
+
+    /// Makes `change`, the rows and the cards moving as one, and the rail drawing its line once
+    /// meanwhile (`cardChange`): a card's end moving among the rows would leave a gap in it. With
+    /// Reduce Motion, the list crossfades to it.
+    @discardableResult
+    private func changeSections<Result>(_ change: (inout Workout) -> Result) -> Result {
+        closeHeartRate()
+        var changed = workout
+        let result = change(&changed)
+        guard !reduceMotion else {
+            withAnimation(Self.crossfadeCurve) {
+                listChanges += 1
+                workout = changed
+            }
+            return result
+        }
+        let id = UUID()
+        var transaction = Transaction(animation: .railChange)
+        transaction.isCardChange = true
+        withTransaction(transaction) {
+            cardChange = id
+            workout = changed
+        }
+        Task {
+            try? await Task.sleep(for: Self.cardsSettled, tolerance: .zero)
+            if cardChange == id {
+                cardChange = nil
+            }
+        }
+        return result
+    }
+
+    /// `.railChange`, and the end of it that no longer shows.
+    private static let cardsSettled: Duration = .seconds(Motion.railChange * 2)
 }

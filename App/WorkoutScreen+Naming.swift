@@ -1,0 +1,185 @@
+import DesignSystem
+import SwiftUI
+import WorkoutStore
+
+/// Typing a section's name where it is, on its card, with a few common ones over the keyboard
+/// (`SectionNameChips`).
+///
+/// The keyboard covers the screen's foot rather than lifting it, so the list scrolls, the least it
+/// takes, to keep the name and the start of its first exercise above the keyboard: with room under
+/// its end, out of sight, so the last card can get there. Return, a chip, or a touch anywhere else
+/// ends the typing, and the list goes back as far as its end, if it was past it.
+extension WorkoutScreen {
+    /// Puts the caret in `section`'s name at `time`, once its card is there.
+    func nameSection(_ section: WorkoutSection.ID, at time: ContinuousClock.Instant) {
+        Task {
+            try? await Task.sleep(until: time, tolerance: .zero, clock: .continuous)
+            try? await laterTurn()
+            guard live == nil, workout.sections.contains(where: { $0.id == section }) else {
+                return
+            }
+            namedSection = section
+        }
+    }
+
+    /// Each change, as typed: a space at the end is the start of the next word, until the typing
+    /// ends.
+    func typed(name: String, of section: WorkoutSection.ID) {
+        guard let index = workout.sections.firstIndex(where: { $0.id == section }) else { return }
+        workout.sections[index].name = name
+    }
+
+    func pickedName(_ name: String) {
+        guard let section = namedSection else { return }
+        workout.renameSection(section, to: name)
+        namedSection = nil
+    }
+
+    /// The name with the caret changed from `old`'s to `new`'s, or to none.
+    func namingMoved(from old: WorkoutSection.ID?, to new: WorkoutSection.ID?) {
+        if let old, let section = workout.sections.first(where: { $0.id == old }) {
+            workout.renameSection(old, to: section.name)
+        }
+        naming.head = nil
+        if new == nil {
+            leaveNamingRoom()
+        } else {
+            withTransaction(\.disablesAnimations, true) { hasNamingRoom = true }
+        }
+    }
+
+    /// Notes where the card's head with the name being typed is. It brings the name into view as
+    /// the typing starts, and as the name takes another line.
+    func placeName(of section: WorkoutSection.ID, at frame: CGRect) {
+        guard section == namedSection else { return }
+        let isNew = naming.head?.height != frame.height
+        naming.head = frame
+        if isNew {
+            showName()
+        }
+    }
+
+    func keyboardRises(to top: CGFloat) {
+        naming.keyboardTop = top
+        showName()
+    }
+
+    func namingScrolled(_ extent: ScrollExtent) {
+        naming.extent = extent
+        if naming.isWaiting {
+            showName()
+        }
+    }
+
+    /// Scrolls the least that shows the name, and what follows it, over the keyboard. Until the
+    /// room under the list is laid out a scroll there would stop short, so it waits for it.
+    private func showName() {
+        guard namedSection != nil, let head = naming.head, let keyboard = naming.keyboardTop,
+              var extent = naming.extent else { return }
+        extent.containerHeight -= max(naming.listBottom - keyboard, 0)
+        let wanted = extent.scrolledY(showing: head.minY, to: head.maxY + Self.underName)
+        naming.isWaiting = wanted > (naming.extent?.endY ?? 0)
+        guard !naming.isWaiting, abs(wanted - extent.scrolledY) > 1 else { return }
+        withAnimation(reduceMotion ? nil : .scroll) { scrollPosition.scrollTo(y: wanted) }
+    }
+
+    /// Scrolls back to the list's end if it is past it, in the room, then takes the room away.
+    private func leaveNamingRoom() {
+        naming.isWaiting = false
+        guard hasNamingRoom else { return }
+        let end = naming.extent.map { max($0.endY - listHeight, 0) } ?? 0
+        guard let extent = naming.extent, extent.scrolledY > end, !reduceMotion else {
+            return closeNamingRoom()
+        }
+        withAnimation(.scroll) { scrollPosition.scrollTo(y: end) }
+        Task {
+            try? await Task.sleep(for: Self.scrollLanding, tolerance: .zero)
+            // Another name may have the caret by now.
+            if namedSection == nil {
+                closeNamingRoom()
+            }
+        }
+    }
+
+    private func closeNamingRoom() {
+        withTransaction(\.disablesAnimations, true) { hasNamingRoom = false }
+    }
+
+    /// How much of what is under a name stays in view with it: most of an exercise.
+    private static let underName = Touch.minimum + Spacing.md
+}
+
+/// Where the name being typed, the keyboard, and the list are. Unobserved: only a scroll to the
+/// name reads them.
+final class SectionNaming {
+    /// Where a touch doesn't end the typing: the names.
+    let touches = TouchRegions()
+    /// The head of the card with the name, in the list's content.
+    var head: CGRect?
+    /// The top of the keyboard, and what is on it, in the window.
+    var keyboardTop: CGFloat?
+    /// The bottom of the list between the bars, in the window.
+    var listBottom: CGFloat = 0
+    var extent: ScrollExtent?
+    /// Whether the name waits for the room under the list to be scrolled into view.
+    var isWaiting = false
+}
+
+/// What typing a section's name needs of the screen around the list.
+struct NamingSections: ViewModifier {
+    let screen: WorkoutScreen
+    @State private var picks = 0
+    /// From a name taking the caret until the keyboard has gone, the chips riding down on it, or
+    /// the title takes it.
+    @State private var showsChips = false
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: screen.namedSection) { old, new in
+                if new != nil {
+                    showsChips = true
+                }
+                screen.namingMoved(from: old, to: new)
+            }
+            .onChange(of: screen.titleEdit.isEditing) { _, isEditing in
+                if isEditing {
+                    showsChips = false
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(
+                for: UIResponder.keyboardDidHideNotification,
+            )) { _ in
+                showsChips = false
+            }
+            // On a view of no size: it counts itself among the places a touch is inside.
+            .background {
+                Color.clear.frame(width: 0, height: 0)
+                    .onTouchDownOutside(screen.naming.touches) {
+                        if screen.namedSection != nil {
+                            screen.namedSection = nil
+                        }
+                    }
+            }
+            .onReceive(NotificationCenter.default.publisher(
+                for: UIResponder.keyboardWillShowNotification,
+            )) { note in
+                let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+                if let frame {
+                    screen.keyboardRises(to: frame.minY)
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .keyboard) {
+                    if showsChips {
+                        SectionNameChips { name in
+                            guard screen.namedSection != nil else { return }
+                            picks += 1
+                            screen.pickedName(name)
+                        }
+                    }
+                }
+                .sharedBackgroundVisibility(.hidden)
+            }
+            .sensoryFeedback(.picked, trigger: picks)
+    }
+}

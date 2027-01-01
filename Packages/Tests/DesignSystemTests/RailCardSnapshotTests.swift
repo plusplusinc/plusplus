@@ -59,9 +59,9 @@ struct RailCardSnapshotTests {
             cards: cards,
             cardViews: RailCardViews(hidesEmpty: isWorkingOut) { id in
                 let name = zip(Self.ids, Self.names).first { $0.0 == id }?.1 ?? ""
-                SectionHead(name: name, showsPlaceholder: !isWorkingOut)
+                SectionHead(id, name: name, isEditable: !isWorkingOut)
             } empty: { _ in
-                AddExerciseRow()
+                AddExerciseRow { }
             },
             drag: drag,
             regrouping: regrouping,
