@@ -22,10 +22,13 @@ extension LiveWorkout {
 
     /// Whether `row` can be given another exercise: while it has a set left for that to be done,
     /// but not with one side of a set done, which the other side finishes as the same exercise;
-    /// and, of an exercise shown in parts, by the one its plan's edits go to.
+    /// and, of an exercise shown in parts, from the ones with its sheet (`planned(by:)`), by the
+    /// whole of it.
     public func offersSwap(of row: WorkoutExercise.ID) -> Bool {
-        !finishedRows.contains(row) && parts.isOpen(row)
-            && progress(of: row).halfSets.isEmpty
+        if let origin {
+            return parts.planned(by: row).map(origin.live.offersSwap) ?? false
+        }
+        return !finishedRows.contains(row) && progress(of: row).halfSets.isEmpty
     }
 
     /// The workout session with the rest running at `now` as long as it was, where `edited` gives
