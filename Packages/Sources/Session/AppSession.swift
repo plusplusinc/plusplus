@@ -21,16 +21,16 @@ public final class AppSession {
     public internal(set) var current: Workout {
         get {
             access(keyPath: \.current)
-            return stored
+            return storedWorkout
         }
         set {
-            stored = newValue
+            storedWorkout = newValue
             withMutation(keyPath: \.current) { }
         }
     }
 
     /// `current`, unobserved.
-    @ObservationIgnored private var stored: Workout
+    @ObservationIgnored private var storedWorkout: Workout
     /// Opened by `openDrawer()`, which a locked drawer refuses (`isDrawerLocked`); shut by
     /// `closeDrawer()`.
     public private(set) var isDrawerOpen = false
@@ -231,7 +231,7 @@ public final class AppSession {
         self.health = health
         self.reminders = reminders
         self.calendar = calendar
-        stored = workout
+        storedWorkout = workout
         leftOpenMemory = LeftOpenMemory(defaults: defaults)
         storedSession = workoutSession.map(leftOpenMemory.restoring)
         isInProgress = workoutSession != nil
