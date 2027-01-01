@@ -28,6 +28,8 @@ struct ProgressionsScreen: View {
     @State private var pick = ProgressionPick()
     /// Whether it is Add to progression still: opened in none, with nothing picked yet.
     @State private var isFirstPick: Bool
+    /// Whether that first pick is New progression's, its list open.
+    @State private var isStarting = false
     @State private var position = ScrollPosition()
     @Environment(\.expandSheet) private var expandSheet
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -45,26 +47,37 @@ struct ProgressionsScreen: View {
                 AddToProgressionScreen(
                     adding: exercise,
                     exercises: list,
-                    create: editing.create,
-                    onPick: { join(.add(exercise.id, to: $0)) },
-                    onStart: { join(.start(exercise.id, with: $0.id)) },
+                    onPick: { id in
+                        change(.add(exercise.id, to: id))
+                        // The cards come once the list has gone.
+                        withAnimation(.fade) { isFirstPick = false }
+                    },
+                    onNew: { isStarting = true },
                 )
                 .transition(.fadeThrough)
             } else {
                 cards.transition(.fadeThrough)
             }
         }
+        .startsProgression(
+            $isStarting,
+            with: exercise,
+            exercises: list,
+            create: editing.create,
+            onPick: { other in
+                // At once, under the list: it goes back to the cards.
+                withTransaction(\.disablesAnimations, true) {
+                    change(.start(exercise.id, with: other.id))
+                    isFirstPick = false
+                }
+                isStarting = false
+            },
+        )
         .onAppear(perform: expandSheet.expand)
     }
 
     private func change(_ edit: ProgressionEdit) {
         list = editing.change(edit)
-    }
-
-    /// The first pick's, the cards coming once the list has gone.
-    private func join(_ edit: ProgressionEdit) {
-        change(edit)
-        withAnimation(.fade) { isFirstPick = false }
     }
 
     private var cards: some View {

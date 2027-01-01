@@ -7,6 +7,8 @@ struct ProgressionPick {
     var growing: Progression.ID?
     /// Whether Add to progression is open, from the pill under the cards.
     var isAddingToProgression = false
+    /// Whether New progression's list is open, from there.
+    var isStarting = false
 }
 
 /// The two screens a page of progressions' cards pushes, Swap exercise's (`SwapScreen`) and
@@ -39,9 +41,15 @@ struct ProgressionPicking: ViewModifier {
                 AddToProgressionScreen(
                     adding: exercise,
                     exercises: exercises,
-                    create: create,
                     onPick: { add(.add(exercise.id, to: $0), of: exercise.id) },
-                    onStart: { add(.start(exercise.id, with: $0.id), of: exercise.id, $0.id) },
+                    onNew: { pick.isStarting = true },
+                )
+                .startsProgression(
+                    $pick.isStarting,
+                    with: exercise,
+                    exercises: exercises,
+                    create: create,
+                    onPick: { add(.start(exercise.id, with: $0.id), of: exercise.id, $0.id) },
                 )
             }
     }
@@ -49,5 +57,28 @@ struct ProgressionPicking: ViewModifier {
     private func add(_ edit: ProgressionEdit, of added: Exercise.ID...) {
         withTransaction(\.disablesAnimations, true) { onAdd(edit, added) }
         pick = ProgressionPick()
+    }
+}
+
+extension View {
+    /// Pushes the exercise list, titled New progression, to pick the exercise a progression of
+    /// `exercise` starts with. On a view that stays once one is picked: a pushed screen whose
+    /// `navigationDestination` leaves with the view it is on is never popped.
+    func startsProgression(
+        _ isStarting: Binding<Bool>,
+        with exercise: Exercise,
+        exercises: ExerciseList,
+        create: @escaping (CreatedExercise) async -> Exercise,
+        onPick: @escaping (Exercise) -> Void,
+    ) -> some View {
+        navigationDestination(isPresented: isStarting) {
+            ProgressionExercisePicker(
+                "New progression",
+                exercises: exercises,
+                goingWith: [exercise],
+                create: create,
+                onPick: onPick,
+            )
+        }
     }
 }

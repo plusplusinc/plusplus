@@ -4,8 +4,9 @@ import WorkoutStore
 
 /// Add to progression, pushed to put `exercise` in one: every progression by name, over where it
 /// starts and ends (`Progression.span`), those it is in checked and taking no tap. First, under
-/// any filter and any search, New progression, which pushes the exercise list to pick the one
-/// that goes with it (`ProgressionExercisePicker`); back without a pick makes nothing.
+/// any filter and any search, New progression, for which the host pushes the exercise list to pick
+/// the one that goes with it (`startsProgression(_:with:exercises:create:onPick:)`); back without
+/// a pick makes nothing.
 ///
 /// Its one filter is Muscle, the exercise list's, by what a progression's exercises mainly work.
 /// It opens on the exercise's groups (`ExerciseList.progressionFilter(openingFor:)`), which a
@@ -15,9 +16,8 @@ import WorkoutStore
 /// screens at once.
 struct AddToProgressionScreen: View {
     let exercise: Exercise
-    let create: (CreatedExercise) async -> Exercise
     let onPick: (Progression.ID) -> Void
-    let onStart: (_ other: Exercise) -> Void
+    let onNew: () -> Void
 
     /// As they were when it opened, so it leaves looking as it was at the pick, whose change
     /// reaches the host as the two part.
@@ -27,7 +27,6 @@ struct AddToProgressionScreen: View {
     @State private var isChoosing = false
     @State private var query = ""
     @State private var top = ListTop()
-    @State private var isStarting = false
     /// From a progression's pick on, a second tap picks nothing.
     @State private var isPicked = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -36,14 +35,12 @@ struct AddToProgressionScreen: View {
     init(
         adding exercise: Exercise,
         exercises: ExerciseList,
-        create: @escaping (CreatedExercise) async -> Exercise,
         onPick: @escaping (Progression.ID) -> Void,
-        onStart: @escaping (_ other: Exercise) -> Void,
+        onNew: @escaping () -> Void,
     ) {
         self.exercise = exercise
-        self.create = create
         self.onPick = onPick
-        self.onStart = onStart
+        self.onNew = onNew
         _exercises = State(initialValue: exercises)
         _filter = State(initialValue: exercises.progressionFilter(openingFor: exercise))
     }
@@ -79,15 +76,6 @@ struct AddToProgressionScreen: View {
             ))
             .navigationTitle("Add to progression")
             .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(isPresented: $isStarting) {
-                ProgressionExercisePicker(
-                    "New progression",
-                    exercises: exercises,
-                    goingWith: [exercise],
-                    create: create,
-                    onPick: onStart,
-                )
-            }
     }
 
     private var list: some View {
@@ -96,7 +84,7 @@ struct AddToProgressionScreen: View {
             Button {
                 guard !isPicked else { return }
                 UIApplication.shared.dropKeyboard()
-                isStarting = true
+                onNew()
             } label: {
                 NewItemLabel("New progression")
                     .font(.ppRowTitle)
@@ -184,9 +172,8 @@ struct AddToProgressionScreen: View {
             AddToProgressionScreen(
                 adding: exercise,
                 exercises: .builtIn,
-                create: { Exercise(created: $0) },
                 onPick: { _ in },
-                onStart: { _ in },
+                onNew: { },
             )
         }
     }

@@ -20,17 +20,15 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
     private static let spill: CGFloat = 80
 
     /// A seeded workout started and relaunched, with the drawer and Workouts audited on the way
-    /// to it and Log on the way back, then Add exercise's filters on a new workout pushed from
-    /// Workouts.
+    /// to it and Log on the way back, then Add exercise's filters, and an exercise's progressions
+    /// from it, on a new workout pushed from Workouts.
     @MainActor
     func testWorkoutAndFiltersAtLargestTextSize() throws {
         let app = XCUIApplication()
         try liveWorkoutAtAX5(in: app)
         try logAtAX5(in: app)
         app.pushNewWorkout()
-        _ = app.openPicker()
-        try filterAtAX5(in: app)
-        try offersAtAX5(in: app)
+        try pickerAtAX5(in: app)
     }
 
     @MainActor
