@@ -51,12 +51,16 @@ struct SegmentedChoice<Value: Hashable, Part: View>: View {
         }
     }
 
+    /// Its outline is the shape filled behind it: `strokeBorder` draws a short upright line at each
+    /// end of a capsule.
     private func pill(in shape: some InsettableShape) -> some View {
-        shape
+        let isOutlined = contrast == .increased
+        return shape
+            .inset(by: isOutlined ? 1 : 0)
             .fill(.pp(colorScheme == .light ? .background : .pillOnSurface))
-            .overlay {
-                if contrast == .increased {
-                    shape.strokeBorder(.pp(.textTertiary), lineWidth: 1)
+            .background {
+                if isOutlined {
+                    shape.fill(.pp(.textTertiary))
                 }
             }
     }
