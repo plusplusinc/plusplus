@@ -14,7 +14,23 @@ import WorkoutStore
 public final class AppSession {
     /// The open workout as it is now, edits included, held here alone. Its screen draws it and
     /// edits it through `edit(_:to:storing:)`; another's id gives a fresh screen.
-    public internal(set) var current: Workout
+    ///
+    /// Stored before its observers hear of it. Told first, as `@Observable` does, SwiftUI can draw
+    /// the screen then and there, from the workout as it was, and is not told again: a moved row
+    /// went back to its old place until something else changed.
+    public internal(set) var current: Workout {
+        get {
+            access(keyPath: \.current)
+            return stored
+        }
+        set {
+            stored = newValue
+            withMutation(keyPath: \.current) { }
+        }
+    }
+
+    /// `current`, unobserved.
+    @ObservationIgnored private var stored: Workout
     /// Opened by `openDrawer()`, which a locked drawer refuses (`isDrawerLocked`); shut by
     /// `closeDrawer()`.
     public private(set) var isDrawerOpen = false
@@ -204,7 +220,7 @@ public final class AppSession {
         self.health = health
         self.reminders = reminders
         self.calendar = calendar
-        current = workout
+        stored = workout
         leftOpenMemory = LeftOpenMemory(defaults: defaults)
         self.workoutSession = workoutSession.map(leftOpenMemory.restoring)
         isInProgress = workoutSession != nil // `didSet` doesn't run in an initializer.
