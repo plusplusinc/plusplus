@@ -160,11 +160,16 @@ extension WorkoutPartsTests {
         #expect(items.map { $0.rounds.map(\.round) } == [[1, 3], [2]])
     }
 
-    @Test("A swap is offered by the part with sets left, never by a finished one")
+    @Test("A swap is offered by an exercise with a set left, never by one done before a swap")
     func offersSwap() throws {
         let shown = try PartsFixture.secondOfSuperset.live().parts.shown
         #expect(shown.workout.exercises.map { shown.offersSwap(of: $0.id) }
             == [false, false, true, true, true])
+        // Its last set is done, and its first, un-logged, is left: the sheet of either is that
+        // exercise's, and swaps it.
+        let first = try PartsFixture.earlierUnloggedLastDone.live().parts.shown
+        #expect(first.workout.exercises.map { first.offersSwap(of: $0.id) }
+            == [true, false, true, true])
     }
 
     @Test("A jump is offered by the part it goes to")
