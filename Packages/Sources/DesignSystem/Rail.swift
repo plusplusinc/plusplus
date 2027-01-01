@@ -64,8 +64,8 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
     /// The rows with one set, and those in a group with one round.
     let doneOnce: Set<RowID>
     let regroup: RailRegroup<RowID>?
-    /// What a hold on a row's content offers in a menu, before a drag moves it; nil, a hold lifts
-    /// the row at once.
+    /// What a hold on a row's content offers in a menu, before a drag moves it; nil, or at the
+    /// accessibility text sizes (`offersMenu`), a hold lifts the row at once.
     let menu: ((RowID) -> [RailMenuItem])?
     let row: (Data.Element) -> Row
     private let end: End
@@ -116,6 +116,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
     @Environment(\.railEdges) var edges
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) var textSize
     /// Whether the rows are resizing on an animation, as at a workout's Start and End
     /// (`listResizes(_:)`): a stretch of loop changes length faster than a head grows over it,
     /// so its heads ease to their new places (`GroupLoop`).
@@ -276,7 +277,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
                     isEnabled: (onMove != nil || regroup != nil) && arriving == nil,
                     columnWidth: columnWidth,
                     allowsColumn: regroup != nil,
-                    allowsContent: menu == nil,
+                    allowsContent: !offersMenu,
                     onPhase: { dragged(item.id, $0, at: $1) },
                 )
                 .reportingNode(of: item.id)

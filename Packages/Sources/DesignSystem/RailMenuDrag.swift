@@ -311,12 +311,18 @@ struct RailMenuDrag<RowID: Hashable>: UIViewRepresentable {
 #endif
 
 extension Rail {
+    /// Not at the accessibility text sizes: the menu is taller than its room there and scrolls, so
+    /// a finger moving on from the hold scrolled it and could never drag the row.
+    var offersMenu: Bool {
+        menu != nil && !textSize.isAccessibilitySize
+    }
+
     /// A hold on a row's content opens its menu, where there is one, and a drag from there moves
     /// it, where rows move.
     var holdMenu: some ViewModifier {
         RailMenuDragging(
             hasMenu: menu != nil,
-            isEnabled: arriving == nil,
+            isEnabled: offersMenu && arriving == nil,
             drags: onMove != nil,
             row: { point in
                 guard point.x > columnWidth else { return nil }

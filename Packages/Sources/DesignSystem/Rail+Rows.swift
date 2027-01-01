@@ -248,7 +248,8 @@ extension Rail {
                 ))
                 .modifier(CardPlace(
                     y: y,
-                    pinned: momentOffset == nil && !drag.isReleased
+                    follows: edges != nil && momentOffset == nil,
+                    pinned: !drag.isReleased
                         ? edges.map { .init(top: $0.fingerY - drag.grab, space: $0.space) } : nil,
                 ))
                 .allowsHitTesting(false)
@@ -270,11 +271,18 @@ private struct CardPlace: ViewModifier {
     }
 
     let y: CGFloat
+    /// Whether a finger can hold it, for good: not in a list that doesn't scroll, or a moment
+    /// drawn, where the effect alone moved its edges by a fraction of a pixel.
+    let follows: Bool
     let pinned: Pin?
 
     func body(content: Content) -> some View {
-        content.visualEffect { [y, pinned] card, proxy in
-            card.offset(y: pinned.map { $0.top - proxy.frame(in: .named($0.space)).minY } ?? y)
+        if follows {
+            content.visualEffect { [y, pinned] card, proxy in
+                card.offset(y: pinned.map { $0.top - proxy.frame(in: .named($0.space)).minY } ?? y)
+            }
+        } else {
+            content.offset(y: y)
         }
     }
 }
