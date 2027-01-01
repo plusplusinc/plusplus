@@ -28,10 +28,15 @@ extension WorkoutScreen {
     /// Lands the list on where the workout now is, the set or a rest still running, from wherever
     /// it was scrolled, as a relaunch opens on it. The rows are new ones, in the same update: a
     /// rest still closing went on closing in the old, so the list landed low and followed its row
-    /// up. The new row's first report of its place lands it. In a transaction with animations off.
+    /// up. The new row's first report of its place lands it. With no motion, whatever it is called
+    /// under: with animations only disabled, a Remove's own stayed, and faded the old list out.
     func landAtOnce() {
-        settleAtOnce()
-        opensOnCurrent = true
-        listChanges += 1
+        var transaction = Transaction(animation: nil)
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            settleAtOnce()
+            opensOnCurrent = true
+            listChanges += 1
+        }
     }
 }

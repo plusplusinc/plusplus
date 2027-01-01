@@ -13,6 +13,7 @@ extension WorkoutScreen {
         let shown = shown
         let rows = rowParts(in: shown, current: currentID)
         let tracking = RowTracking(
+            list: listChanges,
             isOn: shown != nil || isStarting,
             growing: growingID(in: shown, current: currentID),
             comingUp: comingUp,
