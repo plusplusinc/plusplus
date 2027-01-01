@@ -1,11 +1,15 @@
 import SwiftUI
 
 /// One choice in the menu a held row opens (`Rail`).
-public struct RailMenuItem {
-    let title: String
-    let systemImage: String
-    let isDestructive: Bool
-    let action: () -> Void
+public struct RailMenuItem: Identifiable {
+    public let title: String
+    public let systemImage: String
+    public let isDestructive: Bool
+    public let action: () -> Void
+
+    public var id: String {
+        title
+    }
 
     public init(
         _ title: String,
@@ -63,6 +67,7 @@ struct RailMenuDrag<RowID: Hashable>: UIViewRepresentable {
 
     func updateUIView(_: Anchor, context: Context) {
         context.coordinator.rail = self
+        context.coordinator.enableDrag()
     }
 
     static func dismantleUIView(_: Anchor, coordinator: Coordinator) {
@@ -105,9 +110,14 @@ struct RailMenuDrag<RowID: Hashable>: UIViewRepresentable {
             guard let view, view !== host else { return }
             uninstall()
             host = view
-            drag.isEnabled = true
+            enableDrag()
             view.addInteraction(menu)
             view.addInteraction(drag)
+        }
+
+        /// On an iPhone it is off until told.
+        func enableDrag() {
+            drag.isEnabled = rail.isEnabled && rail.drags
         }
 
         func uninstall() {
@@ -193,7 +203,7 @@ struct RailMenuDrag<RowID: Hashable>: UIViewRepresentable {
             _ interaction: UIDragInteraction,
             itemsForBeginning session: any UIDragSession,
         ) -> [UIDragItem] {
-            guard rail.isEnabled, rail.drags, let view = interaction.view,
+            guard let view = interaction.view,
                   let row = rail.row(inRail(session.location(in: view), of: view))
             else { return [] }
             held = row.id
@@ -275,7 +285,8 @@ extension Rail {
     /// it, where rows move.
     var holdMenu: some ViewModifier {
         RailMenuDragging(
-            isEnabled: menu != nil && arriving == nil,
+            hasMenu: menu != nil,
+            isEnabled: arriving == nil,
             drags: onMove != nil,
             row: { point in
                 guard point.x > columnWidth else { return nil }
@@ -291,6 +302,8 @@ extension Rail {
 }
 
 private struct RailMenuDragging<RowID: Hashable>: ViewModifier {
+    /// Never changes for one rail, so the rows keep their identity.
+    let hasMenu: Bool
     let isEnabled: Bool
     let drags: Bool
     let row: (CGPoint) -> (id: RowID, frame: CGRect)?
@@ -303,8 +316,8 @@ private struct RailMenuDragging<RowID: Hashable>: ViewModifier {
 
     func body(content: Content) -> some View {
         #if os(iOS)
-        content
-            .background {
+        if hasMenu {
+            content.background {
                 RailMenuDrag(
                     isEnabled: isEnabled,
                     drags: drags,
@@ -320,6 +333,9 @@ private struct RailMenuDragging<RowID: Hashable>: ViewModifier {
                     proxy.frame(in: .global).minY - proxy.frame(in: .named($0)).minY
                 } ?? 0
             } action: { [place] in place.y = $0 }
+        } else {
+            content
+        }
         #else
         content
         #endif

@@ -58,7 +58,7 @@ final nonisolated class SwapPartwayUITests: XCTestCase {
         }
         XCTContext.runActivity(named: "A hold opens the menu while rows can't be moved") { _ in
             XCTAssertTrue(more.disappears(), "The jump left the sheet up")
-            app.exerciseRows.element(boundBy: 4).center.press(forDuration: 1)
+            app.exerciseRows.element(boundBy: 4).holdForMenu()
             let customize = app.buttons["Customize…"]
             XCTAssertTrue(customize.appears(), "The hold opened no menu")
             app.point(x: 20, y: 120).tap()

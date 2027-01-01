@@ -38,7 +38,7 @@ extension RowDragUITests {
         XCTContext.runActivity(named: "A row's body dragged into a superset joins it") { _ in
             var expected = app.exerciseNames
             // Past the middle of the row above it: between the pair's two rows.
-            row(2).center.holdAndDrag(to: row(2).center.down(-1.2 * height))
+            row(2).center.holdAndDrag(to: row(2).center.besideMenu(down: -1.2 * height))
             expected.insert(expected.remove(at: 2), at: 1)
             XCTAssertEqual(reading(app.exerciseNames, becoming: expected, within: 2), expected)
             XCTAssertEqual(app.supersets(becoming: "AAA......"), "AAA......")
@@ -72,7 +72,10 @@ extension RowDragUITests {
         let height = row(1).frame.minY - row(0).frame.minY
         XCTContext.runActivity(named: "A row resting over a plain row pairs with it") { _ in
             var expected = app.exerciseNames
-            row(4).center.holdAndDrag(to: row(4).center.down(1.3 * height), holding: 1.2)
+            row(4).center.holdAndDrag(
+                to: row(4).center.besideMenu(down: 1.3 * height),
+                holding: 1.2,
+            )
             expected.insert(expected.remove(at: 4), at: 5)
             XCTAssertEqual(reading(app.exerciseNames, becoming: expected, within: 2), expected)
             XCTAssertEqual(app.supersets(becoming: "AAA..BB.."), "AAA..BB..")

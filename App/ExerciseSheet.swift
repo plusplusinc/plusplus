@@ -144,7 +144,7 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
         // Customize pushes, and the sheet rose only with the keyboard and fell back with it.
         .environment(\.expandSheet, SheetExpansion { detent = .large })
         .environment(\.fillSheet, SheetFill { $0 ? fill() : unfill() })
-        .onAppear(perform: pushCustomizeIfOpening)
+        .onAppear(perform: pushPageIfOpening)
         .onChange(of: item) { hold.landed() }
         .onChange(of: rounds?.seconds()) { roundRestHold.landed() }
         // Swiped down while a ruler coasts: what it showed last is written.
@@ -295,29 +295,40 @@ extension ExerciseSheet {
 
     private var moreMenu: some View {
         Menu("More", systemImage: "ellipsis") {
-            if let onJump {
-                Button("Jump to here", systemImage: "arrow.right.circle") {
-                    dismiss()
-                    onJump()
-                }
+            ForEach(moreActions) { action in
+                Button(
+                    action.title,
+                    systemImage: action.systemImage,
+                    role: action.isDestructive ? .destructive : nil,
+                    action: action.action,
+                )
             }
-            if let swap {
-                Button("Swap exercise…", systemImage: "arrow.left.arrow.right") {
+        }
+        .accessibilityIdentifier("exerciseSheet.more")
+    }
+
+    private var moreActions: [RailMenuItem] {
+        RailMenuItem.rowActions(
+            jump: onJump.map { jump in
+                {
+                    dismiss()
+                    jump()
+                }
+            },
+            swap: swap.map { swap in
+                {
                     // Both before the push (`SheetRise`).
                     rise()
                     fill()
                     swapping = swap()
                 }
-            }
-            Button("Customize…", systemImage: "slider.horizontal.3") {
-                isCustomizing = true
-            }
-            Button("Remove", systemImage: "minus.circle", role: .destructive) {
+            },
+            customize: { isCustomizing = true },
+            remove: {
                 dismiss()
                 onDelete()
-            }
-        }
-        .accessibilityIdentifier("exerciseSheet.more")
+            },
+        )
     }
 
     /// Once for each swap list: again, with no height kept, would take a sheet left large down.
@@ -343,7 +354,7 @@ extension ExerciseSheet {
 
     /// After Create, Customize is pushed before the sheet's first frame, so the sheet rises on
     /// it with no push to see.
-    private func pushCustomizeIfOpening() {
+    private func pushPageIfOpening() {
         if opensSwapping, let swap {
             withTransaction(\.disablesAnimations, true) {
                 fill()

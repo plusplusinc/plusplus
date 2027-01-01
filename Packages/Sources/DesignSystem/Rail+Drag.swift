@@ -47,9 +47,9 @@ extension Rail {
             guard let held = drag, held.lifted == id else { return }
             if let edges, edges.isStepping {
                 // As far as the finger went on the screen. Its place in the rail is read from
-                // where the list was last laid out, which a scroll asked for this frame hasn't
-                // moved yet, though the card already has: placed by it, the card rode the list up
-                // and came back.
+                // where the list was last laid out, and a scroll asked for this frame hasn't moved
+                // that yet, though `cardTop` has: read then, the slot and the card's strokes were
+                // a step off. `CardPlace` draws the card itself.
                 cardTop += finger.inScrollView - edges.fingerY
             } else {
                 cardTop = finger.inRail - held.grab

@@ -126,7 +126,7 @@ final nonisolated class WorkoutFinishUITests: XCTestCase {
             )
             let before = row.frame.minY
             // Sideways, which drops it in its own place: let go with no move, its menu stays up.
-            row.center.holdAndDrag(to: row.center.down(0))
+            row.center.holdAndDrag(to: row.center.besideMenu(down: 0))
             XCTAssertTrue(
                 settling(row.frame.minY, still: 0.25, within: 3),
                 "After the drop, the list never came to rest",

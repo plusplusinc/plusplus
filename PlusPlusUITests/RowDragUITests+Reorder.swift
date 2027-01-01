@@ -15,7 +15,7 @@ extension RowDragUITests {
             var expected = app.exerciseNames
             attach(named: "reorder-before")
             // Past the halfway point of the second row below it.
-            first.center.holdAndDrag(to: first.center.down(2.2 * height))
+            first.center.holdAndDrag(to: first.center.besideMenu(down: 2.2 * height))
             expected.insert(expected.removeFirst(), at: 2)
             XCTAssertEqual(reading(app.exerciseNames, becoming: expected, within: 2), expected)
             XCTAssertFalse(app.buttons["Sets"].exists, "The drag opened the row's sheet")
@@ -54,7 +54,7 @@ extension RowDragUITests {
     private func holdMenuOpensTheSwapList(in app: XCUIApplication) {
         XCTContext.runActivity(named: "A hold opens the row's menu") { _ in
             let names = app.exerciseNames
-            app.exerciseRows.element(boundBy: 1).center.press(forDuration: 1)
+            app.exerciseRows.element(boundBy: 1).holdForMenu()
             let swap = app.buttons["Swap exercise…"]
             XCTAssertTrue(swap.appears(), "The hold opened no menu")
             XCTAssertTrue(app.buttons["Customize…"].exists, "The menu has no Customize…")
@@ -80,8 +80,9 @@ extension RowDragUITests {
         XCTContext.runActivity(named: "A row held at the bottom edge scrolls and lands last") { _ in
             var expected = app.exerciseNames
             let top = first.frame.minY
-            // Just above Start's bar: in the edge's band, still over the list.
-            let edge = app.point(x: first.frame.midX, y: start.frame.minY - 24)
+            // Just above Start's bar: in the edge's band, still over the list, beside the menu.
+            let edge = first.center
+                .besideMenu(down: start.frame.minY - 24 - first.frame.midY)
             first.center.holdAndDrag(to: edge, holding: 2.5)
             expected.append(expected.removeFirst())
             XCTAssertEqual(reading(app.exerciseNames, becoming: expected, within: 2), expected)

@@ -61,12 +61,12 @@ extension RenameUITests {
         XCTContext.runActivity(named: "A row's hold ends the edit and drags the row") { _ in
             let names = app.exerciseNames
             startEdit()
-            row(0).center.holdAndDrag(to: row(0).center.down(1.2 * height))
+            row(0).center.holdAndDrag(to: row(0).center.besideMenu(down: 1.2 * height))
             XCTAssertTrue(keyboard.disappears(), "The row's hold did not end the edit")
             var moved = names
             moved.swapAt(0, 1)
             XCTAssertEqual(reading(app.exerciseNames, becoming: moved, within: 2), moved)
-            row(1).center.holdAndDrag(to: row(1).center.down(-1.2 * height))
+            row(1).center.holdAndDrag(to: row(1).center.besideMenu(down: -1.2 * height))
             XCTAssertEqual(reading(app.exerciseNames, becoming: names, within: 2), names)
         }
     }

@@ -260,7 +260,8 @@ extension Rail {
 /// Places a held row's card in the rail: at `y`, or, in the finger, `pinned` to where the finger
 /// is on the screen, worked out from where the rail is in the very frame it is drawn. Placed at
 /// `y` then too, which the list's scrolling corrects as it goes, it rode the list for a frame
-/// whenever the scroll landed before the correction.
+/// whenever the scroll landed before the correction. `edges.fingerY` isn't observed: `cardTop`,
+/// written with it, is what redraws this.
 private struct CardPlace: ViewModifier {
     struct Pin {
         /// The card's top, in the scroll view's space.

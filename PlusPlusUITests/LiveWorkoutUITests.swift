@@ -271,7 +271,7 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
         var expected = app.exerciseNames
         let height = below.frame.minY - moved.frame.minY
         // Past the halfway point of the row below it.
-        moved.center.holdAndDrag(to: moved.center.down(1.2 * height))
+        moved.center.holdAndDrag(to: moved.center.besideMenu(down: 1.2 * height))
         expected.swapAt(8, 9)
         XCTAssertEqual(
             reading(app.exerciseNames, becoming: expected, within: 2),

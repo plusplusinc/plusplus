@@ -62,9 +62,8 @@ struct RailMenuDragTests {
 
     @Test
     func `a row that can't move is not dragged`() throws {
-        let coordinator = coordinator(drags: false)
-        let session = DragSession(at: CGPoint(x: 200, y: 120))
-        #expect(try coordinator.dragInteraction(interaction(), itemsForBeginning: session).isEmpty)
+        _ = coordinator(drags: false)
+        #expect(try !interaction().isEnabled)
     }
 }
 

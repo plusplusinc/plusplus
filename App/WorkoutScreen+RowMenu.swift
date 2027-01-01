@@ -10,27 +10,21 @@ extension WorkoutScreen {
     /// exercise's row (`AppSession.planned(by:)`), and a part with nothing left to do, whose sheet
     /// has its sets alone, has only the jump, where there is one.
     func rowMenu(of id: WorkoutExercise.ID) -> [RailMenuItem] {
-        var items: [RailMenuItem] = []
-        if live?.offersJump(to: id) == true {
-            items.append(RailMenuItem("Jump to here", systemImage: "arrow.right.circle") {
+        let row = session.planned(by: id)
+        let open = { (sheet: RowSheet) in
+            closeHeartRate()
+            session.openRowSheet(sheet)
+        }
+        return RailMenuItem.rowActions(
+            jump: live?.offersJump(to: id) != true ? nil : {
                 closeHeartRate()
                 jump(to: id)
-            })
-        }
-        guard let row = session.planned(by: id) else { return items }
-        if exerciseSwap(of: row) != nil {
-            items.append(RailMenuItem("Swap exercise…", systemImage: "arrow.left.arrow.right") {
-                closeHeartRate()
-                session.openRowSheet(RowSheet(id: id, opensSwapping: true))
-            })
-        }
-        items.append(RailMenuItem("Customize…", systemImage: "slider.horizontal.3") {
-            closeHeartRate()
-            session.openRowSheet(RowSheet(id: id, opensCustomizing: true))
-        })
-        items.append(RailMenuItem("Remove", systemImage: "minus.circle", isDestructive: true) {
-            delete(row)
-        })
-        return items
+            },
+            swap: row.flatMap(exerciseSwap) == nil ? nil : {
+                open(RowSheet(id: id, opensSwapping: true))
+            },
+            customize: row == nil ? nil : { open(RowSheet(id: id, opensCustomizing: true)) },
+            remove: row.map { row in { delete(row) } },
+        )
     }
 }
