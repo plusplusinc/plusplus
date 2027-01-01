@@ -362,9 +362,12 @@ extension Store {
 #if DEBUG
 extension Store {
     /// Empties the store, so a UI test starts from a new workout, no workout session, and no
-    /// exercise anyone created or customized.
+    /// exercise anyone created, customized, or commented on.
     public func deleteAll() throws {
         try saveOrRollback {
+            for comment in try modelContext.fetch(FetchDescriptor<StoredExerciseComment>()) {
+                modelContext.delete(comment)
+            }
             for exercise in try modelContext.fetch(FetchDescriptor<StoredExercise>()) {
                 modelContext.delete(exercise)
             }

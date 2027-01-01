@@ -57,6 +57,8 @@ struct CustomizeScreen: View {
             )
             // The workouts Used in and Delete's question count, as stored now.
             .task { await session.refreshRecent(weightUnit: weightUnit) }
+            // Whether Delete's question names them.
+            .task { await session.readComments(on: id) }
         }
     }
 
@@ -88,7 +90,7 @@ struct CustomizeScreen: View {
                 onStored()
             }
         } else {
-            .delete(usedByOpenWorkout: session.openWorkoutUses(id), onDelete)
+            .delete(question: session.deleteQuestion(for: id), onDelete)
         }
     }
 }

@@ -145,7 +145,7 @@ public struct ReminderPicture: View {
             .font(.ppRowDetailNumber.weight(.bold))
             .foregroundStyle(.pp(.accent))
             .frame(width: iconSize, height: iconSize)
-            .background(Color.pp(.well), in: .rect(cornerRadius: Radius.sm))
+            .background(Color.pp(.surface), in: .rect(cornerRadius: Radius.sm))
             .accessibilityHidden(true)
     }
 }

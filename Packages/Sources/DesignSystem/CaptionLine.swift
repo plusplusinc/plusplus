@@ -187,8 +187,8 @@ struct CaptionEndWords: View {
     }
 }
 
-/// What follows a set, in the caption line's type: "next" dimmer than what it names, as on the
-/// Lock Screen card; words with no label in one gray.
+/// What follows a set, in the caption line's type: "next" in `textSecondary`, dimmer than what it
+/// names, as on the Lock Screen card; words with no label all in that gray.
 struct AfterText: View {
     let after: RowFocus.After
 
@@ -196,7 +196,7 @@ struct AfterText: View {
         let words = Text(AttributedString.monoNumbers(after.text, font: .ppCurrentProgress))
         Group {
             if let label = after.label {
-                let next = Text(label).foregroundStyle(Color.pp(.textTertiary))
+                let next = Text(label).foregroundStyle(Color.pp(.textSecondary))
                 Text("\(next) \(words.foregroundStyle(Color.pp(.textPrimary)))")
             } else {
                 words.foregroundStyle(.pp(.textSecondary))

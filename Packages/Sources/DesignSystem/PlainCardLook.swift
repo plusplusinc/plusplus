@@ -35,7 +35,7 @@ struct PlainCardLook: ViewModifier {
                     // row still on its way out from under it showing through.
                     if isReleased {
                         RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
-                            .fill(.pp(.well))
+                            .fill(.pp(.surface))
                             .transition(.identity)
                     }
                 }

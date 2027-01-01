@@ -49,6 +49,20 @@ final class StoreWrites {
         await inTurn { await self.make(write, waits: waits) }
     }
 
+    /// Sends `write`, its turn taken before this returns, for a caller with nothing to do once it
+    /// lands. What it deletes is gone from here on, even to a read that lands before it.
+    func send(_ write: StoreWrite) {
+        if write.isDelete {
+            gone.insert(write.key)
+        }
+        _ = takeTurn { await self.make(write, waits: true) }
+    }
+
+    /// Returns once everything sent before has landed, or been refused.
+    func turnsTaken() async {
+        await turn?.value
+    }
+
     /// Makes every write waiting again now, the beat starting over if any is refused.
     func retryNow() async {
         wait = Self.firstWait
@@ -103,6 +117,11 @@ final class StoreWrites {
         }
     }
 
+    /// An exercise's comments read from the store, without any deleted since.
+    func over(_ read: [ExerciseComment]) -> [ExerciseComment] {
+        read.filter { !gone.contains(.comment($0.id)) }
+    }
+
     /// What `load` reads from the store, read again if a write that waited landed meanwhile: the
     /// read may have begun before it, and `over(_:)` no longer has it.
     func reading<Read>(_ load: () async throws -> Read) async rethrows -> Read {
@@ -121,6 +140,12 @@ final class StoreWrites {
     private func inTurn<Result: Sendable>(
         _ work: @escaping () async -> Result,
     ) async -> Result {
+        await takeTurn(work).value
+    }
+
+    private func takeTurn<Result: Sendable>(
+        _ work: @escaping () async -> Result,
+    ) -> Task<Result, Never> {
         let before = turn
         let mine = Task {
             await before?.value
@@ -129,13 +154,16 @@ final class StoreWrites {
             return result
         }
         turn = Task { _ = await mine.value }
-        return await mine.value
+        return mine
     }
 
     private func make(_ sent: StoreWrite, waits: Bool) async -> Bool {
         if sent.isDelete {
             gone.insert(sent.key)
-        } else if gone.contains(sent.key) {
+        } else if !gone.isDisjoint(with: sent.goesWith) {
+            // A comment its exercise's delete overtook while it waited. What else is gone waits
+            // no more itself: only its delete can, under its key.
+            waiting.removeAll { $0.key == sent.key && !$0.isDelete }
             return true
         }
         let older = waiting.first { $0.key == sent.key }

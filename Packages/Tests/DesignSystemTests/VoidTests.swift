@@ -6,7 +6,8 @@ import Testing
 
 /// Void's colors, on the black screen and on a sheet, keep the ratios their jobs need, as
 /// PlusPlus's do: text and active at WCAG 2's 4.5:1, the rail's marks at 3:1 on the screen and on
-/// `well`. A palette can change with every snapshot re-recorded in good faith, so this computes
+/// a card's gray, where a held superset shows. A palette can change with every snapshot re-recorded
+/// in good faith, so this computes
 /// the ratios from the colors as they resolve; a failure names the ground, the two tokens, and
 /// the ratio.
 @Suite("Void")
@@ -56,7 +57,7 @@ nonisolated struct VoidTests {
         Pair(.onAccent, on: .accent, 4.5),
         Pair(.onPrimaryKey, on: .done, 4.5),
     ] + marks.flatMap { mark in
-        [Pair(mark, on: .background, 3), Pair(mark, on: .well, 3)]
+        [Pair(mark, on: .background, 3), Pair(mark, on: .surface, 3)]
     }
 
     private struct Pair {
@@ -97,13 +98,7 @@ nonisolated struct VoidTests {
     /// blue, as a brown's does (PlusPlus's warm grays did, in a review of the black look).
     @Test("Every gray is neutral, not warm", arguments: grounds)
     func graysAreNeutral(ground: Ground) {
-        let grays: [ColorToken] = [
-            .background, .surface, .surfaceRaised, .selectionFill, .pill, .pillOnSurface,
-            .borderStrong,
-            .separator,
-            .toDo, .well, .secondaryKeyLedge, .textSecondary, .rail, .textPrimary,
-        ]
-        for token in grays {
+        for token in ColorToken.allCases where token.gray(.standard) != nil {
             let color = ground.color(token)
             #expect(
                 color.red <= color.blue + 1 / 255,

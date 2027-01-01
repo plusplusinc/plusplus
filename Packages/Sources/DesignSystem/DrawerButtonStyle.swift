@@ -80,7 +80,7 @@ private struct DrawerLabel<Icon: View, Title: View>: View {
             .fill(.pp(.selectionFill))
             .overlay {
                 if contrast == .increased {
-                    shape.strokeBorder(.pp(.rail), lineWidth: 1.5)
+                    shape.strokeBorder(.pp(.textTertiary), lineWidth: 1.5)
                 }
             }
             .frame(width: max(0, size.width - fillTrailingInset - leading), height: size.height)

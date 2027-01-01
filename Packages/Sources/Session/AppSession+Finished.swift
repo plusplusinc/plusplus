@@ -61,12 +61,16 @@ extension AppSession {
         )
     }
 
-    /// Puts right a set of the finished workout `id`: stored, and in everything Log works out. No
+    /// Puts right sets of the finished workout `id`, in one write: stored, and in everything Log
+    /// works out. No
     /// workout's plan changes, and Apple Health holds no sets, so nothing of it does.
-    public func correct(_ set: PlannedSet, to numbers: SetNumbers, in id: WorkoutSession.ID) {
+    public func correct(
+        _ sets: [(id: PlannedSet, numbers: SetNumbers)],
+        in id: WorkoutSession.ID,
+    ) {
         // As Log holds it, where it does: a read since the finish may have brought more of it.
         guard let before = finishedWorkoutSession(id) else { return }
-        let corrected = before.correcting(set, to: numbers)
+        let corrected = sets.reduce(before) { $0.correcting($1.id, to: $1.numbers) }
         guard corrected != before else { return }
         if finished?.workoutSession.id == id {
             finished?.workoutSession = corrected

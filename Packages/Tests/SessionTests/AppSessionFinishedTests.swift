@@ -57,8 +57,7 @@ struct AppSessionFinishedTests {
     private func correct(_ session: AppSession, to pounds: Double) throws {
         let finished = try #require(session.finished?.workoutSession)
         try session.correct(
-            #require(finished.sets.first?.planned),
-            to: bench(at: pounds, of: session),
+            [(#require(finished.sets.first?.planned), bench(at: pounds, of: session))],
             in: finished.id,
         )
     }

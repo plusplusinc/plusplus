@@ -61,7 +61,7 @@ public struct SubroutineRow: View {
                 // they were.
                 .animation(isRearranging ? nil : .fade, value: isRearranging)
         }
-        .background(Color.pp(.well).opacity(onCard ? 0 : 1))
+        .background(Color.pp(.surface).opacity(onCard ? 0 : 1))
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(place.map { "\($0), \(title)" } ?? title)

@@ -91,16 +91,16 @@ struct LoggedExerciseTextTests {
 
     @Test("A set is put right at its own numbers, or its sides at theirs; a deleted one's, never")
     func rows() {
-        let bench = sets("barbell-bench-press", [(5, 55)], planned: (5, 45)).sets(locale: locale)
-        #expect(bench[0].editable.map(\.row.plan.weight) == [Fixture.pounds(55)])
+        let bench = sets("barbell-bench-press", [(5, 55)], planned: (5, 45)).sets
+        #expect(bench[0].editable.map(\.row?.plan.weight) == [Fixture.pounds(55)])
         #expect(bench[0].editable.map(\.parts) == [[.target, .weight]])
         let side = exercise("side-plank", [
             Fixture.set("side-plank", .time(seconds: 45), side: .left),
             Fixture.set("side-plank", .time(seconds: 45), side: .right),
         ])
-        #expect(side.sets(locale: locale)[0].editable.map(\.parts) == [[.target], [.target]])
-        #expect(sets("gone", [(5, 55)]).sets(locale: locale)[0].editable.isEmpty)
+        #expect(side.sets[0].editable.map(\.parts) == [[.target], [.target]])
+        #expect(sets("gone", [(5, 55)]).sets[0].editable.isEmpty)
         // A weight the exercise no longer holds: its sheet couldn't put it back.
-        #expect(sets("push-up", [(5, 10)]).sets(locale: locale)[0].editable.isEmpty)
+        #expect(sets("push-up", [(5, 10)]).sets[0].editable.isEmpty)
     }
 }
