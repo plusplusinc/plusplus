@@ -95,6 +95,9 @@ public struct RowLabel: View {
         content
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(spokenLabel)
+            // The label's own bounds: the element also took in what is laid out past them, as the
+            // place `DetailLine` keeps for a weight, and ended a line into the next row.
+            .contentShape(.accessibility, .rect)
     }
 
     /// The name stays where it is as the row grows: the label stands at its height from the start,
