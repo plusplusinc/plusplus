@@ -32,6 +32,7 @@ struct RailMenuDragTests {
             },
             top: { [drags] _ in drags.rowTop },
             items: { _ in [] },
+            onMenu: { _ in },
             onPhase: { [drags] _, phase, finger in drags.phases.append((phase, finger)) },
         ))
         scroll.addSubview(anchor)
@@ -58,6 +59,20 @@ struct RailMenuDragTests {
         #expect(drags.phases.map(\.phase) == [.began, .changed])
         #expect(drags.phases.first?.finger.inRail == 110)
         #expect(drags.phases.last?.finger.inRail == 200)
+    }
+
+    @Test
+    func `a second finger's hold during a drag takes nothing from the row held`() throws {
+        let coordinator = coordinator()
+        let interaction = try interaction()
+        let first = DragSession(at: CGPoint(x: 200, y: 120))
+        _ = coordinator.dragInteraction(interaction, itemsForBeginning: first)
+        coordinator.dragInteraction(interaction, sessionWillBegin: first)
+        let second = DragSession(at: CGPoint(x: 200, y: 400))
+        #expect(coordinator.dragInteraction(interaction, itemsForBeginning: second).isEmpty)
+        coordinator.dragInteraction(interaction, session: first, willEndWith: .cancel)
+        #expect(drags.phases.last?.phase == .ended)
+        #expect(coordinator.dragInteraction(interaction, itemsForBeginning: second).count == 1)
     }
 
     @Test

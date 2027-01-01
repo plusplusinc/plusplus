@@ -141,6 +141,18 @@ struct AddArrivalTests {
         #expect(session.rowSheet == nil, "The sheet rose over the first exercise growing")
     }
 
+    @Test("A row held, or its menu open, as the hold ends keeps the sheet down")
+    func rowHeldInHold() async throws {
+        let (session, row) = try sessionWithRow()
+        await session.openCreatedSheet(
+            session.heldCreate(of: row),
+            after: .zero,
+            isIdle: { true },
+            isRowHeld: { true },
+        )
+        #expect(session.rowSheet == nil, "The sheet was asked for under an open menu")
+    }
+
     @Test("A Create during a workout still opens its sheet")
     func createInWorkout() async throws {
         let (session, row) = try sessionWithRow()

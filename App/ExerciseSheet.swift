@@ -283,9 +283,9 @@ private enum RowGrowth {
 }
 
 extension ExerciseSheet {
-    /// As changed, else as it opened: at full height on the cues' page.
+    /// As changed, else as it opened: at full height on the cues' page, or under the swap list.
     private var detent: PresentationDetent {
-        get { changedDetent ?? (opensOnCues ? .large : .medium) }
+        get { changedDetent ?? (opensOnCues || opensSwapping ? .large : .medium) }
         nonmutating set { changedDetent = newValue }
     }
 
@@ -357,7 +357,8 @@ extension ExerciseSheet {
     private func pushPageIfOpening() {
         if opensSwapping, let swap {
             withTransaction(\.disablesAnimations, true) {
-                fill()
+                // Back from the list, it comes down to where a tap on the row opens it.
+                heightBeforePage = .medium
                 swapping = swap()
             }
         }

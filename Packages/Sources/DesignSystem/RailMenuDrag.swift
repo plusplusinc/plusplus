@@ -51,6 +51,8 @@ struct RailMenuDrag<RowID: Hashable>: UIViewRepresentable {
     /// The top of a row in the rail's space.
     var top: (RowID) -> CGFloat?
     var items: (RowID) -> [RailMenuItem]
+    /// Told as a menu opens and once it has gone.
+    var onMenu: (Bool) -> Void
     var onPhase: (RowID, RailDrag.Phase, RailDrag.Finger) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -90,6 +92,9 @@ struct RailMenuDrag<RowID: Hashable>: UIViewRepresentable {
         private weak var anchor: Anchor?
         private weak var host: UIView?
         private var held: RowID?
+        /// Whether a drag is under way, when another finger's hold opens and lifts nothing: what
+        /// is held here is one row.
+        private var isDragging = false
         /// Where the finger came down: how far below the row's top, which the card keeps under the
         /// finger, and where in the scroll view.
         private var press = (inRow: CGFloat.zero, inScrollView: CGFloat.zero)
@@ -144,7 +149,8 @@ struct RailMenuDrag<RowID: Hashable>: UIViewRepresentable {
             _ interaction: UIContextMenuInteraction,
             configurationForMenuAtLocation location: CGPoint,
         ) -> UIContextMenuConfiguration? {
-            guard rail.isEnabled, let row = rail.row(inRail(location, of: interaction.view))
+            guard rail.isEnabled, !isDragging,
+                  let row = rail.row(inRail(location, of: interaction.view))
             else { return nil }
             let items = rail.items(row.id)
             guard !items.isEmpty else { return nil }
@@ -170,6 +176,25 @@ struct RailMenuDrag<RowID: Hashable>: UIViewRepresentable {
             guard let view = interaction.view, let at = (identifier as? NSValue)?.cgPointValue
             else { return nil }
             return picture(ofRowAt: at, in: view)
+        }
+
+        func contextMenuInteraction(
+            _: UIContextMenuInteraction,
+            willDisplayMenuFor _: UIContextMenuConfiguration,
+            animator _: any UIContextMenuInteractionAnimating?,
+        ) {
+            rail.onMenu(true)
+        }
+
+        /// Once it has gone rather than as it goes, by when a drag it gave way to has begun, so
+        /// the row is held throughout.
+        func contextMenuInteraction(
+            _: UIContextMenuInteraction,
+            willEndFor _: UIContextMenuConfiguration,
+            animator: any UIContextMenuInteractionAnimating?,
+        ) {
+            guard let animator else { return rail.onMenu(false) }
+            animator.addCompletion { [weak self] in self?.rail.onMenu(false) }
         }
 
         /// A copy of the row at a point, on the screen's own color, over the row.
@@ -203,7 +228,7 @@ struct RailMenuDrag<RowID: Hashable>: UIViewRepresentable {
             _ interaction: UIDragInteraction,
             itemsForBeginning session: any UIDragSession,
         ) -> [UIDragItem] {
-            guard let view = interaction.view,
+            guard !isDragging, let view = interaction.view,
                   let row = rail.row(inRail(session.location(in: view), of: view))
             else { return [] }
             held = row.id
@@ -238,6 +263,7 @@ struct RailMenuDrag<RowID: Hashable>: UIViewRepresentable {
         }
 
         func dragInteraction(_: UIDragInteraction, sessionWillBegin _: any UIDragSession) {
+            isDragging = true
             guard let held, let top = rail.top(held) else { return }
             // Held by the point pressed, wherever the row is by now. The finger has moved on since,
             // through the menu or out of it, and the session has reported each move, so the card
@@ -267,14 +293,18 @@ struct RailMenuDrag<RowID: Hashable>: UIViewRepresentable {
             nil
         }
 
+        /// The system doesn't say whether the finger let go or the drag was taken from it, so both
+        /// drop the row; the app leaving the front puts it back first (`Rail.letGo(goingBack:)`).
+        /// Rows that stopped moving meanwhile put it back too.
         func dragInteraction(
             _: UIDragInteraction,
             session _: any UIDragSession,
             willEndWith _: UIDropOperation,
         ) {
+            isDragging = false
             guard let held else { return }
             self.held = nil
-            rail.onPhase(held, .ended, lastFinger)
+            rail.onPhase(held, rail.drags ? .ended : .cancelled, lastFinger)
         }
     }
 }
@@ -311,6 +341,7 @@ private struct RailMenuDragging<RowID: Hashable>: ViewModifier {
     let items: (RowID) -> [RailMenuItem]
     let onPhase: (RowID, RailDrag.Phase, RailDrag.Finger) -> Void
     @Environment(\.railEdges) private var edges
+    @State private var isMenuOpen = false
     /// Kept out of the view's state, so a scroll doesn't redraw the rail.
     @State private var place = ScrollTop()
 
@@ -325,6 +356,7 @@ private struct RailMenuDragging<RowID: Hashable>: ViewModifier {
                     row: row,
                     top: top,
                     items: items,
+                    onMenu: { isMenuOpen = $0 },
                     onPhase: onPhase,
                 )
             }
@@ -333,6 +365,7 @@ private struct RailMenuDragging<RowID: Hashable>: ViewModifier {
                     proxy.frame(in: .global).minY - proxy.frame(in: .named($0)).minY
                 } ?? 0
             } action: { [place] in place.y = $0 }
+            .preference(key: RailHolding.self, value: isMenuOpen)
         } else {
             content
         }

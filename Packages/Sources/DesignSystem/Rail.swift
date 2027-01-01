@@ -364,7 +364,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
         .onChange(of: data.map(\.id)) { _, ids in forget(rowsNotIn: Set(ids)) }
         // The app leaving the front may never end the hold's touch, so it goes back now.
         .onChange(of: scenePhase) { if $1 != .active { letGo(goingBack: true) } }
-        .preference(key: RailHolding.self, value: isHolding)
+        .transformPreference(RailHolding.self) { $0 = $0 || isHolding }
         .sensoryFeedback(.rowPlaced, trigger: lifts)
         .sensoryFeedback(.slotPassed, trigger: ticks)
         .sensoryFeedback(.made, trigger: pairs)

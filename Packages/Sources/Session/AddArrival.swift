@@ -143,13 +143,15 @@ extension AppSession {
     /// tap on the row brings it, unless the table's held step says something under way keeps
     /// it down (`AddArrival.response(to:in:)`): Start pressed since an idle Create (`isIdle()`
     /// false), the drawer open or held, the app off this screen or workout, a later add still
-    /// coming in, Add exercise's sheet, or another row's. A row that has gone keeps it down at
+    /// coming in, Add exercise's sheet, another row's, or a row held or its menu open
+    /// (`isRowHeld()`). A row that has gone keeps it down at
     /// the one door every row's sheet goes through (`openRowSheet(_:)`). Nothing opens if the
     /// wait is cancelled, as when the screen that asked goes and its task with it.
     public func openCreatedSheet(
         _ arrival: AddArrival,
         after hold: Duration,
         isIdle: () -> Bool,
+        isRowHeld: () -> Bool = { false },
     ) async {
         guard let created = arrival.created else { return }
         var isStarted = false
@@ -162,7 +164,7 @@ extension AppSession {
         // A later pick stops coming in as it lands, and a later Create too.
         if !arrivals.isEmpty { taps.insert(.add) }
         if addExercise != nil { taps.insert(.addExercise) }
-        if rowSheet != nil { taps.insert(.row) }
+        if rowSheet != nil || isRowHeld() { taps.insert(.row) }
         guard AddArrival.sheetRises(under: taps) else { return }
         openRowSheet(RowSheet(id: arrival.row, opensCustomizing: true, namesIt: created.needsName))
     }

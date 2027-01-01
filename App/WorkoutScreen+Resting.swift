@@ -166,7 +166,7 @@ extension WorkoutScreen {
         return restRow(of: rest, in: shown)
     }
 
-    /// Whether an exercise is in the finger (`RowHold`).
+    /// Whether an exercise is in the finger, or its menu open (`RowHold`).
     var isRowHeld: Bool {
         rowHold.isHeld
     }
