@@ -56,6 +56,11 @@ enum RailEntry {
         reduceMotion ? nil : .linear(duration: crossing).delay(shot - crossing)
     }
 
+    /// The few points of a card under its last row, just before.
+    static func intoCards(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : step(at: shot - crossing)
+    }
+
     private static let crossing: TimeInterval = 0.05
 
     /// How much of `railJoin` a group a node's drag made shows: none while the field fades, then

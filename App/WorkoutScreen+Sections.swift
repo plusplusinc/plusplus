@@ -101,20 +101,25 @@ extension WorkoutScreen {
             }
             return result
         }
-        let id = UUID()
         var transaction = Transaction(animation: .railChange)
         transaction.isCardChange = true
         withTransaction(transaction) {
-            cardChange = id
+            drawLineOnce()
             workout = changed
         }
+        return result
+    }
+
+    /// Has the rail draw its line once until a change to its cards, made with this, settles.
+    func drawLineOnce() {
+        let id = UUID()
+        cardChange = id
         Task {
             try? await Task.sleep(for: Self.cardsSettled, tolerance: .zero)
             if cardChange == id {
                 cardChange = nil
             }
         }
-        return result
     }
 
     /// `.railChange`, and the end of it that no longer shows.

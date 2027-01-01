@@ -9,30 +9,66 @@ extension Transaction {
     @Entry public var isCardChange = false
 }
 
-/// A card's head, foot, or ground going, as an empty card's do at Start, or coming. Each fades
-/// where it was or will be, as the rows below move over it or off it, so it goes before they
-/// reach it and comes once most of their way is behind them: crossfaded, their words print over
-/// each other.
-///
-/// In a change to the cards themselves (`Transaction.isCardChange`) nothing waits so long. A ground
-/// is under rows that were on one before and will be after: it comes almost at once and goes last,
-/// so they are never on the bare screen while the ground beside it grows or shrinks on their own
-/// motion.
+/// A card's head or foot going, as an empty card's do at Start, or coming. What goes fades at
+/// once, a head going up with the rows under it (`rise`, its height), so they never pass over its
+/// words. What comes is in its place from the first, and fades in once most of the rows' way is
+/// behind them; in a change to the cards themselves (`Transaction.isCardChange`), sooner.
 struct RailCardFade: Transition {
-    var isGround = false
+    var rise: CGFloat = 0
+
+    /// Until the rows that Start's and End's moves carry past are clear of it.
+    private static let wait: TimeInterval = 0.25
 
     func body(content: Content, phase: TransitionPhase) -> some View {
-        content.transaction { transaction in
-            guard !transaction.disablesAnimations else { return }
-            transaction.animation = switch (phase, transaction.isCardChange) {
-            case (.didDisappear, true): isGround ? .fade.delay(0.1) : .fadeOut
-            case (.didDisappear, false): .fadeOut
-            case (_, true): isGround ? .fadeOut : .fadeAfterOut
-            case (_, false): .fade.delay(0.25)
+        content
+            .transaction { transaction in
+                guard !transaction.disablesAnimations else { return }
+                transaction.animation = switch (phase, transaction.isCardChange) {
+                case (.didDisappear, _): .fadeOut
+                case (_, true): .fadeAfterOut
+                case (_, false): .fade.delay(Self.wait)
+                }
+            } body: { view in
+                view.opacity(phase.isIdentity ? 1 : 0)
             }
-        } body: { view in
-            view.opacity(phase.isIdentity ? 1 : 0)
-        }
+            .offset(y: phase == .didDisappear ? -rise : 0)
+    }
+}
+
+/// A card's ground, from its head's top to its foot's bottom, across its frame, coming or going as
+/// the rows under it make room for the card or close over it, on their own motion: an empty one
+/// opens downward from nothing and closes to it, and one split from the card above, or joined to
+/// it, is under its rows all the way, its end never past the next card. It is there at once as it
+/// comes, and goes last, so those rows are never on the bare screen.
+///
+/// The transition draws the ground itself: a view on its way out no longer takes a new value from
+/// its environment, and stayed at its full height.
+struct RailGround: Transition {
+    let head: CGRect
+    let foot: CGRect
+
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        // What the card adds to the rail beside its rows, as far as the rows under it move for it.
+        let added = head.height + foot.height + RailCardMetrics.gap
+        // One too short for its corners, as an unnamed one in a workout is while its only row is
+        // held, doesn't show.
+        let isCard = foot.maxY - head.minY > Radius.card
+        content
+            .overlay {
+                GroundShape(
+                    top: head.minY,
+                    bottom: foot.maxY - (phase.isIdentity ? 0 : added),
+                    radius: Radius.card,
+                )
+                .fill(.pp(.surface))
+                .animation(.nudge) { $0.opacity(isCard ? 1 : 0) }
+            }
+            .transaction { transaction in
+                guard !transaction.disablesAnimations else { return }
+                transaction.animation = phase == .didDisappear ? .fadeAfterOut : .fadeOut
+            } body: { view in
+                view.opacity(phase.isIdentity ? 1 : 0)
+            }
     }
 }
 

@@ -42,7 +42,8 @@ import SwiftUI
 /// under its head, and the line runs on through them and the gaps between. `cardViews` is what a
 /// card holds beside its rows. A row drags from card to card: the end of one and the start of the
 /// next are two places. Without cards, the rows are on the screen itself. A card made or removed
-/// in a transaction marked `isCardChange` fades as the rows move (`RailCardFade`), and the line
+/// in a transaction marked `isCardChange` opens or closes with the rows (`RailGround`), and the
+/// line
 /// stays whole through it only while `isMoving`.
 public struct Rail<
     Data: RandomAccessCollection, Row: View, End: View, Head: View, Empty: View,
@@ -247,7 +248,9 @@ public struct Rail<
         // and while a workout moves on, as a row's own stretch of loop is drawn from its height
         // at the move's end at once, inside a row still drawn at its height before.
         let isHeld = drag != nil || regrouping != nil
-        let drawsOnce = isHeld || isMoving
+        // So does a list resizing with an empty card in it, which Start takes out and End puts
+        // back: the stretches through that card fade with it, and left a hole in the line.
+        let drawsOnce = isHeld || isMoving || (isResizing && cards.contains(where: isEmpty))
         RailStack {
             // Each row learns its place from the rail. Rows taken as a view's subviews could
             // not: a subview resolves in its container's environment, not one set on it.

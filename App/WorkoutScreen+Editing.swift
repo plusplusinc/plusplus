@@ -54,6 +54,10 @@ extension WorkoutScreen {
     func delete(_ id: WorkoutExercise.ID, footDelay: Duration = .zero) {
         closeHeartRate()
         withAnimation(.railChange) {
+            // Its card left empty, the line's end moves to another card.
+            if let section = workout.section(of: id), workout.rows(in: section.id).count == 1 {
+                drawLineOnce()
+            }
             workout.remove(id)
         }
         settleFoot(after: footDelay)

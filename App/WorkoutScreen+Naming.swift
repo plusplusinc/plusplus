@@ -180,10 +180,26 @@ struct NamingSections: ViewModifier {
                             picks += 1
                             screen.pickedName(name)
                         }
+                        .modifier(KeyboardArrival())
                     }
                 }
                 .sharedBackgroundVisibility(.hidden)
             }
             .sensoryFeedback(.picked, trigger: picks)
+    }
+}
+
+/// The chips coming with the keyboard: as it rises, the system slides its toolbar in from the side
+/// and grows it, over the list, so what is on it fades in once that is nearly done.
+private struct KeyboardArrival: ViewModifier {
+    @State private var hasArrived = false
+
+    /// How long the keyboard takes to bring its toolbar nearly to its place.
+    private static let rise: TimeInterval = 0.25
+
+    func body(content: Content) -> some View {
+        content
+            .animation(.fade.delay(Self.rise)) { $0.opacity(hasArrived ? 1 : 0) }
+            .onAppear { hasArrived = true }
     }
 }

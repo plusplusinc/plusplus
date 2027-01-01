@@ -71,7 +71,7 @@ extension Rail {
     }
 
     /// Whether `card` has no row, or only one still arriving, which takes no room yet.
-    private func isEmpty(_ card: RailCard<RowID>) -> Bool {
+    func isEmpty(_ card: RailCard<RowID>) -> Bool {
         card.rows.allSatisfy { $0 == arriving }
     }
 
@@ -151,8 +151,8 @@ extension Rail {
             .environment(\.railPlace.inset, rowInset)
             .padding(.horizontal, rowInset)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .anchorPreference(key: CardEdges.self, value: .top) {
-                [edge.card: CardEdges.Ends(top: $0)]
+            .anchorPreference(key: CardEdges.self, value: .bounds) {
+                [edge.card: CardEdges.Ends(head: $0)]
             }
             .padding(.top, edge.isFirst ? 0 : RailCardMetrics.gap)
             .background(alignment: .topLeading) { stretch(edge, isDrawn: drawsLine) }
@@ -161,7 +161,7 @@ extension Rail {
                 noteRemeasured()
             }
             .offset(y: shift)
-            .transition(RailCardFade())
+            .transition(RailCardFade(rise: heights.heads[edge.card] ?? 0))
     }
 
     /// The bottom of a card: in an empty one what is given for it, then the card's own room. What
@@ -184,7 +184,9 @@ extension Rail {
                         noteRemeasured()
                     }
                 }
-                .animation(reduceMotion ? nil : .nudge) { $0.opacity(edge.showsEmpty ? 1 : 0) }
+                .animation(emptyFade(isComing: edge.showsEmpty)) {
+                    $0.opacity(edge.showsEmpty ? 1 : 0)
+                }
                 .allowsHitTesting(edge.showsEmpty)
                 .accessibilityShown(edge.showsEmpty)
         }
@@ -193,12 +195,19 @@ extension Rail {
         .transaction(value: edge.showsEmpty) {
             $0.animation = $0.isRailEntry ? RailEntry.space(reduceMotion: reduceMotion) : nil
         }
-        .anchorPreference(key: CardEdges.self, value: .bottom) {
-            [edge.card: CardEdges.Ends(bottom: $0)]
+        .anchorPreference(key: CardEdges.self, value: .bounds) {
+            [edge.card: CardEdges.Ends(foot: $0)]
         }
-        .background(alignment: .topLeading) { stretch(edge, isDrawn: drawsLine) }
+        .background(alignment: .topLeading) { stretch(edge, isFoot: true, isDrawn: drawsLine) }
         .offset(y: shift)
         .transition(RailCardFade())
+    }
+
+    /// What an empty card holds comes once a row removed from there has faded: together, their
+    /// words print over each other. A held row's gap is bare, so there it keeps up with the finger.
+    private func emptyFade(isComing: Bool) -> Animation? {
+        if reduceMotion { return nil }
+        return isComing && drag == nil ? .fadeAfterOut : .nudge
     }
 
     /// How far down an empty card's row the line breaks around its +, which sits where a row's
@@ -241,13 +250,21 @@ extension Rail {
 
     /// The line's stretch through a card's end, as each row draws its own, gone at once while the
     /// rail draws the line (`RailPlace.drawsOwnLine`).
-    private func stretch(_ edge: RailPiece<Data.Element>.Edge, isDrawn: Bool) -> some View {
+    /// A foot under a row is a few points of it, in whole as the head under it starts: run on in
+    /// step, the two left a gap between them.
+    private func stretch(
+        _ edge: RailPiece<Data.Element>.Edge,
+        isFoot: Bool = false,
+        isDrawn: Bool,
+    ) -> some View {
         RailStretch()
             .padding(.leading, rowInset)
             .scaleEffect(y: edge.isOnLine ? 1 : 0, anchor: .top)
             .transaction(value: edge.isOnLine) { transaction in
                 if transaction.isRailEntry {
-                    transaction.animation = RailEntry.acrossCards(reduceMotion: reduceMotion)
+                    transaction.animation = isFoot && !edge.showsEmpty
+                        ? RailEntry.intoCards(reduceMotion: reduceMotion)
+                        : RailEntry.acrossCards(reduceMotion: reduceMotion)
                 }
             }
             .opacity(isDrawn ? 1 : 0)
@@ -258,13 +275,13 @@ extension Rail {
     /// bottom. One drawing for a card, always, rather than a slice behind each of its views: a
     /// slice fades with a row that goes, which would show the screen through the card, and the
     /// wells and the line drawn once under the rows would be under it. It moves on the views' own
-    /// transaction, as the line drawn once does (`RailDrawing`).
+    /// transaction, as the line drawn once does (`RailDrawing`), and opens and closes on it too
+    /// (`RailGround`).
     func grounds(_ edges: [UUID: CardEdges.Ends], in proxy: GeometryProxy) -> some View {
         ForEach(shownCards) { card in
-            if let ends = edges[card.id], let top = ends.top, let bottom = ends.bottom {
-                CardGround(top: proxy[top].y, bottom: proxy[bottom].y, radius: Radius.card)
-                    .fill(.pp(.surface))
-                    .transition(RailCardFade(isGround: true))
+            if let ends = edges[card.id], let head = ends.head, let foot = ends.foot {
+                Color.clear
+                    .transition(RailGround(head: proxy[head], foot: proxy[foot]))
             }
         }
         .allowsHitTesting(false)
@@ -320,8 +337,8 @@ private nonisolated struct CardSides: Shape {
     }
 }
 
-/// A card's ground from `top` to `bottom`, across its frame.
-private nonisolated struct CardGround: Shape {
+/// From `top` to `bottom`, across its frame.
+nonisolated struct GroundShape: Shape {
     var top: CGFloat
     var bottom: CGFloat
     let radius: CGFloat
@@ -341,18 +358,18 @@ private nonisolated struct CardGround: Shape {
     }
 }
 
-/// Where each card starts and ends, by its id.
+/// Each card's head and foot, by its id.
 struct CardEdges: PreferenceKey {
     struct Ends {
-        var top: Anchor<CGPoint>?
-        var bottom: Anchor<CGPoint>?
+        var head: Anchor<CGRect>?
+        var foot: Anchor<CGRect>?
     }
 
     static let defaultValue: [UUID: Ends] = [:]
 
     static func reduce(value: inout [UUID: Ends], nextValue: () -> [UUID: Ends]) {
         value.merge(nextValue()) { one, other in
-            Ends(top: one.top ?? other.top, bottom: one.bottom ?? other.bottom)
+            Ends(head: one.head ?? other.head, foot: one.foot ?? other.foot)
         }
     }
 }
