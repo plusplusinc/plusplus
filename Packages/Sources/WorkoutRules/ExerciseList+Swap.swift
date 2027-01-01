@@ -20,6 +20,35 @@ extension ExerciseList {
         wholeProgression(with: exercise).filter { passesLevel($0, in: filter) }
     }
 
+    /// What the list shows with `query` typed once its filters change
+    /// (`ExerciseFilter.keeping(_:from:)`). In place of `current`, with `view` the view picked
+    /// until then: its progression, if that is what shows and Level alone changed, since any other
+    /// filter takes the list to All exercises. Else the filters' matches. `current` is nil in Add
+    /// exercise, and `opened` is it while the filters are those the list opened with.
+    public func listed(
+        after change: (filter: ExerciseFilter, isLevelAlone: Bool),
+        matching query: String,
+        swapping current: Exercise?,
+        in view: SwapView,
+        openedFor opened: Exercise.ID?,
+    ) -> [Exercise] {
+        if let current, change.isLevelAlone, view.shown(matching: query) == .progression,
+           hasProgression(current)
+        {
+            return progression(with: current, by: change.filter)
+        }
+        return filtered(
+            by: change.filter,
+            matching: query,
+            openedFor: change.isLevelAlone ? opened : nil,
+        ).matches
+    }
+
+    /// Whether `exercise` is in a progression.
+    public func hasProgression(_ exercise: Exercise) -> Bool {
+        !wholeProgression(with: exercise).isEmpty
+    }
+
     private func wholeProgression(with exercise: Exercise) -> [Exercise] {
         if let own = Self.progression(of: exercise.id) {
             return own.compactMap(self.exercise(id:))

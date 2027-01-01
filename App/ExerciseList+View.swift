@@ -254,19 +254,19 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     /// behind a filter's sheet. At the write, not from a change of the filter, which can be
     /// skipped. Every change, Clear, an offer, a chip, is one `.tapChange` transaction, so the
     /// filter buttons move alike on and off. Level alone changed leaves the rest as they are, a
-    /// swap's search looking past them too
-    /// (`ExerciseFilter.keeping(_:from:)`).
+    /// swap's search looking past them too (`ExerciseFilter.keeping(_:from:)`).
     private func change(from lit: ExerciseFilter, to changed: ExerciseFilter) {
-        let (kept, isLevelAlone) = filter.keeping(changed, from: lit)
-        let opened = isLevelAlone ? openedFor : nil
-        let shown = if let swapping, swapping.shown(matching: query) == .progression {
-            exercises.progression(with: swapping.current, by: kept)
-        } else {
-            exercises.filtered(by: kept, matching: query, openedFor: opened).matches
-        }
+        let change = filter.keeping(changed, from: lit)
+        let shown = exercises.listed(
+            after: change,
+            matching: query,
+            swapping: swapping?.current,
+            in: swapping?.view ?? .all,
+            openedFor: openedFor,
+        )
         withAnimation(.filterChange(reduceMotion: reduceMotion)) {
-            filter = kept
-            if !isLevelAlone { swapping?.filterChosen() }
+            filter = change.filter
+            if !change.isLevelAlone { swapping?.filterChosen() }
         }
         AccessibilityNotification.Announcement(FilterBar.countText(shown.count)).post()
     }

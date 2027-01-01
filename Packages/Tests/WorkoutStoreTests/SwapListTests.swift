@@ -116,6 +116,29 @@ struct SwapListTests {
         #expect(change.isLevelAlone)
     }
 
+    /// The names listed in place of Push-up, seen in Progression, once `turn` has changed the
+    /// filters it opened with.
+    private func listed(_ turn: (inout ExerciseFilter) -> Void) throws -> [String] {
+        let pushUp = try exercise("Push-up")
+        let opened = list.swapFilter(for: pushUp)
+        var changed = opened
+        turn(&changed)
+        return list.listed(
+            after: opened.keeping(changed, from: opened),
+            matching: "",
+            swapping: pushUp,
+            in: .progression,
+            openedFor: pushUp.id,
+        ).map(\.name)
+    }
+
+    @Test("A filter turned on from Progression leaves it for the matches; Level narrows it there")
+    func listedOnceChanged() throws {
+        #expect(try listed { $0.level = 3 ... 5 } == ["Decline push-up", "Ring push-up"])
+        let rings = try listed { $0.equipment = [.piece(.rings)] }
+        #expect(rings == ["Ring dip", "Ring push-up"])
+    }
+
     @Test("Each progression names built-ins offered, none of them in two")
     func progressionsNameBuiltIns() {
         let ids = ExerciseList.progressions.flatMap(\.self)
