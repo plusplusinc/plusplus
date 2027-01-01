@@ -37,7 +37,7 @@ extension WorkoutScreen {
                 isEditable: !isWorkingOut,
                 focus: $namedSection,
                 touches: naming.touches,
-                rename: { typed(name: $0, of: id) },
+                rename: { workout.renameSection(id, to: $0) },
                 remove: { removeSection(id) },
             )
             .landingMark(id == tracking.section, upTo: Self.tallestHead)

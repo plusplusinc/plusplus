@@ -29,8 +29,13 @@ extension Workout {
         return sections.first { $0.id == section }
     }
 
+    /// The section `id` opens, as its very first row; nil for any other row.
+    public func sectionOpened(by id: WorkoutExercise.ID) -> WorkoutSection? {
+        section(of: id).flatMap { rows(in: $0.id).first?.id == id ? $0 : nil }
+    }
+
     /// Whether `id`, or the superset it is in, is the first thing in its section.
-    public func isFirstInSection(_ id: WorkoutExercise.ID) -> Bool {
+    private func isFirstInSection(_ id: WorkoutExercise.ID) -> Bool {
         guard let start = sectionStart(at: id) else { return false }
         return start == 0 || exercises[start - 1].sectionID != exercises[start].sectionID
     }
@@ -106,19 +111,15 @@ extension Workout {
     /// above it, or the first, and the rows in the sections' order, each section's in the order
     /// they were.
     package mutating func normalizeSections() {
-        var order: [WorkoutSection.ID: Int] = [:]
-        for section in sections where order[section.id] == nil {
-            order[section.id] = order.count
-        }
-        var left = Set(order.keys)
-        sections.removeAll { left.remove($0.id) == nil }
+        var ids: Set<WorkoutSection.ID> = []
+        sections.removeAll { !ids.insert($0.id).inserted }
         var above = sections.first?.id
         var supersets: [UUID: WorkoutSection.ID] = [:]
         for index in exercises.indices {
             let row = exercises[index]
             if let kept = row.supersetID.flatMap({ supersets[$0] }) {
                 above = kept
-            } else if let own = row.sectionID, order[own] != nil {
+            } else if let own = row.sectionID, ids.contains(own) {
                 above = own
             }
             exercises[index].sectionID = above
@@ -127,13 +128,7 @@ extension Workout {
             }
         }
         if sections.count > 1 {
-            // By section, then by where it was: a sort alone needn't keep equal rows in order.
-            let places = exercises.enumerated().map { offset, row in
-                (row: row, section: row.sectionID.flatMap { order[$0] } ?? 0, offset: offset)
-            }
-            exercises = places
-                .sorted { ($0.section, $0.offset) < ($1.section, $1.offset) }
-                .map(\.row)
+            exercises = sections.flatMap { rows(in: $0.id) }
         }
         exercises.normalizeSupersets()
     }

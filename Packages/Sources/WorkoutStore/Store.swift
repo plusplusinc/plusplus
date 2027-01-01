@@ -63,7 +63,7 @@ public actor Store {
             let workoutSession = current.workoutSession
             let exercises = try exercises(weightUnit: weightUnit)
             let workout = try stored(id: workoutSession.workoutID)
-                .map { self.workout(from: $0, exercises: exercises, weightUnit: weightUnit) }
+                .map { Self.workout(from: $0, exercises: exercises, weightUnit: weightUnit) }
                 ?? Workout(id: workoutSession.workoutID, name: workoutSession.workoutName)
             return .inProgress(workout, workoutSession)
         }
@@ -71,7 +71,7 @@ public actor Store {
         let workouts = try modelContext.fetch(FetchDescriptor<StoredWorkout>())
         guard let latest = workouts.min(by: Self.isMoreRecent(_:than:)) else { return .newWorkout }
         if let up = try workoutUp(among: workouts, now: now, calendar: calendar) {
-            return try .workout(workout(
+            return try .workout(Self.workout(
                 from: up,
                 exercises: exercises(weightUnit: weightUnit),
                 weightUnit: weightUnit,
@@ -84,7 +84,7 @@ public actor Store {
         finished.fetchLimit = 1
         let lastFinish = try modelContext.fetch(finished).first?.endedAt ?? .distantPast
         guard lastFinish <= latest.recency else { return .workouts }
-        return try .workout(workout(
+        return try .workout(Self.workout(
             from: latest,
             exercises: exercises(weightUnit: weightUnit),
             weightUnit: weightUnit,
@@ -202,7 +202,7 @@ public actor Store {
         let exercises = try exercises(weightUnit: weightUnit)
         return try modelContext.fetch(FetchDescriptor<StoredWorkout>())
             .sorted(by: Self.isMoreRecent(_:than:))
-            .map { workout(from: $0, exercises: exercises, weightUnit: weightUnit) }
+            .map { Self.workout(from: $0, exercises: exercises, weightUnit: weightUnit) }
     }
 
     /// Saves the workout as it is now, edited at `now`, or deletes it once it is empty, unless
@@ -298,7 +298,7 @@ public actor Store {
     /// exercise this build can't read, is left out rather than failing the workout, and kept in
     /// the store by its saves (`writeRows`). Supersets and sections come back whole, as the rules
     /// keep them.
-    func workout(
+    static func workout(
         from stored: StoredWorkout,
         exercises list: ExerciseList,
         weightUnit: WeightUnit,

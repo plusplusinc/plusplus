@@ -23,7 +23,8 @@ public struct SectionHead: View {
 
     /// `focus` holds the id of the section whose name is being typed; nil leaves the name
     /// unfocused, as a snapshot draws it. `touches` are those the field counts itself among, so a
-    /// touch on it doesn't end the typing. `rename` is called on every change to the name.
+    /// touch on it doesn't end the typing. `rename` is called on every change to the name,
+    /// with the spaces typed at its ends.
     public init(
         _ id: UUID,
         name: String,
@@ -43,9 +44,9 @@ public struct SectionHead: View {
     }
 
     @Environment(\.isRailTurning) private var isTurning
-    /// The newest name typed, and the one drawn as it was: two keys can come before the next
-    /// drawing, when `name` still lacks the first.
-    @State private var newest: (typed: String, over: String)?
+    /// The name as it is being typed: `name` can lack a space just typed at its end, which is the
+    /// start of the next word, and, between two keys before the next drawing, the first's letter.
+    @State private var draft: String?
 
     private static let placeholder = "Section name"
 
@@ -94,16 +95,16 @@ public struct SectionHead: View {
 
     private var field: some View {
         let typed = Binding {
-            name
+            draft ?? name
         } set: { typed in
-            let current = newest.flatMap { $0.over == name ? $0.typed : nil } ?? name
+            let current = draft ?? name
             guard typed != current else { return }
             if Self.isReturn(typed, in: current) {
                 focus?.wrappedValue = nil
             } else {
                 // Pasted, a line's end is a space.
                 let text = String(typed.map { $0.isNewline ? " " : $0 })
-                newest = (text, over: name)
+                draft = text
                 rename(text)
             }
         }
@@ -118,8 +119,7 @@ public struct SectionHead: View {
         .tint(.pp(.textPrimary))
         .submitLabel(.done)
         .modifier(Focused(binding: focus, id: id))
-        // The name can be changed as the typing ends, its spaces trimmed.
-        .onChange(of: isEditing) { newest = nil }
+        .onChange(of: isEditing) { draft = nil }
         .touchRegion(touches)
         .allowsHitTesting(isEditable)
         .accessibilityLabel(Self.placeholder)

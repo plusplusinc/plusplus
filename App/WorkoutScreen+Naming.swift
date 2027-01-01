@@ -23,24 +23,14 @@ extension WorkoutScreen {
         }
     }
 
-    /// Each change, as typed: a space at the end is the start of the next word, until the typing
-    /// ends.
-    func typed(name: String, of section: WorkoutSection.ID) {
-        guard let index = workout.sections.firstIndex(where: { $0.id == section }) else { return }
-        workout.sections[index].name = name
-    }
-
     func pickedName(_ name: String) {
         guard let section = namedSection else { return }
         workout.renameSection(section, to: name)
         namedSection = nil
     }
 
-    /// The name with the caret changed from `old`'s to `new`'s, or to none.
-    func namingMoved(from old: WorkoutSection.ID?, to new: WorkoutSection.ID?) {
-        if let old, let section = workout.sections.first(where: { $0.id == old }) {
-            workout.renameSection(old, to: section.name)
-        }
+    /// The name with the caret changed to `new`'s, or to none.
+    func namingMoved(to new: WorkoutSection.ID?) {
         naming.head = nil
         if new == nil {
             leaveNamingRoom()
@@ -65,8 +55,7 @@ extension WorkoutScreen {
         showName()
     }
 
-    func namingScrolled(_ extent: ScrollExtent) {
-        naming.extent = extent
+    func namingScrolled() {
         if naming.isWaiting {
             showName()
         }
@@ -76,10 +65,10 @@ extension WorkoutScreen {
     /// room under the list is laid out a scroll there would stop short, so it waits for it.
     private func showName() {
         guard namedSection != nil, let head = naming.head, let keyboard = naming.keyboardTop,
-              var extent = naming.extent else { return }
+              var extent = rowFrames.extent else { return }
         extent.containerHeight -= max(naming.listBottom - keyboard, 0)
         let wanted = extent.scrolledY(showing: head.minY, to: head.maxY + Self.underName)
-        naming.isWaiting = wanted > (naming.extent?.endY ?? 0)
+        naming.isWaiting = wanted > (rowFrames.extent?.endY ?? 0)
         guard !naming.isWaiting, abs(wanted - extent.scrolledY) > 1 else { return }
         withAnimation(reduceMotion ? nil : .scroll) { scrollPosition.scrollTo(y: wanted) }
     }
@@ -88,8 +77,8 @@ extension WorkoutScreen {
     private func leaveNamingRoom() {
         naming.isWaiting = false
         guard hasNamingRoom else { return }
-        let end = naming.extent.map { max($0.endY - listHeight, 0) } ?? 0
-        guard let extent = naming.extent, extent.scrolledY > end, !reduceMotion else {
+        let end = rowFrames.extent.map { max($0.endY - listHeight, 0) } ?? 0
+        guard let extent = rowFrames.extent, extent.scrolledY > end, !reduceMotion else {
             return closeNamingRoom()
         }
         withAnimation(.scroll) { scrollPosition.scrollTo(y: end) }
@@ -121,7 +110,6 @@ final class SectionNaming {
     var keyboardTop: CGFloat?
     /// The bottom of the list between the bars, in the window.
     var listBottom: CGFloat = 0
-    var extent: ScrollExtent?
     /// Whether the name waits for the room under the list to be scrolled into view.
     var isWaiting = false
 }
@@ -136,11 +124,11 @@ struct NamingSections: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: screen.namedSection) { old, new in
+            .onChange(of: screen.namedSection) { _, new in
                 if new != nil {
                     showsChips = true
                 }
-                screen.namingMoved(from: old, to: new)
+                screen.namingMoved(to: new)
             }
             .onChange(of: screen.titleEdit.isEditing) { _, isEditing in
                 if isEditing {

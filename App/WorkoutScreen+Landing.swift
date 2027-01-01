@@ -29,11 +29,7 @@ extension WorkoutScreen {
     /// The section whose card the list lands for `id`: the one it is first in, so the section's
     /// name shows above it. Nil for any other row, which lands by itself.
     func landingSection(of id: WorkoutExercise.ID?) -> WorkoutSection.ID? {
-        let listed = listed
-        guard let id, let section = listed.section(of: id)?.id,
-              listed.rows(in: section).first?.id == id
-        else { return nil }
-        return section
+        id.flatMap { listed.sectionOpened(by: $0)?.id }
     }
 
     /// What goes under the bar as the list lands on `id`'s row, in the list's content: the row's

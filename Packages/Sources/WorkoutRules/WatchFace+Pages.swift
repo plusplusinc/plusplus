@@ -56,11 +56,8 @@ extension LiveWorkout {
     public func watchList(locale: Locale = .current) -> [WatchListRow] {
         let shown = parts.shown
         var rows = shown.listRows(locale: locale)
-        for section in shown.workout.sections {
-            let first = shown.workout.rows(in: section.id).first?.id
-            if let index = rows.firstIndex(where: { $0.id == first }) {
-                rows[index].opens = section.name
-            }
+        for index in rows.indices {
+            rows[index].opens = shown.workout.sectionOpened(by: rows[index].id)?.name
         }
         return rows
     }
