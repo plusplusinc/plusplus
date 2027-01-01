@@ -28,10 +28,9 @@ import WorkoutStore
 /// question.
 struct ExerciseForm: View {
     /// What the form ends in: Delete exercise for one someone created, Clear customizations for
-    /// a built-in, with the settings it shipped with. Delete's question names the open workout
-    /// first when it uses the exercise (`DeleteQuestion`).
+    /// a built-in, with the settings it shipped with. Delete asks `question` (`DeleteQuestion`).
     enum Ending {
-        case delete(usedByOpenWorkout: Bool, () async -> Void)
+        case delete(question: String, () async -> Void)
         case clear(original: ExerciseSettings, () async -> Void)
     }
 
@@ -207,8 +206,7 @@ struct ExerciseForm: View {
             )
             usedInSection
             switch ending {
-            case let .delete(usedByOpen, onDelete):
-                deleteSection(usedByOpenWorkout: usedByOpen, onDelete)
+            case let .delete(question, onDelete): deleteSection(question, onDelete)
             case let .clear(original, onClear): clearSection(original, onClear)
             }
         }
@@ -302,7 +300,7 @@ struct ExerciseForm: View {
     }
 
     private func deleteSection(
-        usedByOpenWorkout: Bool,
+        _ question: String,
         _ onDelete: @escaping () async -> Void,
     ) -> some View {
         Section {
@@ -320,10 +318,7 @@ struct ExerciseForm: View {
                     afterLastSave { await onDelete() }
                 }
             } message: {
-                Text(DeleteQuestion.message(
-                    workoutCount: usedIn.count,
-                    usedByOpenWorkout: usedByOpenWorkout,
-                ))
+                Text(question)
             }
         }
         .listRowBackground(Color.pp(.surface))
@@ -364,7 +359,7 @@ struct UsedInList: View {
             exercises: .builtIn,
             usedIn: ["PT day A", "Total body"],
             onSave: { _ in },
-            ending: .delete(usedByOpenWorkout: true) { },
+            ending: .delete(question: "It will be removed from this workout.") { },
             equipmentEditing: .preview,
         )
     }

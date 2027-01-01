@@ -17,7 +17,11 @@ struct DeleteQuestionTests {
     )
     func namesOpenWorkout(workoutCount: Int, workouts: String) {
         #expect(
-            DeleteQuestion.message(workoutCount: workoutCount, usedByOpenWorkout: true)
+            DeleteQuestion.message(
+                workoutCount: workoutCount,
+                usedByOpenWorkout: true,
+                hasComments: false,
+            )
                 == workouts + Self.history,
         )
     }
@@ -32,8 +36,26 @@ struct DeleteQuestionTests {
     )
     func countsOtherWorkouts(workoutCount: Int, workouts: String) {
         #expect(
-            DeleteQuestion.message(workoutCount: workoutCount, usedByOpenWorkout: false)
+            DeleteQuestion.message(
+                workoutCount: workoutCount,
+                usedByOpenWorkout: false,
+                hasComments: false,
+            )
                 == workouts + Self.history,
         )
+    }
+
+    @Test("It says the comments go too, only when there are some", arguments: [true, false])
+    func namesComments(usedByOpenWorkout: Bool) {
+        func message(hasComments: Bool) -> String {
+            DeleteQuestion.message(
+                workoutCount: 1,
+                usedByOpenWorkout: usedByOpenWorkout,
+                hasComments: hasComments,
+            )
+        }
+        let comments = " Its comments will be deleted too."
+        #expect(message(hasComments: true).hasSuffix(comments + Self.history))
+        #expect(!message(hasComments: false).contains("comments"))
     }
 }

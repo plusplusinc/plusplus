@@ -175,8 +175,22 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
         }
     }
 
+    /// Pull-up's note, "Seat on", gets its last characters and its page is left up, for the app
+    /// to be left and ended on: the relaunch then reads them, which only the running app shows,
+    /// since the page stores them as the app goes. Returns the note's field.
+    @MainActor
+    private func theNoteStillBeingTyped(in app: XCUIApplication) -> XCUIElement {
+        let note = app.textViews["Cues"]
+        app.buttons["Cues, Seat on"].tap()
+        XCTAssertTrue(app.keyboards.element.appears(), "A tap on the note wrote nothing")
+        note.typeText(" 4")
+        XCTAssertEqual(note.value(becoming: "Seat on 4"), "Seat on 4")
+        return note
+    }
+
     /// An add, a delete, and a rename each change the workout in progress, and, paused, it
-    /// comes back through a relaunch with them and its time held. Returns the new name.
+    /// comes back through a relaunch with them, its time held, and the note as it was being
+    /// typed when the app was left. Returns the new name.
     @MainActor
     private func editsStayOn(in app: XCUIApplication, title: XCUIElement) throws -> String {
         try XCTContext
@@ -210,6 +224,7 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
                 key.tap()
                 XCTAssertEqual(reading(key.label, becoming: "Resume", within: 2), "Resume")
                 let held = key.seconds
+                let note = theNoteStillBeingTyped(in: app)
                 relaunchThroughFailedOpens(in: app)
                 XCTAssertTrue(key.appears(), "The workout did not come back")
                 XCTAssertEqual(key.label, "Resume")
@@ -228,15 +243,13 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
                     "Balance board hold", "Barbell back squat", "Calf raise", "Step-up",
                     "Inverted row", "Chin-up", "Biceps curl", "Push-up",
                 ])
-                // The note came back, and a tap on it opens its sheet, writing it.
+                // The note came back whole, and a tap on it opens its page, writing it.
                 app.buttons["Cues, Seat on 4"].tap()
-                let note = app.textViews["Cues"]
                 XCTAssertTrue(app.keyboards.element.appears(), "A tap on the note wrote nothing")
                 XCTAssertTrue(note.value(forKey: "hasKeyboardFocus") as? Bool == true)
                 XCTAssertEqual(note.value as? String, "Seat on 4")
-                // Unchanged, the × closes it without asking.
-                app.buttons["cuesSheet.discard"].tap()
-                XCTAssertTrue(note.disappears(), "The × left the note's sheet up")
+                app.navigationBars["Cues"].buttons["BackButton"].tap()
+                XCTAssertTrue(note.disappears(), "Back left the note's page up")
                 app.buttons["Close"].tap()
                 XCTAssertTrue(
                     app.buttons["Reps"].disappears(),
