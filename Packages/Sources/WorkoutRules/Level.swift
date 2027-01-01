@@ -7,6 +7,9 @@
 /// The lists filter by a range of them (`ExerciseFilter.level`), and no row shows one.
 public enum Level {
     public static let scale = 1 ... 5
+    /// What the sheet's slider reads at the scale's two ends.
+    public static let easiest = "Easiest"
+    public static let hardest = "Hardest"
 
     /// A range the Level sheet sets in one tap.
     public struct Shortcut: Hashable, Sendable {
@@ -95,10 +98,15 @@ extension ExerciseList {
     }
 
     /// Those of `exercises` that pass `filter`'s Level, the easiest first and each
-    /// level's in their order; all of them, as they are, while it is off.
+    /// level's in their order; all of them, as they are, while it is off. The names one with no
+    /// level of its own is looked for in are folded once, and only for such a one: a thumb on
+    /// Level's slider asks for the list again at each number.
     func easiestFirst(_ exercises: [Exercise], in filter: ExerciseFilter) -> [Exercise] {
         guard filter.isLevelOn else { return exercises }
-        let rated = Dictionary(grouping: exercises, by: level(of:))
+        let namesakes = exercises.contains { $0.level == nil } ? namesakes : []
+        let rated = Dictionary(grouping: exercises) {
+            $0.level ?? namesake(of: $0, among: namesakes)?.level
+        }
         return filter.level.flatMap { rated[$0, default: []] }
     }
 }

@@ -167,7 +167,7 @@ extension WorkoutScreen {
         if let item = listed.exercises.first(where: { $0.id == set.row }) {
             let place = item.place(
                 set: set.round,
-                inRounds: shown?.goesInRounds(item.id) ?? listed.goesInRounds(item.id),
+                inRounds: goesInRounds(item.id),
                 locale: locale,
             )
             SetSheet(

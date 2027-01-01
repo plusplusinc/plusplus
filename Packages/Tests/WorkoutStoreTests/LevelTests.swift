@@ -116,14 +116,14 @@ struct LevelTests {
         #expect(found.map(\.name) == ["Chin-up", "Pull-up", "Ring push-up", "Turkish get-up"])
     }
 
-    /// What is typed goes from `old` to `new`, with `picked` the view picked.
+    /// What is typed goes from `old` to `new`, with Progression the view picked.
     private func typed(
         _ filter: ExerciseFilter,
         from old: String,
         to new: String,
-        in picked: SwapView,
     ) -> ExerciseFilter {
-        filter.moved(from: picked.shown(matching: old), to: picked.shown(matching: new))
+        let picked = SwapView.progression
+        return filter.moved(from: picked.shown(matching: old), to: picked.shown(matching: new))
     }
 
     @Test("A search from a progression turns Level off, and so does going back to it")
@@ -132,21 +132,14 @@ struct LevelTests {
         let opened = list.swapFilter(for: pushUp)
         var filter = opened
         filter.level = 2 ... 2
-        filter = typed(filter, from: "", to: "r", in: .progression)
+        filter = typed(filter, from: "", to: "r")
         #expect(filter == opened)
         #expect(list.filtered(by: filter, matching: "ring dip", openedFor: pushUp.id)
             .matches.map(\.name) == ["Ring dip"])
         // Chosen while searching, it holds as more is typed, until the progression is back.
         filter.level = 5 ... 5
-        #expect(typed(filter, from: "r", to: "ring", in: .progression).level == 5 ... 5)
-        #expect(typed(filter, from: "ring", to: "", in: .progression) == opened)
-    }
-
-    @Test("Chosen in All exercises, Level stays on as a search starts and ends")
-    func searchFromAll() {
-        let filter = ExerciseFilter(muscleGroups: [.chest], level: 2 ... 2)
-        #expect(typed(filter, from: "", to: "ring", in: .all) == filter)
-        #expect(typed(filter, from: "ring", to: "", in: .all) == filter)
+        #expect(typed(filter, from: "r", to: "ring") == filter)
+        #expect(typed(filter, from: "ring", to: "") == opened)
     }
 
     @Test("A progression keeps its own order, narrowed by nothing but Level")

@@ -17,8 +17,7 @@ extension ExerciseList {
         with exercise: Exercise,
         by filter: ExerciseFilter = ExerciseFilter(),
     ) -> [Exercise] {
-        let whole = wholeProgression(with: exercise)
-        return filter.isLevelOn ? whole.filter { passesLevel($0, in: filter) } : whole
+        wholeProgression(with: exercise).filter { passesLevel($0, in: filter) }
     }
 
     private func wholeProgression(with exercise: Exercise) -> [Exercise] {
@@ -45,17 +44,25 @@ extension ExerciseList {
 
     /// The exercise with muscles known, of the same kind, that the name of one with none holds,
     /// the longest such name winning: Incline push-up over Push-up. Not a name of a letter or
-    /// two, which most names would hold.
-    func namesake(of exercise: Exercise) -> Exercise? {
+    /// two, which most names would hold. A pass over many exercises hands it `namesakes`, worked
+    /// out once.
+    func namesake(of exercise: Exercise, among namesakes: [Namesake]? = nil) -> Exercise? {
         guard exercise.tags.primary.isEmpty else { return nil }
         let name = FilterOffer.folded(exercise.name)
-        return all
-            .filter { other in
-                guard !other.tags.primary.isEmpty, other.kind == exercise.kind else { return false }
-                let otherName = FilterOffer.folded(other.name)
-                return otherName.count > 2 && name.contains(otherName)
-            }
+        return (namesakes ?? self.namesakes)
+            .filter { $0.exercise.kind == exercise.kind && name.contains($0.name) }
+            .map(\.exercise)
             .max { $0.name.count < $1.name.count }
+    }
+
+    /// An exercise another's name can hold, and its name folded to look for in it.
+    typealias Namesake = (exercise: Exercise, name: String)
+
+    /// Each of them: folding every name is most of what finding one costs.
+    var namesakes: [Namesake] {
+        all.lazy.filter { !$0.tags.primary.isEmpty }
+            .map { ($0, FilterOffer.folded($0.name)) }
+            .filter { $0.1.count > 2 }
     }
 }
 

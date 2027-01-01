@@ -3,9 +3,7 @@ import SwiftUI
 
 /// The room a sheet leaves around its content and its title.
 private nonisolated struct SheetRoom: Equatable {
-    /// The Home indicator's room is under the content: all it needs there, as more on top of that
-    /// read as a gap under its last card, three times the one beside it.
-    var isAboveIndicator = true
+    var bottom = SheetBottomRoom()
     /// The widest a title goes and is still centered in the sheet, with a button on one side
     /// alone: wider, the bar centers it in what the button leaves. Nil until measured.
     var title: CGFloat?
@@ -13,7 +11,7 @@ private nonisolated struct SheetRoom: Equatable {
     init() { }
 
     init(_ sheet: GeometryProxy) {
-        isAboveIndicator = sheet.safeAreaInsets.bottom > 0
+        bottom = SheetBottomRoom(sheet)
         title = max(0, sheet.size.width - 2 * (Spacing.md + Touch.minimum + Spacing.md))
     }
 }
@@ -50,7 +48,7 @@ struct FittingSheet<Content: View>: View {
             ScrollView {
                 content
                     .padding([.horizontal, .top], Spacing.md)
-                    .padding(.bottom, room.isAboveIndicator ? 0 : Spacing.md)
+                    .padding(.bottom, room.bottom.padding)
             }
             .scrollBounceBehavior(.basedOnSize)
             .onScrollGeometryChange(for: CGFloat?.self, of: fittingHeight) { _, height in

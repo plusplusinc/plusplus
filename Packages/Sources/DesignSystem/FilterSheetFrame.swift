@@ -32,8 +32,8 @@ struct FilterSheetFrame<Content: View>: View {
     /// measured.
     @State private var headerHeight: CGFloat?
     @State private var contentHeight: CGFloat?
-    /// The home indicator's room is under a fitted sheet's content, and all it needs there.
-    @State private var isAboveIndicator = true
+    /// Under a fitted sheet's content.
+    @State private var bottomRoom = SheetBottomRoom()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
@@ -51,8 +51,8 @@ struct FilterSheetFrame<Content: View>: View {
     var body: some View {
         if fitsContent {
             sheet
-                .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.bottom > 0 } action: {
-                    isAboveIndicator = $0
+                .onGeometryChange(for: SheetBottomRoom.self, of: SheetBottomRoom.init) {
+                    bottomRoom = $0
                 }
                 .sheetFits(fit)
         } else {
@@ -76,7 +76,7 @@ struct FilterSheetFrame<Content: View>: View {
                 content
                     .padding(.horizontal, Spacing.md)
                     .padding(.top, Spacing.sm)
-                    .padding(.bottom, fitsContent && isAboveIndicator ? 0 : Spacing.md)
+                    .padding(.bottom, fitsContent ? bottomRoom.padding : Spacing.md)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .onScrollGeometryChange(for: SheetOverflow.Reading.self) { geometry in

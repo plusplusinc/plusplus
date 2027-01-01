@@ -34,7 +34,14 @@ extension View {
 /// observed: a scroll draws nothing from it, and a reset goes with the search's own change.
 final class ListTop {
     var isScrolled = false
-    var resets = 0
+    private(set) var resets = 0
+
+    /// Puts a scrolled list back at its top.
+    func reset() {
+        guard isScrolled else { return }
+        isScrolled = false
+        resets += 1
+    }
 }
 
 /// A heading's ground as it pins under the filters, the list's width, so the rows go under it as

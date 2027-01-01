@@ -182,7 +182,6 @@ struct WorkoutsSnapshotTests {
                 lit: 1,
                 onPreset: { _ in },
             )
-            .padding(-Spacing.xs)
             .onSnapshotScreen(),
             width: 375,
         )

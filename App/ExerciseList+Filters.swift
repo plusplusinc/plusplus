@@ -50,12 +50,15 @@ struct FilterBar: View {
                     kindMenu
                         .transition(.opacity)
                 }
-                button(
-                    "Level",
-                    choice: filter.levelLabel,
-                    spoken: filter.levelSpoken,
-                    opens: .level,
-                )
+                Button { onOpen(.level) } label: {
+                    FilterLabel(
+                        "Level",
+                        choice: filter.levelLabel,
+                        spoken: filter.levelSpoken,
+                        changesInPlace: true,
+                    )
+                }
+                .buttonStyle(.plain)
                 if !isOverProgression {
                     button(
                         "Equipment",
@@ -101,7 +104,7 @@ struct FilterBar: View {
                 })
             }
         } label: {
-            label("Kind", choice: filter.kindLabel)
+            FilterLabel("Kind", choice: filter.kindLabel)
         }
         // A pick makes a new button, which grows into its place as the others slide. The
         // closing menu shrinks back into the button it opened from: resized under it, that one
@@ -116,20 +119,10 @@ struct FilterBar: View {
     private func button(
         _ name: String,
         choice: String?,
-        spoken: String? = nil,
         opens sheet: FilterSheet,
     ) -> some View {
-        Button { onOpen(sheet) } label: { label(name, choice: choice, spoken: spoken) }
+        Button { onOpen(sheet) } label: { FilterLabel(name, choice: choice) }
             .buttonStyle(.plain)
-    }
-
-    /// A filter's button: its choice, or its name while none is chosen, lit while on. VoiceOver
-    /// reads its name, then the choice (in `spoken` words where given), and selected while on.
-    private func label(_ name: String, choice: String?, spoken: String? = nil) -> some View {
-        FilterLabel(choice ?? name, isOn: choice != nil, lead: name)
-            .accessibilityLabel(name)
-            .accessibilityValue(spoken ?? choice ?? "")
-            .accessibilityAddTraits(choice != nil ? .isSelected : [])
     }
 
     /// The count VoiceOver hears with each change: "12 exercises", "1 exercise", "0 exercises".
@@ -177,6 +170,8 @@ struct ExerciseFilterSheet: View {
                 spokenShortcuts: shortcuts.map(\.spoken),
                 lit: shortcuts.firstIndex { $0.range == filter.level },
                 scale: Level.scale,
+                easiest: Level.easiest,
+                hardest: Level.hardest,
                 range: $filter.level,
                 marked: current,
                 onShortcut: { index in

@@ -29,8 +29,6 @@ struct WorkoutsFilterBar: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// A filter's button: its choice, or its name while none is chosen, lit while on. VoiceOver
-    /// reads its name, then the choice (in `spoken` words where given), and selected while on.
     private func button(
         _ name: String,
         choice: String?,
@@ -38,10 +36,7 @@ struct WorkoutsFilterBar: View {
         opens sheet: WorkoutsSheet,
     ) -> some View {
         Button { onOpen(sheet) } label: {
-            FilterLabel(choice ?? name, isOn: choice != nil)
-                .accessibilityLabel(name)
-                .accessibilityValue(spoken ?? choice ?? "")
-                .accessibilityAddTraits(choice != nil ? .isSelected : [])
+            FilterLabel(name, choice: choice, spoken: spoken)
         }
         .buttonStyle(.plain)
     }

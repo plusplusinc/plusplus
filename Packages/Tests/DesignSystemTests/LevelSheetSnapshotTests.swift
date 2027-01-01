@@ -15,6 +15,8 @@ struct LevelSheetSnapshotTests {
                 spokenShortcuts: ["Easier, 1", "Same, 2", "Harder, 3 to 5"],
                 lit: 2,
                 scale: 1 ... 5,
+                easiest: "Easiest",
+                hardest: "Hardest",
                 range: .constant(3 ... 5),
                 marked: 2,
                 onShortcut: { _ in },

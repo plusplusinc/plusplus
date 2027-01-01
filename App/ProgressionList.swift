@@ -37,16 +37,6 @@ struct Swapping {
         isFilterAsOpened = false
         view = .all
     }
-
-    /// `filter` as what is typed goes from `old` to `new`, which can take the list to its other
-    /// view.
-    func filter(
-        _ filter: ExerciseFilter,
-        typedFrom old: String,
-        to new: String,
-    ) -> ExerciseFilter {
-        filter.moved(from: shown(matching: old), to: shown(matching: new))
-    }
 }
 
 /// The control of Swap exercise's two views, over its list.

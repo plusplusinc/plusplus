@@ -57,11 +57,24 @@ extension View {
 }
 
 /// The height a fitted sheet asks for, for a test, where no system sheet shows to take it.
-struct FittedHeight: PreferenceKey {
-    static let defaultValue: CGFloat? = nil
+struct FittedHeight: FirstValueKey {
+    typealias Wrapped = CGFloat
+}
 
-    static func reduce(value: inout CGFloat?, nextValue: () -> CGFloat?) {
-        value = value ?? nextValue()
+/// The room a fitted sheet leaves under its content. Where the Home indicator's is there, that is
+/// all it needs: more on top of it read as a gap under the last card, three times the one beside
+/// it.
+public nonisolated struct SheetBottomRoom: Equatable {
+    private var isAboveIndicator = true
+
+    public init() { }
+
+    public init(_ sheet: GeometryProxy) {
+        isAboveIndicator = sheet.safeAreaInsets.bottom > 0
+    }
+
+    public var padding: CGFloat {
+        isAboveIndicator ? 0 : Spacing.md
     }
 }
 

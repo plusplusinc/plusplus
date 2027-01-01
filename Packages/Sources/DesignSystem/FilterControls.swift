@@ -22,42 +22,44 @@ private struct FilterCapsule: ViewModifier {
 /// What a filter's button shows: a capsule with its words and a small chevron. Off, it reads
 /// the filter's name in the `pill` gray; on, it reads what is chosen in the primary key's fill.
 /// Every filter's trigger draws this one view, whether it opens a sheet or a menu, so they look
-/// alike. VoiceOver reads the words alone, without the chevron.
+/// alike. VoiceOver reads the filter's name, then the choice, in `spoken` words where given, and
+/// selected while on, without the chevron.
 ///
 /// New words replace the old at once and fade in over the second half of the capsule's easing
 /// to their width (`WordsFade`), while the fill crossfades: crossfaded, the two showed
 /// overlapped mid-way. The words are one `Text` whose string changes, so they ride the capsule
 /// as it moves (a new `Text` showed at its end place while the capsule was still on its way),
 /// cut at the capsule's easing width, so a longer word never runs under the chevron. Words that
-/// stay as only the weight changes don't fade. Nor do words that go on starting with `lead`,
-/// "Level 3–5" to "Level 4–5": they change where they stand, or a finger dragging a
-/// range blinked the whole button at every number.
+/// stay as only the weight changes don't fade. Nor, with `changesInPlace`, does one choice's
+/// change to another, "Level 3–5" to "Level 4–5", or a finger dragging a range blinked the whole
+/// button at every number; turned on or off, those fade too, their color changing with the fill.
 public struct FilterLabel: View {
-    let text: String
-    let isOn: Bool
-    let lead: String?
+    let name: String
+    let choice: String?
+    let spoken: String?
+    let changesInPlace: Bool
 
-    public init(_ text: String, isOn: Bool, lead: String? = nil) {
-        self.text = text
-        self.isOn = isOn
-        self.lead = lead
-    }
-
-    /// The part of the words whose change fades them. `lead` alone, the filter off, is not the
-    /// `lead` words go on from: turning on or off changes the words' color too, which would show
-    /// on the old fill.
-    private var fading: String {
-        guard let lead, text.hasPrefix(lead + " ") else { return text }
-        return lead + " "
+    public init(
+        _ name: String,
+        choice: String? = nil,
+        spoken: String? = nil,
+        changesInPlace: Bool = false,
+    ) {
+        self.name = name
+        self.choice = choice
+        self.spoken = spoken
+        self.changesInPlace = changesInPlace
     }
 
     public var body: some View {
+        let isOn = choice != nil
+        let text = choice ?? name
         HStack(spacing: Spacing.xs) {
             Text(text)
                 .fontWeight(isOn ? .semibold : .medium)
                 .fixedSize()
                 .contentTransition(.identity)
-                .modifier(WordsFade(fading))
+                .modifier(WordsFade(changesInPlace ? String(isOn) : text))
                 // Laid out at full width at once; drawn only as far as the frame has eased.
                 .clipped()
             Image(systemName: "chevron.down")
@@ -71,6 +73,9 @@ public struct FilterLabel: View {
         // scaled minimum stood the row 127 pt tall around a 74 pt capsule.
         .frame(minHeight: Touch.minimum)
         .contentShape(.rect)
+        .accessibilityLabel(name)
+        .accessibilityValue(spoken ?? choice ?? "")
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -263,15 +268,15 @@ struct SmallCapsuleLabel: View {
 #Preview("Labels") {
     VStack(alignment: .leading, spacing: Spacing.md) {
         FlowLayout(spacing: Spacing.sm) {
-            FilterLabel("Muscle", isOn: false)
-            FilterLabel("Kind", isOn: false)
-            FilterLabel("Equipment", isOn: false)
+            FilterLabel("Muscle")
+            FilterLabel("Kind")
+            FilterLabel("Equipment")
         }
         FlowLayout(spacing: Spacing.sm) {
             ClearFiltersLabel()
-            FilterLabel("Chest, Back", isOn: true)
-            FilterLabel("Mobility", isOn: true)
-            FilterLabel("Dumbbells, Bench", isOn: true)
+            FilterLabel("Muscle", choice: "Chest, Back")
+            FilterLabel("Kind", choice: "Mobility")
+            FilterLabel("Equipment", choice: "Dumbbells, Bench")
         }
     }
     .padding()

@@ -71,8 +71,8 @@ private struct SquareLayout: Layout {
 #Preview {
     HStack(spacing: Spacing.sm) {
         ClearFiltersLabel()
-        FilterLabel("Back", isOn: true)
-        FilterLabel("Kind", isOn: false)
+        FilterLabel("Muscle", choice: "Back")
+        FilterLabel("Kind")
     }
     .padding()
     .background(Color.pp(.background))

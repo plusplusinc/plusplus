@@ -27,6 +27,12 @@ extension WorkoutScreen {
         shown?.workout ?? drawnWorkout
     }
 
+    /// Whether `id`'s place reads as a round (`LiveWorkout.goesInRounds(_:)`), as it is listed.
+    func goesInRounds(_ id: WorkoutExercise.ID) -> Bool {
+        // Once `shown` is nil, `listed` is the drawn workout; each read of `shown` builds it.
+        shown?.goesInRounds(id) ?? drawnWorkout.goesInRounds(id)
+    }
+
     /// The workout as shown with `workoutSession` in progress, one the phase holds, with the
     /// workout's own sets.
     func inParts(_ workoutSession: WorkoutSession) -> LiveWorkout {

@@ -208,13 +208,13 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         Binding { query } set: { changed in
             guard changed != query else { return }
             if let swapping {
-                filter = swapping.filter(filter, typedFrom: query, to: changed)
+                filter = filter.moved(
+                    from: swapping.shown(matching: query),
+                    to: swapping.shown(matching: changed),
+                )
             }
             query = changed
-            if top.isScrolled {
-                top.isScrolled = false
-                top.resets += 1
-            }
+            top.reset()
         }
     }
 
@@ -251,10 +251,10 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
 
     /// Writes the filter, `lit` the one in force until then, and tells VoiceOver how many
     /// exercises show after each change, all through this one place: it cannot glance at the list
-    /// behind a filter's sheet. At the write,
-    /// not from a change of the filter, which can be skipped. Every change, Clear, an offer, a
-    /// chip, is one `.tapChange` transaction, so the filter buttons move alike on and off.
-    /// Level alone changed leaves the rest as they are, a swap's search looking past them too
+    /// behind a filter's sheet. At the write, not from a change of the filter, which can be
+    /// skipped. Every change, Clear, an offer, a chip, is one `.tapChange` transaction, so the
+    /// filter buttons move alike on and off. Level alone changed leaves the rest as they are, a
+    /// swap's search looking past them too
     /// (`ExerciseFilter.keeping(_:from:)`).
     private func change(from lit: ExerciseFilter, to changed: ExerciseFilter) {
         let (kept, isLevelAlone) = filter.keeping(changed, from: lit)

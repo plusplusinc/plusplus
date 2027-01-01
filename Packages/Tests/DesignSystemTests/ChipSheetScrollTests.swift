@@ -14,8 +14,6 @@ import UIKit
 @MainActor
 @Suite("Chip sheet scrolling")
 struct ChipSheetScrollTests {
-    private static let room: CGFloat = 34
-
     @Test("Chips that fit at half height leave the sheet nothing to scroll")
     func fittingChipsStayStill() throws {
         let host = UIHostingController(rootView: ChipSheet(
@@ -25,17 +23,10 @@ struct ChipSheetScrollTests {
             name: { $0 },
             onDone: { },
         ))
-        let window = UIWindow.sceneless(hosting: host, at: .large)
+        let window = UIWindow.sheet(hosting: host, at: .large)
         defer { window.isHidden = true }
-        // What the sheet gives it at `.medium`: half the screen, with the room as a bottom
-        // safe area.
-        window.frame.size.height /= 2
-        host.additionalSafeAreaInsets.bottom = Self.room
         window.settle()
-        let scroll = try #require(window.firstScrollView, "No scroll view hosted")
-
-        let range = scroll.contentSize.height + scroll.adjustedContentInset.top
-            + scroll.adjustedContentInset.bottom - scroll.bounds.height
+        let range = try #require(window.scrollOverflow, "No scroll view hosted")
         #expect(range <= 0.5, "The chips scroll by \(range) pt")
     }
 }

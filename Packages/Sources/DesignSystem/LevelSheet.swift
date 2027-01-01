@@ -14,6 +14,9 @@ public struct LevelSheet: View {
     /// The shortcut the slider reads, if any.
     let lit: Int?
     let scale: ClosedRange<Int>
+    /// What the slider reads at the scale's two ends.
+    let easiest: String
+    let hardest: String
     @Binding var range: ClosedRange<Int>
     let marked: Int?
     let onShortcut: (Int) -> Void
@@ -24,6 +27,8 @@ public struct LevelSheet: View {
         spokenShortcuts: [String],
         lit: Int?,
         scale: ClosedRange<Int>,
+        easiest: String,
+        hardest: String,
         range: Binding<ClosedRange<Int>>,
         marked: Int?,
         onShortcut: @escaping (Int) -> Void,
@@ -33,6 +38,8 @@ public struct LevelSheet: View {
         self.spokenShortcuts = spokenShortcuts
         self.lit = lit
         self.scale = scale
+        self.easiest = easiest
+        self.hardest = hardest
         _range = range
         self.marked = marked
         self.onShortcut = onShortcut
@@ -52,14 +59,12 @@ public struct LevelSheet: View {
                 lit: lit,
                 onPreset: onShortcut,
             )
-            // Touching, as `LengthSheet`'s.
-            .padding(-Spacing.xs)
             RangeSlider(
                 scale: scale,
                 range: $range,
                 marked: marked,
-                lowest: "Easiest",
-                highest: "Hardest",
+                lowest: easiest,
+                highest: hardest,
             )
         }
     }
@@ -74,6 +79,8 @@ public struct LevelSheet: View {
                 spokenShortcuts: ["Easier, 1", "Same, 2", "Harder, 3 to 5"],
                 lit: range == 3 ... 5 ? 2 : nil,
                 scale: 1 ... 5,
+                easiest: "Easiest",
+                hardest: "Hardest",
                 range: $range,
                 marked: 2,
                 onShortcut: { _ in range = 3 ... 5 },

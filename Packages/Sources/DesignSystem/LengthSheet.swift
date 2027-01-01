@@ -59,9 +59,6 @@ public struct LengthSheet: View {
                     lit: lit,
                     onPreset: onPreset,
                 )
-                // Touching, as `ChipSheet`'s chips: the negative inset takes back the half gap
-                // each chip carries, so the capsules line up with the title.
-                .padding(-Spacing.xs)
                 RangeWheels(
                     lower: lower,
                     upper: upper,
@@ -90,11 +87,16 @@ struct PresetChips: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        if typeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 0) { chips }
-        } else {
-            HStack(spacing: 0) { chips }
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 0) { chips }
+            } else {
+                HStack(spacing: 0) { chips }
+            }
         }
+        // Touching, as `ChipSheet`'s chips: the negative inset takes back the half gap each chip
+        // carries, so the capsules line up with the title.
+        .padding(-Spacing.xs)
     }
 
     private var chips: some View {

@@ -36,19 +36,13 @@ struct LevelSheetHeightTests {
 
     @MainActor
     private final class Sheet {
-        /// The home indicator's, which the system hands a sheet as a bottom safe area.
-        static let room: CGFloat = 34
-
         let model = Model()
         let host: UIHostingController<Hosted>
         let window: UIWindow
 
         init(at category: UIContentSizeCategory) {
             host = UIHostingController(rootView: Hosted(model: model))
-            host.additionalSafeAreaInsets.bottom = Self.room
-            window = .sceneless(hosting: host, at: category)
-            // Off the screen's bottom edge, whose own room would be in the safe area until then.
-            window.frame.size.height /= 2
+            window = .sheet(hosting: host, at: category)
         }
 
         /// The height it asks for, given it as the system does, once its controls just fill that;
@@ -62,17 +56,13 @@ struct LevelSheetHeightTests {
                 let insets = host.view.safeAreaInsets
                 window.frame.size.height = height + insets.top + insets.bottom
                 window.settle()
-                if model.height == height, let overflow, abs(overflow) <= 1 { return height }
+                if model.height == height, let overflow = window.scrollOverflow,
+                   abs(overflow) <= 1
+                {
+                    return height
+                }
             }
             return nil
-        }
-
-        /// How much taller its content is than its room.
-        private var overflow: CGFloat? {
-            window.firstScrollView.map { scroll in
-                scroll.contentSize.height + scroll.adjustedContentInset.top
-                    + scroll.adjustedContentInset.bottom - scroll.bounds.height
-            }
         }
     }
 
@@ -91,6 +81,8 @@ struct LevelSheetHeightTests {
                 spokenShortcuts: ["Easier, 1", "Same, 2", "Harder, 3 to 5"],
                 lit: model.range == 3 ... 5 ? 2 : nil,
                 scale: 1 ... 5,
+                easiest: "Easiest",
+                hardest: "Hardest",
                 range: $model.range,
                 marked: 2,
                 onShortcut: { _ in },
