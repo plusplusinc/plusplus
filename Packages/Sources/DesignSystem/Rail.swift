@@ -280,7 +280,7 @@ public struct Rail<
                         row(item)
                             .environment(\.railPlace, place)
                             .onPreferenceChange(RailRowSwiped.self) { noteSwipe(item.id, $0) }
-                            .padding(.horizontal, rowInset)
+                            .modifier(RowInCard(inset: rowInset))
                     }
                     .entry(RailEntry.space(reduceMotion: reduceMotion), value: isArriving)
                     .offset(y: shift)

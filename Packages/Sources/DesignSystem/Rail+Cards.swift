@@ -152,6 +152,8 @@ extension Rail {
             }
             Color.clear.frame(height: RailCardMetrics.bottom)
         }
+        // What an empty card holds goes with the card's bottom edge, never past it.
+        .clipped()
         .anchorPreference(key: CardEdges.self, value: .bottom) {
             [edge.card: CardEdges.Ends(bottom: $0)]
         }
@@ -211,6 +213,27 @@ private struct RailStretch: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// A row `inset` from its card's sides, shown no further than them, which a row swiped open slides
+/// past. With no inset there is no card, and it shows everywhere.
+struct RowInCard: ViewModifier {
+    let inset: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, inset)
+            .clipShape(CardSides(isInCard: inset > 0))
+    }
+}
+
+/// Between a card's sides, above and below without end, as a row's strokes reach its neighbors.
+private nonisolated struct CardSides: Shape {
+    let isInCard: Bool
+
+    func path(in rect: CGRect) -> Path {
+        Path(rect.insetBy(dx: isInCard ? 0 : -10000, dy: -10000))
     }
 }
 
