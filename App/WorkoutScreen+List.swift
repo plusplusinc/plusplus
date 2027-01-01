@@ -11,17 +11,18 @@ extension WorkoutScreen {
         // drawing its rows with what it had, rather than the workout it is fading into.
         let currentID = currentID
         let shown = shown
-        let rows = rowParts(in: shown, current: currentID)
+        let drawn = shown?.workout ?? drawnWorkout
+        let rows = rowParts(of: drawn, in: shown, current: currentID)
         let tracking = RowTracking(
             list: listChanges,
             isOn: shown != nil || isStarting,
             growing: growingID(in: shown, current: currentID),
             comingUp: comingUp,
             swapped: swapHold?.row.id,
+            parts: session.parts,
         )
-        let drawn = shown?.workout ?? drawnWorkout
         let onMove: ((WorkoutExercise.ID, RailSlot<WorkoutExercise.ID>) -> Void)? =
-            session.canReorder ? { move($0, to: $1) } : nil
+            tracking.canReorder ? { move($0, to: $1) } : nil
         let underBar = underBarCut
         let captionInPlace = captionInPlace(in: shown, current: currentID, rows: rows)
         return ScrollView {

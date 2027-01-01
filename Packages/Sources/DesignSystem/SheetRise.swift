@@ -6,11 +6,10 @@ import UIKit
 ///
 /// SwiftUI pushes a screen before it hands UIKit a sheet's new detent, though both change
 /// together, and UIKit keeps the pushed screen at the size it was pushed at until the push is
-/// over: from the half height, a list came in with the rows that fit there over an empty lower
-/// half, and the rest showed all at once 0.6 s after the tap. Told here, UIKit has laid the sheet
-/// out at its full height, rising to it, before the push begins. Set the detent too, in the same
-/// tap, so SwiftUI has the height the sheet is at.
-@MainActor
+/// over: pushed from the half height, a list came in with the rows that fit there over an empty
+/// lower half, and the rest showed all at once 0.6 s after the tap. Told here, UIKit has laid
+/// the sheet out at its full height, rising to it, before the push begins. Set the detent too, in
+/// the same tap, so SwiftUI has the height the sheet is at.
 public final class SheetRise {
     fileprivate weak var controller: UIViewController?
 
@@ -18,7 +17,13 @@ public final class SheetRise {
 
     public func callAsFunction() {
         guard let sheet = controller?.sheetPresentationController else { return }
-        sheet.animateChanges { sheet.selectedDetentIdentifier = .large }
+        sheet.animateChanges {
+            // A sheet as tall as its content has no full height until it is asked for one.
+            if !sheet.detents.contains(where: { $0.identifier == .large }) {
+                sheet.detents.append(.large())
+            }
+            sheet.selectedDetentIdentifier = .large
+        }
     }
 }
 

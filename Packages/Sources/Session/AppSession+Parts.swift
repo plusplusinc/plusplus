@@ -11,10 +11,9 @@ extension AppSession {
         live?.parts(knowing: exercises)
     }
 
-    /// Whether the rows shown are the workout's own, which a move or a superset drawn on them
-    /// changes: not while an exercise shows in parts.
-    public var canReorder: Bool {
-        parts?.isSplit != true
+    /// The row whose plan the sheet of `id`, a shown one, edits (`WorkoutParts.planned(by:)`).
+    public func planned(by id: WorkoutExercise.ID) -> WorkoutExercise.ID? {
+        parts.map { $0.planned(by: id) } ?? id
     }
 
     /// Sends `action`, one on shown sets and rows, as the workout's own.

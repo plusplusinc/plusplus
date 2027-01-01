@@ -65,15 +65,6 @@ extension AppSessionPartsTests {
         "plank", "side-plank", "dumbbell-row",
     ]
 
-    private static func newRow(_ id: String, sets: Int) throws -> WorkoutExercise {
-        var row = try WorkoutExercise(
-            exercise: #require(Exercise.builtIn(id: id)),
-            weightUnit: .pounds,
-        )
-        row.plan.sets = sets
-        return row
-    }
-
     /// Push-up and Pull-up in a superset of 3 rounds, Bulgarian split squat a side at a time,
     /// then Plank, started.
     private static func started() throws -> AppSession {
@@ -231,7 +222,8 @@ extension AppSessionPartsTests {
         return name
     }
 
-    /// Swap exercise…, where the row's sheet offers it.
+    /// Swap exercise…, where the row's sheet offers it, and half the time a set from a Watch that
+    /// hadn't heard of it.
     private static func swap(_ tapping: Tapping, using random: inout Seeded) throws -> String {
         let (session, shown) = try (tapping.session, tapping.shown())
         let offering = session.current.exercises.filter { shown.offersSwap(of: $0.id) }
@@ -243,7 +235,35 @@ extension AppSessionPartsTests {
         session.send(.edited(edited), at: tapping.now)
         let name = "swap \(row.exercise.name) for \(next)"
         #expect(tapping.after == tapping.before, tapping.says("\(name) changed a logged set"))
-        return name
+        guard Bool.random(using: &random) else { return name }
+        let round = Int.random(in: 1 ... 5, using: &random)
+        try logLate(row, round: round, sides: .random(in: 1 ... 2, using: &random), tapping)
+        return "\(name), then \(row.exercise.name) \(round) from the Watch"
+    }
+
+    /// The Watch's log of `row`'s set, or one side of it or both, made before it heard of a swap.
+    private static func logLate(
+        _ row: WorkoutExercise,
+        round: Int,
+        sides: Int,
+        _ tapping: Tapping,
+    ) throws {
+        let numbers = row.plannedNumbers(round: round)
+        for side in row.sides.prefix(sides) {
+            let set = PlannedSet(row: row.id, round: round, side: side)
+            var action = LinkAction(seq: 1, at: tapping.now, action: .log(set))
+            action.action.logged = WireLogged(LoggedSet(
+                row: row.id,
+                exerciseID: row.exercise.id,
+                exerciseName: row.exercise.name,
+                round: round,
+                side: side,
+                numbers: numbers,
+                plannedNumbers: numbers,
+                loggedAt: tapping.now,
+            ))
+            tapping.session.receiveWhole(action)
+        }
     }
 
     /// One set more or fewer in the sheet of a row shown, as its Sets row steps it.
@@ -252,9 +272,9 @@ extension AppSessionPartsTests {
         let parts = try #require(session.parts)
         let open = parts.shown.workout.exercises.compactMap { parts.editable($0.id) }
         guard var item = open.randomElement(using: &random),
-              let row = session.current.exercises.first(where: { $0.id == item.id })
+              let row = session.current.exercises.first(where: { $0.id == parts.row(of: item.id) })
         else { return "no row to edit" }
-        let by = item.plan.sets > 1 && Bool.random(using: &random) ? -1 : 1
+        let by = item.canStep(.sets, by: .down) && Bool.random(using: &random) ? -1 : 1
         item.plan.sets += by
         let own = try #require(parts.storing(item))
         var edited = session.current
@@ -264,6 +284,10 @@ extension AppSessionPartsTests {
         let name = "\(by > 0 ? "add" : "take") a set of \(row.exercise.name)"
         #expect(sets == row.plan.sets + by, tapping.says("\(name) stepped its row by another"))
         #expect(tapping.after == tapping.before, tapping.says("\(name) changed a logged set"))
+        #expect(
+            session.parts?.editable(item.id) != nil,
+            tapping.says("\(name) left its sheet nothing to edit"),
+        )
         return name
     }
 

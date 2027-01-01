@@ -25,7 +25,17 @@ extension AppSessionPartsTests {
         for (set, drawn) in zip(own, shown) {
             #expect(parts.planned(drawn.planned) == set.planned, "\(tap): a shown set is another's")
             #expect(parts.shown(set.planned) == drawn.planned, "\(tap): a set is shown elsewhere")
-            checkName(of: set, shownAs: drawn, in: live, tap)
+            checkName(of: set, shownAs: drawn, on: parts.shown.workout.exercises, in: live, tap)
+        }
+        // So a set's sheet steps it as its row's exercise.
+        for row in parts.shown.workout.exercises {
+            for set in parts.shown.line(of: row.id).compactMap(\.set) {
+                let logged = shown.filter { $0.planned.wholeSet == set.wholeSet }
+                #expect(
+                    logged.allSatisfy { $0.exerciseID == row.exercise.id },
+                    "\(tap): \(row.exercise.name) \(set.round) opens another exercise's set",
+                )
+            }
         }
         // By round: a part done a side at a time has sides where its row, swapped since, has none.
         let rounds = { (sets: [PlannedSet]) in
@@ -47,16 +57,16 @@ extension AppSessionPartsTests {
         #expect(parts.shown.setsTally == live.setsTally, "\(tap): the sets done and left differ")
     }
 
-    /// `set` shows under the exercise it was done as, but for one past its row's sets, lowered
-    /// since, and one whose row is gone, which no row shows.
+    /// `set` shows under the exercise it was done as on `rows`, those shown, but for one past its
+    /// row's sets, lowered since, and one whose row is gone, which no row shows.
     private static func checkName(
         of set: LoggedSet,
         shownAs drawn: LoggedSet,
+        on rows: [WorkoutExercise],
         in live: LiveWorkout,
         _ tap: String,
     ) {
-        guard let row = live.parts.shown.workout.exercises.first(where: { $0.id == drawn.row })
-        else {
+        guard let row = rows.first(where: { $0.id == drawn.row }) else {
             #expect(
                 !live.workout.exercises.contains { $0.id == set.row },
                 "\(tap): a set's row is not shown",

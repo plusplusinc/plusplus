@@ -67,7 +67,23 @@ struct LateSideTests {
         #expect(live.parts.shown.setsTally == live.setsTally)
     }
 
-    @Test("A round the phone has begun as the new exercise stays that one's", arguments: [
+    /// Only a set logged begins a round: a count running, or "Start in", has done nothing yet.
+    @Test("It is kept over the new exercise's count, which goes with its round", arguments: [
+        ("Plank", 1), ("Plank", 2), ("Side plank", 1), ("Side plank", 2),
+    ])
+    func isKeptOverACount(name: String, sides: Int) throws {
+        let before = try Self.live(Self.split)
+        var phone = try before.swapped(0, for: name, at: 5)
+        phone.workoutSession = phone.beginningCount(at: JumpFixture.at(6))
+        #expect(phone.workoutSession.count != nil)
+        let live = try Self.hearing(Self.sent(sides, by: before), phone)
+        #expect(live.workoutSession.sets.map(\.exerciseName)
+            == Array(repeating: Self.split, count: sides))
+        #expect(live.currentSet?.wholeSet == live.planned(0, 2))
+        #expect(live.workoutSession.count?.set.round != 1)
+    }
+
+    @Test("A round the phone has logged as the new exercise stays that one's", arguments: [
         (split, "Push-up", 2), (split, "Side plank", 2), ("Push-up", split, 1),
     ])
     func phoneBegan(old: String, new: String, sent: Int) throws {

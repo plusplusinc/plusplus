@@ -8,15 +8,6 @@ import Testing
 /// A workout swapped partway through a Remove, a timed set's count, and an exercise renamed or
 /// deleted: each set stays the one it was, under the exercise it was done as.
 extension AppSessionPartsTests {
-    private static func newRow(_ id: String, sets: Int) throws -> WorkoutExercise {
-        var row = try WorkoutExercise(
-            exercise: #require(Exercise.builtIn(id: id)),
-            weightUnit: .pounds,
-        )
-        row.plan.sets = sets
-        return row
-    }
-
     /// Each exercise as Log lists it, with its sets by the saved row's rounds.
     private static func log(_ session: AppSession) throws -> [String] {
         try #require(session.finished?.workoutSession).loggedExercises(in: session.exercises)
@@ -94,10 +85,7 @@ extension AppSessionPartsTests {
         ])
         #expect(sets.map(\.exerciseID) == ["push-up", "side-plank", "side-plank"])
         let shown = try #require(session.parts?.shown)
-        let progress = shown.workout.exercises.map {
-            shown.workout.progress(of: $0.id, logged: shown.workoutSession.sets).done
-        }
-        #expect(progress == [1, 1, 0])
+        #expect(shown.workout.exercises.map { shown.progress(of: $0.id).done } == [1, 1, 0])
     }
 
     @Test("Renamed, then deleted, an exercise swapped out partway keeps its set, by its name then")

@@ -61,14 +61,15 @@ extension WorkoutScreen {
 
     /// A row's sheet, its More menu's Customize… pushing the exercise's form inside it. Each
     /// change shows in the workout behind it as it is stored; a Delete there shuts the sheet,
-    /// still on the form, and then takes the exercise's rows (`deleteExercise(_:closing:)`). It
-    /// edits the row `id`; the sets it lists, and where Jump to here goes, are those of the row
-    /// tapped, which of an exercise in parts can be another part of it.
+    /// still on the form, and then takes the exercise's rows (`deleteExercise(_:closing:)`). Its
+    /// sets, their numbers, and where Jump to here goes are the tapped part's, of an exercise in
+    /// parts; what it says and does of the whole exercise is the row `id`'s.
     @ViewBuilder
     func exerciseSheet(_ opened: RowSheet, of id: WorkoutExercise.ID) -> some View {
-        if let item = row(id) {
+        if let item = row(opened.id) {
             ExerciseSheet(
                 item: item,
+                session: session,
                 equipment: session.exercises.equipment
                     .names(of: item.wrappedValue.exercise.equipment),
                 partners: workout.partnerNames(of: id),
@@ -103,19 +104,7 @@ extension WorkoutScreen {
                     }
                 },
                 opensCustomizing: opened.opensCustomizing,
-                // Shown as it is stored (`ShownScreen.show`); a note moves no row, so the foot
-                // is left to settle as whatever else is under way has it, a Remove's included.
-                onNote: { note in
-                    let exercise = item.wrappedValue.exercise.id
-                    Task {
-                        await session.setNote(
-                            note,
-                            of: exercise,
-                            weightUnit: weightUnit,
-                        )
-                    }
-                },
-                opensEditingNote: opened.editsNote,
+                opensOnCues: opened.editsNote,
             )
             .task {
                 if item.wrappedValue.plan.heartRateTarget != nil {
@@ -150,10 +139,8 @@ extension WorkoutScreen {
                 add(exercise, created: .init(wasIdle: wasIdle, needsName: needsName))
             },
             deleteMessage: { id in
-                DeleteQuestion.message(
-                    workoutCount: session.workouts(using: id).count,
-                    usedByOpenWorkout: session.openWorkoutUses(id),
-                )
+                await session.readComments(on: id)
+                return session.deleteQuestion(for: id)
             },
             onDelete: { await deleteExercise($0, closing: .nothing) },
             customize: { id, back in

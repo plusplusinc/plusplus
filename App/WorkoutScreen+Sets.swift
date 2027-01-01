@@ -127,54 +127,36 @@ extension WorkoutScreen {
     func rowSheet(_ opened: RowSheet) -> some View {
         if let opening = opened.set {
             setSheet(opening)
-        } else if let row = planned(by: opened.id) {
+        } else if let row = session.planned(by: opened.id) {
             exerciseSheet(opened, of: row)
         } else if let item = listed.exercises.first(where: { $0.id == opened.id }) {
             FittingSheet(title: item.exercise.name) { sheetSets(of: item) }
         }
     }
 
-    /// The row whose plan the sheet of `id`, a shown one, edits (`WorkoutParts.planned(by:)`).
-    private func planned(by id: WorkoutExercise.ID) -> WorkoutExercise.ID? {
-        session.parts.map { $0.planned(by: id) } ?? id
-    }
-
-    /// `side` of the set `opening` holds for its sheet to step, at its own numbers: as its row's
-    /// exercise, or, done before a swap, as the one it was done as; nil where that one has been
-    /// deleted. Each read and change finds the set where it is shown then.
+    /// `side` of the set `opening` holds for its sheet to step, at its own numbers. Each read and
+    /// change finds the set where it is shown then.
     private func editable(
         _ side: Side?,
         of opening: SetOpening,
         in item: WorkoutExercise,
-    ) -> SetSheet.Editable? {
+    ) -> SetSheet.Editable {
         let place = {
             let set = session.set(of: opening)
             return PlannedSet(row: set.row, round: set.round, side: side)
         }
         let set = place()
-        guard live?.doneAsAnother(set) != nil else {
-            return SetSheet.Editable(
-                id: set,
-                item: Binding {
-                    live?.sheetRow(of: place()) ?? item
-                } set: { changed in
-                    let numbers = changed.plannedNumbers(round: place().round)
-                    session.change(opening, side: side, to: numbers)
-                },
-                parts: live?.sheetParts(of: set) ?? [],
-            )
-        }
-        return live?.editableAsDone(set, in: session.exercises).map { done in
-            SetSheet.Editable(
-                id: set,
-                item: Binding {
-                    live?.editableAsDone(place(), in: session.exercises)?.row ?? done.row
-                } set: { changed in
-                    session.change(opening, side: side, to: changed.plannedNumbers(round: 1))
-                },
-                parts: done.parts,
-            )
-        }
+        return SetSheet.Editable(
+            id: set,
+            item: Binding {
+                live?.sheetRow(of: place()) ?? item
+            } set: { changed in
+                let numbers = changed.plannedNumbers(round: place().round)
+                session.change(opening, side: side, to: numbers)
+            },
+            parts: live?.sheetParts(of: set) ?? [],
+            isLogged: live?.workoutSession.loggedSets(doing: set).isEmpty == false,
+        )
     }
 
     /// A set's own sheet: its reps or time and its weight, at the set's own numbers, or each of
@@ -190,10 +172,10 @@ extension WorkoutScreen {
             )
             SetSheet(
                 title: place.text,
-                sets: (live?.setsToStep(in: set) ?? []).compactMap {
+                sets: (live?.setsToStep(in: set) ?? []).map {
                     editable($0.side, of: opening, in: item)
                 },
-                plan: planned(by: item.id) == nil ? nil
+                plan: session.planned(by: item.id) == nil ? nil
                     : item.plannedNumbers(round: set.round).planText(locale: locale),
                 opensOn: (set, opening.part),
                 unlogOffer: live?.unlogOffer(for: set),

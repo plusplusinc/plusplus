@@ -183,6 +183,7 @@ extension AppSession {
     func writesLanded() async {
         await landSaves()
         await workoutSessionWritesLanded()
+        await writes.turnsTaken()
     }
 
     /// As the app leaves the front, which holds off its suspension until this returns: sends a

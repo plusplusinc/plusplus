@@ -20,26 +20,28 @@ private nonisolated struct SheetRoom: Equatable {
 
 /// A sheet as tall as what it holds, with an inline title, a long one on two lines, the system's
 /// Close, and the drag indicator. It grows and shrinks with its content, in the motion of the row
-/// that opens or closes in it, and scrolls only where the screen is too short for it.
+/// that opens or closes in it, and scrolls only where the screen is too short for it. It is at full
+/// height while a page its content pushes is up (`SheetFill`).
 ///
 /// One whose changes wait to be confirmed (`confirming`) has the app's checkmark at the top right,
 /// which keeps them and closes, and is disabled while nothing differs from what the sheet opened
-/// with. Close drops them. A drag down doesn't close the sheet while there are any: where changes
-/// are kept as they are made, it means done.
+/// with. Close asks before it drops them (`question`). A drag down doesn't close the
+/// sheet while there are any: where changes are kept as they are made, it means done.
 struct FittingSheet<Content: View>: View {
     let title: String
-    /// Smaller, under the title.
-    var subtitle: String?
     var confirming: Confirming?
     @ViewBuilder let content: Content
 
     struct Confirming {
         let isChanged: Bool
+        /// What Close asks while there are changes, "Discard changes to this set?".
+        let question: LocalizedStringKey
         let keep: () -> Void
     }
 
     @State private var fitted = SheetFit()
     @State private var room = SheetRoom()
+    @State private var asksToDiscard = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -61,25 +63,20 @@ struct FittingSheet<Content: View>: View {
             .toolbar {
                 // As the exercise's own sheet has its name (`ExerciseSheet`).
                 ToolbarItem(placement: .principal) {
-                    VStack(spacing: 0) {
-                        BalancedText(
-                            title,
-                            lineLimit: subtitle == nil ? 2 : 1,
-                            maxWidth: room.title,
-                        )
+                    BalancedText(title, lineLimit: 2, maxWidth: room.title)
                         .font(.ppBarTitle)
-                        if let subtitle {
-                            Text(subtitle)
-                                .font(.ppCaption)
-                                .foregroundStyle(.pp(.textSecondary))
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityShowsLargeContentViewer()
+                        .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityShowsLargeContentViewer()
                 }
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .close) { dismiss() }
+                    Button(role: .close) {
+                        if confirming?.isChanged == true {
+                            asksToDiscard = true
+                        } else {
+                            dismiss()
+                        }
+                    }
                 }
                 if let confirming {
                     ToolbarItem(placement: .confirmationAction) {
@@ -93,8 +90,15 @@ struct FittingSheet<Content: View>: View {
                 }
             }
         }
+        .alert(confirming?.question ?? "", isPresented: $asksToDiscard) {
+            Button("Discard changes", role: .destructive) { dismiss() }
+            Button("Keep editing", role: .cancel) { }
+        }
         .interactiveDismissDisabled(confirming?.isChanged == true)
         .onGeometryChange(for: SheetRoom.self, of: SheetRoom.init) { room = $0 }
+        .environment(\.fillSheet, SheetFill { isFull in
+            withAnimation(fitted.motion(reduceMotion: reduceMotion)) { fitted.fill(isFull) }
+        })
         .sheetFits(fitted)
         .presentationDragIndicator(.visible)
         .sheetGround()

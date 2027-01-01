@@ -79,14 +79,12 @@ struct LiveSwapTests {
 
 extension LiveSwapTests {
     @Test("A set done before is put right as the exercise it was, with its weight, or with none")
-    func editableAsDone() throws {
+    func stepsAsDone() throws {
         let weighted = try JumpFixture.plain().logged(1).swapped(0, for: "Push-up", at: 300)
         let first = weighted.planned(0, 1)
-        #expect(weighted.doneAsAnother(first)?.exerciseName == "Barbell bench press")
-        #expect(weighted.doneAsAnother(weighted.planned(0, 2)) == nil)
-        let set = try #require(weighted.editableAsDone(first, in: .builtIn))
-        #expect(set.row.exercise.name == "Barbell bench press")
-        #expect(set.parts == [.target, .weight])
+        let bench = weighted.parts.shown(first)
+        #expect(weighted.parts.shown.sheetRow(of: bench)?.exercise.name == "Barbell bench press")
+        #expect(weighted.parts.shown.sheetParts(of: bench) == [.target, .weight])
         // A change made there is taken.
         let changed = weighted.did(
             .change(first, to: SetNumbers(target: .reps(4), weight: Weight(100, .pounds))),
@@ -98,9 +96,8 @@ extension LiveSwapTests {
 
         let plain = try JumpFixture.plain().logged(3)
             .swapped(1, for: "Barbell bench press", at: 400)
-        let push = plain.planned(1, 1)
-        #expect(plain.editableAsDone(push, in: .builtIn)?.parts == [.target])
-        #expect(plain.editableAsDone(plain.planned(0, 1), in: .builtIn) == nil)
+        let push = plain.parts.shown(plain.planned(1, 1))
+        #expect(plain.parts.shown.sheetParts(of: push) == [.target])
     }
 
     @Test("Between a set's two sides no swap is offered, and it is once the other is done")

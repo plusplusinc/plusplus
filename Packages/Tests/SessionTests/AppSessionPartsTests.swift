@@ -80,20 +80,20 @@ struct AppSessionPartsTests {
         start.addingTimeInterval(seconds)
     }
 
-    private static func row(_ id: String) throws -> WorkoutExercise {
+    static func newRow(_ id: String, sets: Int = 3) throws -> WorkoutExercise {
         var row = try WorkoutExercise(
             exercise: #require(Exercise.builtIn(id: id)),
             weightUnit: .pounds,
         )
-        row.plan.sets = 3
+        row.plan.sets = sets
         return row
     }
 
     /// The session as `swapped` leaves it, each tap 10 s after the last, at `at(200)` or before.
     func session(_ swapped: Case, store: Store? = nil) throws -> AppSession {
-        var rows = try [Self.row("push-up"), Self.row("plank")]
+        var rows = try [Self.newRow("push-up"), Self.newRow("plank")]
         if swapped != .swappedBack {
-            try rows.insert(Self.row("pull-up"), at: 1)
+            try rows.insert(Self.newRow("pull-up"), at: 1)
         }
         var workout = Workout(name: "Upper", exercises: rows)
         if swapped != .swappedBack {
@@ -108,7 +108,7 @@ struct AppSessionPartsTests {
                 try session.log(#require(session.parts?.shown.currentSet), at: Self.at(clock))
             }
             var edited = session.current
-            try edited.swap(rows[step.row].id, for: Self.row(step.exercise), in: .builtIn)
+            try edited.swap(rows[step.row].id, for: Self.newRow(step.exercise), in: .builtIn)
             clock += 10
             session.send(.edited(edited), at: Self.at(clock))
         }

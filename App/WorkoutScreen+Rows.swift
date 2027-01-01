@@ -14,7 +14,7 @@ extension WorkoutScreen {
         in shown: LiveWorkout?,
         tracking: RowTracking,
     ) -> some View {
-        rowContent(item, current: currentID, on: shown?.currentSet, parts: parts)
+        rowContent(item, current: currentID, parts: parts, canReorder: tracking.canReorder)
             .environment(\.exerciseMoveWay, moveWay)
             .environment(\.restSkips, restSkips)
             .environment(\.openSet, setOpener(for: item.id, current: currentID))
@@ -50,11 +50,7 @@ extension WorkoutScreen {
             // Outermost, as the system's swipe actions are, or their Remove is folded into the
             // row's accessibility element, where VoiceOver and the UI tests never find it. The
             // row's tap stays on where the swipe is off.
-            .swipeToDelete(
-                item.id,
-                isOn: tracking.swipes(item.id, current: currentID)
-                    && session.parts?.isOpen(item.id) != false,
-            ) {
+            .swipeToDelete(item.id, isOn: tracking.swipes(item.id, current: currentID)) {
                 delete($0)
             }
     }
@@ -73,19 +69,24 @@ extension WorkoutScreen {
     func rowContent(
         _ item: WorkoutExercise,
         current: WorkoutExercise.ID?,
-        on set: PlannedSet?,
         parts: RowParts?,
+        canReorder: Bool,
     ) -> some View {
         LabelWithRest(
-            label: rowElement(rowLabel(item, current: current, on: set, parts: parts), of: item.id)
-                // The row, then its sets and figures, then its rest, as VoiceOver reads them,
-                // in a container of their own, so the order holds against the other rows.
-                .setTargets()
-                .overlay(alignment: .bottom) { parts?.restBetween.map(\.spoken) }
-                .overlay(alignment: .bottom) {
-                    item.id == current ? rideHeartRate(of: item.id, isSpoken: true) : nil
-                }
-                .accessibilityElement(children: .contain),
+            label: rowElement(
+                rowLabel(item, parts: parts),
+                of: item.id,
+                superset: parts?.superset ?? "",
+                canReorder: canReorder,
+            )
+            // The row, then its sets and figures, then its rest, as VoiceOver reads them,
+            // in a container of their own, so the order holds against the other rows.
+            .setTargets()
+            .overlay(alignment: .bottom) { parts?.restBetween.map(\.spoken) }
+            .overlay(alignment: .bottom) {
+                item.id == current ? rideHeartRate(of: item.id, isSpoken: true) : nil
+            }
+            .accessibilityElement(children: .contain),
             rest: parts?.restAfter ?? .closed,
             restAbove: parts?.restBefore ?? .closed,
             onRestHeight: { rowFrames.restHeights[item.id] = $0 },
@@ -93,17 +94,22 @@ extension WorkoutScreen {
     }
 
     /// A row's label as VoiceOver reads it: a button that opens the row's sheet, with its
-    /// superset as its value and its moves as actions. On the label alone, not the whole row, so
+    /// `superset` as its value and its moves as actions. On the label alone, not the whole row, so
     /// a rest drawn in the row is its own element and no button.
-    func rowElement(_ label: some View, of id: WorkoutExercise.ID) -> some View {
+    func rowElement(
+        _ label: some View,
+        of id: WorkoutExercise.ID,
+        superset: String,
+        canReorder: Bool,
+    ) -> some View {
         label
             .accessibilityAddTraits(.isButton)
             .accessibilityFocused($focusedRow, equals: id)
-            .accessibilityValue(supersetValue(id))
+            .accessibilityValue(superset)
             // None where it would do nothing: at an end, or with one row. None logs a set, on the
             // current exercise either: the key logs.
             .accessibilityActions {
-                if session.canReorder {
+                if canReorder {
                     if let up = workout.slotMovingUp(id) {
                         Button("Move up") { step(id, to: up, wentUp: true) }
                     }
@@ -129,13 +135,12 @@ extension WorkoutScreen {
         rows: [WorkoutExercise.ID: RowParts],
     ) -> CaptionInPlace? {
         guard isCrossfading, phase.drawnRest?.isWithinExercise == true,
-              let set = shown?.currentSet,
-              let item = shown?.workout.exercises.first(where: { $0.id == currentID })
+              let item = shown?.workout.exercises.first(where: { $0.id == currentID }),
+              let parts = rows[item.id], let set = parts.set
         else { return nil }
-        let parts = rows[item.id]
         return CaptionInPlace(
-            focus: focus(of: item, on: set, after: parts?.after),
-            setRest: parts?.restBetween,
+            focus: focus(of: item, on: set, after: parts.after),
+            setRest: parts.restBetween,
         )
     }
 
@@ -144,23 +149,24 @@ extension WorkoutScreen {
     /// closure was made: a row redrawn on its own as a log was stored read the set in the workout
     /// with the phase from before the log, which hides it, and the last set's rest line went into
     /// the numbers' room for a pass, the rows below jumping up 24 pt as it came back out.
+    /// `drawn` is the workout whose rows the list draws, `shown`'s where one is in progress.
     func rowParts(
+        of drawn: Workout,
         in shown: LiveWorkout?,
         current: WorkoutExercise.ID?,
     ) -> [WorkoutExercise.ID: RowParts] {
         let bars = rowBars(in: shown)
         let finished = Set(shown?.finishedRows ?? [])
-        let after = shown.flatMap { shown in
-            shown.currentSet.flatMap { afterText(for: $0, in: shown) }
-        }
+        let set = shown?.currentSet
+        let after = shown.flatMap { shown in set.flatMap { afterText(for: $0, in: shown) } }
         // Resting between two exercises, the next one grows a step once the rest shows, and
         // stays grown through the move out of the rest until it opens: dropped as the rest
         // ended, it shrank back for a frame before growing again.
         let isRestingBetween = phase.drawnRest.map { !$0.isWithinExercise && $0.beat >= .shown }
             ?? (phase.leavingRest?.beat != nil)
-        let nextUp = isRestingBetween ? shown?.currentSet?.row : nil
+        let nextUp = isRestingBetween ? set?.row : nil
         let rest = drawnRestBlock()
-        return (shown?.workout ?? workout).exercises.reduce(into: [:]) { parts, item in
+        return drawn.exercises.reduce(into: [:]) { parts, item in
             parts[item.id] = RowParts(
                 bars: bars[item.id],
                 restBetween: setWait(of: item.id, current: current),
@@ -168,7 +174,9 @@ extension WorkoutScreen {
                 restBefore: rest?.block(in: item.id, above: true) ?? .closed,
                 isDone: finished.contains(item.id),
                 isNextUp: item.id == nextUp,
+                set: item.id == current ? set : nil,
                 after: item.id == current ? after : nil,
+                superset: drawn.supersetText(of: item.id) ?? "",
             )
         }
     }
@@ -227,6 +235,8 @@ struct RowTracking {
     let comingUp: WorkoutExercise.ID?
     /// The row swapped and not yet drawn so, whose frame the scroll to it reads (`SwapHold`).
     let swapped: WorkoutExercise.ID?
+    /// The workout's parts, which say what may be moved; nil with none in progress.
+    private let parts: WorkoutParts?
 
     init(
         list: Int,
@@ -234,16 +244,25 @@ struct RowTracking {
         growing: WorkoutExercise.ID?,
         comingUp: WorkoutExercise.ID?,
         swapped: WorkoutExercise.ID?,
+        parts: WorkoutParts?,
     ) {
         self.list = list
         self.isOn = isOn
         placing = isOn ? growing : nil
         self.comingUp = comingUp
         self.swapped = swapped
+        self.parts = parts
     }
 
-    /// Whether row `id` swipes to its Remove: not the current one, nor the one about to be.
+    /// Whether the rows shown are the workout's own, which a move or a superset drawn on them
+    /// changes: not while an exercise shows in parts.
+    var canReorder: Bool {
+        parts?.isSplit != true
+    }
+
+    /// Whether row `id` swipes to its Remove: not the current one, nor the one about to be, nor a
+    /// part done before a swap.
     func swipes(_ id: WorkoutExercise.ID, current: WorkoutExercise.ID?) -> Bool {
-        id != current && id != comingUp
+        id != current && id != comingUp && parts?.isOpen(id) != false
     }
 }

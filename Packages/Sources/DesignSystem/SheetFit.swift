@@ -6,7 +6,11 @@ public struct SheetFit: Equatable {
     /// Inside the sheet's safe area, as a `.height` detent measures; nil until measured, and the
     /// sheet at the system's medium.
     public private(set) var height: CGFloat?
-    fileprivate private(set) var left: CGFloat?
+    /// At full height for a page pushed in it, whatever its content's, until the page is gone.
+    private var isFull = false
+    fileprivate private(set) var left: PresentationDetent?
+    /// How many times it has moved, which an animated move runs up to.
+    fileprivate private(set) var moves: CGFloat = 0
 
     public init() { }
 
@@ -14,8 +18,27 @@ public struct SheetFit: Equatable {
     /// rests on.
     public mutating func move(to height: CGFloat) {
         if let current = self.height, abs(current - height) <= 1 { return }
-        left = self.height
+        let left = self.height == nil ? nil : detent
         self.height = height
+        guard !isFull else { return }
+        moved(from: left)
+    }
+
+    /// Goes to full height, or back to its content's.
+    public mutating func fill(_ isFull: Bool) {
+        guard isFull != self.isFull else { return }
+        let left = detent
+        self.isFull = isFull
+        moved(from: left)
+    }
+
+    private mutating func moved(from left: PresentationDetent?) {
+        self.left = left
+        moves += 1
+    }
+
+    fileprivate var detent: PresentationDetent {
+        isFull ? .large : height.map { .height($0) } ?? .medium
     }
 
     /// What to move in: nothing the first time, before the sheet has risen far, nor with Reduce
@@ -29,7 +52,7 @@ extension View {
     /// Holds the sheet this view is in at `fit`'s height, its only one; the system holds one
     /// taller than the screen to the screen.
     public func sheetFits(_ fit: SheetFit) -> some View {
-        modifier(FittedSheet(shown: fit.height ?? 0, fit: fit))
+        modifier(FittedSheet(moved: fit.moves, fit: fit))
     }
 }
 
@@ -42,31 +65,26 @@ struct FittedHeight: PreferenceKey {
     }
 }
 
-/// The height as drawn, which the animation runs from the old one to the new one. Until it is
-/// there the old one is a detent too: at no detent as it set off, the sheet jumped to its new
-/// height in one frame, ahead of its rows. Then the new one is alone, so a drag has one height
-/// to rest at.
+/// The move as drawn, which the animation runs to its end. Until it is there the old height is a
+/// detent too: at no detent as it set off, the sheet jumped to its new height in one frame, ahead
+/// of its rows. Then the new one is alone, so a drag has one height to rest at.
 private struct FittedSheet: ViewModifier, Animatable {
-    var shown: CGFloat
+    var moved: CGFloat
     let fit: SheetFit
 
     var animatableData: CGFloat {
-        get { shown }
-        set { shown = newValue }
+        get { moved }
+        set { moved = newValue }
     }
 
     func body(content: Content) -> some View {
-        content.presentationDetents(detents, selection: .constant(detent(fit.height)))
+        content.presentationDetents(detents, selection: .constant(fit.detent))
             .preference(key: FittedHeight.self, value: fit.height)
     }
 
     private var detents: Set<PresentationDetent> {
-        guard let left = fit.left, shown != fit.height else { return [detent(fit.height)] }
-        return [detent(left), detent(fit.height)]
-    }
-
-    private func detent(_ height: CGFloat?) -> PresentationDetent {
-        height.map { .height($0) } ?? .medium
+        guard let left = fit.left, moved != fit.moves else { return [fit.detent] }
+        return [left, fit.detent]
     }
 }
 #endif

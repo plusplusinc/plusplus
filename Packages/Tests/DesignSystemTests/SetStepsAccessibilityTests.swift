@@ -32,6 +32,42 @@ struct SetStepsAccessibilityTests {
         #expect(steps == ["3 increase", "2 decrease"])
     }
 
+    @Test("A set's sides are an element each, with the menu's other choice as an action")
+    func sides() throws {
+        var splits: [String] = []
+        var fixture = SetStepsFixture()
+        fixture.values = ["12", "10"]
+        fixture.rights = [1: "8"]
+        fixture.onSplit = { splits.append("\($0) \($1)") }
+        let nodes = try nodes(fixture.lines(picked: 1))
+        let lines = try ["Set 1", "Set 2, left", "Set 2, right"].map { name in
+            try #require(nodes.first { $0.accessibilityLabel == name })
+        }
+        #expect(lines.map(\.accessibilityValue) == ["12 reps", "10 reps", "8 reps"])
+        #expect(lines.map { $0.accessibilityTraits.contains(.adjustable) } == [true, true, true])
+        let actions = lines.map { $0.accessibilityCustomActions?.first }
+        #expect(actions.map { $0?.name } == ["Left and right", "One number", "One number"])
+        for action in actions {
+            let action = try #require(action)
+            _ = action.actionHandler?(action)
+        }
+        #expect(splits == ["1 true", "2 false", "2 false"])
+        // The left's has the name beside both, and its frame stays off the right's.
+        #expect(!lines[1].accessibilityFrame.intersects(lines[2].accessibilityFrame))
+    }
+
+    @Test("A side never logged says so, with nothing to step and no menu")
+    func sideNotLogged() throws {
+        var fixture = SetStepsFixture()
+        fixture.values = ["12"]
+        fixture.rights = [0: nil]
+        let nodes = try nodes(fixture.lines(picked: 1))
+        let right = try #require(nodes.first { $0.accessibilityLabel == "Set 1, right" })
+        #expect(right.accessibilityValue == "not logged")
+        #expect(!right.accessibilityTraits.contains(.adjustable))
+        #expect(right.accessibilityCustomActions?.isEmpty != false)
+    }
+
     @Test("The choice reads what it is for, and which is picked", arguments: [false, true])
     func choice(isVariable: Bool) throws {
         let nodes = try nodes(SetStepsFixture.weight(isVariable: isVariable).row("35.0 lb"))

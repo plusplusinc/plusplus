@@ -21,8 +21,10 @@ extension FinishedWorkoutTests {
             round == 2 ? went(1.5, .miles) : nil
         }
         let sets = try Self.sets(finished, in: .pounds)
-        #expect(sets.map(\.label.full) == ["1", "1.5", "1"].map { "\($0)\u{00A0}mi" })
-        #expect(sets[1].spoken == "Set 2, 1.5 miles")
+        let draft = SetsDraft(sets)
+        let locale = Locale(identifier: "en_US")
+        #expect(draft.value(of: .target, locale: locale).full == "1, 1.5, 1\u{00A0}mi")
+        #expect(draft.spokenValue(of: .target, locale: locale) == "1, 1.5, and 1 mile")
         #expect(sets.allSatisfy { $0.editable.map(\.parts) == [[.target]] })
 
         // As its sheet does: a row at the set's numbers, stepped, and put back in the workout.
@@ -42,6 +44,6 @@ extension FinishedWorkoutTests {
         try #require(
             finished.workoutSession.loggedExercises(in: DistanceTests.list(unit)).first,
         )
-        .sets(locale: Locale(identifier: "en_US"))
+        .sets
     }
 }

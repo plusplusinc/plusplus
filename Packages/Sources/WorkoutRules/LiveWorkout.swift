@@ -30,7 +30,7 @@ public struct LiveWorkout: Equatable, Sendable {
         return Set(origin.live.done.map(origin.parts.shown))
     }
 
-    /// How far a row is through its sets (`Workout.progress(of:logged:)`).
+    /// How far a row is through its sets (`Workout.progress(of:done:)`).
     public func progress(of row: WorkoutExercise.ID) -> RowProgress {
         workout.progress(of: row, done: done)
     }
@@ -85,6 +85,16 @@ public struct LiveWorkout: Equatable, Sendable {
         guard id == currentSet?.row || isStarted && progress.done < progress.total
         else { return nil }
         return progress
+    }
+
+    /// Whether a row at `progress` keeps its bars through a rest before a set of `next`: the next
+    /// exercise, not begun, is a row like any other until it grows.
+    public func keepsBars(
+        _ progress: RowProgress,
+        of id: WorkoutExercise.ID,
+        restingTo next: WorkoutExercise.ID?,
+    ) -> Bool {
+        id != next || progress.done > 0 || goesOn(id)
     }
 
     /// What the key that logs the current set says ("Log set", "Log left", "Log last set"). None
