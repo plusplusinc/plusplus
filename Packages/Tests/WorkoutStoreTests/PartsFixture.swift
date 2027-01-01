@@ -90,21 +90,22 @@ struct PartsFixture: CustomTestStringConvertible, Sendable {
         reads: "Push-up 1/1 + Pull-up 1/1, Incline push-up 0/2 + Pull-up 0/2, Plank 0/3",
     )
 
+    static let swappedBackInSuperset = Self(
+        name: "Swapped back after a round as the other, in a superset",
+        plan: .superset,
+        taps: [.log, .log, .swap(0, "Incline push-up"), .log, .log, .swap(0, "Push-up")],
+        reads: "Push-up 1/1 + Pull-up 1/1, Incline push-up 1/1 + Pull-up 1/1, "
+            + "Push-up 0/1 + Pull-up 0/1, Plank 0/3",
+    )
+
     static let swapped = [
-        firstOfSuperset, secondOfSuperset, alone, swappedBack, earlierUnlogged,
-        earlierUnloggedLastDone, away,
+        firstOfSuperset, secondOfSuperset, alone, swappedBack, swappedBackInSuperset,
+        earlierUnlogged, earlierUnloggedLastDone, away,
         Self(
             name: "Having done a round its partner hasn't",
             plan: .superset,
             taps: [.log, .log, .log, .swap(0, "Incline push-up")],
             reads: "Push-up 2/2 + Pull-up 1/2, Incline push-up 0/1 + Pull-up 0/1, Plank 0/3",
-        ),
-        Self(
-            name: "Swapped back after a round as the other, in a superset",
-            plan: .superset,
-            taps: [.log, .log, .swap(0, "Incline push-up"), .log, .log, .swap(0, "Push-up")],
-            reads: "Push-up 1/1 + Pull-up 1/1, Incline push-up 1/1 + Pull-up 1/1, "
-                + "Push-up 0/1 + Pull-up 0/1, Plank 0/3",
         ),
         Self(
             name: "Swapped twice",

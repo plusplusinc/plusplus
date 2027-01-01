@@ -134,9 +134,7 @@ extension WorkoutScreen {
             let progress = item.id == markedRow
                 ? live?.progress(of: item.id)
                 : shown.bars(of: item.id)
-            guard let progress,
-                  // Resting, the next exercise is a row like any other until it grows.
-                  item.id != restingTo || progress.done > 0
+            guard let progress, shown.keepsBars(progress, of: item.id, restingTo: restingTo)
             else { return }
             bars[item.id] = setProgress(progress)
         }

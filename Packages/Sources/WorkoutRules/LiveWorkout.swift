@@ -87,6 +87,16 @@ public struct LiveWorkout: Equatable, Sendable {
         return progress
     }
 
+    /// Whether a row at `progress` keeps its bars through a rest before a set of `next`: the next
+    /// exercise, not begun, is a row like any other until it grows.
+    public func keepsBars(
+        _ progress: RowProgress,
+        of id: WorkoutExercise.ID,
+        restingTo next: WorkoutExercise.ID?,
+    ) -> Bool {
+        id != next || progress.done > 0 || goesOn(id)
+    }
+
     /// What the key that logs the current set says ("Log set", "Log left", "Log last set"). None
     /// once every set is logged.
     public var logText: String? {

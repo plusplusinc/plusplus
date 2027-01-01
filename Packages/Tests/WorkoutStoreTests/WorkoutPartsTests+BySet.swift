@@ -38,6 +38,20 @@ extension WorkoutPartsTests {
         }
     }
 
+    /// As any superset begun does; the exercise only swapped in is a plain row until it grows.
+    @Test("In a rest, the next exercise keeps its bars as its partner does, if it was begun")
+    func barsInARest() throws {
+        for (fixture, keeps) in [
+            (PartsFixture.swappedBackInSuperset, true), (.firstOfSuperset, false),
+        ] {
+            let shown = try fixture.live().parts.shown
+            let next = try #require(shown.currentSet).row
+            let partner = try #require(shown.workout.partners(of: next).first).id
+            #expect(shown.keepsBars(shown.progress(of: next), of: next, restingTo: next) == keeps)
+            #expect(shown.keepsBars(shown.progress(of: partner), of: partner, restingTo: next))
+        }
+    }
+
     @Test("Each part with its exercise's sheet edits it, its sets from there on")
     func editsFromThere() throws {
         let parts = try PartsFixture.earlierUnloggedLastDone.live().parts
