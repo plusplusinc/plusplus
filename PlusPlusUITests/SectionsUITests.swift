@@ -50,6 +50,7 @@ final nonisolated class SectionsUITests: XCTestCase {
         XCTContext.runActivity(named: "A hold in a card opens the row's menu") { _ in
             rows.element(boundBy: 1).center.press(forDuration: 1)
             XCTAssertTrue(app.buttons["Customize…"].appears(), "The hold opened no menu")
+            XCTAssertTrue(app.buttons["New section"].exists, "The menu has no New section")
             attach(named: "sections-menu")
             app.point(x: 20, y: app.frame.maxY - 20).tap()
             XCTAssertTrue(app.buttons["Customize…"].disappears(), "The menu stayed up")

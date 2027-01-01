@@ -5,10 +5,10 @@ import WorkoutStore
 /// The workout's sections as cards on the rail, and making, removing, and filling them. Naming one
 /// is `WorkoutScreen+Naming.swift`'s.
 ///
-/// "New section" in an exercise's sheet puts that exercise, and all below it in its section, in a
-/// card of their own, and "Add section", under the cards, an empty one at the bottom; either way
-/// its name is then ready to type. None of it is offered during a workout, where a card shows its
-/// name and no menu.
+/// "New section", in an exercise's sheet and in the menu a hold on it opens, puts that exercise,
+/// and all below it in its section, in a card of their own, and "Add section", under the cards, an
+/// empty one at the bottom; either way its name is then ready to type. None of it is offered during
+/// a workout, where a card shows its name and no menu.
 extension WorkoutScreen {
     /// One for each section of `drawn`, the workout as the list draws it, none for one that has
     /// none. An exercise swapped partway has both its rows in its section.
@@ -60,19 +60,24 @@ extension WorkoutScreen {
         }
     }
 
-    /// "New section" for `id`'s sheet; nil where none can start: in a workout, and on the exercise,
+    /// "New section" for `id`; nil where none can start: in a workout, and on the exercise,
     /// or superset, already first in its section.
     func newSection(at id: WorkoutExercise.ID) -> (() -> Void)? {
         guard live == nil, workout.canStartSection(at: id) else { return nil }
         return { startSection(at: id) }
     }
 
-    /// The card forms as the sheet goes down, and its name takes the caret once the sheet has
-    /// gone, so the keyboard never crosses it.
+    /// The card forms as the sheet, or the menu, goes, and its name takes the caret once it has
+    /// gone, so the keyboard never crosses it: a menu takes no longer. It forms a turn after the
+    /// tap: in the one that closes the sheet, the rows jumped to their places in one frame.
     private func startSection(at id: WorkoutExercise.ID) {
         let tapped = ContinuousClock.now
-        if let section = changeSections({ $0.startSection(at: id) }) {
-            nameSection(section, at: tapped + Self.exerciseSheetGone)
+        Task {
+            try? await laterTurn()
+            guard live == nil else { return }
+            if let section = changeSections({ $0.startSection(at: id) }) {
+                nameSection(section, at: tapped + Self.exerciseSheetGone)
+            }
         }
     }
 
