@@ -81,7 +81,7 @@ extension LiveWorkout {
     public func upNow(at now: Date) -> LiveWorkoutCue? {
         // Caught up on the workout's own sets, then shown again.
         let own = origin?.live ?? self
-        let caughtUp = own.catchingUp(at: now).map { origin == nil ? $0 : $0.parts.shown } ?? self
+        let caughtUp = own.catchingUp(at: now)?.shownAgain(as: self) ?? self
         switch caughtUp.situation(at: now) {
         case let .comingUp(set), let .doing(set, _): return .set(set)
         case let .countingIn(count): return .set(count.set)

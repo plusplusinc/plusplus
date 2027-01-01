@@ -17,7 +17,7 @@ extension WorkoutScreen {
     /// shown (`LiveWorkoutPhase.hidden`). Everything drawn reads it.
     var shown: LiveWorkout? {
         (session.workoutSession ?? phase.drawnWorkoutSession).map {
-            LiveWorkout(workout: workout, workoutSession: $0).parts
+            LiveWorkout(workout: workout, workoutSession: $0).parts(knowing: session.exercises)
                 .drawing(heldRow).shown.hiding(phase.hidden)
         }
     }
@@ -30,7 +30,8 @@ extension WorkoutScreen {
     /// The workout as shown with `workoutSession` in progress, one the phase holds, with the
     /// workout's own sets.
     func inParts(_ workoutSession: WorkoutSession) -> LiveWorkout {
-        LiveWorkout(workout: workout, workoutSession: workoutSession).parts.shown
+        LiveWorkout(workout: workout, workoutSession: workoutSession)
+            .parts(knowing: session.exercises).shown
     }
 
     /// The row with this id, bound by id rather than by index, so a sheet still showing it

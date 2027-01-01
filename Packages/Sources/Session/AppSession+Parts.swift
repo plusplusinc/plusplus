@@ -8,7 +8,7 @@ import WorkoutStore
 extension AppSession {
     /// Nil with no workout in progress, whose rows are then the workout's own.
     public var parts: WorkoutParts? {
-        live?.parts
+        live?.parts(knowing: exercises)
     }
 
     /// Whether the rows shown are the workout's own, which a move or a superset drawn on them

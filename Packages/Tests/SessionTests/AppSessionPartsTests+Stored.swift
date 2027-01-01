@@ -55,6 +55,46 @@ extension AppSessionPartsTests {
         #expect(saved.exercises.count == (swapped == .swappedBack ? 2 : 3))
     }
 
+    @Test(
+        "A part done with a weight in each hand says so, of an exercise created or customized",
+        arguments: [true, false],
+    )
+    func readsEachHand(isCreated: Bool) throws {
+        let bench = try #require(Exercise.builtIn(id: "barbell-bench-press"))
+        var settings = bench.settings
+        settings.equipment = [.dumbbells, .bench]
+        let curl = CreatedExercise(
+            name: "Curl at home", muscleGroups: [.arms], equipment: [.dumbbells], dumbbells: .two,
+        )
+        let list = ExerciseList(
+            created: [curl],
+            customizations: [Customization(of: bench, to: settings)],
+        )
+        let exercise = try #require(list.exercise(id: isCreated ? curl.id : bench.id))
+        let row = WorkoutExercise(exercise: exercise, weightUnit: .pounds)
+        let session = AppSession(
+            workout: Workout(name: "Upper", exercises: [row]),
+            exercises: list,
+            store: nil,
+            namer: .muscleGroupsOnly,
+        )
+        session.start(on: session.current.id, at: Self.at(0))
+        try session.log(#require(session.parts?.shown.currentSet), at: Self.at(10))
+        var edited = session.current
+        let pushUp = try #require(Exercise.builtIn(id: "push-up"))
+        edited.swap(
+            row.id, for: WorkoutExercise(exercise: pushUp, weightUnit: .pounds), in: .builtIn,
+        )
+        session.send(.edited(edited), at: Self.at(20))
+
+        let done = try #require(session.parts?.shown.workout.exercises.first)
+        #expect(done.exercise.id == exercise.id)
+        let english = Locale(identifier: "en_US")
+        let weight = row.value(of: .weight, locale: english)
+        #expect(weight.hasSuffix("/side"))
+        #expect(done.value(of: .weight, locale: english) == weight)
+    }
+
     @Test("A set the Watch did as the exercise before, heard after the swap, joins its part")
     func hearsASetBeforeTheSwap() throws {
         let session = try session(.firstOfSuperset)

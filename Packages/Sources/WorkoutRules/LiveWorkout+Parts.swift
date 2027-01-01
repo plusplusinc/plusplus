@@ -15,23 +15,27 @@ public struct WorkoutParts: Equatable, Sendable {
     /// its row's exercise.
     public let shown: LiveWorkout
 
-    init(of live: LiveWorkout) {
+    init(of live: LiveWorkout, knowing exercises: ExerciseList) {
         guard live.origin == nil, let parts = WorkoutPart.parts(of: live) else {
             self.init(showing: live)
             return
         }
-        self.init(of: live, in: parts)
+        self.init(of: live, in: parts, knowing: exercises)
     }
 
     /// `live` as `parts` cut it.
-    private init(of live: LiveWorkout, in parts: [WorkoutPart]) {
+    private init(
+        of live: LiveWorkout,
+        in parts: [WorkoutPart],
+        knowing exercises: ExerciseList,
+    ) {
         let rows = Dictionary(
             live.workout.exercises.map { ($0.id, $0) },
             uniquingKeysWith: { one, _ in one },
         )
         var shown = live
         shown.workout.exercises = parts.compactMap { part in
-            rows[part.row].map { part.item(of: $0, in: live) }
+            rows[part.row].map { part.item(of: $0, in: live, knowing: exercises) }
         }
         let show = { (set: PlannedSet) in parts.shown(set) }
         shown.workoutSession.sets = live.workoutSession.sets.map { $0.shown(as: show($0.planned)) }
@@ -40,7 +44,7 @@ public struct WorkoutParts: Equatable, Sendable {
         if let own = shown.workoutSession.ownNumbers {
             shown.workoutSession.ownNumbers?.set = show(own.set)
         }
-        shown.origin = .split(live, parts)
+        shown.origin = .split(live, parts, exercises)
         self.shown = shown
     }
 
@@ -142,7 +146,8 @@ public struct WorkoutParts: Equatable, Sendable {
         guard held != nil else { return self }
         var drawn = real
         drawn.workout = drawn.workout.drawing(held)
-        return isSplit ? Self(of: drawn, in: parts) : Self(showing: drawn)
+        return shown.origin.map { Self(of: drawn, in: $0.parts, knowing: $0.exercises) }
+            ?? Self(showing: drawn)
     }
 
     /// `live` as it is.
@@ -177,17 +182,24 @@ public struct WorkoutParts: Equatable, Sendable {
 
 /// What a shown workout was worked out from. Indirect, so a workout can hold another.
 indirect enum LiveWorkoutOrigin: Equatable, Sendable {
-    case split(LiveWorkout, [WorkoutPart])
+    case split(LiveWorkout, [WorkoutPart], ExerciseList)
 
     var live: LiveWorkout {
         switch self {
-        case let .split(live, _): live
+        case let .split(live, _, _): live
         }
     }
 
     var parts: [WorkoutPart] {
         switch self {
-        case let .split(_, parts): parts
+        case let .split(_, parts, _): parts
+        }
+    }
+
+    /// What an exercise no longer on a row is looked up in.
+    var exercises: ExerciseList {
+        switch self {
+        case let .split(_, _, exercises): exercises
         }
     }
 }
@@ -196,7 +208,13 @@ extension LiveWorkout {
     /// The workout as it was done today (`WorkoutParts`): itself where no exercise was swapped
     /// partway, and for one already shown by parts.
     public var parts: WorkoutParts {
-        WorkoutParts(of: self)
+        parts(knowing: .builtIn)
+    }
+
+    /// The same, with what an exercise done before a swap holds looked up in `exercises`: a set
+    /// logged doesn't say whether its weight was in each hand. The Watch has only the built-ins.
+    public func parts(knowing exercises: ExerciseList) -> WorkoutParts {
+        WorkoutParts(of: self, knowing: exercises)
     }
 
     /// The workout with `workoutSession`, one with its own sets, as the one End took: shown by its
@@ -206,7 +224,13 @@ extension LiveWorkout {
             workout: origin?.live.workout ?? workout,
             workoutSession: workoutSession,
         )
-        return origin == nil ? taken : taken.parts.shown
+        return taken.shownAgain(as: self)
+    }
+
+    /// This workout, one with its own sets, by its parts where `shown`, made from it before a
+    /// change, is, and by what that one knew.
+    func shownAgain(as shown: LiveWorkout) -> LiveWorkout {
+        shown.origin.map { parts(knowing: $0.exercises).shown } ?? self
     }
 
     /// Whether this is a workout as shown, its rows its parts, which nothing may change: a
@@ -229,7 +253,11 @@ extension LiveWorkout {
     /// are (`hiding(_:)`), cut as it was.
     mutating func hideInOrigin(_ unshown: [PlannedSet]) {
         guard let origin else { return }
-        self.origin = .split(origin.live.hiding(unshown.map(parts.planned)), origin.parts)
+        self.origin = .split(
+            origin.live.hiding(unshown.map(parts.planned)),
+            origin.parts,
+            origin.exercises,
+        )
     }
 
     /// Whether `id` is a part of an exercise with a set of its own done in another part, as a

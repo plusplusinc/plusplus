@@ -111,8 +111,13 @@ extension WorkoutPart {
     }
 
     /// The part as a row, `row` being the workout's own in `live`: the row's plan for its rounds,
-    /// or, done as another exercise, that one as logged. Its rests read what the workout's own are.
-    func item(of row: WorkoutExercise, in live: LiveWorkout) -> WorkoutExercise {
+    /// or, done as another exercise, that one as logged, and what a set doesn't say as `exercises`
+    /// has it. Its rests read what the workout's own are.
+    func item(
+        of row: WorkoutExercise,
+        in live: LiveWorkout,
+        knowing exercises: ExerciseList,
+    ) -> WorkoutExercise {
         guard isCut else { return row }
         var plan = row.plan
         var exercise = row.exercise
@@ -129,6 +134,7 @@ extension WorkoutPart {
                 asLogged: sets.filter { $0.exerciseID == exerciseID },
                 plan: plan,
                 inPlaceOf: row.exercise,
+                known: exercises.exercise(id: exerciseID),
             )
         }
         let round = live.workout.restAfterRound(of: row.id)
@@ -252,14 +258,16 @@ extension SetTarget {
 
 extension Exercise {
     /// The exercise `id` as `sets` were logged, the one a row was before `present`: its name as it
-    /// was then, and how it was done read from the sets, so it needs no list to be in.
+    /// was then, and how it was done read from the sets. What they don't say, whether a weight was
+    /// in each hand, is `known`'s, the exercise as it is now: nil, as with it deleted, reads as one
+    /// weight.
     fileprivate init(
         id: ID,
         asLogged sets: [LoggedSet],
         plan: ExercisePlan,
         inPlaceOf present: Exercise,
+        known: Exercise?,
     ) {
-        let known = ExerciseList.builtIn.exercise(id: id)
         self.init(
             id: id,
             name: sets.lazy.compactMap(\.exerciseName).first ?? known?.name ?? "Exercise",
