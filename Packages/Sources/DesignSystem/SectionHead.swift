@@ -43,6 +43,9 @@ public struct SectionHead: View {
     }
 
     @Environment(\.isRailTurning) private var isTurning
+    /// The newest name typed, and the one drawn as it was: two keys can come before the next
+    /// drawing, when `name` still lacks the first.
+    @State private var newest: (typed: String, over: String)?
 
     private static let placeholder = "Section name"
 
@@ -93,12 +96,15 @@ public struct SectionHead: View {
         let typed = Binding {
             name
         } set: { typed in
-            guard typed != name else { return }
-            if Self.isReturn(typed, in: name) {
+            let current = newest.flatMap { $0.over == name ? $0.typed : nil } ?? name
+            guard typed != current else { return }
+            if Self.isReturn(typed, in: current) {
                 focus?.wrappedValue = nil
             } else {
                 // Pasted, a line's end is a space.
-                rename(String(typed.map { $0.isNewline ? " " : $0 }))
+                let text = String(typed.map { $0.isNewline ? " " : $0 })
+                newest = (text, over: name)
+                rename(text)
             }
         }
         return TextField(
@@ -112,6 +118,8 @@ public struct SectionHead: View {
         .tint(.pp(.textPrimary))
         .submitLabel(.done)
         .modifier(Focused(binding: focus, id: id))
+        // The name can be changed as the typing ends, its spaces trimmed.
+        .onChange(of: isEditing) { newest = nil }
         .touchRegion(touches)
         .allowsHitTesting(isEditable)
         .accessibilityLabel(Self.placeholder)

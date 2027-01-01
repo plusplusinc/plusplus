@@ -35,6 +35,42 @@ struct SectionHeadTests {
         #expect(SectionHead.isReturn(typed, in: "Warm up") == ends)
     }
 
+    /// As one from a fast thumb can, or one that takes the keyboard's correction.
+    @Test("Return before the letters just typed are drawn ends the typing, and adds no space")
+    func quickReturn() throws {
+        var names: [String] = []
+        let host = UIHostingController(rootView: TypedSection { names.append($0) })
+        let window = UIWindow.sceneless(hosting: host, at: .large)
+        defer { window.isHidden = true }
+        window.settle()
+        let field = try #require(window.views(of: UITextView.self).first)
+        try #require(field.becomeFirstResponder())
+        window.settle()
+        field.insertText("Later")
+        field.insertText("\n")
+        window.settle()
+        #expect(names == ["Later"])
+        #expect(!field.isFirstResponder)
+    }
+
+    private struct TypedSection: View {
+        let renamed: (String) -> Void
+        @State private var name = ""
+        @FocusState private var focus: UUID?
+        private let id = UUID()
+
+        init(renamed: @escaping (String) -> Void) {
+            self.renamed = renamed
+        }
+
+        var body: some View {
+            SectionHead(id, name: name, isEditable: true, focus: $focus) {
+                name = $0
+                renamed($0)
+            }
+        }
+    }
+
     /// Looks can't show it: a name that stopped being a heading would read the same.
     @Test(
         "A name is a heading, which a double tap edits except in a workout",
