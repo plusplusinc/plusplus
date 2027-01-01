@@ -54,6 +54,11 @@ extension Animation {
     /// `AnyTransition.fade`), then is where it goes in one step, so nothing slides and nothing
     /// shows through the card. Its own end, not a timer, so the step lands with the fade's.
     public static let afterCardCrossfade = Animation(HoldThenStep(duration: Motion.fade))
+
+    /// As `afterCardCrossfade`, where something else can take the card's place
+    /// (`AnyTransition.fadeThrough`): what goes does so on `.fadeOut`, and the step lands between
+    /// the two, with neither showing.
+    public static let afterFadeOut = Animation(HoldThenStep(duration: Motion.fade / 2))
 }
 
 extension AnyTransition {

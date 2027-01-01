@@ -8,8 +8,10 @@ import WorkoutStore
 /// the exercise over, and so does Create, once it is stored; the host then leaves the list.
 struct ProgressionExercisePicker: View {
     let title: LocalizedStringKey
-    let exercises: ExerciseList
-    let others: [Exercise]
+    /// This and `others` are as they were when it opened, so it leaves looking as it was at the
+    /// pick, whose change reaches the host as the two part.
+    @State private var exercises: ExerciseList
+    @State private var others: [Exercise]
     /// Stores an exercise just made, and gives it once stored.
     let create: (CreatedExercise) async -> Exercise
     let onPick: (Exercise) -> Void
@@ -28,10 +30,10 @@ struct ProgressionExercisePicker: View {
         onPick: @escaping (Exercise) -> Void,
     ) {
         self.title = title
-        self.exercises = exercises
-        self.others = others
         self.create = create
         self.onPick = onPick
+        _exercises = State(initialValue: exercises)
+        _others = State(initialValue: others)
         _filter = State(initialValue: exercises.filter(openingFor: others))
         _opened = State(initialValue: Set(others.map(\.id)))
     }

@@ -120,9 +120,10 @@ struct SwapScreen: View {
         }
     }
 
-    /// Makes `edit`, an add, and comes back from wherever it was picked, one screen or two away.
+    /// Makes `edit`, an add, and comes back from wherever it was picked, one screen or two away,
+    /// to the change already made, none of it fading in as the screens part.
     private func add(_ edit: ProgressionEdit) {
-        change(edit)
+        withTransaction(\.disablesAnimations, true) { change(edit) }
         growing = nil
         isAddingToProgression = false
     }

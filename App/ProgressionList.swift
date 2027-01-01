@@ -52,8 +52,8 @@ struct SwapViewChoice: View {
 /// in, A to Z by name, each narrowed by the filter's Level, its one filter; and under them, as
 /// Routine has Add subroutine, "Add to another progression". In none, a card of the exercise's
 /// own row, checked, a line that says what a progression would do for it, and "Add to
-/// progression". A card's menu leaves the changes that take one away to `.snappy`, its room
-/// closing as Routine's does.
+/// progression". A card that goes closes its room as Routine's does; the last is gone before what
+/// shows for an exercise in none comes in its place, as both name that exercise.
 struct ProgressionList: View {
     let list: ExerciseList
     let filter: ExerciseFilter
@@ -72,7 +72,7 @@ struct ProgressionList: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(list.progressions(with: views.current.id)) { progression in
+                ForEach(progressions) { progression in
                     ProgressionCard(
                         progression: progression,
                         list: list,
@@ -85,19 +85,20 @@ struct ProgressionList: View {
                     .padding(.bottom, Spacing.sm + Spacing.xs)
                     .transition(.asymmetric(
                         insertion: .identity,
-                        removal: reduceMotion ? .fade : AnyTransition(.cutAway),
+                        removal: reduceMotion || progressions.count == 1
+                            ? .opacity.animation(.fadeOut) : AnyTransition(.cutAway),
                     ))
                 }
                 if !views.hasProgression {
-                    alone.transition(.opacity)
+                    alone.transition(.asymmetric(
+                        insertion: .opacity.animation(.fadeAfterOut),
+                        removal: .identity,
+                    ))
                 }
                 AddPill(
                     views.hasProgression ? "Add to another progression" : "Add to progression",
                     add: views.addToProgression,
                 )
-                // Its words change as the last card goes: without this the new ones were placed
-                // where the pill would land, and waited there outside it.
-                .geometryGroup()
                 .accessibilityIdentifier("progression.addTo")
             }
             .padding(.horizontal, Spacing.md)
@@ -105,8 +106,12 @@ struct ProgressionList: View {
             .padding(.bottom, Spacing.xl)
         }
         .modifier(ProgressionAlerts(question: $question, list: list) { edit in
-            withAnimation(reduceMotion ? .afterCardCrossfade : .snappy) { views.change(edit) }
+            withAnimation(reduceMotion ? .afterFadeOut : .snappy) { views.change(edit) }
         })
+    }
+
+    private var progressions: [Progression] {
+        list.progressions(with: views.current.id)
     }
 
     /// The exercise, in no progression.

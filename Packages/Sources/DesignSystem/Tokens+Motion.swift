@@ -71,9 +71,10 @@ nonisolated extension Animation {
 }
 
 extension AnyTransition {
-    /// With Reduce Motion, one page taking another's place: the first is gone before the next
-    /// comes. A crossfade shows both, and where they have much the same words in much the same
-    /// places, as a workout and its log do, the words print over each other.
+    /// One thing taking another's place: the first is gone before the next comes, as a pill's
+    /// words, and, with Reduce Motion, a page. A crossfade shows both, and where they have much
+    /// the same words in much the same places, as a workout and its log do, the words print over
+    /// each other.
     public static let fadeThrough = AnyTransition.asymmetric(
         insertion: .opacity.animation(.fadeAfterOut),
         removal: .opacity.animation(.fadeOut),

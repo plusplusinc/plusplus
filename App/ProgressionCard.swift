@@ -30,6 +30,7 @@ struct ProgressionCard: View {
     let onTap: (Exercise) -> Void
     let addExercise: () -> Void
     @Binding var question: ProgressionQuestion
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let exercises = list.shown(of: progression, by: filter)
@@ -56,6 +57,10 @@ struct ProgressionCard: View {
                         isMarked: marked.contains(exercise.id),
                         isLast: exercise.id == exercises.last?.id,
                         onTap: { onTap(exercise) },
+                    )
+                    // Cut off as Add exercise rises over it, so the two are never read together.
+                    .transition(
+                        reduceMotion ? .opacity.animation(.fadeOut) : AnyTransition(.cutAway),
                     )
                 }
             },

@@ -147,7 +147,8 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                 }
                 if shown == .all || views?.hasProgression == true {
                     filterBar(isOverProgression: shown == .progression)
-                        .transition(.opacity)
+                        // Gone before the list rises over it.
+                        .transition(.opacity.animation(.fadeOut))
                 }
             }
         }

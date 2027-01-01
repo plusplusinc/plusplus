@@ -15,11 +15,13 @@ import WorkoutStore
 /// screens at once.
 struct AddToProgressionScreen: View {
     let exercise: Exercise
-    let exercises: ExerciseList
     let create: (CreatedExercise) async -> Exercise
     let onPick: (Progression.ID) -> Void
     let onStart: (_ other: Exercise) -> Void
 
+    /// As they were when it opened, so it leaves looking as it was at the pick, whose change
+    /// reaches the host as the two part.
+    @State private var exercises: ExerciseList
     @State private var filter: ExerciseFilter
     @State private var isFilterAsOpened = true
     @State private var isChoosing = false
@@ -37,10 +39,10 @@ struct AddToProgressionScreen: View {
         onStart: @escaping (_ other: Exercise) -> Void,
     ) {
         self.exercise = exercise
-        self.exercises = exercises
         self.create = create
         self.onPick = onPick
         self.onStart = onStart
+        _exercises = State(initialValue: exercises)
         _filter = State(initialValue: exercises.progressionFilter(openingFor: exercise))
     }
 
