@@ -1,30 +1,27 @@
 #if os(iOS)
 import SwiftUI
 
-/// The system's menu of a few values, reading the one chosen in secondary text with an up and a
-/// down chevron, as a form's menus do (Customize's Kind and Measure), for a row that isn't a
-/// form's: a setting's (`ChoiceRow`) and how many dumbbells on a `Checklist`'s. Drawn here rather
-/// than the picker's own, whose inset, wider at larger text, would keep the value off the row's
-/// edge, and which is too short a target. VoiceOver reads `title`, which it doesn't show, and the
-/// value.
-struct ChoiceMenu<Value: Hashable>: View {
-    let title: LocalizedStringKey
-    @Binding var value: Value
-    let values: [Value]
-    let name: (Value) -> String
+/// The system's menu of a `ChecklistChoice`'s options, reading the one picked in secondary text
+/// with an up and a down chevron, as a form's menus do (Customize's Kind and Measure), on a
+/// checklist's row. Drawn here rather than the picker's own, whose inset, wider at larger text,
+/// would keep the value away from what is beside it, and which is too short a target. VoiceOver
+/// reads the choice's title, which it doesn't show, and the value.
+struct ChoiceMenu: View {
+    let choice: ChecklistChoice
 
     var body: some View {
+        let picked = choice.options[choice.picked.wrappedValue]
         Menu {
-            Picker(title, selection: $value) {
-                ForEach(values, id: \.self) { value in
-                    Text(name(value)).tag(value)
+            Picker(choice.title, selection: choice.picked) {
+                ForEach(choice.options.indices, id: \.self) { index in
+                    Text(choice.options[index]).tag(index)
                 }
             }
             .pickerStyle(.inline)
             .labelsHidden()
         } label: {
             HStack(spacing: Spacing.xs) {
-                Text(name(value))
+                Text(picked)
                 Image(systemName: "chevron.up.chevron.down")
                     .imageScale(.small)
             }
@@ -32,14 +29,14 @@ struct ChoiceMenu<Value: Hashable>: View {
             .frame(minHeight: Touch.minimum)
             .contentShape(.rect)
         }
-        .accessibilityLabel(title)
-        .accessibilityValue(name(value))
+        .accessibilityLabel(choice.title)
+        .accessibilityValue(picked)
     }
 }
 
 #Preview {
-    @Previewable @State var count = "Two"
-    ChoiceMenu(title: "How many", value: $count, values: ["One", "Two"]) { $0 }
+    @Previewable @State var picked = 1
+    ChoiceMenu(choice: ChecklistChoice("How many", options: ["One", "Two"], picked: $picked))
         .padding(Spacing.md)
         .background(Color.pp(.background))
 }

@@ -38,11 +38,8 @@ struct ShippedStoreTests {
             == [[.legs, .core], [.legs]])
         // Only files from V34 on have the French press, on one dumbbell; no other exercise has a
         // number.
-        let holdsDumbbells = version >= "V34"
-        #expect(made.filter { $0.dumbbells != nil }.map(\.name)
-            == (holdsDumbbells ? ["French press"] : []))
-        #expect(made.first { $0.name == "French press" }?.dumbbells
-            == (holdsDumbbells ? .one : nil))
+        let chosen = made.compactMap { made in made.dumbbells.map { [made.name: $0] } }
+        #expect(chosen == (version >= "V34" ? [["French press": .one]] : []))
         let comments = try await store.comments(on: Self.commented.exerciseID)
         #expect(comments == (version >= "V35" ? [Self.commented] : []))
     }
