@@ -159,6 +159,7 @@ public struct WorkoutParts: Equatable, Sendable {
         item.plan.rest = row.plan.rest
         item.supersetID = row.supersetID
         item.roundRest = row.roundRest
+        item.setsElsewhere = row.plan.sets - item.plan.sets
         return item
     }
 

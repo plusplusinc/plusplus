@@ -209,7 +209,7 @@ extension ExercisePlan {
     /// This plan with `edited`, made of `base`, its sets from round `first` on.
     func taking(_ edited: Self, since base: Self, from first: Int) -> Self {
         var taken = edited
-        taken.sets = sets + edited.sets - base.sets
+        taken.sets = (sets + edited.sets - base.sets).clamped(to: PlanLimits.sets)
         // In the edit's units, as the plan then is.
         let weighed = weighed(in: edited.weight?.unit)
         var measured = self

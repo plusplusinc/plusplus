@@ -16,6 +16,9 @@ public struct WorkoutExercise: Identifiable, Equatable, Sendable {
     /// The superset's own rest after each round, the same on every member, while Auto derived
     /// from the members; Auto, never set, on a plain row.
     public var roundRest: Rest
+    /// The sets its row has beyond the ones planned here, where this is a part of it to edit
+    /// (`WorkoutParts.editable(_:)`), so its sets stop where the row's would.
+    var setsElsewhere = 0
 
     public init(
         id: UUID = UUID(),

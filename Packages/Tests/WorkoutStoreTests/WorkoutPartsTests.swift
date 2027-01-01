@@ -249,6 +249,20 @@ extension WorkoutPartsTests {
         #expect(stored.exercise == row.exercise)
     }
 
+    @Test("Sets step up to what the plan's most leaves the part, and a write keeps to that")
+    func mostSets() throws {
+        let live = try PartsFixture.alone.live()
+        var item = try #require(live.parts.editable(live.workout.exercises[0].id))
+        // One done as the exercise before.
+        item.plan.sets = PlanLimits.sets.upperBound - 2
+        #expect(item.canStep(.sets, by: .up))
+        item.step(.sets, by: .up)
+        #expect(!item.canStep(.sets, by: .up))
+        #expect(live.parts.storing(item)?.plan.sets == PlanLimits.sets.upperBound)
+        item.plan.sets += 1
+        #expect(live.parts.storing(item)?.plan.sets == PlanLimits.sets.upperBound)
+    }
+
     @Test("Reps and weights by set go to the part's own rounds, those done before kept")
     func storesBySet() throws {
         var bench = try JumpFixture.row("Barbell bench press", sets: 3)
