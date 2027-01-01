@@ -30,6 +30,9 @@ public struct WatchListRow: Equatable, Sendable, Identifiable {
     /// The detail as VoiceOver hears it: "Set 2 of 3" for "2 of 3", else as it shows.
     public var spokenDetail: String
     public var dot: Dot
+    /// The name of the section it is first in; empty for one without a name, nil for a row not
+    /// first in one.
+    public var opens: String?
 }
 
 extension LiveWorkout {
@@ -48,9 +51,18 @@ extension LiveWorkout {
     }
 
     /// The right page's rows, the current one's detail as the set page's caption reads, "2 of 3",
-    /// and an exercise swapped partway in two, as on the phone (`WorkoutParts`).
+    /// an exercise swapped partway in two, as on the phone (`WorkoutParts`), and each section's
+    /// first row with its name. An empty section has no row, and so doesn't show.
     public func watchList(locale: Locale = .current) -> [WatchListRow] {
-        parts.shown.listRows(locale: locale)
+        let shown = parts.shown
+        var rows = shown.listRows(locale: locale)
+        for section in shown.workout.sections {
+            let first = shown.workout.rows(in: section.id).first?.id
+            if let index = rows.firstIndex(where: { $0.id == first }) {
+                rows[index].opens = section.name
+            }
+        }
+        return rows
     }
 
     private func listRows(locale: Locale) -> [WatchListRow] {

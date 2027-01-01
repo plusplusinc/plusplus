@@ -61,6 +61,7 @@ struct WatchRoot: View {
                         switch options.state {
                         case "demo": workout.runAlone(WatchFixture.demo)
                         case "supersetDemo": workout.runAlone(WatchFixture.supersetDemo)
+                        case "sectionsDemo": workout.runAlone(WatchFixture.sectionsDemo)
                         default: break
                         }
                     }

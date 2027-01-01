@@ -30,6 +30,10 @@ public enum WatchFixture: String, CaseIterable, Sendable {
     /// short plan under its bars.
     case next
     case superset
+    /// Resting before the first exercise of a section, its name over the exercise's, and the
+    /// start of a workout whose first has one.
+    case sectionRest
+    case sectionStart
     /// Resting between a superset's two rounds, the first done: the push-up comes next.
     case supersetRest
     /// The same, paused through that rest.
@@ -75,6 +79,8 @@ public enum WatchFixture: String, CaseIterable, Sendable {
         case .longNamePausedRest: Self.pausedInRest(Self.singleArmWorkout, sets: 2, then: 10)
         case .longNameNext: Self.run(Self.benchThenSingleArmWorkout, sets: 1, then: 32)
         case .next: Self.run(Self.pushDayWorkout, sets: 3, then: 10)
+        case .sectionRest: Self.run(Self.sectionsWorkout, sets: 8, then: 1)
+        case .sectionStart: Self.run(Self.sectionsWorkout, sets: 0, then: 0)
         case .superset: Self.run(Self.supersetWorkout, sets: 2, then: 40)
         case .supersetRest: Self.run(Self.supersetDemo, sets: 2, then: 14)
         case .supersetRestPaused: Self.pausedInRest(Self.supersetDemo, sets: 2, then: 14)
@@ -99,7 +105,35 @@ public enum WatchFixture: String, CaseIterable, Sendable {
         Workout(name: "Superset demo", exercises: supersetRows(sets: 2))
     }
 
+    /// Two named sections, run on the Watch alone from Start with no tap: each one's name comes
+    /// up, the second's at the log a timed set's count ends in, for a recording of both.
+    public static var sectionsDemo: Workout {
+        var workout = Workout(name: "Sections demo", exercises: [
+            row("plank", sets: 1, .time(seconds: 5), nil, rest: 15),
+            row("barbell-bench-press", sets: 2, .reps(5), Weight(45, .pounds), rest: 15),
+        ])
+        workout.startSection(at: workout.exercises[1].id)
+        workout.renameSection(workout.sections[0].id, to: "Warm up")
+        workout.renameSection(workout.sections[1].id, to: "Cool down on the mat with the kids")
+        return workout
+    }
+
     // MARK: The workouts
+
+    /// Three sections, the second unnamed and a superset.
+    static let sectionsWorkout: Workout = {
+        var workout = Workout(name: "Saturday in the garage before anyone is up", exercises: [
+            row("push-up", sets: 2, .reps(12), nil, rest: 60),
+            row("plank", sets: 2, .time(seconds: 30), nil, rest: 60),
+        ] + supersetRows(sets: 2) + [
+            row("barbell-bench-press", sets: 2, .reps(5), Weight(45, .pounds), rest: 60),
+        ])
+        workout.startSection(at: workout.exercises[2].id)
+        workout.startSection(at: workout.exercises[4].id)
+        workout.renameSection(workout.sections[0].id, to: "Warm up slowly, shoulders first")
+        workout.renameSection(workout.sections[2].id, to: "Cool down on the mat with the kids")
+        return workout
+    }()
 
     static let benchWorkout = Workout(name: "Push day", exercises: [
         row("barbell-bench-press", sets: 3, .reps(5), Weight(45, .pounds), rest: 60),
