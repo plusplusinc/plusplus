@@ -1,42 +1,37 @@
-import Calendars
 import DesignSystem
-import Health
-import OSLog
-import Reminders
 import Session
 import SwiftUI
 import WorkoutStore
 
-/// Opens the store, and where the app launches (`Store.Launch`) before showing it: the workout,
-/// so the title never shows New workout and then the saved name, or, after a finish, the Workouts
-/// list with its rows already read. A launch that can't open the store or read what was saved
-/// shows `UnreadScreen` instead, and one whose store a newer version saved, `UpdateScreen`.
+/// Opens a scene where the app launched (`Store.Launch`), once `AppLaunch` has the session: on the
+/// workout, so the title never shows New workout and then the saved name, or, after a finish, on
+/// the Workouts list with its rows already read. A launch that can't open the store or read what
+/// was saved shows `UnreadScreen` instead, and one whose store a newer version saved,
+/// `UpdateScreen`.
 struct WorkoutLauncher: View {
-    @Binding var store: Store?
-    let namer: WorkoutNamer
-    let resetsStore: Bool
+    let launch: AppLaunch
 
+    /// The launch's session, once this scene shows it.
     @State private var session: AppSession?
-    /// The link to the Watch, beside the session it follows.
-    @State private var link: PhoneLink?
-    /// The workout's Live Activity, beside the session it follows.
-    @State private var activity: WorkoutActivityKeeper?
+    /// Whether the session was made before this scene could show it (`AppLaunch.openScene()`).
+    @State private var isLate = false
     /// A finish's two impacts, held here so they outlive the workout screen.
     @State private var finishBeats = FinishBeats()
     /// Whether the app has been in the background since it was last active, so the Watch is
-    /// asked for what it holds as it comes back.
+    /// asked for what it holds as it comes back; and whether this scene has left it yet, which
+    /// opening the session waits for.
     @State private var sceneReturn = SceneReturn()
-    /// The launch's tries: Try again raises it, which runs the launch again.
+    /// The launch's tries this scene has asked for: Try again raises it, which runs the launch
+    /// again.
     @State private var tries = 0
     /// The try that last failed: while there is one, `UnreadScreen` shows in the workout's place,
     /// and no session is made, so nothing writes, until one succeeds. Try again, or coming back
     /// to the app, starts a try only once the last has failed, one at a time.
     @State private var failedTry: Int?
-    /// Whether the store was saved by a newer version of the app: then only `UpdateScreen` shows,
-    /// as updating opens it and trying again wouldn't.
-    @State private var isSavedByNewerVersion = false
     @Environment(\.weightUnit) private var weightUnit
     @Environment(\.scenePhase) private var scenePhase
+
+    private var namer: WorkoutNamer { launch.namer }
 
     var body: some View {
         if let session {
@@ -89,7 +84,9 @@ struct WorkoutLauncher: View {
                     await session.health.refreshHeartRateZones()
                 }
             }
-            .onChange(of: scenePhase) { _, phase in
+            // From the phase it opens in where a return is owed, as after a launch in the
+            // background: with the scene active by then, no change follows.
+            .onChange(of: scenePhase, initial: isLate) { _, phase in
                 // Fed every phase, the background included, or it never knows the app left.
                 let comesBack = sceneReturn.comesBack(at: phase)
                 if phase != .active {
@@ -97,10 +94,10 @@ struct WorkoutLauncher: View {
                 } else {
                     session.catchUpHealth()
                     if comesBack {
-                        link?.comeForward()
+                        launch.link?.comeForward()
                     }
                     // A rest or count may have moved on while the app was away.
-                    activity?.refresh()
+                    launch.activity?.refresh()
                     // Notifications and calendar access may have changed in iOS Settings, and the
                     // calendar in Calendar.
                     Task { await session.reminders.refresh() }
@@ -118,7 +115,7 @@ struct WorkoutLauncher: View {
                 NotificationCenter.default
                     .publisher(for: UIApplication.significantTimeChangeNotification),
             ) { _ in Task { await session.newDay(weightUnit: weightUnit) } }
-        } else if isSavedByNewerVersion {
+        } else if launch.isSavedByNewerVersion {
             UpdateScreen()
         } else {
             Color.pp(.background)
@@ -135,45 +132,31 @@ struct WorkoutLauncher: View {
                         tryAgain()
                     }
                 }
-                .task(id: tries) {
-                    guard let session = await openSession() else {
-                        failedTry = tries
+                .task(id: tryDue) { [tryDue] in
+                    guard let tryDue else { return }
+                    guard let opened = await launch.openScene() else {
+                        failedTry = tryDue
                         return
                     }
-                    session.now = now
-                    // Read before anything can be added or edited; it is one small row for each
-                    // exercise ever set.
-                    await session.readLastNumbers()
-                    // With a plan, the finishes are read before the first frame, so the line
-                    // under the workout up shows with it rather than after; the whole log, its
-                    // sets with it, only after.
-                    if session.routine.isSet {
-                        await session.refreshFinishes()
+                    if opened.isLate {
+                        isLate = true
+                        sceneReturn.noteBackground()
                     }
-                    // A timed set that ran out while the app was away is logged, before the
-                    // screen opens on the workout.
-                    session.catchUp()
-                    link = link(to: session)
-                    session.followReminderTaps { UIApplication.shared.isCovered }
-                    activity = WorkoutActivityKeeper(session: session)
-                    // On the Workouts list, after a finish, the list is read before the first
-                    // frame, so it never shows empty and then fills.
-                    if session.screen == .workouts {
-                        await session.refreshRecent(weightUnit: weightUnit)
-                        self.session = session
-                    } else {
-                        self.session = session
-                        // Read ahead, so the Workouts screen's first showing has its list.
-                        await session.refreshRecent(weightUnit: weightUnit)
-                    }
-                    await session.refreshLog()
-                    // After the first frame, so HealthKit stays off the way to it: a finish
-                    // whose save never happened, as with the app closed right after, goes now.
-                    session.catchUpHealth()
-                    await session.reminders.refresh()
-                    session.calendar.refresh()
+                    session = opened.session
                 }
         }
+    }
+
+    /// The try to ask the launch for: none until out of the background, where a launch builds this
+    /// view with no one looking. Opening the session begins the count due, and the workout screen
+    /// then runs the workout on. Its task captures it, or the run for none would find the scene out
+    /// by then, and ask too.
+    private var tryDue: Int? { sceneReturn.hasLeftBackground ? tries : nil }
+
+    /// Runs the launch again, once the last try has failed.
+    private func tryAgain() {
+        guard failedTry == tries else { return }
+        tries += 1
     }
 
     @ViewBuilder
@@ -189,109 +172,9 @@ struct WorkoutLauncher: View {
             LogScreen(session: session, namer: namer, finishBeats: $finishBeats)
         }
     }
-
-    /// Runs the launch again, once the last try has failed.
-    private func tryAgain() {
-        guard failedTry == tries else { return }
-        tries += 1
-    }
-
-    private func link(to session: AppSession) -> PhoneLink {
-        #if DEBUG
-        if let watch = LaunchOptions.watch(for: session) {
-            return PhoneLink(session: session, mirror: watch.mirror, queue: watch.queue)
-        }
-        #endif
-        return PhoneLink(session: session, mirror: .live, queue: .live)
-    }
-
-    private var healthClient: HealthClient {
-        #if DEBUG
-        LaunchOptions.healthClient ?? .live
-        #else
-        .live
-        #endif
-    }
-
-    /// The system's notifications; none for a launch from an empty store, as the UI tests start,
-    /// whose plan is no one's.
-    private var reminderClient: ReminderClient {
-        #if DEBUG
-        resetsStore ? .unavailable : .live
-        #else
-        .live
-        #endif
-    }
-
-    /// The phone's calendars; none for a launch from an empty store, for the same reason.
-    private var calendarClient: CalendarClient {
-        #if DEBUG
-        resetsStore ? .unavailable : .live
-        #else
-        .live
-        #endif
-    }
-
-    /// Today; in a debug build, `-today` can set another day (`LaunchOptions.today`).
-    private var now: () -> Date {
-        #if DEBUG
-        if let today = LaunchOptions.today {
-            return { today }
-        }
-        #endif
-        return { .now }
-    }
-
-    /// Opens the store, unless it is open, and a session on what it holds. Nil when either
-    /// fails, so the app opens no workout beside what it couldn't read, and saves nothing over
-    /// it. The store is let go then, so the next try opens it again rather than reading through
-    /// one that may be what failed.
-    private func openSession() async -> AppSession? {
-        do {
-            #if DEBUG
-            if tries < LaunchOptions.failedLaunches {
-                throw LaunchOptions.FailedLaunch()
-            }
-            #endif
-            let opened = try store ?? Store.open(.local)
-            store = opened
-            #if DEBUG
-            if resetsStore {
-                try await LaunchOptions.resetStore(opened, weightUnit: weightUnit, namer: namer)
-                // An earlier launch's, of workouts now gone, which this one won't replace.
-                try await ReminderClient.live.replace([])
-            }
-            #endif
-            return try await AppSession(
-                opening: opened,
-                weightUnit: weightUnit,
-                now: now(),
-                namer: namer,
-                health: HealthSaving(client: healthClient),
-                reminders: WorkoutReminders(client: reminderClient),
-                calendar: WorkoutCalendar(client: calendarClient),
-            )
-        } catch is Store.SavedByNewerVersion {
-            Logger.app.error("A newer version saved the store: asking for the update")
-            isSavedByNewerVersion = true
-        } catch {
-            Logger.app.fault("Opening nothing: the store didn't open or read: \(error)")
-        }
-        store = nil
-        return nil
-    }
-}
-
-extension UIApplication {
-    /// Whether a sheet, an alert, or a dialog is up over the app, whichever screen showed it.
-    fileprivate var isCovered: Bool {
-        connectedScenes.compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
-            .contains { $0.rootViewController?.presentedViewController != nil }
-    }
 }
 
 #Preview {
-    @Previewable @State var store = try? Store.open(.inMemory)
-    WorkoutLauncher(store: $store, namer: .muscleGroupsOnly, resetsStore: false)
+    @Previewable @State var launch = AppLaunch(namer: .muscleGroupsOnly) { try .open(.inMemory) }
+    WorkoutLauncher(launch: launch)
 }

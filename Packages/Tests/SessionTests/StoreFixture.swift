@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import Testing
 @testable import WorkoutStore
 
 /// What a suite of sessions over a saved store starts from: a container of its own, and a
@@ -28,6 +29,16 @@ extension StoreFixture {
             exercises: Exercise.builtIn(id: "push-up")
                 .map { [WorkoutExercise(exercise: $0, weightUnit: .pounds)] } ?? [],
         )
+    }
+
+    /// A workout of two 30 s planks, `rest` seconds between them.
+    static func planks(rest: Int = 0) throws -> Workout {
+        let exercise = try #require(Exercise.builtIn(id: "plank"))
+        var plank = WorkoutExercise(exercise: exercise, weightUnit: .pounds)
+        plank.plan.sets = 2
+        plank.plan.target = .time(seconds: 30)
+        plank.setRest(rest)
+        return Workout(name: "Core", exercises: [plank])
     }
 }
 

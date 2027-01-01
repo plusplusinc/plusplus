@@ -101,6 +101,36 @@ extension AppSessionSendTests {
             == (isFinished ? Self.facts(made) : nil))
     }
 
+    @Test("""
+    With no screen up, as after a launch in the background, a finish on the Watch leaves the app \
+    on Log, the workout waiting to come in; a discard leaves it on the workout
+    """, arguments: [LiveWorkoutAction.finish, .discard])
+    func endWithNoScreen(ending: LiveWorkoutAction) throws {
+        let workout = try Self.workout()
+        let session = AppSession(workout: workout, store: nil, namer: .muscleGroupsOnly)
+        let tapped = try Self.drive(session, to: .resting)
+        let id = try #require(session.workoutSession?.id)
+
+        session.receive(ending, at: tapped)
+
+        #expect(session.workoutSession == nil)
+        #expect(session.screen == (ending == .finish ? .log : .workout))
+        #expect(session.justFinished == (ending == .finish ? id : nil))
+    }
+
+    @Test("A screen showing a finish on the Watch makes the trip to Log itself")
+    func finishWithScreen() throws {
+        let workout = try Self.workout()
+        let session = AppSession(workout: workout, store: nil, namer: .muscleGroupsOnly)
+        let tapped = try Self.drive(session, to: .resting)
+        session.attach(ShownScreen(id: UUID()) { $1() })
+
+        session.receive(.finish, at: tapped)
+
+        #expect(session.workoutSession == nil)
+        #expect(session.screen == .workout)
+    }
+
     /// All of `workoutSession` that crosses the link, but its sets' ids: the rule gives a set a
     /// new one each time it runs.
     private static func facts(_ workoutSession: WorkoutSession?) -> WireSession? {

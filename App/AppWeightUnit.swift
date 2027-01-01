@@ -16,6 +16,12 @@ struct AppWeightUnit: ViewModifier {
     func body(content: Content) -> some View {
         content.environment(\.weightUnit, chosen ?? WeightUnit(region: locale))
     }
+
+    /// The unit now, by the same rule, for the launch, which no view runs.
+    static var current: WeightUnit {
+        UserDefaults.standard.string(forKey: key).flatMap(WeightUnit.init)
+            ?? WeightUnit(region: .current)
+    }
 }
 
 extension EnvironmentValues {

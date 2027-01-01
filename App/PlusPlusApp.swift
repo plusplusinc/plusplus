@@ -8,24 +8,18 @@ import WorkoutStore
 
 @main
 struct PlusPlusApp: App {
-    /// Opened by `WorkoutLauncher`, and held here so a scene made again finds it open; nil until
-    /// it opens.
-    @State private var store: Store?
-    private let namer: WorkoutNamer
-    /// Whether to start from an empty store, as the UI tests do.
-    private let resetsStore: Bool
+    /// Holds the app's launch, and starts it once this `init` has run.
+    @UIApplicationDelegateAdaptor private var delegate: AppDelegate
     /// The appearance chosen, read here so the first frame shows it.
     @State private var look: Look
 
     init() {
         #if DEBUG
-        namer = LaunchOptions.usesFallbackNames ? .muscleGroupsOnly : .standard
-        resetsStore = LaunchOptions.resetsStore
         // A fresh start forgets the appearance and weight unit chosen too, before they are read,
         // the removals Health is owed, the offer of Log's prompt to sync, the reminder, and the
         // calendar, so a UI test's never reach a later launch.
         // A launch argument (`-appearance light`) still answers, from its own domain.
-        if resetsStore {
+        if LaunchOptions.resetsStore {
             for key in Look.keys + HealthSaving.keys + WorkoutReminders.keys
                 + WorkoutCalendar.keys + [AppWeightUnit.key]
             {
@@ -36,9 +30,6 @@ struct PlusPlusApp: App {
             UIView.setAnimationsEnabled(false)
         }
         LiveWorkout.overrideRests(with: LaunchOptions.restOverride)
-        #else
-        namer = .standard
-        resetsStore = false
         #endif
         _look = State(initialValue: Look())
         // At launch, before anything else, so a mirrored session the Watch starts is never
@@ -50,7 +41,7 @@ struct PlusPlusApp: App {
 
     var body: some Scene {
         WindowGroup {
-            WorkoutLauncher(store: $store, namer: namer, resetsStore: resetsStore)
+            WorkoutLauncher(launch: delegate.launch)
                 // The window itself is held, so the bars, sheets, alerts, and keyboard follow;
                 // nil with Automatic on lets it follow the phone. Void draws only where the
                 // scheme is dark (`Color.pp`).
