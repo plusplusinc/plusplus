@@ -4,13 +4,14 @@ import Testing
 @testable import WorkoutStore
 
 /// `Fixtures/V32` and `V33` hold a store each, `StoreWholeFixture`'s, written by the code at
-/// fb128929; `V34` holds the same and an exercise on one dumbbell, written by the code that added
-/// it. The upgrade tests write a shape with the classes they open it with, so a shipped
-/// model changed in place passes them; a file written before the change doesn't open.
+/// fb128929; `V34` holds the same and an exercise on one dumbbell, and `V35` that and a comment,
+/// each written by the code that added it. The upgrade tests write a shape with the classes they
+/// open it with, so a shipped model changed in place passes them; a file written before the change
+/// doesn't open.
 @Suite("Shipped stores")
 struct ShippedStoreTests {
     @Test("A store file each shipped version wrote still opens, with all it held", arguments: [
-        "V32", "V33", "V34",
+        "V32", "V33", "V34", "V35",
     ])
     func opens(version: String) async throws {
         let fixtures = try #require(Bundle.module.url(forResource: "Fixtures", withExtension: nil))
@@ -35,8 +36,20 @@ struct ShippedStoreTests {
         let made = exercises.all.compactMap { exercises.created(id: $0.id) }
         #expect(made.filter { $0.name != "French press" }.map(\.muscleGroups)
             == [[.legs, .core], [.legs]])
-        // Only V34's file has the French press, on one dumbbell; no other exercise has a number.
+        // Only files from V34 on have the French press, on one dumbbell; no other exercise has a
+        // number.
         let chosen = made.compactMap { made in made.dumbbells.map { [made.name: $0] } }
-        #expect(chosen == (version == "V34" ? [["French press": .one]] : []))
+        #expect(chosen == (version >= "V34" ? [["French press": .one]] : []))
+        let comments = try await store.comments(on: Self.commented.exerciseID)
+        #expect(comments == (version >= "V35" ? [Self.commented] : []))
     }
+
+    /// The comment in V35's file.
+    private static let commented = ExerciseComment(
+        id: UUID(uuidString: "0F6E7C1B-6D0B-4B7E-9E0C-6B1F5D3A2C10") ?? UUID(),
+        exerciseID: "barbell-bench-press",
+        text: "Shoulder pinched on the last set.\nLighter next week",
+        writtenAt: StoreWholeFixture.at(1500),
+        workoutSessionID: UUID(uuidString: "5C2A9E34-1F87-4D3B-8A66-2E90B7C4D1F5"),
+    )
 }

@@ -1,15 +1,59 @@
 import DesignSystem
+import Session
 import SwiftUI
 import WorkoutStore
+
+/// A finished workout's exercise, opened from its row: its cues and comments as they are now,
+/// which are the whole exercise's, over its sets (`DoneSets`), one alone opening at once
+/// (`FinishedSetSheet`).
+struct FinishedExerciseSheet: View {
+    let item: FinishedItem
+    /// The workout it was done in.
+    let finished: WorkoutSession.ID
+    let session: AppSession
+
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let sets = item.logged.sets(locale: locale)
+        if sets.count == 1, !sets[0].editable.isEmpty {
+            FinishedSetSheet(
+                name: item.name,
+                set: sets[0],
+                correct: correct,
+            ) { words }
+        } else {
+            FittingSheet(title: item.name) {
+                VStack(alignment: .leading, spacing: Spacing.sm) {
+                    words
+                    DoneSets(item: item, correct: correct)
+                        .padding(.vertical, Spacing.sm)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var words: some View {
+        if let exercise = item.logged.exercise {
+            ExerciseWords(of: exercise, session: session, finished: finished)
+        }
+    }
+
+    private func correct(_ set: PlannedSet, to numbers: SetNumbers) {
+        session.correct(set, to: numbers, in: finished)
+    }
+}
 
 /// A set of a finished workout, to put right, opened from its sets (`DoneSets`): the workout's own
 /// rows for its
 /// reps, time, or distance and its weight, or each of its sides'. The checkmark keeps what was
-/// changed, of both sides (`FittingSheet`).
-struct FinishedSetSheet: View {
+/// changed, of both sides (`FittingSheet`). An exercise's one set has what else its sheet holds
+/// over it (`FinishedExerciseSheet`).
+struct FinishedSetSheet<Over: View>: View {
     let name: String
     let set: ReviewedSet
     let correct: (PlannedSet, SetNumbers) -> Void
+    @ViewBuilder let over: Over
 
     /// The set, or each side of it, as changed here.
     @State private var changed: [PlannedSet: WorkoutExercise] = [:]
@@ -38,6 +82,7 @@ struct FinishedSetSheet: View {
             },
         ) {
             VStack(alignment: .leading, spacing: Spacing.sm) {
+                over
                 if let shown = set.editable.first(where: { $0.id == picked }) ?? set.editable
                     .first
                 {
@@ -116,7 +161,7 @@ struct DoneSets: View {
         ) { opened = Opened(id: sets[$0].id) }
             .sheet(item: $opened) { opened in
                 if let set = sets.first(where: { $0.id == opened.id }) {
-                    FinishedSetSheet(name: item.name, set: set, correct: correct)
+                    FinishedSetSheet(name: item.name, set: set, correct: correct) { }
                 }
             }
     }

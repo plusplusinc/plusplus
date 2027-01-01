@@ -18,10 +18,10 @@ time. Every `@Model` follows these from the start:
   `Set.stored(over:)`, `PlanNumbers.reads`).
 
 `Store` is the one `@ModelActor`, opened by `Store.open` with its own schema, versioned: each
-stored shape a phone may hold is a `VersionedSchema` (`StoreSchemaV32` to `V34`; older ones are
+stored shape a phone may hold is a `VersionedSchema` (`StoreSchemaV32` to `V35`; older ones are
 gone, but rows first stored under them remain, so their nils still have to read), with a
-lightweight stage between in `StoreMigrationPlan`; a renamed model needs its rows moved, as #311
-did, since a plain rename drops them silently. Staged migration refuses a store whose shape matches none of the plan's versions, so a shipped version
+lightweight stage between in `StoreMigrationPlan`; a renamed model needs its rows moved:
+a plain rename drops them silently. Staged migration refuses a store whose shape matches none of the plan's versions, so a shipped version
 never changes: a stored change is a new version, a new stage, and a test that opens the last
 shape, written on disk, under it (`StoreUpgradeTests`). Its `Stored…` models are internal:
 `Workout`, a value, crosses the boundary, and the store diffs its rows by id,
@@ -61,4 +61,5 @@ A row's `exerciseID` resolves through `ExerciseList`, the customized built-ins (
 with a `note` (V22) that Clear keeps and a `kind` (V23), a created one with `dumbbells` (V34); a row
 it can't resolve is left out, and kept by saves. `deleteExercise` removes its rows too.
 `StoredLastNumbers` holds what an exercise was last set at, for its next add (`LastNumbers`).
+`StoredExerciseComment` (V35): an exercise's comments, by its id, kept whatever happens to its workouts.
 `StoredEquipment`: the person's pieces, with (V25) a `property`, and (V29) any own `weightUnit`.

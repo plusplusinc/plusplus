@@ -8,8 +8,8 @@ import WorkoutStore
 /// what was done, and the day's menu turns the page into the workout itself, where its plan
 /// is changed; a workout since deleted leaves none to go to.
 ///
-/// The list is `FinishedList`'s, every exercise a row of it. A tap on one opens its sets
-/// (`DoneSets`), each opening a sheet to put it right (`FinishedSetSheet`).
+/// The list is `FinishedList`'s, every exercise a row of it. A tap on one opens its sets, cues, and
+/// comments (`FinishedExerciseSheet`); one of an exercise since deleted opens nothing.
 struct FinishedView: View {
     /// An exercise done, or one only the workout has, as the page turns into it.
     struct Row: Identifiable {
