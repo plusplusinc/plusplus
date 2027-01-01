@@ -283,6 +283,7 @@ extension LiveWorkout {
             at: endClock.map(workoutSession.date(ofClock:)) ?? now,
         )
         guard logged.sets.count > workoutSession.sets.count else { return workoutSession }
+        logged.sets[logged.sets.count - 1].section = workout.section(of: row.id)
         if isLate(set, at: now) {
             return keepingLate(logged, at: now)
         }
@@ -310,8 +311,14 @@ extension LiveWorkout {
     /// at the time done, as a log at that moment logs it, and one whose count ran out at its full
     /// time. A timed set still in "Start in" logs nothing: it never began. Paused, the set is
     /// logged as the pause began, where its count stopped, so its time of day and its clock agree.
-    /// Left open (`LeftOpen`), it finishes at its last logged set instead.
+    /// Left open (`LeftOpen`), it finishes at its last logged set instead. Each set then keeps the
+    /// section its row is in now.
     public func finishing(at now: Date) -> WorkoutSession {
+        finishingInSectionsLogged(at: now).keepingSections(of: workout)
+    }
+
+    /// The same, each set in the section it was logged in.
+    func finishingInSectionsLogged(at now: Date) -> WorkoutSession {
         let logged = loggingCount(at: now)
         return leftOpen(at: now) == nil
             ? logged.finishing(at: now) : logged.finishingAtLastLogged()

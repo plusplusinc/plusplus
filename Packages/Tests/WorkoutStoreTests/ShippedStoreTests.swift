@@ -5,8 +5,8 @@ import Testing
 
 /// `Fixtures/V32` and `V33` hold a store each, `StoreWholeFixture`'s, written by the code at
 /// fb128929; `V34` holds the same and an exercise on one dumbbell, `V35` that and a comment, and
-/// `V36` that and the garage workout in sections, each written by the code that added it. The
-/// upgrade tests write a shape with the classes they
+/// `V36` that and the garage workout in sections, its finished sets too, each written by the code
+/// that added it. The upgrade tests write a shape with the classes they
 /// open it with, so a shipped model changed in place passes them; a file written before the change
 /// doesn't open.
 @Suite("Shipped stores")
@@ -47,6 +47,8 @@ struct ShippedStoreTests {
         let sections = garage.sections.map { [$0.name: garage.rows(in: $0.id).count] }
         #expect(sections == (version >= "V36" ? [["Heavy, doors open": 2], ["": 2], ["Later": 0]]
                 : []))
+        let done = try #require(try await store.finishedWorkoutSessions().first)
+        #expect(done.sets.map(\.section) == done.sets.map { garage.section(of: $0.row) })
     }
 
     /// The comment in V35's file.

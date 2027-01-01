@@ -47,12 +47,12 @@ marks it edited (`editedAt`). Opening one (`openWorkout`) marks it opened (`open
 `WorkoutSession`, stored as `StoredWorkoutSession`, holds its workout's id, not a relationship, and
 the workout's name as it was, so renaming or deleting the workout leaves it. It has no status:
 its start, the moment it was paused, the seconds paused before, and its end make it running,
-paused, or finished, and its time follows from them, so a relaunch loses none. Since V14 it
+paused, or finished, and its time follows. Since V14 it
 keeps each pause's times (`pauseTimes`), its Health type from Finish, and Health's id. Its sets (`LoggedSet`, stored as `StoredLoggedSet`, a cascade relationship) each
 keep their row's id, exercise id and, since V9, name, round, side (`Side`'s raw string, unknown reading as
 nil), and numbers as done beside those planned, each measure and weight apart as a row's
 are, with a `position` for the order logged, (V11) its rest's start and change, (V12) the
-seconds +15 s added (`timeAdded`), and (V13) its rest's skip (`restSkippedAt`); `save(_ workoutSession:)` diffs them by id, as a workout's rows.
+seconds +15 s added (`timeAdded`), (V13) its rest's skip (`restSkippedAt`), and (V36) its section's id and name that day; `save(_ workoutSession:)` diffs them by id, as a workout's rows.
 It keeps the count under way (`SetCount`, V12), the current set's own numbers (V21), a jump (V32), and the subroutine it counts for (V33).
 Each `StoredWeekPlan` is a subroutine: days, order, ordering, draw, (V27) the pass carried, (V31) times, and (V33) name and `position`;
 `Routine` works out what is up.

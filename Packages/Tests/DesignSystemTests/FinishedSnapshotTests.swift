@@ -73,6 +73,41 @@ struct FinishedSnapshotTests {
         assertThemedSnapshots(of: page(height: 603), width: 375, atLargestSize: false)
     }
 
+    @Test("In sections, a long name and none")
+    func sections() {
+        let ids = [UUID(), UUID()]
+        let rows = FinishedRows(
+            Self.exercises,
+            links: ["Barbell bench press"],
+            cards: [
+                RailCard(id: ids[0], rows: Self.exercises.prefix(2).map(\.id)),
+                RailCard(id: ids[1], rows: Self.exercises.suffix(2).map(\.id)),
+            ],
+        )
+        let page = FinishedList(
+            rows,
+            cardViews: { _ in
+                RailCardViews(hidesEmpty: true) { id in
+                    SectionHead(
+                        id,
+                        name: id == ids[0] ? "Heavy, before anyone else is up" : "",
+                        isEditable: false,
+                    )
+                } empty: { _ in
+                    EmptyView()
+                }
+            },
+            title: { _ in title },
+            row: { exercise, isDone in
+                FinishedRow(exercise.id, line: exercise.line, isDone: isDone) { }
+            },
+        )
+        assertThemedSnapshots(
+            of: page.frame(height: 700).background(Color.pp(.background)),
+            width: Self.screenWidth,
+        )
+    }
+
     @Test("One exercise")
     func one() {
         assertThemedSnapshots(

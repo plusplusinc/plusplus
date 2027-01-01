@@ -4,8 +4,8 @@ import SwiftData
 
 /// The stored shape of a time through a workout, `WorkoutSession`, and of its sets. The class
 /// names will be CloudKit record types once sync is on.
-typealias StoredWorkoutSession = StoreSchemaV33.StoredWorkoutSession
-typealias StoredLoggedSet = StoreSchemaV33.StoredLoggedSet
+typealias StoredWorkoutSession = StoreSchemaV36.StoredWorkoutSession
+typealias StoredLoggedSet = StoreSchemaV36.StoredLoggedSet
 
 extension StoredWorkoutSession {
     /// Writes every field, setting only those that differ, so an unchanged session stays clean.
@@ -160,6 +160,8 @@ extension StoredLoggedSet {
         update(\.restAdjustment, to: set.restAdjustment)
         update(\.timeAdded, to: set.timeAdded)
         update(\.restSkippedAt, to: set.restSkippedAt)
+        update(\.sectionID, to: set.section?.id)
+        update(\.sectionName, to: set.section?.name)
     }
 
     /// A set's target and weight, as the stored fields hold them.
@@ -217,6 +219,7 @@ extension StoredLoggedSet {
                 weight: Self.storedWeight(plannedWeight, plannedWeightUnit),
             ),
             loggedAt: loggedAt,
+            section: sectionID.map { WorkoutSection(id: $0, name: sectionName ?? "") },
         )
         set.clockWhenLogged = clockWhenLogged
         set.restAdjustment = restAdjustment

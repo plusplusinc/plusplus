@@ -6,18 +6,21 @@ public struct FinishedRows<Item: Identifiable> {
     let links: Set<Item.ID>
     let doneOnce: Set<Item.ID>
     let done: Set<Item.ID>
+    let cards: [RailCard<Item.ID>]
 
-    /// Every item done, but for a `done` of its own.
+    /// Every item done, but for a `done` of its own. With sections, `cards` has a card for each.
     public init(
         _ items: [Item],
         links: Set<Item.ID>,
         doneOnce: Set<Item.ID> = [],
         done: Set<Item.ID>? = nil,
+        cards: [RailCard<Item.ID>] = [],
     ) {
         self.items = items
         self.links = links
         self.doneOnce = doneOnce
         self.done = done ?? Set(items.map(\.id))
+        self.cards = cards
     }
 }
 
@@ -28,12 +31,15 @@ public struct FinishedRows<Item: Identifiable> {
 /// only one has fade, and the rest close up or make room. It turns into the workout as `isLeaving`
 /// turns on, and comes back from it
 /// where it `comesBack`; the screen showing it swaps it for the workout once it has turned.
-public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
+public struct FinishedList<
+    Item: Identifiable, Title: View, Row: View, Head: View, Empty: View,
+>: View {
     private let done: FinishedRows<Item>
     private let plan: FinishedRows<Item>?
     private let isLeaving: Bool
     private let toTop: Int
     private let scroll: PageScroll?
+    private let cardViews: (Bool) -> RailCardViews<Head, Empty>
     private let title: (Bool) -> Title
     private let row: (Item, Bool) -> Row
 
@@ -47,8 +53,8 @@ public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
     /// Not coming back, as from Log and with Reduce Motion, it is in its place
     /// from the first. `plan` is the workout's rows, with none the same as `done`. `scrolled` is
     /// how far what it takes over from was scrolled; how far it is, it keeps in `scroll`. A new
-    /// `toTop` scrolls it to its title. `title` and `row` are told whether they show the finished
-    /// workout, not the workout itself.
+    /// `toTop` scrolls it to its title. `title`, `row`, and `cardViews` are told whether they
+    /// show the finished workout, not the workout itself.
     public init(
         _ done: FinishedRows<Item>,
         plan: FinishedRows<Item>? = nil,
@@ -57,6 +63,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
         scrolled: CGFloat = 0,
         scroll: PageScroll? = nil,
         toTop: Int = 0,
+        cardViews: @escaping (Bool) -> RailCardViews<Head, Empty> = { _ in .none },
         @ViewBuilder title: @escaping (Bool) -> Title,
         @ViewBuilder row: @escaping (Item, Bool) -> Row,
     ) {
@@ -65,6 +72,7 @@ public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
         self.isLeaving = isLeaving
         self.scroll = scroll
         self.toTop = toTop
+        self.cardViews = cardViews
         self.title = title
         self.row = row
         _hasArrived = State(initialValue: !comesBack)
@@ -132,10 +140,21 @@ public struct FinishedList<Item: Identifiable, Title: View, Row: View>: View {
             done: rows.done,
             // Drawn once for all the rows, as they are on each frame they change height.
             isMoving: true,
+            cards: rows.cards,
+            cardViews: cardViews(hasArrived),
         ) { item in
             row(item, hasArrived).railRow()
         } end: {
-            Color.clear.frame(height: Spacing.md)
+            VStack(spacing: 0) {
+                // The workout's own, for the page to turn into.
+                if !hasArrived, !rows.cards.isEmpty {
+                    AddSectionButton { }
+                        .padding(.top, Spacing.sm + Spacing.xxs)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
+                Color.clear.frame(height: Spacing.md)
+            }
         }
         .environment(\.isRailTurning, true)
     }
@@ -153,6 +172,10 @@ public final class PageScroll {
 public enum FinishedMotion {
     public static let duration: TimeInterval = 0.62
     public static let turn = Animation.timingCurve(0.3, 0, 0.15, 1, duration: duration)
+    /// A section's name coming in where the exercise under it was, once that has cleared it.
+    static let nameArrival = Animation.easeOut(duration: nameFade).delay(nameWait)
+    private static let nameFade = duration * 0.35
+    private static let nameWait = duration * 0.55
 }
 
 /// A row only one of the two lists has, as they turn into each other: gone before the rest reach

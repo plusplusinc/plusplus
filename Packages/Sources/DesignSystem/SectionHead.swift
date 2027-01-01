@@ -42,6 +42,8 @@ public struct SectionHead: View {
         self.remove = remove
     }
 
+    @Environment(\.isRailTurning) private var isTurning
+
     private static let placeholder = "Section name"
 
     private var isShown: Bool {
@@ -80,8 +82,11 @@ public struct SectionHead: View {
         .accessibilityElement(children: .contain)
     }
 
+    /// As a finished workout turns into the workout, the exercise under it clears the name's place
+    /// only over half way.
     private func pace(_ isComing: Bool) -> Animation {
-        isComing ? .fadeAfterOut : .fadeOut
+        guard isComing else { return .fadeOut }
+        return isTurning ? FinishedMotion.nameArrival : .fadeAfterOut
     }
 
     private var field: some View {

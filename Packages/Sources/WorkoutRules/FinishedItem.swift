@@ -15,35 +15,63 @@ public struct FinishedItem: Identifiable, Equatable, Sendable {
     public let logged: LoggedExercise
     /// Whether it is in a superset with the one after it.
     public internal(set) var joinsNext: Bool
+    /// The section it was done in, as it was that day; nil in a workout that had none.
+    public let section: WorkoutSection?
 }
 
 extension WorkoutSession {
     /// Each exercise done once, in the order first done, as Log lists them, those of a superset of
-    /// `workout`, as it is now, together.
+    /// `workout`, as it is now, together. With sections, those of each are together, the sections
+    /// in the order first done, and an exercise done in two is in both.
     public func items(in list: ExerciseList, of workout: Workout?) -> [FinishedItem] {
-        let logged = loggedExercises(in: list)
-        let groups = workout?.supersets(in: logged) ?? logged.map { [$0] }
-        return groups.flatMap { group in
-            group.enumerated().map { index, exercise in
-                var item = FinishedItem(exercise, of: workout)
-                item.joinsNext = index + 1 < group.count
-                return item
+        let rows = workout?.exercises ?? []
+        // The rows still there are their own exercises', before any stands in for one gone.
+        var taken = Set(
+            sets.filter { set in rows.contains { $0.id == set.row } }
+                .map { FinishedItem.Key(row: $0.row, exercise: $0.exerciseID) },
+        )
+        return inSections.flatMap { part in
+            let logged = part.session.loggedExercises(in: list)
+            let groups = workout?.supersets(in: logged) ?? logged.map { [$0] }
+            return groups.flatMap { group in
+                group.enumerated().map { index, exercise in
+                    FinishedItem(
+                        id: exercise.key(among: rows, taken: &taken),
+                        name: exercise.name,
+                        logged: exercise,
+                        joinsNext: index + 1 < group.count,
+                        section: part.section,
+                    )
+                }
             }
         }
     }
 }
 
-extension FinishedItem {
-    fileprivate init(_ logged: LoggedExercise, of workout: Workout?) {
-        let done = logged.rounds[0].sides[0].row
-        let rows = workout?.exercises ?? []
-        let row = rows.contains { $0.id == done }
-            ? done : rows.first { $0.exercise.id == logged.id }?.id
-        self.init(
-            id: .init(row: row ?? done, exercise: logged.id),
-            name: logged.name,
-            logged: logged,
-            joinsNext: false,
-        )
+extension [FinishedItem] {
+    /// The sections they were done in, in the order first done; none in a workout without any.
+    public var sections: [WorkoutSection] {
+        reduce(into: []) { sections, item in
+            if let section = item.section, sections.last?.id != section.id {
+                sections.append(section)
+            }
+        }
+    }
+}
+
+extension LoggedExercise {
+    /// Its row, where `rows` still has it, or the first of its exercise there not `taken`.
+    fileprivate func key(
+        among rows: [WorkoutExercise],
+        taken: inout Set<FinishedItem.Key>,
+    ) -> FinishedItem.Key {
+        let done = FinishedItem.Key(row: rounds[0].sides[0].row, exercise: id)
+        guard !taken.contains(done) else { return done }
+        let moved = rows.lazy.filter { $0.exercise.id == id }
+            .map { FinishedItem.Key(row: $0.id, exercise: id) }
+            .first { !taken.contains($0) }
+        let key = moved ?? done
+        taken.insert(key)
+        return key
     }
 }

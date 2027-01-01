@@ -65,6 +65,7 @@ struct StoredNamesTests {
         36: [
             "StoredWorkout": ["sectionIDs", "sectionNames"],
             "StoredWorkoutExercise": ["sectionID"],
+            "StoredLoggedSet": ["sectionID", "sectionName"],
         ],
     ]
 
