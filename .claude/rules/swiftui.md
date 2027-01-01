@@ -10,8 +10,7 @@ Leaf views take plain values and closures so they preview and snapshot without a
   `Font.pp*` or a `.pp*Font()` modifier, `Spacing`, and `Radius` from `DesignSystem`. If a
   token is missing, add a `ColorToken` case and its colorset.
   A gray is one of `GrayScale`'s seven steps; an eighth is the maintainer's call.
-  Green (`accent`) is what's
-  active: data, and the controls that make something
+  Green (`accent`) is active: data, and controls that make something
   (`makesSomething()`). Purple (`done`) is done: a finished exercise's node, the bars of
   the sets logged, their numbers in a sheet, and a timed set's key filling (`KeyFill`). Sets to do are `toDo`, the rail's gray. A resting row shows its
   bars only once started and until finished, at its detail line's trailing end.
