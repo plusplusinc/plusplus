@@ -47,8 +47,13 @@ extension LiveWorkout {
         )
     }
 
-    /// The right page's rows, the current one's detail as the set page's caption reads, "2 of 3".
+    /// The right page's rows, the current one's detail as the set page's caption reads, "2 of 3",
+    /// and an exercise swapped partway in two, as on the phone (`WorkoutParts`).
     public func watchList(locale: Locale = .current) -> [WatchListRow] {
+        parts.shown.listRows(locale: locale)
+    }
+
+    private func listRows(locale: Locale) -> [WatchListRow] {
         let finished = finishedRows
         let current = currentSet
         return workout.exercises.map { row in

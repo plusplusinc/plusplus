@@ -79,7 +79,9 @@ extension LiveWorkout {
     /// What is up at `now`, as a screen catching up after time away finds it
     /// (`catchingUp(at:)`): the set up, the rest running with its time left, or "Finish workout".
     public func upNow(at now: Date) -> LiveWorkoutCue? {
-        let caughtUp = catchingUp(at: now) ?? self
+        // Caught up on the workout's own sets, then shown again.
+        let own = origin?.live ?? self
+        let caughtUp = own.catchingUp(at: now).map { origin == nil ? $0 : $0.parts.shown } ?? self
         switch caughtUp.situation(at: now) {
         case let .comingUp(set), let .doing(set, _): return .set(set)
         case let .countingIn(count): return .set(count.set)
