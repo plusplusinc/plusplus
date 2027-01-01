@@ -14,13 +14,12 @@ extension WorkoutAutosaveUITests {
     /// Add exercise, and adds its row; then the row's own sheet opens by itself on the
     /// exercise's Customize form, with no Save and no Done, Back and Rings already checked; the
     /// checklist marks what is checked for VoiceOver and the form reads it back; back goes to
-    /// the row's values, and
-    /// Close leaves the workout with the row in. The relaunch after it lists the exercise with
-    /// the equipment checked here, and its row still on one dumbbell, so each change was stored
-    /// as made. The rule for Create, the
-    /// derived plan, and the store's round trip are the package's (`CreatedExerciseTests`,
-    /// `StoreExerciseTests`, `AppSessionTests`); this holds the wire through the
-    /// sheets, the search, and the pushed screens.
+    /// the row's values, and Close leaves the workout with the row in. The relaunch after it
+    /// lists the exercise with the equipment checked here, and its row still on one dumbbell, so
+    /// each change was stored as made. The rule for Create, the derived plan, and the store's
+    /// round trip are the package's (`CreatedExerciseTests`, `StoreExerciseTests`,
+    /// `AppSessionTests`); this holds the wire through the sheets, the search, and the pushed
+    /// screens.
     @MainActor
     func createAnExercise(in app: XCUIApplication) {
         XCTContext
@@ -172,12 +171,10 @@ extension WorkoutAutosaveUITests {
     /// Opens the row labeled `row`, checks `item` there, and one dumbbell, then creates a piece of
     /// equipment named `created`: typed in the bar's search, lowercase, Create reads it
     /// capitalized and pushes New equipment with it filled in and the keyboard down, and ✓ makes
-    /// the piece, back on
-    /// the list, checked. Then comes back to the form. It runs the push from the open search,
-    /// where XCTest once lost track of UIKit's animations
-    /// (`LaunchOptions.turnsOffUIKitAnimations`). The list's rules and the session's writes are the
-    /// package's
-    /// (`EquipmentListTests`, `AppSessionAddExerciseTests`).
+    /// the piece, back on the list, checked. Then comes back to the form. It runs the push from
+    /// the open search, where XCTest once lost track of UIKit's animations
+    /// (`LaunchOptions.turnsOffUIKitAnimations`). The list's rules and the session's writes are
+    /// the package's (`EquipmentListTests`, `AppSessionAddExerciseTests`).
     @MainActor
     private func check(
         _ item: String,

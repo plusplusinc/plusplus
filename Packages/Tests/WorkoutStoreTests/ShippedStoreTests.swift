@@ -36,9 +36,7 @@ struct ShippedStoreTests {
         #expect(made.filter { $0.name != "French press" }.map(\.muscleGroups)
             == [[.legs, .core], [.legs]])
         // Only V34's file has the French press, on one dumbbell; no other exercise has a number.
-        #expect(made.filter { $0.dumbbells != nil }.map(\.name)
-            == (version == "V34" ? ["French press"] : []))
-        #expect(made.first { $0.name == "French press" }?.dumbbells
-            == (version == "V34" ? .one : nil))
+        let chosen = made.compactMap { made in made.dumbbells.map { [made.name: $0] } }
+        #expect(chosen == (version == "V34" ? [["French press": .one]] : []))
     }
 }
