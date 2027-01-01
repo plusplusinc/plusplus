@@ -90,6 +90,55 @@ struct SwapListTests {
         #expect(try shown(typing: "Pull-up", list.swapFilter(for: exercise("Push-up"))).isEmpty)
     }
 
+    @Test("The kind it opened with, picked in a search looking past it, is a filter chosen")
+    func picksTheKindItOpenedWith() {
+        let opened = ExerciseFilter(kind: .strength)
+        let searched = opened.inForce(openedFor: "zq", matching: "stretch")
+        var picked = searched
+        picked.toggle(.strength)
+        let change = opened.keeping(picked, from: searched)
+        #expect(change.filter == opened)
+        #expect(!change.isLevelAlone)
+    }
+
+    @Test("Level changed in a search leaves the filters it opened with on, and looked past")
+    func changesLevelAlone() {
+        let opened = ExerciseFilter(muscleGroups: [.chest], kind: .strength)
+        let searched = opened.inForce(openedFor: "push-up", matching: "ring")
+        var changed = searched
+        changed.level = 4 ... 5
+        let change = opened.keeping(changed, from: searched)
+        #expect(change.filter == ExerciseFilter(
+            muscleGroups: [.chest],
+            kind: .strength,
+            level: 4 ... 5,
+        ))
+        #expect(change.isLevelAlone)
+    }
+
+    /// The names listed in place of Push-up, seen in Progression, once `turn` has changed the
+    /// filters it opened with.
+    private func listed(_ turn: (inout ExerciseFilter) -> Void) throws -> [String] {
+        let pushUp = try exercise("Push-up")
+        let opened = list.swapFilter(for: pushUp)
+        var changed = opened
+        turn(&changed)
+        return list.listed(
+            after: opened.keeping(changed, from: opened),
+            matching: "",
+            swapping: pushUp,
+            in: .progression,
+            openedFor: pushUp.id,
+        ).map(\.name)
+    }
+
+    @Test("A filter turned on from Progression leaves it for the matches; Level narrows it there")
+    func listedOnceChanged() throws {
+        #expect(try listed { $0.level = 3 ... 5 } == ["Decline push-up", "Ring push-up"])
+        let rings = try listed { $0.equipment = [.piece(.rings)] }
+        #expect(rings == ["Ring dip", "Ring push-up"])
+    }
+
     @Test("Each progression names built-ins offered, none of them in two")
     func progressionsNameBuiltIns() {
         let ids = ExerciseList.progressions.flatMap(\.self)

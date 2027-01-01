@@ -47,6 +47,7 @@ extension WorkoutDrawerUITests {
             let harder = app.pickerRows["Decline push-up, Bench"]
             XCTAssertTrue(harder.appears(), "Progression didn't show Push-up's")
             XCTAssertTrue(app.searchField.disappears(), "Progression left the search open")
+            levelDrags(in: app)
             // The bar behind the sheet has a back button too.
             app.navigationBars["Swap exercise"].buttons["BackButton"].tap()
             XCTAssertTrue(more.appears(), "Back didn't come to the row's sheet")
@@ -54,5 +55,43 @@ extension WorkoutDrawerUITests {
             XCTAssertTrue(more.disappears(), "Close left the sheet up")
             XCTAssertEqual(app.exerciseNames, ["Push-up"], "Back changed the row")
         }
+    }
+
+    /// On Level's slider a tap or a sideways drag sets the range, and a swipe down closes the
+    /// sheet and leaves it. Which range a drag reads is the package's (`RangeDragTests`); this
+    /// holds the
+    /// slider's pan beside the sheet's own, which only the running app has. Leaves no filter on.
+    private func levelDrags(in app: XCUIApplication) {
+        XCTContext
+            .runActivity(named: "Level's slider drags sideways, and swiped down closes") { _ in
+                app.buttons["Level"].tap()
+                let easiest = app.descendants(matching: .any)["Easiest"]
+                XCTAssertTrue(easiest.appears() && easiest.settles(), "Level opened no slider")
+                let fromThumb = { (dx: CGFloat, dy: CGFloat) in
+                    easiest.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                        .withOffset(CGVector(dx: dx, dy: dy))
+                }
+                fromThumb(80, 0).tap()
+                XCTAssertEqual(easiest.value(becoming: "2"), "2", "A tap on the line set no Level")
+                XCTAssertTrue(easiest.settles(), "The thumb never came to rest")
+                fromThumb(0, 0).press(forDuration: 0.05, thenDragTo: fromThumb(100, 0))
+                let dragged = reading(easiest.value as? String, until: { $0 != "2" }, within: 2)
+                XCTAssertNotEqual(dragged, "2", "A sideways drag set no Level")
+                let level = app.buttons["Level"].value as? String
+                XCTAssertTrue(easiest.settles(), "The thumb never came to rest")
+                fromThumb(0, 0).press(
+                    forDuration: 0.05,
+                    thenDragTo: fromThumb(20, 250),
+                    withVelocity: .fast,
+                    thenHoldForDuration: 0,
+                )
+                XCTAssertTrue(easiest.disappears(), "A swipe down on the slider left the sheet up")
+                XCTAssertEqual(
+                    app.buttons["Level"].value as? String,
+                    level,
+                    "The swipe set a Level",
+                )
+                app.buttons["Clear filters"].tap()
+            }
     }
 }

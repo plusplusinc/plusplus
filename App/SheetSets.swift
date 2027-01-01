@@ -31,7 +31,7 @@ extension WorkoutScreen {
                 marks: setMarks(
                     of: item,
                     in: live,
-                    inRounds: live.workout.goesInRounds(item.id),
+                    inRounds: live.goesInRounds(item.id),
                     resting: false,
                 ),
                 open: { openSetOver($0, of: item.id) },

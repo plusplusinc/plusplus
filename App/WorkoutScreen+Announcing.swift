@@ -50,7 +50,7 @@ extension WorkoutScreen {
         guard let item = live.workout.exercises.first(where: { $0.id == set.row })
         else { return "" }
         return item.at(set, in: live)
-            .focus(on: set, inRounds: live.workout.goesInRounds(item.id), locale: locale)
+            .focus(on: set, inRounds: live.goesInRounds(item.id), locale: locale)
             .spokenUpNext(title: item.exercise.name)
     }
 }

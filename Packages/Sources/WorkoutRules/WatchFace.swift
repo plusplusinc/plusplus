@@ -320,7 +320,7 @@ extension LiveWorkout {
         as bar: WatchFace.Bar?,
         locale: Locale,
     ) -> [WatchFace.CaptionRun] {
-        let word = WorkoutExercise.progressWord(inRounds: workout.goesInRounds(set.row))
+        let word = WorkoutExercise.progressWord(inRounds: goesInRounds(set.row))
         let total = row(of: set)?.plan.sets ?? 0
         return [
             .init("\(word) ", spokenOnly: true),
