@@ -1,0 +1,139 @@
+import Foundation
+
+/// A change someone makes to the progressions (`ExerciseList.making(_:at:)`).
+public enum ProgressionEdit: Equatable, Sendable {
+    /// Makes a progression of an exercise and one that goes with it, the lower Level first; the
+    /// first one first where neither is lower. Two start one: none is ever made of one exercise.
+    case start(Exercise.ID, with: Exercise.ID)
+    /// Puts an exercise in before the first there of a higher Level, else last.
+    case add(Exercise.ID, to: Progression.ID)
+    /// Takes an exercise out of one progression. Someone's own left with none is deleted.
+    case remove(Exercise.ID, from: Progression.ID)
+    /// Puts its exercises in this order.
+    case reorder(Progression.ID, to: [Exercise.ID])
+    /// Names one someone made, which keeps that name whatever joins it.
+    case rename(Progression.ID, to: String)
+    /// Deletes one someone made; its exercises stay.
+    case delete(Progression.ID)
+    /// Puts one of the app's back as it comes.
+    case clear(Progression.ID)
+}
+
+extension ExerciseList {
+    /// The list with `edit` made; as it is where the edit changes nothing, or names an exercise
+    /// or a progression the list doesn't have.
+    public func making(_ edit: ProgressionEdit, at now: Date = .now) -> Self {
+        switch edit {
+        case let .start(one, other):
+            return starting(one, with: other, at: now)
+        case let .add(added, id):
+            return adding(added, to: id, at: now)
+        case let .remove(removed, id):
+            return changing(id, at: now) { change, _ in
+                change.order.removeAll { $0 == removed }
+                // Nothing puts it back in someone's own.
+                if change.isBuiltIn {
+                    change.removed.insert(removed)
+                }
+            }
+        case let .reorder(id, order):
+            return changing(id, at: now) { change, _ in
+                guard order.sorted() == change.order.sorted() else { return }
+                change.order = order
+            }
+        case let .rename(id, name):
+            guard canNameProgression(name, besides: id) else { return self }
+            return changing(id, at: now) { change, _ in
+                guard !change.isBuiltIn else { return }
+                change.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        case let .delete(id):
+            return dropping(id, isBuiltIn: false)
+        case let .clear(id):
+            return dropping(id, isBuiltIn: true)
+        }
+    }
+
+    private func dropping(_ id: Progression.ID, isBuiltIn: Bool) -> Self {
+        with(progressionChanges: progressionChanges.filter {
+            $0.key != id || $0.value.isBuiltIn != isBuiltIn
+        })
+    }
+
+    private func starting(_ one: Exercise.ID, with other: Exercise.ID, at now: Date) -> Self {
+        guard one != other, let first = exercise(id: one), let second = exercise(id: other)
+        else { return self }
+        let order = place(of: second, among: [first]) == 0 ? [other, one] : [one, other]
+        let id = Progression.idPrefix + UUID().uuidString.lowercased()
+        let started = ProgressionChange(id: id, order: order, createdAt: now)
+        return with(progressionChanges: progressionChanges.merging([id: started]) { $1 })
+    }
+
+    private func adding(_ added: Exercise.ID, to id: Progression.ID, at now: Date) -> Self {
+        guard let exercise = exercise(id: added) else { return self }
+        return changing(id, at: now) { change, exercises in
+            guard !change.order.contains(added) else { return }
+            change.order.insert(added, at: place(of: exercise, among: exercises))
+            change.removed.remove(added)
+        }
+    }
+
+    /// Whether `name` can name the progression `id`: something is typed, and no other has that
+    /// name, by the one rule for a taken name (`isName(_:among:)`).
+    public func canNameProgression(_ name: String, besides id: Progression.ID) -> Bool {
+        let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !typed.isEmpty
+            && !isName(typed, among: progressions.filter { $0.id != id }.map(\.name))
+    }
+
+    /// Where `exercise` joins `exercises`: before the first of a higher Level, else last.
+    private func place(of exercise: Exercise, among exercises: [Exercise]) -> Int {
+        level(of: exercise).flatMap { level in
+            exercises.firstIndex { self.level(of: $0).map { $0 > level } ?? false }
+        } ?? exercises.endIndex
+    }
+
+    /// The list with the progression `id` changed by `edit`, from its exercises as they show. A
+    /// change that comes to nothing isn't kept (`settling(_:)`).
+    private func changing(
+        _ id: Progression.ID,
+        at now: Date,
+        _ edit: (inout ProgressionChange, [Exercise]) -> Void,
+    ) -> Self {
+        guard let progression = progression(id: id) else { return self }
+        var change = progressionChanges[id] ?? ProgressionChange(id: id, order: [], createdAt: now)
+        change.order = progression.exercises.map(\.id)
+        edit(&change, progression.exercises)
+        var changes = progressionChanges
+        changes[id] = change
+        return with(progressionChanges: changes).settling([id])
+    }
+
+    /// The list without the exercise `id` in any progression, as it is deleted.
+    func takingOutOfProgressions(_ id: Exercise.ID) -> Self {
+        let held = progressionChanges.filter {
+            $0.value.order.contains(id) || $0.value.removed.contains(id)
+        }
+        guard !held.isEmpty else { return self }
+        let changes = progressionChanges.merging(held.mapValues { change in
+            var change = change
+            change.order.removeAll { $0 == id }
+            change.removed.remove(id)
+            return change
+        }) { $1 }
+        return with(progressionChanges: changes).settling(held.keys)
+    }
+
+    /// The list without the changes to `ids` that come to nothing: someone's own with no exercise
+    /// left, and one of the app's that reads as it comes, which a later version can then change
+    /// whole.
+    private func settling(_ ids: some Sequence<Progression.ID>) -> Self {
+        let nothing = ids.filter { id in
+            guard let change = progressionChanges[id] else { return false }
+            return change.isBuiltIn
+                ? progression(id: id)?.isChanged == false : change.order.isEmpty
+        }
+        guard !nothing.isEmpty else { return self }
+        return with(progressionChanges: progressionChanges.filter { !nothing.contains($0.key) })
+    }
+}

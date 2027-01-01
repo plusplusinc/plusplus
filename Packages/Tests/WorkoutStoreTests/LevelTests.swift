@@ -149,9 +149,18 @@ struct LevelTests {
             level: 2 ... 3,
             equipment: [.piece(.rings)],
         )
-        let pushUps = try #require(list.progressions(with: exercise("Depth pushup").id).first)
-        #expect(list.shown(of: pushUps, by: filter).map(\.name)
-            == ["Push-up", "Depth pushup", "Decline push-up"])
+        // In two, VoiceOver's count is of every row in both.
+        let pushUp = try exercise("Push-up")
+        let two = list.making(.add(pushUp.id, to: "squats"))
+        #expect(two.listed(
+            after: (filter: filter, isLevelAlone: true),
+            matching: "",
+            swapping: pushUp,
+            in: .progression,
+            openedFor: pushUp.id,
+        ).map(\.name) == [
+            "Push-up", "Depth pushup", "Decline push-up", "Goblet squat", "Push-up",
+        ])
     }
 
     @Test("Its button reads the range, one number alone, and nothing at the whole scale")

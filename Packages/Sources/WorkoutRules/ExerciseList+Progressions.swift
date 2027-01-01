@@ -1,4 +1,8 @@
 extension ExerciseList {
+    public func progression(id: Progression.ID) -> Progression? {
+        progressions.first { $0.id == id }
+    }
+
     /// The progressions the exercise `id` is in, A to Z by name.
     public func progressions(with id: Exercise.ID) -> [Progression] {
         progressions.filter { $0.exercises.contains { $0.id == id } }
@@ -10,34 +14,94 @@ extension ExerciseList {
         progression.exercises.filter { passesLevel($0, in: filter) }
     }
 
-    /// Every progression, A to Z by name: the app's `shipped`, each with the created exercises
-    /// whose names hold its own.
-    func readProgressions(shipped: [Progression.Shipped] = Progression.shipped) -> [Progression] {
-        let followers = followers
-        return shipped.map {
-            Progression(
-                id: $0.id,
-                name: $0.name,
-                exercises: members(shipped: $0.order, followers: followers),
-            )
-        }.alphabetical(by: \.name)
+    /// The filter Add to progression opens with for `exercise`: its muscle groups, or none where
+    /// no progression would show.
+    public func progressionFilter(openingFor exercise: Exercise) -> ExerciseFilter {
+        let filter = ExerciseFilter(muscleGroups: groups(of: exercise))
+        return progressions(by: filter, matching: "").isEmpty ? ExerciseFilter() : filter
     }
 
-    /// The exercises in a progression, easiest first. A created one is right after the built-in
-    /// its name holds (`namesake(of:among:)`), A to Z among several: Push-up, Depth pushup,
-    /// Decline push-up.
+    /// The progressions named by `query`, A to Z, with an exercise that mainly works one of
+    /// `filter`'s muscle groups. While the filter is the one opened with for `opened`, a search
+    /// looks past it (`ExerciseFilter.inForce`).
+    public func progressions(
+        by filter: ExerciseFilter,
+        matching query: String,
+        openedFor opened: Exercise.ID? = nil,
+    ) -> [Progression] {
+        let groups = filter.inForce(openedFor: opened, matching: query).muscleGroups
+        return progressions.matching(query, name: \.name).filter { progression in
+            groups.isEmpty || progression.exercises.contains {
+                !$0.mainGroups.union(self.groups(of: $0)).isDisjoint(with: groups)
+            }
+        }
+    }
+}
+
+extension ExerciseList {
+    /// Every progression, A to Z by name: the app's `shipped`, with what someone changed of them,
+    /// then the ones they made. A change to one the app doesn't have, as from a newer version, is
+    /// left unread.
+    func readProgressions(shipped: [Progression.Shipped] = Progression.shipped) -> [Progression] {
+        let followers = followers
+        let builtIn = shipped.map { shipped in
+            let asShipped = members(of: shipped.order, with: nil, followers: followers)
+            let read = progressionChanges[shipped.id].map {
+                members(of: shipped.order, with: $0, followers: followers)
+            }
+            return Progression(
+                id: shipped.id,
+                name: shipped.name,
+                exercises: read ?? asShipped,
+                isChanged: read.map { $0.map(\.id) != asShipped.map(\.id) } ?? false,
+            )
+        }
+        var taken = builtIn.map(\.name)
+        // One whose name someone set takes it first, so it never gives way to one that appeared.
+        let own = progressionChanges.values.filter { !$0.isBuiltIn }.sorted {
+            ($0.name.isEmpty ? 1 : 0, $0.createdAt, $0.id)
+                < ($1.name.isEmpty ? 1 : 0, $1.createdAt, $1.id)
+        }.map { change in
+            let exercises = members(of: [], with: change, followers: followers)
+            let name = Self.untaken(
+                change.name.isEmpty ? self.name(for: exercises) : change.name,
+                among: taken,
+            )
+            taken.append(name)
+            return Progression(id: change.id, name: name, exercises: exercises, isChanged: false)
+        }
+        return (builtIn + own).alphabetical(by: \.name)
+    }
+
+    /// The exercises in a progression, easiest first: in the order someone left it, but for those
+    /// the list doesn't have, or else as `shipped`. What they have never seen in it joins where the
+    /// app puts it: an exercise that ships in it after the nearest before it there, and one someone
+    /// created right after the built-in its name holds (`namesake(of:among:)`), A to Z among
+    /// several: Push-up, Depth pushup, Decline push-up.
     private func members(
-        shipped: [Exercise.ID],
-        followers: [Exercise.ID: [Exercise]],
+        of shipped: [Exercise.ID],
+        with change: ProgressionChange?,
+        followers: [Exercise.ID: [Exercise.ID]],
     ) -> [Exercise] {
-        shipped.compactMap(exercise(id:)).flatMap { [$0] + followers[$0.id, default: []] }
+        let seen = change.map { $0.removed.union($0.order) } ?? []
+        var ids = change?.order.filter { exercise(id: $0) != nil } ?? []
+        for (place, id) in shipped.enumerated() where !seen.contains(id) {
+            let before = shipped[..<place].last(where: ids.contains)
+            ids.insert(id, at: before.flatMap(ids.firstIndex).map { $0 + 1 } ?? 0)
+        }
+        // Only after one that ships here: a built-in someone adds brings no other with it.
+        return ids.flatMap { id in
+            let following = shipped.contains(id) ? followers[id, default: []] : []
+            return [id] + following.filter { !seen.contains($0) }
+        }.compactMap(exercise(id:))
     }
 
     /// The created exercises by the id of their namesake, A to Z.
-    private var followers: [Exercise.ID: [Exercise]] {
+    private var followers: [Exercise.ID: [Exercise.ID]] {
         let created = all.filter { created(id: $0.id) != nil }
         guard !created.isEmpty else { return [:] }
         let namesakes = namesakes
         return Dictionary(grouping: created) { namesake(of: $0, among: namesakes)?.id ?? "" }
+            .mapValues { $0.map(\.id) }
     }
 }

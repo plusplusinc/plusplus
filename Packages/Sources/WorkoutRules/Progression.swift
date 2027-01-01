@@ -1,10 +1,50 @@
+import Foundation
+
 /// A named group of exercises that work up to one another, such as Push-ups. The app comes with
-/// some (`shipped`), and an exercise can be in any number of them, or in none.
+/// some (`shipped`); someone can change those, and make their own. An exercise can be in any
+/// number of them, or in none.
 public struct Progression: Identifiable, Equatable, Sendable {
+    /// A built-in's slug, or, for one someone made, `idPrefix` and a UUID.
     public let id: String
     public let name: String
     /// Easiest first.
     public let exercises: [Exercise]
+    /// Whether one of the app's reads differently from how it comes.
+    public let isChanged: Bool
+
+    /// Whether it is one of the app's, which can't be renamed or deleted, only put back.
+    public var isBuiltIn: Bool {
+        !id.hasPrefix(Self.idPrefix)
+    }
+
+    /// Where it starts and ends: "Inverted row to Pull-up".
+    public var span: String {
+        guard let first = exercises.first, let last = exercises.last else { return "No exercises" }
+        return exercises.count == 1 ? first.name : "\(first.name) to \(last.name)"
+    }
+
+    static let idPrefix = "progression:"
+}
+
+/// One someone made, or what they changed of one of the app's. It holds the order as they left
+/// it, so an exercise a later version adds still arrives where that version puts it
+/// (`ExerciseList.readProgressions(shipped:)`), but not that version's new order of ones they
+/// already had, nor its taking one out.
+struct ProgressionChange: Equatable {
+    let id: Progression.ID
+    /// The name they set. Empty until they set one, while it is named for its exercises
+    /// (`ExerciseList.name(for:)`), and always for one of the app's.
+    var name = ""
+    /// Easiest first.
+    var order: [Exercise.ID]
+    /// Those taken out of one of the app's, which its rules would put back.
+    var removed: Set<Exercise.ID> = []
+    /// The earlier made of two alike by themselves keeps the name without a number.
+    let createdAt: Date
+
+    var isBuiltIn: Bool {
+        !id.hasPrefix(Progression.idPrefix)
+    }
 }
 
 extension Progression {

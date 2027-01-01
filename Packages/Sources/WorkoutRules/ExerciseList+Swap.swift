@@ -1,11 +1,14 @@
 extension ExerciseList {
     /// The filters Swap exercise's list opens with, which show the exercises like `exercise`: its
-    /// muscle groups and its kind. One with no groups set has those of the built-in its name
-    /// holds; with none there either, its kind alone.
+    /// muscle groups (`groups(of:)`) and its kind; with no groups, its kind alone.
     public func swapFilter(for exercise: Exercise) -> ExerciseFilter {
-        let groups = exercise.muscleGroups.isEmpty
+        ExerciseFilter(muscleGroups: groups(of: exercise), kind: exercise.kind)
+    }
+
+    /// `exercise`'s muscle groups; one with none set has those of the built-in its name holds.
+    func groups(of exercise: Exercise) -> Set<MuscleGroup> {
+        exercise.muscleGroups.isEmpty
             ? namesake(of: exercise)?.muscleGroups ?? [] : exercise.muscleGroups
-        return ExerciseFilter(muscleGroups: groups, kind: exercise.kind)
     }
 
     /// What the list shows with `query` typed once its filters change
