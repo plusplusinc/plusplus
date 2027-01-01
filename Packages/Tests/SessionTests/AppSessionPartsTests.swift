@@ -76,7 +76,7 @@ struct AppSessionPartsTests {
         timeIntervalSinceReferenceDate: (Date.now.timeIntervalSinceReferenceDate - 600).rounded(),
     )
 
-    private static func at(_ seconds: Double) -> Date {
+    static func at(_ seconds: Double) -> Date {
         start.addingTimeInterval(seconds)
     }
 
@@ -90,7 +90,7 @@ struct AppSessionPartsTests {
     }
 
     /// The session as `swapped` leaves it, each tap 10 s after the last, at `at(200)` or before.
-    private func session(_ swapped: Case) throws -> AppSession {
+    func session(_ swapped: Case, store: Store? = nil) throws -> AppSession {
         var rows = try [Self.row("push-up"), Self.row("plank")]
         if swapped != .swappedBack {
             try rows.insert(Self.row("pull-up"), at: 1)
@@ -99,7 +99,7 @@ struct AppSessionPartsTests {
         if swapped != .swappedBack {
             workout.join(rows[0].id, .below)
         }
-        let session = AppSession(workout: workout, store: nil, namer: .muscleGroupsOnly)
+        let session = AppSession(workout: workout, store: store, namer: .muscleGroupsOnly)
         session.start(on: workout.id, at: Self.at(0))
         var clock = 0.0
         for step in swapped.swaps {
@@ -118,7 +118,7 @@ struct AppSessionPartsTests {
     }
 
     /// The saved workout's sets logged, by row and round.
-    private static func logged(in session: AppSession) -> [Spot] {
+    static func logged(in session: AppSession) -> [Spot] {
         (session.workoutSession?.sets ?? []).compactMap { spot(of: $0.planned, in: session) }
     }
 

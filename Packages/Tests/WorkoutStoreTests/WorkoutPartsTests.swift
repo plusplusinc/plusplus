@@ -115,6 +115,17 @@ extension WorkoutPartsTests {
         #expect(rest.leadsToAnotherExercise)
     }
 
+    @Test("Bars show on the exercise being done and the ones begun, not on one only swapped in")
+    func bars() throws {
+        let shown = { (fixture: PartsFixture) in try fixture.live().parts.shown }
+        let bars = { (live: LiveWorkout) in
+            live.workout.exercises.map { live.bars(of: $0.id).map { "\($0.done)/\($0.total)" } }
+        }
+        #expect(try bars(shown(.firstOfSuperset)) == [nil, nil, "0/2", "0/2", nil])
+        #expect(try bars(shown(.secondOfSuperset)) == [nil, nil, "1/2", "0/2", nil])
+        #expect(try bars(shown(.away)) == [nil, nil, nil, "0/2", "0/3"])
+    }
+
     @Test("A superset planned for one round is still done once")
     func oneRoundPlanned() throws {
         var workout = try Workout(exercises: [
@@ -279,6 +290,31 @@ extension WorkoutPartsTests {
         // Nothing done: the row as it was.
         let swapped = try steps[0].swapped(0, for: "Incline push-up", at: 10)
         #expect(swapped.parts.drawing(old).shown.workout == steps[0].workout)
+    }
+
+    @Test("A swap that splits moves sets to other rows; a log doesn't; a swap back joins them")
+    func places() throws {
+        let steps = try PartsFixture.firstOfSuperset.steps()
+        let (before, split) = (steps[2].parts, steps[3].parts)
+        let row = steps[2].workout.exercises[0].id
+        #expect(!split.placesSets(as: before))
+        #expect(!split.joins(row, since: before))
+        #expect(steps[1].parts.placesSets(as: before))
+        #expect(steps[3].logged(at: 900).parts.placesSets(as: split))
+        let back = try steps[3].swapped(0, for: "Push-up", at: 900).parts
+        #expect(!back.placesSets(as: split))
+        #expect(back.joins(row, since: split))
+        // Nothing done: the same rows, another exercise in one.
+        let whole = try steps[0].swapped(0, for: "Incline push-up", at: 10).parts
+        #expect(whole.placesSets(as: steps[0].parts))
+    }
+
+    @Test("The session End took is shown by its parts where the workout is")
+    func showing() throws {
+        let live = try PartsFixture.firstOfSuperset.live()
+        let ended = live.logged(at: 900)
+        #expect(live.parts.shown.showing(ended.workoutSession) == ended.parts.shown)
+        #expect(live.showing(ended.workoutSession) == ended)
     }
 
     @Test("A set logged and not yet drawn is hidden from its part, which stays as cut")

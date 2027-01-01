@@ -26,7 +26,7 @@ extension WorkoutScreen {
     /// How a member is joined to its partners, by name (`Workout.supersetText(of:)`); empty for a
     /// plain row.
     func supersetValue(_ id: WorkoutExercise.ID) -> String {
-        workout.supersetText(of: id) ?? ""
+        listed.supersetText(of: id) ?? ""
     }
 
     /// Drawing a superset by a drag from a row's node, by the workout's rules.

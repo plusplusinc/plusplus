@@ -81,6 +81,31 @@ public struct WorkoutParts: Equatable, Sendable {
         parts.first { $0.id == id }?.isOpen ?? true
     }
 
+    /// Whether each set of a row in both is shown where `other` shows it. Where not, as after a
+    /// swap that splits an exercise, a swap back that joins it, or a set taken back, a set or a
+    /// row held from before may name another now.
+    public func placesSets(as other: Self) -> Bool {
+        let (places, others) = (places, other.places)
+        return places.allSatisfy { row, parts in others[row].map { $0 == parts } ?? true }
+    }
+
+    /// Whether `row`, one of the workout's own, reads as fewer exercises than in `before`, as
+    /// swapped back with no set done as the other.
+    public func joins(_ row: WorkoutExercise.ID, since before: Self) -> Bool {
+        (places[row]?.count ?? 1) < (before.places[row]?.count ?? 1)
+    }
+
+    /// The round each part of a row starts at, by row.
+    private var places: [WorkoutExercise.ID: [WorkoutExercise.ID: Int]] {
+        guard isSplit else {
+            return Dictionary(
+                real.workout.exercises.map { ($0.id, [$0.id: 1]) },
+                uniquingKeysWith: { one, _ in one },
+            )
+        }
+        return parts.reduce(into: [:]) { $0[$1.row, default: [:]][$1.id] = $1.first }
+    }
+
     /// The workout's own taps and facts for `action`, one on shown sets and rows.
     public func planned(_ action: LiveWorkoutAction) -> LiveWorkoutAction {
         action.mapped(set: planned) { row(of: $0) }
@@ -157,6 +182,16 @@ extension LiveWorkout {
         WorkoutParts(of: self)
     }
 
+    /// The workout with `workoutSession`, one with its own sets, as the one End took: shown by its
+    /// parts where this is.
+    func showing(_ workoutSession: WorkoutSession) -> LiveWorkout {
+        let taken = LiveWorkout(
+            workout: origin?.live.workout ?? workout,
+            workoutSession: workoutSession,
+        )
+        return origin == nil ? taken : taken.parts.shown
+    }
+
     /// Whether this is a workout as shown, its rows its parts, which nothing may change: a
     /// write's guard. Its sets are not the workout's own, so a log of one would be another set's.
     func isShown(_ write: StaticString = #function) -> Bool {
@@ -178,6 +213,16 @@ extension LiveWorkout {
     mutating func hideInOrigin(_ unshown: [PlannedSet]) {
         guard let origin else { return }
         self.origin = .split(origin.live.hiding(unshown.map(parts.planned)), origin.parts)
+    }
+
+    /// Whether `id` is a part of an exercise with a set of its own done in another part, as a
+    /// superset's other exercise is once its partner was swapped.
+    func goesOn(_ id: WorkoutExercise.ID) -> Bool {
+        guard let origin,
+              let part = origin.parts.first(where: { $0.id == id }) else { return false }
+        return origin.live.workoutSession.sets.contains {
+            $0.row == part.row && $0.exerciseID == part.exerciseID
+        }
     }
 
     /// The rows done once, which nothing repeats (`Workout.doneOnce`), but for the rounds of a

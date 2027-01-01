@@ -64,11 +64,12 @@ public struct LiveWorkout: Equatable, Sendable {
     }
 
     /// The set bars a row shows: on the current exercise always, from its first set; on any other
-    /// only once started and until finished, where its node shows it done. Nil for none.
+    /// only once started and until finished, where its node shows it done. Nil for none. A part of
+    /// an exercise started in the part before is started too (`goesOn(_:)`).
     public func bars(of id: WorkoutExercise.ID) -> RowProgress? {
         let progress = workout.progress(of: id, logged: workoutSession.sets)
-        guard id == currentSet?.row
-            || workout.isStarted(id, logged: workoutSession.sets) && progress.done < progress.total
+        let isStarted = workout.isStarted(id, logged: workoutSession.sets) || goesOn(id)
+        guard id == currentSet?.row || isStarted && progress.done < progress.total
         else { return nil }
         return progress
     }

@@ -289,7 +289,7 @@ extension AppSession {
     }
 
     /// Has the screen showing the open workout, if one does, take `workout`, and makes `change`.
-    private func show(_ workout: Workout, _ change: @escaping () -> Void) {
+    func show(_ workout: Workout, _ change: @escaping () -> Void) {
         if let shownScreen {
             shownScreen.show(workout, change)
         } else {

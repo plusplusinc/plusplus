@@ -35,14 +35,21 @@ extension AppSession {
     }
 
     /// An action from the Watch applied whole (`LiveWorkout.isAppliedWhole(_:)`), with nothing
-    /// for the screen to show. A Continue that ends the wrist's own pause, not the one in
-    /// progress here: that pause is kept, and one in progress here goes on. A set logged in an
-    /// exercise since removed or swapped here: it is kept under the exercise's name.
+    /// for the screen to show, but for a set done as an exercise swapped since, which changes the
+    /// parts the screen shows (`WorkoutParts`): it settles on them. A Continue that ends the
+    /// wrist's own pause, not the one in progress here: that pause is kept, and one in progress
+    /// here goes on. A set logged in an exercise since removed or swapped here: it is kept under
+    /// the exercise's name.
     func receiveWhole(_ action: LinkAction) {
         guard let workoutSession, let live else { return }
         var applied = live
         applied.workoutSession = live.applying(action) ?? workoutSession
-        store(applied, over: workoutSession)
+        let storing = { self.store(applied, over: workoutSession) }
+        if applied.parts.placesSets(as: live.parts) {
+            storing()
+        } else {
+            show(current, storing)
+        }
     }
 
     /// The Watch's `late` actions, heard after `finished` ended here, joined to it

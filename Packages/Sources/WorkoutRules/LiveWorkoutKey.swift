@@ -68,11 +68,8 @@ public struct LiveWorkoutKey: Sendable {
     /// until the list leaves it. Read from the stored workout alone, Continue turned to "Log set"
     /// as the workout ended, under a finish's "++".
     private var paused: LiveWorkout? {
-        let ended = shown.flatMap { shown in
-            phase.drawnWorkoutSession
-                .map { LiveWorkout(workout: shown.workout, workoutSession: $0) }
-        }
-        guard let live = stored ?? ended, live.workoutSession.isPaused else { return nil }
+        guard let live = stored ?? phase.ended(in: shown), live.workoutSession.isPaused
+        else { return nil }
         return live
     }
 
@@ -221,7 +218,7 @@ public struct LiveWorkoutKey: Sendable {
     }
 
     private func isSkipped(_ rest: LiveWorkoutPhase.Resting) -> Bool {
-        phase.isSkipped(rest, stored: stored)
+        phase.isSkipped(rest, shown: shown, stored: stored)
     }
 
     /// What a tap on End does: asks how to end the workout. Only while it is paused, where End

@@ -5,20 +5,6 @@ import WorkoutStore
 /// A workout's sets as the screen draws them, and `play(_:leadingTo:)`, which shows what a
 /// stored log leads to: the next set, the move to the next exercise, or the close after the last.
 extension WorkoutScreen {
-    /// The workout in progress as stored, every log in it: what the key's taps read.
-    var live: LiveWorkout? {
-        session.workoutSession.map { LiveWorkout(workout: workout, workoutSession: $0) }
-    }
-
-    /// The workout as the screen draws it: `live`, or as End took it from the store until the
-    /// list leaves it (`LiveWorkoutPhase.drawnWorkoutSession`), less the sets logged and not yet
-    /// shown (`LiveWorkoutPhase.hidden`). Everything drawn reads it.
-    var shown: LiveWorkout? {
-        let workoutSession = session.workoutSession ?? phase.drawnWorkoutSession
-        return workoutSession
-            .map { LiveWorkout(workout: drawnWorkout, workoutSession: $0).hiding(phase.hidden) }
-    }
-
     /// While a step to another exercise, or past the last set, plays: rows' heights are
     /// mid-motion, and the key logs nothing.
     var isMovingOn: Bool {
@@ -81,11 +67,11 @@ extension WorkoutScreen {
         focus.after = after?.text
         focus.spokenAfter = after?.spoken
         if let move = phase.move, move.holdsRound,
-           let left = workout.exercises.first(where: { $0.id == move.set.row })
+           let left = listed.exercises.first(where: { $0.id == move.set.row })
         {
             focus.place = left.place(
                 set: move.set.round,
-                inRounds: workout.goesInRounds(left.id),
+                inRounds: listed.goesInRounds(left.id),
                 locale: locale,
             )
         }
@@ -144,9 +130,9 @@ extension WorkoutScreen {
         let restingTo = phase.drawnRest.flatMap { $0.beat > .logged ? shown.currentSet?.row : nil }
         // A set marked done shows on its own row's bars, its last set too (`markedSet`).
         let markedRow = markedSet?.row
-        return workout.exercises.reduce(into: [:]) { bars, item in
+        return shown.workout.exercises.reduce(into: [:]) { bars, item in
             let progress = item.id == markedRow
-                ? live.map { workout.progress(of: item.id, logged: $0.workoutSession.sets) }
+                ? live.map { $0.workout.progress(of: item.id, logged: $0.workoutSession.sets) }
                 : shown.bars(of: item.id)
             guard let progress,
                   // Resting, the next exercise is a row like any other until it grows.

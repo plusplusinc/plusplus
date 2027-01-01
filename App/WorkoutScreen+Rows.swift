@@ -44,7 +44,11 @@ extension WorkoutScreen {
             // Outermost, as the system's swipe actions are, or their Remove is folded into the
             // row's accessibility element, where VoiceOver and the UI tests never find it. The
             // row's tap stays on where the swipe is off.
-            .swipeToDelete(item.id, isOn: tracking.swipes(item.id, current: currentID)) {
+            .swipeToDelete(
+                item.id,
+                isOn: tracking.swipes(item.id, current: currentID)
+                    && session.parts?.isOpen(item.id) != false,
+            ) {
                 delete($0)
             }
     }
@@ -93,13 +97,15 @@ extension WorkoutScreen {
             // None where it would do nothing: at an end, or with one row. None logs a set, on the
             // current exercise either: the key logs.
             .accessibilityActions {
-                if let up = workout.slotMovingUp(id) {
-                    Button("Move up") { step(id, to: up, wentUp: true) }
+                if session.canReorder {
+                    if let up = workout.slotMovingUp(id) {
+                        Button("Move up") { step(id, to: up, wentUp: true) }
+                    }
+                    if let down = workout.slotMovingDown(id) {
+                        Button("Move down") { step(id, to: down, wentUp: false) }
+                    }
+                    supersetActions(id)
                 }
-                if let down = workout.slotMovingDown(id) {
-                    Button("Move down") { step(id, to: down, wentUp: false) }
-                }
-                supersetActions(id)
             }
             .accessibilityIdentifier("workout.exercise")
             // Within the row's container, before its sets' buttons, which start inside its frame
@@ -118,7 +124,7 @@ extension WorkoutScreen {
     ) -> CaptionInPlace? {
         guard isCrossfading, phase.drawnRest?.isWithinExercise == true,
               let set = shown?.currentSet,
-              let item = workout.exercises.first(where: { $0.id == currentID })
+              let item = shown?.workout.exercises.first(where: { $0.id == currentID })
         else { return nil }
         let parts = rows[item.id]
         return CaptionInPlace(
@@ -148,7 +154,7 @@ extension WorkoutScreen {
             ?? (phase.leavingRest?.beat != nil)
         let nextUp = isRestingBetween ? shown?.currentSet?.row : nil
         let rest = drawnRestBlock()
-        return workout.exercises.reduce(into: [:]) { parts, item in
+        return (shown?.workout ?? workout).exercises.reduce(into: [:]) { parts, item in
             parts[item.id] = RowParts(
                 bars: bars[item.id],
                 restBetween: setWait(of: item.id, current: current),
