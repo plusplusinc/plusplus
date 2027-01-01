@@ -155,27 +155,46 @@ public struct WorkoutParts: Equatable, Sendable {
         shown = live
     }
 
-    /// `id`, an open part, as its sheet edits it: its own sets, with the row's rest and superset.
-    /// Nil for any other part, which plans nothing.
+    /// `id`, a part with its exercise's sheet (`planned(by:)`), as that edits it: its own sets
+    /// first, numbered as it shows them, then those of its exercise's later parts, with the row's
+    /// rest and superset. Its sets stop short of taking a later part whole, which would take the
+    /// sheet's part with it, and where the row's would. Nil for a part that plans nothing.
     public func editable(_ id: WorkoutExercise.ID) -> WorkoutExercise? {
-        guard var item = shown.workout.exercises.first(where: { $0.id == id }), isOpen(id),
-              let row = real.workout.exercises.first(where: { $0.id == row(of: id) })
+        guard let part = parts.first(where: { $0.id == id }) else {
+            return shown.workout.exercises.first { $0.id == id }
+        }
+        guard planned(by: id) != nil,
+              let row = real.workout.exercises.first(where: { $0.id == part.row })
         else { return nil }
-        item.plan.rest = row.plan.rest
-        item.supersetID = row.supersetID
-        item.roundRest = row.roundRest
-        item.setsElsewhere = row.plan.sets - item.plan.sets
+        let rounds = rounds(from: part)
+        let last = parts.first { $0.row == part.row && $0.isOpen }?.count ?? rounds.count
+        var item = WorkoutExercise(
+            id: id,
+            exercise: row.exercise,
+            plan: row.plan.picking(rounds),
+            supersetID: row.supersetID,
+            roundRest: row.roundRest,
+        )
+        let elsewhere = row.plan.sets - rounds.count
+        item.setRange = (rounds.count - last + 1)
+            ... max(PlanLimits.sets.upperBound - elsewhere, rounds.count)
         return item
     }
 
-    /// The workout's own row with an edit of its open part in it: a set added to the part is one
-    /// more on the row, and the sets before the part keep their numbers.
+    /// The row's rounds the sheet of `part` edits, in the order it numbers them.
+    private func rounds(from part: WorkoutPart) -> [Int] {
+        parts.filter { $0.row == part.row && $0.isPresent && $0.first >= part.first }
+            .flatMap(\.rounds)
+    }
+
+    /// The workout's own row with an edit of a part in it: a set added to the part is one more on
+    /// the row, and every set the part's sheet doesn't have keeps its numbers.
     public func storing(_ edited: WorkoutExercise) -> WorkoutExercise? {
         guard let part = parts.first(where: { $0.id == edited.id }) else { return edited }
         guard let base = editable(edited.id),
               var row = real.workout.exercises.first(where: { $0.id == part.row })
         else { return nil }
-        row.plan = row.plan.taking(edited.plan, since: base.plan, from: part.first)
+        row.plan = row.plan.taking(edited.plan, since: base.plan, at: rounds(from: part))
         return row
     }
 }

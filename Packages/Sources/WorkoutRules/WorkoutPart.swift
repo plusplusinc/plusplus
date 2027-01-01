@@ -190,15 +190,37 @@ extension SetValues {
             ? Array(values.dropFirst(first - 1)) : values.last.map { [$0] } ?? []
     }
 
-    /// `edited` with the numbers of the sets before round `first` kept from these.
-    fileprivate func taking(_ edited: Self, from first: Int, constant: Value) -> Self {
-        var before = Array(values.prefix(first - 1))
-        while before.count < first - 1 {
-            before.append(values.last ?? constant)
+    /// Those of the sets in `rounds`, in that order, then those kept past the row's `sets`.
+    fileprivate mutating func pick(_ rounds: [Int], of sets: Int) {
+        guard let last = values.last else { return }
+        values = rounds.map { values.indices.contains($0 - 1) ? values[$0 - 1] : last }
+            + values.dropFirst(sets)
+    }
+
+    /// These with `edited`, picked from them, back in its `rounds`, and every other of the row's
+    /// `sets` at the number it read as, `constant` while these were Constant.
+    fileprivate func taking(
+        _ edited: Self,
+        at rounds: [Int],
+        of sets: Int,
+        constant: Value,
+    ) -> Self {
+        guard !edited.values.isEmpty else {
+            return Self(isVariable: edited.isVariable, values: values)
+        }
+        // As turning it Variable takes them (`setVariable(_:from:sets:)`).
+        let isFresh = !isVariable && values.allSatisfy { $0 == values.first }
+        var all = isFresh ? [] : values
+        while all.count < sets {
+            all.append(all.last ?? constant)
+        }
+        for (index, round) in rounds.enumerated() {
+            all[round - 1] = edited.values.indices.contains(index)
+                ? edited.values[index] : edited.values[edited.values.count - 1]
         }
         return Self(
             isVariable: edited.isVariable,
-            values: edited.values.isEmpty ? values : before + edited.values,
+            values: Array(all.prefix(sets)) + edited.values.dropFirst(rounds.count),
         )
     }
 }
@@ -212,8 +234,19 @@ extension ExercisePlan {
         weightBySet.cut(from: first)
     }
 
-    /// This plan with `edited`, made of `base`, its sets from round `first` on.
-    func taking(_ edited: Self, since base: Self, from first: Int) -> Self {
+    /// The plan of the sets in `rounds` alone.
+    func picking(_ rounds: [Int]) -> Self {
+        var picked = self
+        picked.sets = rounds.count
+        picked.repsBySet.pick(rounds, of: sets)
+        picked.secondsBySet.pick(rounds, of: sets)
+        picked.distanceBySet.pick(rounds, of: sets)
+        picked.weightBySet.pick(rounds, of: sets)
+        return picked
+    }
+
+    /// This plan with `edited`, made of `base`, its sets in `rounds` (`picking(_:)`).
+    func taking(_ edited: Self, since base: Self, at rounds: [Int]) -> Self {
         var taken = edited
         taken.sets = (sets + edited.sets - base.sets).clamped(to: PlanLimits.sets)
         // In the edit's units, as the plan then is.
@@ -223,19 +256,26 @@ extension ExercisePlan {
             measured = self.measured(in: distance.unit)
         }
         taken.repsBySet = edited.repsBySet == base.repsBySet ? repsBySet
-            : repsBySet.taking(edited.repsBySet, from: first, constant: target.reps ?? 0)
+            : repsBySet.taking(edited.repsBySet, at: rounds, of: sets, constant: target.reps ?? 0)
         taken.secondsBySet = edited.secondsBySet == base.secondsBySet ? secondsBySet
-            : secondsBySet.taking(edited.secondsBySet, from: first, constant: target.seconds ?? 0)
+            : secondsBySet.taking(
+                edited.secondsBySet,
+                at: rounds,
+                of: sets,
+                constant: target.seconds ?? 0,
+            )
         taken.distanceBySet = edited.distanceBySet == base.distanceBySet ? measured.distanceBySet
             : measured.distanceBySet.taking(
                 edited.distanceBySet,
-                from: first,
+                at: rounds,
+                of: sets,
                 constant: measured.target.distance?.amount ?? 0,
             )
         taken.weightBySet = edited.weightBySet == base.weightBySet ? weighed.weightBySet
             : weighed.weightBySet.taking(
                 edited.weightBySet,
-                from: first,
+                at: rounds,
+                of: sets,
                 constant: weighed.weight?.amount ?? 0,
             )
         return taken

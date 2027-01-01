@@ -36,7 +36,7 @@ extension WorkoutScreen {
 
     /// The row with this id, bound by id rather than by index, so a sheet still showing it
     /// never reads past the end of the rows once it is deleted. Of an exercise swapped partway,
-    /// the sets left (`WorkoutParts.editable(_:)`); nil for the part done, which plans none.
+    /// its part's sets (`WorkoutParts.editable(_:)`); nil for the part done, which plans none.
     func row(_ id: WorkoutExercise.ID) -> Binding<WorkoutExercise>? {
         guard let current = editable(id) else { return nil }
         return Binding {

@@ -6,7 +6,7 @@ import Testing
 /// sets logged (`WorkoutParts`).
 @Suite("A workout swapped partway, as done")
 struct WorkoutPartsTests {
-    private static let all = PartsFixture.swapped + PartsFixture.whole
+    static let all = PartsFixture.swapped + PartsFixture.whole
 
     @Test("It reads in the order done", arguments: all)
     func reads(fixture: PartsFixture) throws {
@@ -225,16 +225,15 @@ extension WorkoutPartsTests {
 // MARK: - Edits
 
 extension WorkoutPartsTests {
-    @Test("An edit of an open part unchanged leaves its row as it was", arguments: all)
+    @Test("An edit of a part unchanged leaves its row as it was", arguments: all)
     func storesUnchanged(fixture: PartsFixture) throws {
         let live = try fixture.live()
         let parts = live.parts
         for row in parts.shown.workout.exercises {
             let item = parts.editable(row.id)
-            #expect((item != nil) == parts.isOpen(row.id))
-            #expect(item.flatMap(parts.storing) == live.workout.exercises.first {
-                $0.id == row.id
-            })
+            let own = parts.planned(by: row.id)
+            #expect((item != nil) == (own != nil))
+            #expect(item.flatMap(parts.storing) == live.workout.exercises.first { $0.id == own })
         }
     }
 

@@ -252,9 +252,9 @@ extension AppSessionPartsTests {
         let parts = try #require(session.parts)
         let open = parts.shown.workout.exercises.compactMap { parts.editable($0.id) }
         guard var item = open.randomElement(using: &random),
-              let row = session.current.exercises.first(where: { $0.id == item.id })
+              let row = session.current.exercises.first(where: { $0.id == parts.row(of: item.id) })
         else { return "no row to edit" }
-        let by = item.plan.sets > 1 && Bool.random(using: &random) ? -1 : 1
+        let by = item.canStep(.sets, by: .down) && Bool.random(using: &random) ? -1 : 1
         item.plan.sets += by
         let own = try #require(parts.storing(item))
         var edited = session.current
@@ -264,6 +264,10 @@ extension AppSessionPartsTests {
         let name = "\(by > 0 ? "add" : "take") a set of \(row.exercise.name)"
         #expect(sets == row.plan.sets + by, tapping.says("\(name) stepped its row by another"))
         #expect(tapping.after == tapping.before, tapping.says("\(name) changed a logged set"))
+        #expect(
+            session.parts?.editable(item.id) != nil,
+            tapping.says("\(name) left its sheet nothing to edit"),
+        )
         return name
     }
 
