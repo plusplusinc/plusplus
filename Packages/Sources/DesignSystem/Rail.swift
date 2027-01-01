@@ -302,9 +302,9 @@ public struct Rail<
                     // nothing.
                     .transition(isTurning ? AnyTransition(RowTurn()) : .opacity)
                 case let .head(edge):
-                    cardHead(edge, drawsLine: !drawsOnce).offset(y: shift)
+                    cardHead(edge, drawsLine: !drawsOnce, shift: shift)
                 case let .foot(edge):
-                    cardFoot(edge, drawsLine: !drawsOnce).offset(y: shift)
+                    cardFoot(edge, drawsLine: !drawsOnce, shift: shift)
                 }
             }
             // Between the last row and the end view, as the design has it.

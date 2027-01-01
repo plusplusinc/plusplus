@@ -19,10 +19,11 @@ extension WorkoutScreen {
             .environment(\.restSkips, restSkips)
             .environment(\.openSet, setOpener(for: item.id, current: currentID))
             .id(item.id)
-            .topSpace(item.id == currentID ? Self.currentTopSpace : 0)
+            .topSpace(topSpace(of: item.id, current: currentID))
             // Only while it is read: as the list scrolls, every change redraws the screen.
-            .reportingPlace(item.id == tracking.placing, to: placeCurrent)
-            .landingMark(item.id == tracking.placing)
+            .reportingPlace(item.id == tracking.placing) { placeRow(item.id, at: $0) }
+            // First in a section, its card's head has the mark.
+            .landingMark(item.id == tracking.placing && tracking.section == nil)
             // Until an added row has entered it takes no taps, and its frame is where it will be
             // rather than where it is drawn, so VoiceOver and the UI tests find it once it has.
             .accessibilityEntering(item.id == entering)
@@ -33,7 +34,7 @@ extension WorkoutScreen {
                 rowFrames.restingPitch[item.id] = $0
             }
             // The whole row, its insets included, as the rail stacks it.
-            .reportingFrame(tracking.isOn) { rowFrames.tops[item.id] = $0.minY }
+            .reportingFrame(tracking.isOn) { rowFrames.rows[item.id] = $0 }
             .contentShape(.rect)
             .onTapGesture {
                 guard item.id != entering else { return }
@@ -46,6 +47,15 @@ extension WorkoutScreen {
             .swipeToDelete(item.id, isOn: tracking.swipes(item.id, current: currentID)) {
                 delete($0)
             }
+    }
+
+    /// Row `id`'s own space above its label. None first in a section: the card's edge lands under
+    /// the bar, and the section's name is its room.
+    private func topSpace(
+        of id: WorkoutExercise.ID,
+        current: WorkoutExercise.ID?,
+    ) -> CGFloat {
+        id == current && landingSection(of: id) == nil ? Self.currentTopSpace : 0
     }
 
     /// The row about to become current: from the mark of the set before it, or from the end of the
@@ -207,12 +217,20 @@ struct RowTracking {
     let isOn: Bool
     /// The row that reports its place (`WorkoutScreen.growingID(in:current:)`), while `isOn`.
     let placing: WorkoutExercise.ID?
+    /// The section whose card that row lands by (`WorkoutScreen.landingSection(of:)`).
+    let section: WorkoutSection.ID?
     /// The row about to become current (`WorkoutScreen.comingUp`).
     let comingUp: WorkoutExercise.ID?
 
-    init(isOn: Bool, growing: WorkoutExercise.ID?, comingUp: WorkoutExercise.ID?) {
+    init(
+        isOn: Bool,
+        growing: WorkoutExercise.ID?,
+        in section: WorkoutSection.ID?,
+        comingUp: WorkoutExercise.ID?,
+    ) {
         self.isOn = isOn
         placing = isOn ? growing : nil
+        self.section = isOn ? section : nil
         self.comingUp = comingUp
     }
 

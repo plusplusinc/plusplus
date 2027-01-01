@@ -95,6 +95,19 @@ private struct RoomToLand: Layout {
     }
 }
 
+/// Where a list lands what is at `top` in its content, a row's top or its card's, once the row
+/// `leaving` has shrunk back to `pitch`, its height at rest: what is above that row stays where it
+/// is, and what is below rises by all the row gives back, whatever lies between them. Nil when
+/// that isn't known.
+public nonisolated func listLanding(
+    of top: CGFloat,
+    leaving: CGRect,
+    restingAt pitch: CGFloat?,
+) -> CGFloat? {
+    guard top > leaving.minY else { return max(top, 0) }
+    return pitch.map { max(top - (leaving.height - $0), 0) }
+}
+
 /// Its content, with room under it while `isOn` or while the list's rows resize.
 private struct RoomBelow: ViewModifier {
     let isOn: Bool

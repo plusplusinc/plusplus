@@ -1,21 +1,18 @@
+import DesignSystem
 import SwiftUI
 import WorkoutStore
 
 /// Where a move to another exercise lands the list, from where each row is (`RowFrames`).
 extension WorkoutScreen {
     /// Where the list lands `next`'s row under the bar once `leaving`, the current row, has
-    /// shrunk back: at the row's top, where its label lands just under the bar. A row above
-    /// stays where it is; one below rises by what `leaving` gives back, from its pitch now, top
-    /// to the next row's top, to its pitch at rest, measured from a copy of it at rest while it
-    /// was current (`notesRestingPitch(of:current:)`). Nil when either isn't known.
+    /// shrunk back: at the row's top, where its label lands just under the bar, or, first in its
+    /// section, where its card does (`landingTop(of:)`). A row above stays where it is; one below
+    /// rises by what `leaving` gives back, from its height now to its pitch at rest, measured from
+    /// a copy of it at rest while it was current (`notesRestingPitch(of:current:)`). Nil when
+    /// either isn't known.
     func landing(on next: WorkoutExercise.ID, leaving: WorkoutExercise.ID) -> CGFloat? {
-        guard let nextTop = rowFrames.tops[next], let leavingTop = rowFrames.tops[leaving]
-        else { return nil }
-        guard nextTop > leavingTop else { return max(nextTop, 0) }
-        guard let after = workout.neighbor(of: leaving, .below).flatMap({ rowFrames.tops[$0.id] }),
-              let resting = rowFrames.restingPitch[leaving]
-        else { return nil }
-        return max(nextTop - (after - leavingTop - resting), 0)
+        guard let top = landingTop(of: next), let left = rowFrames.rows[leaving] else { return nil }
+        return listLanding(of: top, leaving: left, restingAt: rowFrames.restingPitch[leaving])
     }
 
     /// Where the list lands `next`'s row under the bar as a rest between exercises ends: up by the
@@ -25,8 +22,75 @@ extension WorkoutScreen {
         on next: WorkoutExercise.ID,
         closingRestUnder leaving: WorkoutExercise.ID,
     ) -> CGFloat? {
-        guard let nextTop = rowFrames.tops[next] else { return nil }
-        return max(nextTop - (rowFrames.restHeights[leaving] ?? 0), 0)
+        guard let top = landingTop(of: next) else { return nil }
+        return max(top - (rowFrames.restHeights[leaving] ?? 0), 0)
+    }
+
+    /// The section whose card the list lands for `id`: the one it is first in, so the section's
+    /// name shows above it. Nil for any other row, which lands by itself.
+    func landingSection(of id: WorkoutExercise.ID?) -> WorkoutSection.ID? {
+        guard let id, let section = workout.section(of: id)?.id,
+              workout.rows(in: section).first?.id == id
+        else { return nil }
+        return section
+    }
+
+    /// What goes under the bar as the list lands on `id`'s row, in the list's content: the row's
+    /// top, or as far above its card's as a label is below its row's, so the card's edge lands
+    /// where a label does.
+    private func landingTop(of id: WorkoutExercise.ID) -> CGFloat? {
+        guard let section = landingSection(of: id) else { return rowFrames.rows[id]?.minY }
+        return rowFrames.cardTops[section].map { $0 - RailRowMetrics.verticalInset }
+    }
+
+    /// Where Start's grow lands the first exercise: lower by the sets' line opening above it, and
+    /// higher by the empty sections' cards above it, which leave in the same motion.
+    func startLanding(from place: CurrentPlace) -> CGFloat {
+        max(place.landingY + headRoom.forSets - emptyCardsAbove, 0)
+    }
+
+    /// How far down the first exercise's card is from the first section's: every card between
+    /// them is empty.
+    private var emptyCardsAbove: CGFloat {
+        guard let section = landingSection(of: workout.exercises.first?.id),
+              let first = workout.sections.first?.id,
+              let top = rowFrames.cardTops[section], let firstTop = rowFrames.cardTops[first]
+        else { return 0 }
+        return top - firstTop
+    }
+
+    /// Notes where `id`'s row, the one the list lands on, is.
+    func placeRow(_ id: WorkoutExercise.ID, at place: CurrentPlace) {
+        rowFrames.placed = (id, place)
+        placeLanded()
+    }
+
+    /// Notes where `section`'s card starts. Where `placing`, the row the list lands on, lands by
+    /// that card, the list's place for it moves too.
+    func placeCard(
+        of section: WorkoutSection.ID,
+        at top: CGFloat,
+        placing: WorkoutExercise.ID?,
+    ) {
+        rowFrames.cardTops[section] = top
+        if let placed = rowFrames.placed?.id, placed == placing,
+           landingSection(of: placed) == section
+        {
+            placeLanded()
+        }
+    }
+
+    /// Passes on the place the list lands on (`placeCurrent(_:)`): the row's own, but with the top
+    /// of the card it lands by. Whether it shows is the row's either way: a section's name can be
+    /// in view with its exercise under the key. None until both are known.
+    private func placeLanded() {
+        guard let placed = rowFrames.placed else { return }
+        var place = placed.place
+        if let section = landingSection(of: placed.id) {
+            guard let top = rowFrames.cardTops[section] else { return }
+            place.contentTop = top
+        }
+        placeCurrent(place)
     }
 }
 
@@ -34,7 +98,11 @@ extension WorkoutScreen {
 /// a move begins. Not observed: rows report as they lay out, and redrawing the screen for each
 /// would redraw it on every frame of a move.
 final class RowFrames {
-    var tops: [WorkoutExercise.ID: CGFloat] = [:]
+    var rows: [WorkoutExercise.ID: CGRect] = [:]
+    /// The top of each section's card.
+    var cardTops: [WorkoutSection.ID: CGFloat] = [:]
+    /// The row the list lands on, where it last said it is.
+    var placed: (id: WorkoutExercise.ID, place: CurrentPlace)?
     /// Each row's pitch at rest, top to the next row's top, as it will rest once a set has moved
     /// the workout off it: what it gives back as it shrinks.
     var restingPitch: [WorkoutExercise.ID: CGFloat] = [:]

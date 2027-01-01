@@ -12,9 +12,11 @@ extension WorkoutScreen {
         let currentID = currentID
         let shown = shown
         let rows = rowParts(in: shown, current: currentID)
+        let growing = growingID(in: shown, current: currentID)
         let tracking = RowTracking(
             isOn: shown != nil || isStarting,
-            growing: growingID(in: shown, current: currentID),
+            growing: growing,
+            in: landingSection(of: growing),
             comingUp: comingUp,
         )
         let underBar = underBarCut
@@ -38,7 +40,7 @@ extension WorkoutScreen {
                         restDot: restDotRow,
                         isMoving: isMovingOn,
                         cards: sectionCards,
-                        cardViews: sectionViews(isWorkingOut: shown != nil || isStarting),
+                        cardViews: sectionViews(isWorkingOut: shown != nil, tracking: tracking),
                         onMove: move,
                         regroup: regroup,
                     ) { item in

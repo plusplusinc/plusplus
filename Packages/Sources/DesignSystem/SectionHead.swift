@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The top of a section's card on a rail: its name, in the exercises' column, gray so it stays
 /// behind them. Unnamed, it stands in with a dimmer "Section name" where one could be given, and
-/// shows nothing and takes no room where not, as in a workout.
+/// shows nothing where not, as in a workout: only what a card keeps over its first line, which a
+/// row's own inset makes as much over an exercise as it is over a name.
 public struct SectionHead: View {
     private let name: String
     private let showsPlaceholder: Bool
@@ -12,20 +13,26 @@ public struct SectionHead: View {
         self.showsPlaceholder = showsPlaceholder
     }
 
+    private var isShown: Bool {
+        !name.isEmpty || showsPlaceholder
+    }
+
+    /// The name is always there, seen or not: put in as End's list moves, it was drawn where it
+    /// would end, with the exercise still passing over it.
     public var body: some View {
-        if name.isEmpty, !showsPlaceholder {
-            Color.clear.frame(height: 0)
-        } else {
-            RailColumns {
-                RailNodeColumn()
-                Text(name.isEmpty ? "Section name" : name)
-                    .font(.ppRowTitle)
-                    .foregroundStyle(.pp(name.isEmpty ? .textTertiary : .textSecondary))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.top, Spacing.md)
-            .padding(.bottom, Spacing.sm + Spacing.xs)
+        RailColumns {
+            RailNodeColumn()
+            Text(name.isEmpty ? "Section name" : name)
+                .font(.ppRowTitle)
+                .foregroundStyle(.pp(name.isEmpty ? .textTertiary : .textSecondary))
+                .fixedSize(horizontal: false, vertical: true)
+                // The exercise under it moves up into its place, and back.
+                .animation(isShown ? .fadeAfterOut : .fadeOut) { $0.opacity(isShown ? 1 : 0) }
         }
+        .padding(.top, Spacing.md)
+        .padding(.bottom, Spacing.sm + Spacing.xs)
+        .frame(height: isShown ? nil : Spacing.sm, alignment: .top)
+        .accessibilityShown(isShown)
     }
 }
 

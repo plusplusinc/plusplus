@@ -16,6 +16,16 @@ nonisolated enum RailCardMetrics {
     static let lineBreak: CGFloat = 12
 }
 
+extension AnyTransition {
+    /// A card going, as an empty one does at Start, and one coming. Each fades where it was or
+    /// will be, as the rows below move over it or off it, so it goes before they reach it and
+    /// comes once most of their way is behind them: crossfaded, their words print over each other.
+    fileprivate static let railCard = AnyTransition.asymmetric(
+        insertion: .opacity.animation(.fade.delay(0.25)),
+        removal: .opacity.animation(.fadeOut),
+    )
+}
+
 /// One view in the rail's stack: a row, or a card's head or foot. One list of them rather than
 /// one for each card, so a row that goes from one card to another stays the same view, its hold
 /// with it.
@@ -142,7 +152,11 @@ extension Rail {
     // MARK: - What is drawn
 
     /// The top of a card: the gap over it, then the head given for it.
-    func cardHead(_ edge: RailPiece<Data.Element>.Edge, drawsLine: Bool) -> some View {
+    func cardHead(
+        _ edge: RailPiece<Data.Element>.Edge,
+        drawsLine: Bool,
+        shift: CGFloat,
+    ) -> some View {
         cardViews.head(edge.card)
             .environment(\.railPlace.inset, rowInset)
             .padding(.horizontal, rowInset)
@@ -156,11 +170,17 @@ extension Rail {
                 heights.heads[edge.card] = height
                 noteRemeasured()
             }
+            .offset(y: shift)
+            .transition(.railCard)
     }
 
     /// The bottom of a card: in an empty one what is given for it, then the card's own room. What
     /// is given is always there, unseen, so its height is known before it shows.
-    func cardFoot(_ edge: RailPiece<Data.Element>.Edge, drawsLine: Bool) -> some View {
+    func cardFoot(
+        _ edge: RailPiece<Data.Element>.Edge,
+        drawsLine: Bool,
+        shift: CGFloat,
+    ) -> some View {
         CardFootLayout(showsEmpty: edge.showsEmpty) {
             cardViews.empty(edge.card)
                 .environment(\.railPlace.inset, rowInset)
@@ -182,6 +202,8 @@ extension Rail {
             [edge.card: CardEdges.Ends(bottom: $0)]
         }
         .background(alignment: .topLeading) { stretch(edge, isDrawn: drawsLine) }
+        .offset(y: shift)
+        .transition(.railCard)
     }
 
     /// How far down an empty card's row the line breaks around its +, which sits where a row's
@@ -242,6 +264,7 @@ extension Rail {
             if let ends = edges[card.id], let top = ends.top, let bottom = ends.bottom {
                 CardGround(top: proxy[top].y, bottom: proxy[bottom].y, radius: Radius.card)
                     .fill(.pp(.surface))
+                    .transition(.railCard)
             }
         }
         .allowsHitTesting(false)
