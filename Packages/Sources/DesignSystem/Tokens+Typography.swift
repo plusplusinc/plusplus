@@ -62,8 +62,9 @@ extension Font {
     /// A workout's name in a list of workouts: SF Pro, as the name can't be edited there, the
     /// drawer's font, so a row reads the same in both.
     public static let ppWorkoutName = ppDrawerItem
-    /// A subroutine's name over its card's workouts, between their names and the screen's title.
-    static let ppSubroutineName = Font.system(.title3, weight: .semibold)
+    /// A card's name over its rows (`RowCard`), such as a subroutine's over its workouts, between
+    /// their names and the screen's title.
+    static let ppCardName = Font.system(.title3, weight: .semibold)
     /// A workout's length beside its name in a list, "35 min": the name's size, unweighted, its
     /// number in SF Mono.
     public static let ppWorkoutLength = Font.system(.body)

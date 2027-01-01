@@ -1,12 +1,10 @@
 #if os(iOS)
 import SwiftUI
 
-/// A subroutine, in one card, always open: its name, and its menu, with Shuffle
-/// (`SubroutineHeader`); its days (`DayToggles`, on the card's ground) with their times close
-/// under them (`DayTimes`), a button that sets them; its workouts, the `rows` given
-/// (`SubroutineRow`); and "Add workout" (`AddWorkoutRow`). The lines over the first workout and
-/// over "Add workout" run edge to edge across the card, one line with no workout between them;
-/// those between the workouts are inset.
+/// A subroutine, in one card (`RowCard`): its name; its menu, with, given it, Shuffle, the
+/// system's checkmark beside it while it is on, then, apart, Rename, and, given it, Delete; its
+/// days (`DayToggles`, on the card's ground) with their times close under them (`DayTimes`), a
+/// button that sets them; its workouts, the `rows` given (`SubroutineRow`); and "Add workout".
 /// With no time to show, the times take no room: it opens as the first day is chosen and closes as
 /// the last is cleared, the times fading, on the change's own animation.
 public struct SubroutineCard<Rows: View>: View {
@@ -57,106 +55,47 @@ public struct SubroutineCard<Rows: View>: View {
     }
 
     public var body: some View {
-        Card {
-            SubroutineHeader(name: name, shuffle: shuffle, rename: rename, delete: delete)
-            VStack(spacing: Spacing.xs) {
-                DayToggles(
-                    days: days,
-                    chosen: chosen,
-                    today: today,
-                    toggle: toggleDay,
-                )
-                if !times.isEmpty {
-                    DayTimes(days: days, times: times, open: setTime)
-                        .transition(.opacity)
-                        .accessibilityIdentifier("routine.time")
-                }
-            }
-            .padding(.bottom, times.isEmpty ? Spacing.md : Spacing.sm)
-            .overlay(alignment: .bottom) { fullLine.opacity(hasRows ? 1 : 0) }
-            rows
-            AddWorkoutRow(add: addWorkout)
-                .overlay(alignment: .top) { fullLine }
+        RowCard(
+            name,
+            menuID: "routine.more",
+            hasRows: hasRows,
+            addTitle: "Add workout",
+            addID: "routine.add",
+            add: addWorkout,
+            menu: { menu },
+            middle: { schedule },
+            rows: { rows },
+        )
+    }
+
+    @ViewBuilder
+    private var menu: some View {
+        if let shuffle {
+            Toggle("Shuffle", systemImage: "shuffle", isOn: shuffle)
+            Divider()
+        }
+        Button("Rename", systemImage: "pencil", action: rename)
+        delete.map {
+            Button("Delete", systemImage: "trash", role: .destructive, action: $0)
         }
     }
 
-    /// A line past the card's padding, to its edges.
-    private var fullLine: some View {
-        RowLine().padding(.horizontal, -Spacing.md)
-    }
-}
-
-/// The top of a subroutine's card: its name on one line, cut where it runs out, which VoiceOver
-/// reads as the card's header, and at the other end its menu: given it, Shuffle, with the
-/// system's checkmark while it is on; then, apart, Rename, and, given it, Delete.
-struct SubroutineHeader: View {
-    let name: String
-    let shuffle: Binding<Bool>?
-    let rename: () -> Void
-    let delete: (() -> Void)?
-
-    /// The menu's SF Symbol.
-    private static let menuSymbol = "ellipsis"
-
-    var body: some View {
-        HStack(spacing: Spacing.sm) {
-            Text(name)
-                .font(.ppSubroutineName)
-                .foregroundStyle(.pp(.textPrimary))
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-            Menu {
-                if let shuffle {
-                    Toggle("Shuffle", systemImage: "shuffle", isOn: shuffle)
-                    Divider()
-                }
-                Button("Rename", systemImage: "pencil", action: rename)
-                delete.map {
-                    Button("Delete", systemImage: "trash", role: .destructive, action: $0)
-                }
-            } label: {
-                Image(systemName: Self.menuSymbol)
-                    .font(.ppRowTitle)
-                    .foregroundStyle(.pp(.textSecondary))
-                    .frame(
-                        minWidth: Touch.minimum,
-                        minHeight: Touch.minimum,
-                        alignment: .trailing,
-                    )
-                    .contentShape(.rect)
+    /// Its days and their times.
+    private var schedule: some View {
+        VStack(spacing: Spacing.xs) {
+            DayToggles(
+                days: days,
+                chosen: chosen,
+                today: today,
+                toggle: toggleDay,
+            )
+            if !times.isEmpty {
+                DayTimes(days: days, times: times, open: setTime)
+                    .transition(.opacity)
+                    .accessibilityIdentifier("routine.time")
             }
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            // In this order where it opens upward too.
-            .menuOrder(.fixed)
-            .accessibilityLabel("More")
-            .accessibilityIdentifier("routine.more")
         }
-        .padding(.vertical, Spacing.xs)
-    }
-}
-
-/// The last row of a subroutine's card, "Add workout", a button all across: a green + centered
-/// where the rows' grips are, and its words where their names start beside one.
-struct AddWorkoutRow: View {
-    let add: () -> Void
-
-    var body: some View {
-        Button(action: add) {
-            GripRoom(shown: 1) {
-                DotGrip()
-                    .hidden()
-                    .overlay { GreenPlus() }
-                Text("Add workout")
-                    .foregroundStyle(.pp(.textPrimary))
-            }
-            .font(.ppWorkoutName)
-            .padding(.vertical, Spacing.md)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("routine.add")
+        .padding(.bottom, times.isEmpty ? Spacing.md : Spacing.sm)
     }
 }
 
@@ -201,7 +140,7 @@ private struct PreviewPage: View {
                     }
                 },
             )
-            AddSubroutineButton { }
+            AddPill("Add subroutine") { }
         }
         .padding(Spacing.md)
         .frame(maxHeight: .infinity, alignment: .top)
