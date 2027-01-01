@@ -59,7 +59,8 @@ public nonisolated enum RailNeighbor: Hashable, Sendable {
 }
 
 /// Whether a rail has a row in the finger, lifted or held by its node, until it is let go
-/// (`RailDrag.isHolding`): a screen that moves its list on by itself waits while it does.
+/// (`RailDrag.isHolding`), or its menu open (`RailMenuDrag`): a screen that moves its list on by
+/// itself waits while it does.
 public struct RailHolding: PreferenceKey {
     public static let defaultValue = false
 

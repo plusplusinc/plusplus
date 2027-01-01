@@ -3,7 +3,7 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// Editing the rows: the sheet's binding, moves, deletes, and adds.
+/// Editing the rows: the sheet's binding, deletes, and adds.
 extension WorkoutScreen {
     /// The row whose values are open in a sheet, kept by the session, which keeps it and the
     /// drawer apart.
@@ -29,24 +29,6 @@ extension WorkoutScreen {
                 .restChange,
             repeats: workout.goesInRounds(id),
         )
-    }
-
-    /// Moves a row dropped on the rail, in the rail's transaction, so the order changes as the
-    /// card settles into its gap; it saves once, as any change does.
-    func move(_ id: WorkoutExercise.ID, to slot: RailSlot<WorkoutExercise.ID>) {
-        workout.move(id, to: WorkoutSlot(slot))
-    }
-
-    /// Moves a row one place with VoiceOver's Move up or Move down, and says which row it
-    /// passed.
-    func step(_ id: WorkoutExercise.ID, to slot: WorkoutSlot, wentUp: Bool) {
-        closeHeartRate()
-        withAnimation(.railChange) {
-            _ = workout.move(id, to: slot)
-        }
-        if let announcement = workout.moveAnnouncement(for: id, wentUp: wentUp) {
-            AccessibilityNotification.Announcement(announcement).post()
-        }
     }
 
     /// Removes a row. The last one takes Start down and the + with it after `footDelay`: at once
@@ -109,6 +91,7 @@ extension WorkoutScreen {
                     }
                 },
                 opensCustomizing: opened.opensCustomizing,
+                opensSwapping: opened.opensSwapping,
                 opensOnCues: opened.editsNote,
             )
             .task {
@@ -255,7 +238,12 @@ extension WorkoutScreen {
     /// does. The wait is the screen's own task (`createdWait`), so it ends with the screen.
     func showCreated() async {
         guard let arrival = createdWait else { return }
-        await session.openCreatedSheet(arrival, after: Self.createdHold) { phase == .idle }
+        await session.openCreatedSheet(
+            arrival,
+            after: Self.createdHold,
+            isIdle: { phase == .idle },
+            isRowHeld: { isRowHeld },
+        )
         if !Task.isCancelled, createdWait?.id == arrival.id {
             createdWait = nil
         }

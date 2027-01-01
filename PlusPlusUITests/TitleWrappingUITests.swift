@@ -106,7 +106,8 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
             // Its card's top, half the held row's height above the finger, clears the first
             // row's middle. Kept below the bar, where a release would put it back.
             let bar = app.navigationBars.firstMatch.frame.maxY
-            let target = app.point(x: last.frame.midX, y: max(first.frame.midY, bar + 70))
+            let target = last.center
+                .besideMenu(down: max(first.frame.midY, bar + 70) - last.frame.midY)
             last.center.holdAndDrag(to: target)
             let moved = ["Kneeling hip flexor stretch", "Dumbbell bench press", "Curlz"]
             XCTAssertEqual(reading(app.exerciseNames, becoming: moved, within: 2), moved)

@@ -47,6 +47,8 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
     let onRulerMotion: (RulerMotion) -> Void
     /// Whether it opens with Customize already pushed, as after Create.
     var opensCustomizing = false
+    /// Whether it opens with the swap list already pushed, as from a held row's menu.
+    var opensSwapping = false
     /// Whether it opens with the cues' page already pushed, as a tap on the note does.
     var opensOnCues = false
 
@@ -145,7 +147,7 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
         // Customize pushes, and the sheet rose only with the keyboard and fell back with it.
         .environment(\.expandSheet, SheetExpansion { detent = .large })
         .environment(\.fillSheet, SheetFill { $0 ? fill() : unfill() })
-        .onAppear(perform: pushCustomizeIfOpening)
+        .onAppear(perform: pushPageIfOpening)
         .onChange(of: item) { hold.landed() }
         .onChange(of: rounds?.seconds()) { roundRestHold.landed() }
         // Swiped down while a ruler coasts: what it showed last is written.
@@ -284,9 +286,9 @@ private enum RowGrowth {
 }
 
 extension ExerciseSheet {
-    /// As changed, else as it opened: at full height on the cues' page.
+    /// As changed, else as it opened: at full height on the cues' page, or under the swap list.
     private var detent: PresentationDetent {
-        get { changedDetent ?? (opensOnCues ? .large : .medium) }
+        get { changedDetent ?? (opensOnCues || opensSwapping ? .large : .medium) }
         nonmutating set { changedDetent = newValue }
     }
 
@@ -296,35 +298,46 @@ extension ExerciseSheet {
 
     private var moreMenu: some View {
         Menu("More", systemImage: "ellipsis") {
-            if let onJump {
-                Button("Jump to here", systemImage: "arrow.right.circle") {
-                    dismiss()
-                    onJump()
-                }
+            ForEach(moreActions) { action in
+                Button(
+                    action.title,
+                    systemImage: action.systemImage,
+                    role: action.isDestructive ? .destructive : nil,
+                    action: action.action,
+                )
             }
-            if let onNewSection {
-                Button("New section", systemImage: "rectangle") {
+        }
+        .accessibilityIdentifier("exerciseSheet.more")
+    }
+
+    private var moreActions: [RailMenuItem] {
+        RailMenuItem.rowActions(
+            jump: onJump.map { jump in
+                {
                     dismiss()
-                    onNewSection()
+                    jump()
                 }
-            }
-            if let swap {
-                Button("Swap exercise…", systemImage: "arrow.left.arrow.right") {
+            },
+            newSection: onNewSection.map { newSection in
+                {
+                    dismiss()
+                    newSection()
+                }
+            },
+            swap: swap.map { swap in
+                {
                     // Both before the push (`SheetRise`).
                     rise()
                     fill()
                     swapping = swap()
                 }
-            }
-            Button("Customize…", systemImage: "slider.horizontal.3") {
-                isCustomizing = true
-            }
-            Button("Remove", systemImage: "minus.circle", role: .destructive) {
+            },
+            customize: { isCustomizing = true },
+            remove: {
                 dismiss()
                 onDelete()
-            }
-        }
-        .accessibilityIdentifier("exerciseSheet.more")
+            },
+        )
     }
 
     /// Once for each swap list: again, with no height kept, would take a sheet left large down.
@@ -350,7 +363,14 @@ extension ExerciseSheet {
 
     /// After Create, Customize is pushed before the sheet's first frame, so the sheet rises on
     /// it with no push to see.
-    private func pushCustomizeIfOpening() {
+    private func pushPageIfOpening() {
+        if opensSwapping, let swap {
+            withTransaction(\.disablesAnimations, true) {
+                // Back from the list, it comes down to where a tap on the row opens it.
+                heightBeforePage = .medium
+                swapping = swap()
+            }
+        }
         guard opensCustomizing else { return }
         withTransaction(\.disablesAnimations, true) {
             isCustomizing = true

@@ -29,6 +29,61 @@ final nonisolated class SectionsUITests: XCTestCase {
         aLogLandsTheNextCard(in: app)
     }
 
+    /// Every drag here begins as a hold that opens the row's menu.
+    @MainActor
+    func testDraggingFromTheMenu() {
+        let app = XCUIApplication()
+        app.launchSeeding(
+            ["push-up", "bodyweight-squat", "dumbbell-bench-press"],
+            arguments: [
+                "-seedSets",
+                "1",
+                "-seedSections",
+                "2:\(Self.first)|1:\(Self.second)|0:Later",
+            ],
+        )
+        let rows = app.exerciseRows
+        func drag(_ index: Int, toY y: CGFloat) {
+            let row = rows.element(boundBy: index)
+            row.center.holdAndDrag(to: row.center.besideMenu(down: y - row.frame.midY))
+        }
+        XCTContext.runActivity(named: "A hold in a card opens the row's menu") { _ in
+            rows.element(boundBy: 1).center.press(forDuration: 1)
+            XCTAssertTrue(app.buttons["Customize…"].appears(), "The hold opened no menu")
+            attach(named: "sections-menu")
+            app.point(x: 20, y: app.frame.maxY - 20).tap()
+            XCTAssertTrue(app.buttons["Customize…"].disappears(), "The menu stayed up")
+        }
+        XCTContext.runActivity(named: "A row moves within its card") { _ in
+            let below = rows.element(boundBy: 1).frame
+            drag(0, toY: below.midY + 0.2 * below.height)
+            expect([
+                Self.first, "Bodyweight squat", "Push-up",
+                Self.second, "Dumbbell bench press", "Later",
+            ], in: app)
+        }
+        XCTContext.runActivity(named: "A card's only row leaves it empty") { _ in
+            let above = rows.element(boundBy: 1).frame
+            drag(2, toY: above.maxY + 0.3 * above.height)
+            expect([
+                Self.first, "Bodyweight squat", "Push-up", "Dumbbell bench press",
+                Self.second, "Later",
+            ], in: app)
+            attach(named: "sections-emptied")
+        }
+        XCTContext.runActivity(named: "A row fills an empty card") { _ in
+            // The nearer one: straight on to the other, the finger goes through the menu, which
+            // picks from it.
+            let empty = app.buttons.matching(identifier: "section.add").firstMatch
+            drag(2, toY: empty.frame.midY)
+            expect([
+                Self.first, "Bodyweight squat", "Push-up",
+                Self.second, "Dumbbell bench press", "Later",
+            ], in: app)
+            attach(named: "sections-filled")
+        }
+    }
+
     /// The first card's last row, held and let go just under the second card's name, is the
     /// second card's first.
     @MainActor
@@ -41,7 +96,7 @@ final nonisolated class SectionsUITests: XCTestCase {
             ], in: app)
             let row = app.exerciseRows.element(boundBy: 1)
             let head = heading(Self.second, in: app).frame
-            row.center.holdAndDrag(to: app.point(x: row.frame.midX, y: head.midY))
+            row.center.holdAndDrag(to: row.center.besideMenu(down: head.midY - row.frame.midY))
             expect(Self.crossed, in: app)
             attach(named: "sections-dragged")
         }

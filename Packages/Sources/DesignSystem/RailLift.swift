@@ -37,12 +37,14 @@ extension View {
         isEnabled: Bool,
         columnWidth: CGFloat,
         allowsColumn: Bool,
+        allowsContent: Bool = true,
         onPhase: @escaping (RailDrag.Phase, RailDrag.Finger) -> Void,
     ) -> some View {
         modifier(Liftable(
             isEnabled: isEnabled,
             columnWidth: columnWidth,
             allowsColumn: allowsColumn,
+            allowsContent: allowsContent,
             onPhase: onPhase,
         ))
     }
@@ -53,6 +55,7 @@ private struct Liftable: ViewModifier {
     let isEnabled: Bool
     let columnWidth: CGFloat
     let allowsColumn: Bool
+    let allowsContent: Bool
     let onPhase: (RailDrag.Phase, RailDrag.Finger) -> Void
     @Environment(\.railEdges) private var edges
 
@@ -62,6 +65,7 @@ private struct Liftable: ViewModifier {
             isEnabled: isEnabled,
             columnWidth: columnWidth,
             allowsColumn: allowsColumn,
+            allowsContent: allowsContent,
             scrollSpace: edges?.space,
             onPhase: onPhase,
         ))
@@ -362,39 +366,5 @@ nonisolated struct CardShadowReach: Shape {
         var path = Path(around.insetBy(dx: -reach, dy: -reach))
         path.addPath(card.path(in: rect.insetBy(dx: 1, dy: 1)))
         return path
-    }
-}
-
-/// Each row's node's center on a rail, by the row's id.
-struct RowNodes: PreferenceKey {
-    static let defaultValue: [AnyHashable: Anchor<CGPoint>] = [:]
-
-    static func reduce(
-        value: inout [AnyHashable: Anchor<CGPoint>],
-        nextValue: () -> [AnyHashable: Anchor<CGPoint>],
-    ) {
-        value.merge(nextValue()) { first, _ in first }
-    }
-}
-
-/// Where each row's node is from the row's top leading corner, by the row's id.
-struct RowNodeInsets: PreferenceKey {
-    static let defaultValue: [AnyHashable: CGPoint] = [:]
-
-    static func reduce(
-        value: inout [AnyHashable: CGPoint],
-        nextValue: () -> [AnyHashable: CGPoint],
-    ) {
-        value.merge(nextValue()) { first, _ in first }
-    }
-}
-
-/// Every node's center in a view, in order: on a rail, the rows', which place the regroup field,
-/// and each row's own, read by id (`RowNodes`); on a card, its own.
-struct RailNodes: PreferenceKey {
-    static let defaultValue: [Anchor<CGPoint>] = []
-
-    static func reduce(value: inout [Anchor<CGPoint>], nextValue: () -> [Anchor<CGPoint>]) {
-        value += nextValue()
     }
 }

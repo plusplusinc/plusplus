@@ -49,6 +49,7 @@ extension WorkoutScreen {
                         cardViews: sectionViews(isWorkingOut: shown != nil, tracking: tracking),
                         onMove: onMove,
                         regroup: onMove == nil ? nil : regroup,
+                        menu: rowMenu,
                     ) { item in
                         listRow(
                             item,

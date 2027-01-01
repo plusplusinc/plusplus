@@ -77,6 +77,9 @@ public struct Rail<
     /// The rows with one set, and those in a group with one round.
     let doneOnce: Set<RowID>
     let regroup: RailRegroup<RowID>?
+    /// What a hold on a row's content offers in a menu, before a drag moves it; nil, or at the
+    /// accessibility text sizes (`offersMenu`), a hold lifts the row at once.
+    let menu: ((RowID) -> [RailMenuItem])?
     let row: (Data.Element) -> Row
     private let end: End
     /// Drawn at a moment of a drag: how far below its gap the card is, already risen.
@@ -116,7 +119,7 @@ public struct Rail<
     /// its field.
     @State var remeasured = 0
     /// The rail column's width, where a press lifts nothing.
-    @State private var columnWidth: CGFloat = 0
+    @State var columnWidth: CGFloat = 0
     /// A light impact: a row lifted or a node held, and a group dropped.
     @State var lifts = 0
     @State var ticks = 0
@@ -128,6 +131,7 @@ public struct Rail<
     @Environment(\.railEdges) var edges
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) var textSize
     /// Whether the rows are resizing on an animation, as at a workout's Start and End
     /// (`listResizes(_:)`): a stretch of loop changes length faster than a head grows over it,
     /// so its heads ease to their new places (`GroupLoop`).
@@ -154,6 +158,7 @@ public struct Rail<
         cardViews: RailCardViews<Head, Empty> = .none,
         onMove: ((Data.Element.ID, RailSlot<Data.Element.ID>) -> Void)? = nil,
         regroup: RailRegroup<Data.Element.ID>? = nil,
+        menu: ((Data.Element.ID) -> [RailMenuItem])? = nil,
         @ViewBuilder row: @escaping (Data.Element) -> Row,
         @ViewBuilder end: () -> End,
     ) {
@@ -172,6 +177,7 @@ public struct Rail<
             cardViews: cardViews,
             onMove: onMove,
             regroup: regroup,
+            menu: menu,
             drag: nil,
             row: row,
             end: end,
@@ -194,6 +200,7 @@ public struct Rail<
         cardViews: RailCardViews<Head, Empty> = .none,
         onMove: ((RowID, RailSlot<RowID>) -> Void)? = nil,
         regroup: RailRegroup<RowID>? = nil,
+        menu: ((RowID) -> [RailMenuItem])? = nil,
         drag: RailDragState<RowID>?,
         regrouping: RailRegroupState<RowID>? = nil,
         cardOffset: CGFloat = 0,
@@ -214,6 +221,7 @@ public struct Rail<
         self.isMoving = isMoving
         self.onMove = onMove
         self.regroup = regroup
+        self.menu = menu
         _drag = State(initialValue: drag)
         _regrouping = State(initialValue: regrouping)
         self.row = row
@@ -298,6 +306,7 @@ public struct Rail<
                         isEnabled: (onMove != nil || regroup != nil) && arriving == nil,
                         columnWidth: rowInset + columnWidth,
                         allowsColumn: regroup != nil,
+                        allowsContent: !offersMenu,
                         onPhase: { dragged(item.id, $0, at: $1) },
                     )
                     .reportingNode(of: item.id)
@@ -334,6 +343,7 @@ public struct Rail<
         .backgroundPreferenceValue(CardEdges.self) { edges in
             GeometryReader { grounds(edges, in: $0) }
         }
+        .modifier(holdMenu)
         .coordinateSpace(.named(RailDrag.space))
         // The pulse, over the rows' strokes and nodes, from the nodes as they are on each frame.
         .overlayPreferenceValue(RowNodes.self) { nodes in
@@ -342,16 +352,7 @@ public struct Rail<
         // The card, over the rows it passes and the rail's end. It is placed in the rail's space,
         // where the finger is, not in the row's place, which moves as the gap does.
         .overlayPreferenceValue(RowNodes.self) { nodes in
-            if let drag, let cardY {
-                GeometryReader { proxy in
-                    card(
-                        drag,
-                        at: cardY,
-                        strokes: heldDrawing(drag, nodes, in: proxy, cardY: cardY),
-                    )
-                }
-                .allowsHitTesting(false)
-            }
+            heldCard(nodes, at: cardY)
         }
         .onPreferenceChange(HeldCardInset.self) { heldCardInset = $0 }
         // Room above the rows for what a held row's superset shows past the rail's top, which
@@ -380,7 +381,7 @@ public struct Rail<
         .onChange(of: data.map(\.id)) { _, ids in forget(rowsNotIn: Set(ids)) }
         // The app leaving the front may never end the hold's touch, so it goes back now.
         .onChange(of: scenePhase) { if $1 != .active { letGo(goingBack: true) } }
-        .preference(key: RailHolding.self, value: isHolding)
+        .transformPreference(RailHolding.self) { $0 = $0 || isHolding }
         .sensoryFeedback(.rowPlaced, trigger: lifts)
         .sensoryFeedback(.slotPassed, trigger: ticks)
         .sensoryFeedback(.made, trigger: pairs)
