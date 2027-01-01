@@ -121,19 +121,22 @@ extension WorkoutScreen {
         session.openRowSheet(RowSheet(id: id, set: session.opening(set, on: part)))
     }
 
-    /// A row's sheet: a set's own where it opened one, else the exercise's; of an exercise done
-    /// before a swap, its sets alone, since nothing of it is left to plan.
+    /// A row's sheet: a set's own where it opened one, else the exercise's; of one in parts, for a
+    /// part with nothing left to do, its sets alone (`WorkoutParts.planned(by:)`).
     @ViewBuilder
     func rowSheet(_ opened: RowSheet) -> some View {
         if let opening = opened.set {
             setSheet(opening)
-        } else if session.parts?.isOpen(opened.id) == false {
-            if let item = listed.exercises.first(where: { $0.id == opened.id }) {
-                FittingSheet(title: item.exercise.name) { sheetSets(of: item) }
-            }
-        } else {
-            exerciseSheet(opened)
+        } else if let row = planned(by: opened.id) {
+            exerciseSheet(opened, of: row)
+        } else if let item = listed.exercises.first(where: { $0.id == opened.id }) {
+            FittingSheet(title: item.exercise.name) { sheetSets(of: item) }
         }
+    }
+
+    /// The row whose plan the sheet of `id`, a shown one, edits (`WorkoutParts.planned(by:)`).
+    private func planned(by id: WorkoutExercise.ID) -> WorkoutExercise.ID? {
+        session.parts.map { $0.planned(by: id) } ?? id
     }
 
     /// `side` of the set `opening` holds for its sheet to step, at its own numbers: as its row's
@@ -190,7 +193,7 @@ extension WorkoutScreen {
                 sets: (live?.setsToStep(in: set) ?? []).compactMap {
                     editable($0.side, of: opening, in: item)
                 },
-                plan: session.parts?.isOpen(item.id) == false ? nil
+                plan: planned(by: item.id) == nil ? nil
                     : item.plannedNumbers(round: set.round).planText(locale: locale),
                 opensOn: (set, opening.part),
                 unlogOffer: live?.unlogOffer(for: set),

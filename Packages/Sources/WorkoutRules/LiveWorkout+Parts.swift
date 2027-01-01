@@ -87,6 +87,16 @@ public struct WorkoutParts: Equatable, Sendable {
         parts.first { $0.id == id }?.isOpen ?? true
     }
 
+    /// The open part whose plan the sheet of `id`, a shown row, edits: itself, or, for a part of
+    /// its row's exercise with a set left before one already done, as an earlier set taken back
+    /// leaves, that exercise's open one. Nil for a part with nothing left to do, whose sheet has
+    /// its sets alone.
+    public func planned(by id: WorkoutExercise.ID) -> WorkoutExercise.ID? {
+        guard let part = parts.first(where: { $0.id == id }) else { return id }
+        let isLeft = part.isPresent && !shown.finishedRows.contains(id)
+        return part.isOpen || isLeft ? part.row : nil
+    }
+
     /// Whether each set of a row in both is shown where `other` shows it. Where not, as after a
     /// swap that splits an exercise, a swap back that joins it, or a set taken back, a set or a
     /// row held from before may name another now.
