@@ -666,7 +666,7 @@ def unexplained_drops(drops, body):
 
 # Comments and string literals, in one pass so that whichever starts first wins: `//` in a string
 # is no comment, and a quote in a comment starts no string.
-SWIFT_NOISE = re.compile(r'//[^\n]*|/\*.*?\*/|"""(?:.|\n)*?"""|"(?:\\.|[^"\\\n])*"', re.S)
+SWIFT_NOISE = re.compile(r'//[^\n]*|/\*.*?\*/|""".*?"""|"(?:\\.|[^"\\\n])*"', re.S)
 
 
 DISABLED = re.compile(r"\.disabled\b|\.enabled\(\s*if:\s*false\s*\)")

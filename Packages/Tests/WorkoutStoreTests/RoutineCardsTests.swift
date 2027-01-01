@@ -50,6 +50,18 @@ struct RoutineCardsTests {
         #expect(deleted.subroutines.map(\.name) == ["New subroutine"])
     }
 
+    @Test("A workout's menu offers every subroutine while it is in none, and none once in one")
+    func offered() {
+        let workout = UUID()
+        let without = Routine([at(18), at(7)])
+        #expect(without.subroutines(having: workout).isEmpty)
+        #expect(without.subroutinesOffered(to: workout) == without.subroutines)
+        let second = Subroutine(order: [workout])
+        let with = Routine([at(18), second])
+        #expect(with.subroutines(having: workout) == [second])
+        #expect(with.subroutinesOffered(to: workout).isEmpty)
+    }
+
     @Test("A typed name is trimmed and may be another's; blank changes nothing")
     func rename() {
         var routine = Routine()

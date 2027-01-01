@@ -137,10 +137,13 @@ extension WorkoutFinishUITests {
         // The whole day opens its menu, its end too, where the workout has •••: there it once took
         // no taps on a log the workout had turned into.
         day.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.1)).tap()
-        XCTAssertTrue(logs.appears(), "The log's day opened no menu")
-        XCTAssertTrue(logs.settles(), "The log's menu kept moving")
+        // Its only log is the one showing, so its menu has no Logs.
+        let workout = app.workoutMenuRow
+        XCTAssertTrue(workout.appears(), "The log's day opened no menu")
+        XCTAssertTrue(workout.settles(), "The log's menu kept moving")
+        XCTAssertFalse(logs.exists, "Logs lists the log showing")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
-        XCTAssertTrue(logs.disappears(), "The log's menu stayed open")
+        XCTAssertTrue(workout.disappears(), "The log's menu stayed open")
         XCTAssertTrue(day.settles(), "The log's menu did not close")
         app.tapBack()
         XCTAssertTrue(start.appears(), "Back did not return to the workout")

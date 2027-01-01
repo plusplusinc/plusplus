@@ -52,16 +52,16 @@ struct StoreCustomizeTests: StoreFixture {
         // Arms, single-joint: 60 s at 8 reps.
         #expect(try await reread(workouts[0].id).exercises.first?.rest == 60)
 
-        var shoulders = Self.curl
-        shoulders.muscleGroups = [.shoulders]
-        try await relaunch().save(shoulders)
+        var back = Self.curl
+        back.muscleGroups = [.back]
+        try await relaunch().save(back)
         for workout in workouts {
             let reread = try await reread(workout.id).exercises.first
-            #expect(reread?.exercise.muscleGroups == [.shoulders])
+            #expect(reread?.exercise.muscleGroups == [.back])
             #expect(reread?.plan.sets == 4)
             #expect(reread?.plan.target == .reps(8))
             #expect(reread?.plan.weight == Weight(30, .pounds))
-            // Shoulders, upper-body compound: 90 s at 8 reps.
+            // Back, upper-body compound: 90 s at 8 reps.
             #expect(reread?.rest == 90)
         }
     }

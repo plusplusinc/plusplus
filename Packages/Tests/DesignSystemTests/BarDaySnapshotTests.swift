@@ -6,8 +6,8 @@ import Testing
 import UIKit
 @testable import DesignSystem
 
-/// The bar's row: a workout's day and length (`BarDay`) beside the last button (`BarEnd`).
-@Suite("The day and length in the bar, drawn")
+/// The bar's row: a workout's day (`BarDay`) beside the last button (`BarEnd`).
+@Suite("The day in the bar, drawn")
 @MainActor
 struct BarDaySnapshotTests {
     /// The narrowest iPhone's, between ++ and •••.
@@ -16,21 +16,19 @@ struct BarDaySnapshotTests {
 
     private func day(
         _ face: BarDay.Face,
-        time: String? = nil,
-        length: String? = "45m",
+        detail: String? = nil,
         hasMenu: Bool = true,
     ) -> BarDay {
         BarDay(
             face,
-            time: time,
-            length: length,
+            detail: detail,
             spoken: "",
             menu: hasMenu ? WorkoutMenu(next: .notScheduled) : nil,
         )
     }
 
     private var longest: BarDay {
-        day(.init(.coming("Wednesday, Dec 16")), time: "12:30 PM", length: "1h 45m")
+        day(.init(.coming("Wednesday, Dec 16")), detail: "12:30 PM")
     }
 
     private func hosted(_ view: some View) -> UIHostingController<some View> {
@@ -40,22 +38,22 @@ struct BarDaySnapshotTests {
     @Test("Each day in its color, a finished one's, and one whose workout is gone, no menu")
     func states() {
         let days = VStack(alignment: .trailing) {
-            day(.init(.up("Today")), time: "6 PM")
+            day(.init(.up("Today")), detail: "6 PM")
             day(.init(.coming("Thursday")))
-            day(.init(.notScheduled), length: nil)
-            day(.init(done: "Thu, Dec 24"), length: "42m")
-            day(.init(done: "Thu, Dec 24"), length: "42m", hasMenu: false)
+            day(.init(.notScheduled))
+            day(.init(done: "Thu, Dec 24"))
+            day(.init(done: "Thu, Dec 24"), detail: "42m", hasMenu: false)
         }
         .padding(Spacing.md)
         .background(Color.pp(.background))
         assertThemedSnapshots(of: days, width: 300, includingLight: true)
     }
 
-    @Test("A day drops its clock time, never its length, as the room narrows")
+    @Test("A day drops its clock time, never its words, as the room narrows")
     func narrows() {
         let days = VStack(alignment: .trailing) {
-            ForEach([300, 150] as [CGFloat], id: \.self) { width in
-                day(.init(.up("Today")), time: "12:30 PM", length: "1h 45m")
+            ForEach([300, 60] as [CGFloat], id: \.self) { width in
+                day(.init(.up("Today")), detail: "12:30 PM")
                     .frame(width: width)
             }
         }
@@ -85,8 +83,7 @@ struct BarDaySnapshotTests {
         for time in ["6 AM", "7:15 AM", "12:55 PM"] {
             let size = hosted(day(
                 .init(.up("Today")),
-                time: time,
-                length: "20m",
+                detail: time,
                 hasMenu: false,
             ))
             .sizeThatFits(in: CGSize(width: 400, height: 100))

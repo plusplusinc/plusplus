@@ -83,14 +83,26 @@ struct FinishedSnapshotTests {
         )
     }
 
-    @Test("The menu says when the workout is next, never a week late", arguments: [
-        (WorkoutRow.Next.coming("Thursday, 6:00 PM"), "Next: Thursday, 6:00 PM"),
-        (.coming("Next Thursday, 6:00 PM"), "Next Thursday, 6:00 PM"),
-        (.up("Today"), "Next: Today"),
-        (.notScheduled, "Not scheduled"),
-    ])
-    func nextLine(next: WorkoutRow.Next, line: String) {
-        #expect(WorkoutMenu.line(for: next) == line)
+    @Test("The menu is headed by what it opens on: when it is next, or the log")
+    func menuHeading() {
+        func heading(
+            _ showing: WorkoutMenu.Showing,
+            next: WorkoutRow.Next = .notScheduled,
+        ) -> [String?] {
+            let heading = WorkoutMenu(showing: showing, next: next).heading
+            return [heading.title, heading.detail]
+        }
+        func line(_ parts: String...) -> String? {
+            SpacedParts.text(parts, stacked: false)
+        }
+        let log = WorkoutMenu.Log(id: UUID(), day: "Mon, Dec 28", length: "42 min")
+        let workout = WorkoutMenu.Showing.workout(length: "45 min")
+        #expect(heading(workout, next: .up("Today")) == ["Next", line("Today", "45 min")])
+        #expect(heading(workout, next: .coming("Next Wednesday"))
+            == ["Next Wednesday", line("45 min")])
+        #expect(heading(workout) == ["Not scheduled", line("45 min")])
+        #expect(heading(.workout(length: nil)) == ["Not scheduled", nil])
+        #expect(heading(.log(log)) == ["Log", line("Mon, Dec 28", "42 min")])
     }
 
     @Test("A set's two sides, the left picked and the right, at one weight and at two")

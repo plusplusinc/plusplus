@@ -30,7 +30,7 @@ final nonisolated class RoutineUITests: XCTestCase {
         XCTAssertEqual(app.workoutTitle.value(becoming: "Pull"), "Pull")
         let line = app.buttons["workout.next"]
         XCTAssertTrue(line.appears(), "No line under the workout up")
-        XCTAssertTrue(line.label.hasPrefix("Up next, since Tuesday, 6\u{A0}AM, "), line.label)
+        XCTAssertEqual(line.label, "Up next, since Tuesday, 6\u{A0}AM")
         attach(named: "launch-missed")
         app.openDrawer(andTap: "Routine")
         let pull = app.buttons["1, Pull"]
@@ -115,10 +115,7 @@ final nonisolated class RoutineUITests: XCTestCase {
         let line = app.buttons["workout.next"]
         XCTAssertTrue(line.appears(), "No line under the workout up")
         // The space before PM is one that never wraps.
-        XCTAssertTrue(
-            line.label.hasPrefix("Up today, 6\u{A0}PM, "),
-            "The line reads \(line.label)",
-        )
+        XCTAssertEqual(line.label, "Up today, 6\u{A0}PM")
         app.buttons["Start"].tap()
         XCTAssertTrue(line.disappears(within: 3), "The line stayed through Start")
         let sets = app.staticTexts["liveWorkout.setsDone"]
@@ -142,7 +139,7 @@ final nonisolated class RoutineUITests: XCTestCase {
         row.tap()
         let line = app.buttons["workout.next"]
         XCTAssertTrue(line.appears(), "No line under Legs")
-        XCTAssertTrue(line.label.hasPrefix("Up Monday, 6\u{A0}AM, "), line.label)
+        XCTAssertEqual(line.label, "Up Monday, 6\u{A0}AM")
         app.tapBack()
         app.openDrawer(andTap: "Routine")
         let legs = app.buttons["3, Legs"]
@@ -171,14 +168,20 @@ final nonisolated class RoutineUITests: XCTestCase {
         XCTAssertEqual(app.workoutTitle.value(becoming: "Core"), "Core")
         let line = app.buttons["workout.next"]
         XCTAssertTrue(line.appears(), "No line under Core")
-        XCTAssertEqual(line.label, "Not scheduled, 5 minutes")
+        XCTAssertEqual(line.label, "Not scheduled")
         XCTContext.runActivity(named: "Add to routine puts Core last and stays on Core") { _ in
             line.tap()
             let add = app.buttons["Add to routine"]
             XCTAssertTrue(add.appears(), "The line opened no Add to routine")
+            let heading = app.buttons
+                .matching(NSPredicate(format: "label BEGINSWITH %@", "Not scheduled, "))
+            XCTAssertTrue(
+                heading.firstMatch.exists,
+                "The menu isn't headed by Not scheduled and the length",
+            )
             add.tap()
             // Legs is up today, Thursday; Push, Pull, then Core follow on the training days.
-            let monday = "Up Monday, 6\u{A0}AM, 5 minutes"
+            let monday = "Up Monday, 6\u{A0}AM"
             XCTAssertEqual(line.label(becoming: monday), monday)
             XCTAssertEqual(app.workoutTitle.value as? String, "Core", "The add left Core")
             // The key follows the line: Core is a later day's now.
@@ -195,11 +198,11 @@ final nonisolated class RoutineUITests: XCTestCase {
             app.openDrawer(andTap: "Workouts")
             app.listedWorkout(named: "Legs").tap()
             XCTAssertEqual(app.workoutTitle.value(becoming: "Legs"), "Legs")
-            let today = "Up today, 6\u{A0}AM, 25 minutes"
+            let today = "Up today, 6\u{A0}AM"
             XCTAssertEqual(line.label(becoming: today), today)
             line.tap()
-            let routine = app.buttons["Routine"]
-            XCTAssertTrue(routine.appears(), "The line's menu has no Routine")
+            let routine = app.buttons["Routine, Main"]
+            XCTAssertTrue(routine.appears(), "The line's menu has no Routine, in Main")
             routine.tap()
             XCTAssertTrue(
                 app.buttons["1, Legs"].appears(within: 5),

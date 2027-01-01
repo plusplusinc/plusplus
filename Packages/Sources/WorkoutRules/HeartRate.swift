@@ -81,7 +81,7 @@ public struct HeartRate: Equatable, Sendable {
 extension LiveWorkout {
     /// When the wait for the first heart rate starts, and from when a reading is this workout's:
     /// as its first set's "Start in" began, at Start. The workout's time starts only as that
-    /// ends (`landingStart(at:)`), so counted from there the wait ran 6 seconds long, and a
+    /// ends (`landingStart(at:)`), so counted from there the wait ran that much long, and a
     /// reading read during it was dropped. Where the time was already running as "Start in"
     /// began, as for a landing that waited on the phone being unlocked, it is the time's start.
     public var heartRateStart: Date {

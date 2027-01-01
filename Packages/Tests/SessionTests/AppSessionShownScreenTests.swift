@@ -55,7 +55,7 @@ struct AppSessionShownScreenTests {
         let (session, workout) = try await counting()
         let begun = try #require(session.workoutSession?.count)
         var isOnTheWay = true
-        let screen = ShownScreen(id: UUID(), isOnTheWay: { isOnTheWay }, play: { _, _ in })
+        let screen = ShownScreen(id: UUID(), isOnTheWay: { isOnTheWay }, showAction: { $1() })
         session.attach(screen)
 
         session.save(Self.asReps(workout))
@@ -98,7 +98,7 @@ struct AppSessionShownScreenTests {
                 isOnTheWay = false
                 storing()
             },
-            play: { _, _ in },
+            showAction: { $1() },
         ))
         let plank = workout.exercises[0].exercise
         var settings = plank.settings
@@ -116,7 +116,7 @@ struct AppSessionShownScreenTests {
     @Test("An exercise change stored with the screen on its way leaves the count to the landing")
     func exerciseChangeOnTheWay() async throws {
         let (session, workout) = try await counting()
-        session.attach(ShownScreen(id: UUID(), isOnTheWay: { true }, play: { _, _ in }))
+        session.attach(ShownScreen(id: UUID(), isOnTheWay: { true }, showAction: { $1() }))
         let plank = workout.exercises[0].exercise
         var settings = plank.settings
         settings.measure = .reps

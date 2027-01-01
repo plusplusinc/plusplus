@@ -3,10 +3,9 @@ import SwiftUI
 
 /// The system's menu of a few values, reading the one chosen in secondary text with an up and a
 /// down chevron, as a form's menus do (Customize's Kind and Measure), for a row that isn't a
-/// form's: a setting's (`ChoiceRow`) and how many dumbbells on a `Checklist`'s. Drawn here rather
-/// than the picker's own, whose inset, wider at larger text, would keep the value off the row's
-/// edge, and which is too short a target. VoiceOver reads `title`, which it doesn't show, and the
-/// value.
+/// form's: how many dumbbells, on a `Checklist`'s. Drawn here rather than the picker's own, whose
+/// inset, wider at larger text, would keep the value away from what is beside it, and which is too
+/// short a target. VoiceOver reads `title`, which it doesn't show, and the value.
 struct ChoiceMenu<Value: Hashable>: View {
     let title: LocalizedStringKey
     @Binding var value: Value

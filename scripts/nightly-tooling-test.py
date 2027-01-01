@@ -866,6 +866,11 @@ func testG() {}
 """
         self.assertEqual(nightly.count_tests(source), 3)
 
+    def test_an_unclosed_multiline_string_is_read_at_once(self):
+        start = time.monotonic()
+        nightly.count_tests('"""' + "\n" * 26)  # seconds when a newline can match two ways
+        self.assertLess(time.monotonic() - start, 0.5)
+
 
 WORKTREE = nightly.ROOT / ".claude/worktrees/night-card"
 NIGHT_DIR = nightly.ROOT / ".build/retro/2026-10-28"
@@ -1186,7 +1191,8 @@ class AgentTally(unittest.TestCase):
             record.fetch("2026-10-13", limit=1)
         self.assertLess(time.monotonic() - start, 3)
         self.assertEqual(caught.exception.timeout, 1)
-        count.unlink()
+        # A busy Mac can spend the whole second before the first page is counted.
+        count.unlink(missing_ok=True)
         nightly.write_tallies(self.night, {nightly.TALLY: [("", "2026-10-13")]},
                               lambda since: record.fetch(since, limit=1), self.tally)
         self.assertEqual((self.night / nightly.TALLY).read_text(), "No tally tonight: GitHub's answers took over 1 s\n")

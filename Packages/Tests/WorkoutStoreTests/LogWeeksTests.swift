@@ -84,8 +84,11 @@ struct LogWeeksTests {
             endedAt: Fixture.date(day: 20, hour: 0, minute: 40),
         )
         #expect(days(weeks([late])).filter(\.hasWorkoutSession).map(\.date) == [day(2026, 11, 19)])
-        #expect(late.logParts(locale: Fixture.locale, calendar: Fixture.calendar).first
-            == "Thu, Nov 19")
+        func dayRead(at now: Date) -> String? {
+            late.logParts(now: now, locale: Fixture.locale, calendar: Fixture.calendar).first
+        }
+        #expect(dayRead(at: Fixture.date(day: 19, hour: 23, minute: 59)) == "Today")
+        #expect(dayRead(at: Fixture.date(day: 20, hour: 0)) == "Thu, Nov 19")
     }
 
     @Test("Two workouts on one day mark one square and count two; one in progress counts none")
