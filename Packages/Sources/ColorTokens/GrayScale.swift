@@ -9,7 +9,7 @@ nonisolated enum Gray: CaseIterable, Sendable {
     case card
     /// A control on the ground, and a row lifted off it.
     case control
-    /// The picked part of a control in dark, and a pill on a card.
+    /// The picked part of a control and a filter's capsule in dark, and a pill on a card.
     case picked
     /// A separator and an outline.
     case line
