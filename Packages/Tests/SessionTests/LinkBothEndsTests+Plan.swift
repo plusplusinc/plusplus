@@ -48,6 +48,27 @@ extension LinkBothEndsTests {
         _ = link
     }
 
+    @Test("An exercise swapped on the phone shows on the Watch, whose next set is the new one's")
+    func swapReachesTheWatch() async throws {
+        let link = try await start()
+        try logOnPhone()
+        try #require(await eventually { agree() })
+        var edited = session.current
+        let push = try #require(Exercise.builtIn(id: "push-up"))
+        let new = WorkoutExercise(exercise: push, weightUnit: .pounds)
+        edited.swap(edited.exercises[0].id, for: new, in: .builtIn)
+        session.send(.edited(edited), at: .now)
+        #expect(await eventually {
+            watch.live?.workout.exercises.first?.exercise.name == new.exercise.name
+        })
+
+        try watch.tap(.log(#require(watch.live?.currentSet)))
+        #expect(await eventually { agree() && session.workoutSession?.sets.count == 2 })
+        #expect(session.workoutSession?.sets.map(\.exerciseID)
+            == ["barbell-bench-press", new.exercise.id])
+        _ = link
+    }
+
     @Test("A Watch whose ask for the plan is lost asks again on its timer")
     func lostAskComesAgain() async throws {
         let link = try await start()

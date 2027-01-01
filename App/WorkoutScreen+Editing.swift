@@ -11,17 +11,6 @@ extension WorkoutScreen {
         session.rowSheet
     }
 
-    /// The row with this id, bound by id rather than by index, so a sheet still showing it
-    /// never reads past the end of the rows once it is deleted.
-    func row(_ id: WorkoutExercise.ID) -> Binding<WorkoutExercise>? {
-        guard let current = workout.exercises.first(where: { $0.id == id }) else { return nil }
-        return Binding {
-            workout.exercises.first { $0.id == id } ?? current
-        } set: { item in
-            workout.update(item)
-        }
-    }
-
     /// The rest of `id`'s superset, read and stepped on every member; nil for a plain row.
     func roundSteps(of id: WorkoutExercise.ID) -> RoundSteps? {
         guard workout.isInSuperset(id) else { return nil }
@@ -72,11 +61,12 @@ extension WorkoutScreen {
 
     /// A row's sheet, its More menu's Customize… pushing the exercise's form inside it. Each
     /// change shows in the workout behind it as it is stored; a Delete there shuts the sheet,
-    /// still on the form, and then takes the exercise's rows (`deleteExercise(_:closing:)`).
+    /// still on the form, and then takes the exercise's rows (`deleteExercise(_:closing:)`). Its
+    /// sets, their numbers, and where Jump to here goes are the tapped part's, of an exercise in
+    /// parts; what it says and does of the whole exercise is the row `id`'s.
     @ViewBuilder
-    func exerciseSheet(_ opened: RowSheet) -> some View {
-        let id = opened.id
-        if let item = row(id) {
+    func exerciseSheet(_ opened: RowSheet, of id: WorkoutExercise.ID) -> some View {
+        if let item = row(opened.id) {
             ExerciseSheet(
                 item: item,
                 session: session,
@@ -98,8 +88,13 @@ extension WorkoutScreen {
                     )
                 },
                 onDelete: { delete(id, footDelay: Self.exerciseSheetGone) },
-                onJump: live?.offersJump(to: id) == true ? { jump(to: id) } : nil,
-                sets: { sheetSets(of: item.wrappedValue) },
+                onJump: live?.offersJump(to: opened.id) == true ? { jump(to: opened.id) } : nil,
+                swap: exerciseSwap(of: id),
+                sets: {
+                    if let tapped = listed.exercises.first(where: { $0.id == opened.id }) {
+                        sheetSets(of: tapped)
+                    }
+                },
                 onRulerMotion: { motion in
                     switch motion {
                     case .dragging: session.holdSaves(true)
@@ -127,7 +122,7 @@ extension WorkoutScreen {
     /// is its own otherwise (`AddExerciseSheet.id`), so search starts empty.
     func picker(_ opening: AddExerciseSheet) -> some View {
         ExercisePicker(
-            exercises: leavingExercise.map(session.exercises.removing) ?? session.exercises,
+            exercises: offeredExercises,
             filter: Bindable(session).addExerciseFilter,
             onPick: addPicked,
             // Full height with search (decided 2026-11-17) and with a filter's tap (decided

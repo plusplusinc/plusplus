@@ -314,8 +314,7 @@ extension WorkoutScreen {
         HeartRateCardHost(
             session: session,
             // The workout the bar draws, as it ends too.
-            live: (session.workoutSession ?? phase.endingWorkoutSession)
-                .map { LiveWorkout(workout: workout, workoutSession: $0) },
+            live: (session.workoutSession ?? phase.endingWorkoutSession).map(inParts),
             touches: heartRateTouches,
             escape: {
                 closeHeartRate()

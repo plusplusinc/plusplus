@@ -87,6 +87,10 @@ struct WorkoutScreen: View {
     /// A created exercise being deleted, which Add exercise stops listing on its beat, before
     /// the store takes the delete (`deleteExercise(_:closing:)`).
     @State var leavingExercise: Exercise.ID?
+    /// A swap made and not yet shown (`showSwap()`): its row is drawn as it was, by everything
+    /// that draws the workout (`drawnWorkout`).
+    @State var swapHold: SwapHold?
+    @AccessibilityFocusState var focusedRow: WorkoutExercise.ID?
     /// While the list crossfades, when nothing in it animates but its fade.
     @State var isCrossfading = false
     /// Crossfading up to the list's top, how much of the list going out was under the bar, which
@@ -183,8 +187,7 @@ struct WorkoutScreen: View {
         _turn = State(initialValue: turns ? page.map { .toWorkout($0.id, isUnderWay: false) } : nil)
         _opensOnCurrent = State(initialValue: session.workoutSession != nil)
         _phase = State(initialValue: LiveWorkoutPhase(
-            resuming: session.workoutSession
-                .map { LiveWorkout(workout: workout, workoutSession: $0) },
+            resuming: session.parts?.shown,
             at: .now,
         ))
         _footShowsEmpty = State(initialValue: workout.exercises.isEmpty)
@@ -281,6 +284,7 @@ struct WorkoutScreen: View {
         .modifier(AddExerciseOnArrival(session: session))
         // Cancelled as the screen goes, so the wait never outlives it.
         .task(id: createdWait) { await showCreated() }
+        .task(id: swapHold?.tapped) { await showSwap() }
         .task(id: restWatch) { await watchRest() }
         .timedSets(self)
         .announcesReturn(self)

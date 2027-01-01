@@ -292,11 +292,19 @@ extension ExerciseList {
     /// The exercises matching `query` that pass `filter`, in its order (`ExerciseFilter`), and
     /// those one piece of equipment short among the exercises that pass search, muscle, and
     /// kind (`NeedsSection`), inside a section in the matches' order. An exercise is in the
-    /// matches or in one section, never both.
-    public func filtered(by filter: ExerciseFilter, matching query: String) -> FilteredExercises {
+    /// matches or in one section, never both. While the filters are those Swap exercise's list
+    /// opened with for `current`, it is among those that mainly work their muscles, though it
+    /// may have none set, and a search looks past them (`ExerciseFilter.inForce`).
+    public func filtered(
+        by filter: ExerciseFilter,
+        matching query: String,
+        openedFor current: Exercise.ID? = nil,
+    ) -> FilteredExercises {
+        let filter = filter.inForce(openedFor: current, matching: query)
         var byMatch: [ExerciseFilter.MuscleMatch: [Exercise]] = [:]
         for exercise in matching(query) where filter.passesKind(exercise) {
-            if let match = filter.muscleMatch(exercise) {
+            let isKept = exercise.id == current
+            if let match = filter.muscleMatch(exercise) ?? (isKept ? .everyGroupMainly : nil) {
                 byMatch[match, default: []].append(exercise)
             }
         }
@@ -309,6 +317,23 @@ extension ExerciseList {
                 in: equipment,
                 uses: \.equipment,
             ),
+        )
+    }
+
+    /// The exercise Create makes from a search of `query`: named as typed, or `unusedName(_:)`'s
+    /// "New exercise" with nothing typed, with what `filter` carries as it narrows the list.
+    public func creation(
+        from query: String,
+        by filter: ExerciseFilter,
+        openedFor current: Exercise.ID? = nil,
+    ) -> CreatedExercise {
+        let filter = filter.inForce(openedFor: current, matching: query)
+        let typed = Self.createdName(from: query)
+        return CreatedExercise(
+            name: typed.isEmpty ? unusedName(Self.unnamedExerciseName) : typed,
+            muscleGroups: filter.carriedGroups,
+            equipment: filter.carriedEquipment,
+            kind: filter.carriedKind,
         )
     }
 

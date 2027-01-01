@@ -32,13 +32,14 @@ import Foundation
 ///   `did(.resume)` keep the situation, as `did(.change)` does, changing a logged set's
 ///   numbers. `edited` from `comingUp`, `countingIn`, or `doing` never leads to `resting`: the
 ///   rest before the set stays over (`keepingRestOver(for:at:)`); during a rest it changes the
-///   rest, and one it ends is over. `edited` drops a count
-///   whose set's measure flipped; from `countingIn`, `doing`, `allLogged`, or `nothingToDo`, with
-///   the screen at rest, it then begins the count due (`beginningCount(at:)`), so a set it
-///   leaves coming up leads to `countingIn` or `doing`; from `comingUp` or `resting`, or on
-///   the screen's way to a set (a move out of a rest included, whose situation is already the
-///   next set's), the screen's arrival or the rest's end begins it. `did(.finish)` and
-///   `did(.discard)` lead to `notStarted`; `start` changes nothing.
+///   rest, and one it ends is over, but a swap to another exercise leaves it as it is
+///   (`holdingRest(for:at:)`). `edited` drops a count whose set's measure flipped, or whose
+///   exercise was swapped for a timed one; from `countingIn`, `doing`, `allLogged`, or
+///   `nothingToDo`, with the screen at rest, it then begins the count due
+///   (`beginningCount(at:)`), so a set it leaves coming up leads to `countingIn` or `doing`; from
+///   `comingUp` or `resting`, or on the screen's way to a set (a move out of a rest included,
+///   whose situation is already the next set's), the screen's arrival or the rest's end begins it.
+///   `did(.finish)` and `did(.discard)` lead to `notStarted`; `start` changes nothing.
 ///
 /// No event settles time first, so the phone and the Watch's replay of the same action store
 /// the same thing.
@@ -63,6 +64,7 @@ extension LiveWorkout {
     /// The workout after `event` at `now`; nil once discarded. Unchanged where the event no
     /// longer applies. A workout already ended is the session's to refuse: it holds none.
     public func handling(_ event: LiveWorkoutEvent, at now: Date) -> LiveWorkout? {
+        guard !isShown() else { return self }
         var handled = self
         switch event {
         case .start:
@@ -79,6 +81,7 @@ extension LiveWorkout {
         case let .edited(edited, isOnTheWay):
             handled.workoutSession = stayingPut(for: edited)
             handled.workoutSession = handled.keepingRestOver(for: edited, at: now)
+            handled.workoutSession = handled.holdingRest(for: edited, at: now)
             handled.workoutSession = handled.droppingCount(for: edited)
             handled.workoutSession = handled.droppingOwnNumbers(for: edited)
             handled.workout = edited

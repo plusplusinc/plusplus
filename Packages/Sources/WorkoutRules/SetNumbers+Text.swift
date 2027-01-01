@@ -110,10 +110,10 @@ extension LiveWorkout {
         guard let item = workout.exercises.first(where: { $0.id == row }) else { return [] }
         // Worked out once: each is a walk of the whole workout.
         let currentSet = currentSet
-        let logged = Set(workoutSession.sets.lazy.filter { $0.row == row }.map(\.planned))
+        let done = done.filter { $0.row == row }
         return item.rounds.map { round in
             let sets = item.sides.map { PlannedSet(row: row, round: round, side: $0) }
-            let state: LineSet.State = if sets.allSatisfy({ $0.isDone(in: logged) }) {
+            let state: LineSet.State = if sets.allSatisfy({ $0.isDone(in: done) }) {
                 .logged
             } else if let currentSet, sets.contains(currentSet) {
                 .current

@@ -6,13 +6,13 @@ import Foundation
 public struct LoggedSet: Identifiable, Equatable, Sendable {
     public let id: UUID
     /// The workout row it was a set of.
-    public let row: WorkoutExercise.ID
+    public private(set) var row: WorkoutExercise.ID
     /// The exercise's `Exercise.id`, so the set still reads once its row is deleted.
     public let exerciseID: String
     /// The exercise's name when the set was logged, kept through a rename or a delete; nil for
     /// a set logged before names were kept, which reads as its exercise's name now.
     public let exerciseName: String?
-    public let round: Int
+    public private(set) var round: Int
     public let side: Side?
     /// Its numbers as done.
     public internal(set) var numbers: SetNumbers
@@ -59,5 +59,34 @@ public struct LoggedSet: Identifiable, Equatable, Sendable {
     /// The set of the workout it was.
     public var planned: PlannedSet {
         PlannedSet(row: row, round: round, side: side)
+    }
+
+    /// This set where `set`, the same one in the workout as shown, is (`WorkoutParts`).
+    func shown(as set: PlannedSet) -> Self {
+        var shown = self
+        shown.row = set.row
+        shown.round = set.round
+        return shown
+    }
+
+    /// This set with the exercise and numbers of `other`, the same set as the other device
+    /// logged it, and its own times.
+    func done(as other: Self) -> Self {
+        var set = Self(
+            id: id,
+            row: row,
+            exerciseID: other.exerciseID,
+            exerciseName: other.exerciseName,
+            round: round,
+            side: side,
+            numbers: other.numbers,
+            plannedNumbers: other.plannedNumbers,
+            loggedAt: loggedAt,
+        )
+        set.clockWhenLogged = clockWhenLogged
+        set.restAdjustment = restAdjustment
+        set.restSkippedAt = restSkippedAt
+        set.timeAdded = other.timeAdded
+        return set
     }
 }

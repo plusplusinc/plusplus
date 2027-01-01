@@ -12,13 +12,14 @@ import WorkoutStore
 extension WorkoutScreen {
     /// Shows the open workout from now on: shows the Watch's actions here; tells the session, as
     /// each edit is stored, whether the screen is on its way to a set, whose landing then begins
-    /// the count due, at full time from there, as with no edit; and shows an exercise change's
+    /// the count due, at full time from there, as with no edit, or has a swap to show, which begins
+    /// it (`beginSwapCount()`); and shows an exercise change's
     /// edit as it is stored (`showStored(_:storing:)`). Attached again as Reduce Motion changes:
     /// the closures hold the screen's environment as it was.
     func attach() {
         session.attach(ShownScreen(
             id: screenID,
-            isOnTheWay: { !phase.isAtRest },
+            isOnTheWay: { !phase.isAtRest || heldRow != nil },
             show: { showStored($0, storing: $1) },
             showAction: { show(outside: $0, storing: $1) },
         ))
@@ -35,7 +36,11 @@ extension WorkoutScreen {
         case .pause, .resume:
             movingKey(store)
         default:
-            store()
+            if isRowHeld {
+                store()
+            } else if landsOnParts(after: store) {
+                return
+            }
             if phase.isCut(by: action, in: live) {
                 // Not under a held exercise: it settles as it is let go (`noteHold(_:)`).
                 if isRowHeld {

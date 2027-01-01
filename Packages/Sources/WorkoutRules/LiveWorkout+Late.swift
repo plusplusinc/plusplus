@@ -21,17 +21,28 @@ extension LiveWorkout {
         return action.action.logged?.logged
     }
 
+    /// The set `action`, from the other device, logged as an exercise its row here no longer is,
+    /// as that device logged it before it heard of the swap (`Workout.swap(_:for:in:)`); nil for
+    /// one of the row's own exercise, or as `loggedInRowGone(_:)` says.
+    func loggedAsAnother(_ action: LinkAction) -> LoggedSet? {
+        guard case let .log(set, _) = action.action.action,
+              let logged = action.action.logged?.logged, logged.planned == set,
+              workout.isDoneAsAnother(logged)
+        else { return nil }
+        return logged
+    }
+
     /// Whether `action`, from the other device, holds more than its `LiveWorkoutAction` says, so
     /// only `applying(_:)` below applies it: a Continue for that device's own pause, or a set
-    /// logged in a row gone here.
+    /// logged in a row gone here, or as an exercise its row no longer is.
     public func isAppliedWhole(_ action: LinkAction) -> Bool {
-        isOwnPause(action) || loggedInRowGone(action) != nil
+        isOwnPause(action) || loggedInRowGone(action) != nil || loggedAsAnother(action) != nil
     }
 
     /// The workout session with the other device's `action` applied at its own time; nil once
     /// discarded.
     public func applying(_ action: LinkAction) -> WorkoutSession? {
-        guard let wanted = action.action.action else { return workoutSession }
+        guard !isShown(), let wanted = action.action.action else { return workoutSession }
         if isOwnPause(action) {
             let resumed = workoutSession.resuming(at: action.at, since: action.action.since)
             return keepingGoing(resumed, at: action.at)
@@ -39,7 +50,21 @@ extension LiveWorkout {
         if let logged = loggedInRowGone(action) {
             return keepingLogged(logged)
         }
-        return applying(wanted, at: action.at)
+        let done = loggedAsAnother(action)
+        // A round is one exercise's: one begun here since the swap, a side of it alone, stays so.
+        if let done, workoutSession.sets.contains(where: {
+            $0.planned.wholeSet == done.planned.wholeSet && $0.exerciseID != done.exerciseID
+        }) {
+            return workoutSession
+        }
+        guard let applied = applying(wanted, at: action.at) else { return nil }
+        // Logged as any set is, then named for what was done.
+        guard let done, applied.sets.count > workoutSession.sets.count,
+              let index = applied.sets.firstIndex(where: { $0.planned == done.planned })
+        else { return applied }
+        var kept = applied
+        kept.sets[index] = kept.sets[index].done(as: done)
+        return kept
     }
 
     /// The finished workout session with the other device's `late` actions joined, as if heard
@@ -60,7 +85,7 @@ extension LiveWorkout {
         _ late: [LinkAction],
         leftOpen: LeftOpenFinish? = nil,
     ) -> WorkoutSession {
-        guard let endedAt = workoutSession.endedAt else { return workoutSession }
+        guard !isShown(), let endedAt = workoutSession.endedAt else { return workoutSession }
         let end = leftOpen.map { finish in
             late.last { $0.action.action == .finish && $0.at <= finish.at }?.at ?? finish.at
         } ?? endedAt
@@ -135,7 +160,7 @@ extension LiveWorkout {
         let isResting = rest().map { !$0.isOver(atClock: workoutSession.clock(at: now)) } ?? false
         var index = kept.sets.lastIndex { $0.loggedAt <= late.loggedAt }.map { $0 + 1 } ?? 0
         let changesStartIn = currentSet.map {
-            Workout.startIn(before: $0, after: late.planned) != startIn(before: $0)
+            startIn(before: $0, after: late.planned) != startIn(before: $0)
         } ?? false
         if !kept.sets.isEmpty, isResting || changesStartIn {
             index = min(index, kept.sets.count - 1)

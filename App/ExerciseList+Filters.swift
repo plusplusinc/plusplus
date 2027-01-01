@@ -22,13 +22,15 @@ struct FilterBar: View {
     /// Names the Equipment button's choices.
     let equipment: EquipmentList
     let onOpen: (FilterSheet) -> Void
-    /// What the typed words offer (`FilterOffer`), on a line right under the buttons.
-    let offers: [FilterOffer]
+    /// What is typed in search; what it offers (`FilterOffer`) is on a line right under the
+    /// buttons.
+    let query: String
     let onTake: (FilterOffer) -> Void
     /// How many picks Kind's menu has taken: the menu's identity (`kindMenu`).
     @State private var menuPicks = 0
 
     var body: some View {
+        let offers = FilterOffer.offers(in: query, given: filter, among: equipment)
         VStack(alignment: .leading, spacing: 0) {
             FilterButtonRow(isOn: filter.isOn, shows: filter) {
                 filter = ExerciseFilter()
@@ -44,7 +46,7 @@ struct FilterBar: View {
                 .buttonStyle(.plain)
             }
             if !offers.isEmpty {
-                offerLine
+                offerLine(offers)
                     .padding(.horizontal, Spacing.md)
                     // Its buttons are small buttons of their own, so the line stands off the
                     // filters' buttons by more than the gap between two of them: the row's own
@@ -57,7 +59,7 @@ struct FilterBar: View {
     }
 
     /// The offer line: "Filter by" and a button per offer.
-    private var offerLine: FilterOfferLine {
+    private func offerLine(_ offers: [FilterOffer]) -> FilterOfferLine {
         FilterOfferLine(offers: offers.map { offer in
             FilterOfferLine.Offer(
                 title: offer.choice.name,
@@ -113,5 +115,34 @@ enum FilterSheet: Identifiable {
 
     var id: Self {
         self
+    }
+}
+
+/// A filter's sheet of chips.
+struct FilterChips: View {
+    let sheet: FilterSheet
+    @Binding var filter: ExerciseFilter
+    let equipment: EquipmentList
+    let onDone: () -> Void
+
+    var body: some View {
+        switch sheet {
+        case .muscle:
+            ChipSheet(
+                title: "Muscle",
+                items: MuscleGroup.alphabetical,
+                chosen: $filter.muscleGroups,
+                name: \.name,
+                onDone: onDone,
+            )
+        case .equipment:
+            ChipSheet(
+                title: "Equipment",
+                items: equipment.choices,
+                chosen: $filter.equipment,
+                name: equipment.name(of:),
+                onDone: onDone,
+            )
+        }
     }
 }

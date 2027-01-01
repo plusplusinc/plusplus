@@ -11,12 +11,18 @@ extension WorkoutScreen {
         // drawing its rows with what it had, rather than the workout it is fading into.
         let currentID = currentID
         let shown = shown
-        let rows = rowParts(in: shown, current: currentID)
+        let drawn = shown?.workout ?? drawnWorkout
+        let rows = rowParts(of: drawn, in: shown, current: currentID)
         let tracking = RowTracking(
+            list: listChanges,
             isOn: shown != nil || isStarting,
             growing: growingID(in: shown, current: currentID),
             comingUp: comingUp,
+            swapped: swapHold?.row.id,
+            parts: session.parts,
         )
+        let onMove: ((WorkoutExercise.ID, RailSlot<WorkoutExercise.ID>) -> Void)? =
+            tracking.canReorder ? { move($0, to: $1) } : nil
         let underBar = underBarCut
         let captionInPlace = captionInPlace(in: shown, current: currentID, rows: rows)
         return ScrollView {
@@ -27,18 +33,18 @@ extension WorkoutScreen {
                     title(suggesting: generatedName)
                     underTitle
                     Rail(
-                        workout.exercises,
-                        links: workout.joinedToNext,
-                        doneOnce: workout.doneOnce,
+                        drawn.exercises,
+                        links: drawn.joinedToNext,
+                        doneOnce: shown?.doneOnce ?? drawn.doneOnce,
                         arriving: arriving,
                         current: litID,
                         done: shown?.finishedRows ?? [],
                         isSetHeld: heldSet != nil,
                         pulse: railPulse,
                         restDot: restDotRow,
-                        isMoving: isMovingOn,
-                        onMove: move,
-                        regroup: regroup,
+                        isMoving: isMovingOn || swapHold != nil,
+                        onMove: onMove,
+                        regroup: onMove == nil ? nil : regroup,
                     ) { item in
                         listRow(
                             item,
@@ -106,6 +112,7 @@ extension WorkoutScreen {
         .onScrollGeometryChange(for: Bool.self, of: Self.endIsInView(of:)) { isEndInView = $1 }
         .onScrollGeometryChange(for: ScrollExtent.self, of: ScrollExtent.init) { old, new in
             listScroll.y = new.scrolledY
+            rowFrames.extent = new
             scrollBeat.listMoved(to: new, asked: scrollPosition)
             // Back from past the top, where the key's role was held.
             if old.scrolledY < 0, new.scrolledY >= 0 {

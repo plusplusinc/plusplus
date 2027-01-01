@@ -47,14 +47,17 @@ extension LiveWorkoutPhase {
         case let .ending(ending) where ending.tookOver == .up:
             return Self.up(on: shown)
         case let .ending(ending) where ending.tookOver == .loggedEarly:
-            let ended = LiveWorkout(
-                workout: shown.workout,
-                workoutSession: ending.workoutSession,
-            )
+            let ended = shown.showing(ending.workoutSession)
             return .logged(ending.hidden.flatMap(ended.loggedCount(of:)))
         default:
             return onTheWay(to: shown, stored: stored)
         }
+    }
+
+    /// The workout End took from the store, with every set of it, shown as `shown`, the one drawn
+    /// less those it hides; nil with none.
+    func ended(in shown: LiveWorkout?) -> LiveWorkout? {
+        shown.flatMap { drawnWorkoutSession.map($0.showing) }
     }
 
     /// At rest on a set, as it is drawn at `moment` and as End then finds it: in its "Start in"
@@ -88,8 +91,8 @@ extension LiveWorkoutPhase {
     /// (`LoggedSet.restSkippedAt`): `stored`, the one in progress, or the one End took. A tap
     /// lands at or after the log; an edit's mark, before it, put away a rest already over
     /// (`LiveWorkout.keepingRestOver(for:at:)`), which no skip cut.
-    func isSkipped(_ rest: Resting, stored: LiveWorkout?) -> Bool {
-        guard let last = (stored?.workoutSession ?? drawnWorkoutSession)?.sets.last
+    func isSkipped(_ rest: Resting, shown: LiveWorkout?, stored: LiveWorkout?) -> Bool {
+        guard let last = (stored ?? ended(in: shown))?.workoutSession.sets.last
         else { return false }
         return last.planned == rest.set
             && last.restSkippedAt.map { $0 >= last.clockWhenLogged ?? $0 } == true
@@ -99,7 +102,7 @@ extension LiveWorkoutPhase {
     private func onTheWay(to shown: LiveWorkout, stored: LiveWorkout?) -> StatusOfSet? {
         if let rest = drawnRest, rest.beat < .returning {
             // A skipped rest, holding its time, waits on the set.
-            return isSkipped(rest, stored: stored) ? .comingUp : nil
+            return isSkipped(rest, shown: shown, stored: stored) ? .comingUp : nil
         }
         guard let set = shown.currentSet else { return nil }
         if isLeavingRest {

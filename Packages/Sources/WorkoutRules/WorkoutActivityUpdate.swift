@@ -51,14 +51,15 @@ extension WorkoutActivityState {
 extension LiveWorkout {
     /// The Live Activity to have at `now`; nil when there is none (`activityState(at:)`).
     /// `heartRate` is the Watch's latest reading, and `hadHeartRate` whether an earlier launch had
-    /// one.
+    /// one. It reads as the phone does, an exercise swapped partway in two (`WorkoutParts`).
     public func activityUpdate(
         at now: Date,
         heartRate: HeartRate? = nil,
         hadHeartRate: Bool = false,
         locale: Locale = .current,
     ) -> WorkoutActivityUpdate? {
-        activityState(
+        let live = parts.shown
+        return live.activityState(
             at: now,
             heartRate: heartRate,
             hadHeartRate: hadHeartRate,
@@ -66,8 +67,8 @@ extension LiveWorkout {
         ).map { state in
             WorkoutActivityUpdate(
                 state: state,
-                change: activityChange(after: now),
-                heartRateStale: activityHeartRate(heartRate, at: now)?.stale,
+                change: live.activityChange(after: now),
+                heartRateStale: live.activityHeartRate(heartRate, at: now)?.stale,
             )
         }
     }

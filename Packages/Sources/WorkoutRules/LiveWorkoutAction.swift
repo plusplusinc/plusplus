@@ -38,6 +38,10 @@ extension LiveWorkout {
     /// (`LinkAction.seq`). Pause and resume are two actions, never a toggle, which heard twice
     /// would undo itself.
     public func applying(_ action: LiveWorkoutAction, at date: Date) -> WorkoutSession? {
+        isShown() ? workoutSession : applied(action, at: date)
+    }
+
+    private func applied(_ action: LiveWorkoutAction, at date: Date) -> WorkoutSession? {
         switch action {
         case let .log(set, done):
             guard let row = workout.exercises.first(where: { $0.id == set.row }) else {

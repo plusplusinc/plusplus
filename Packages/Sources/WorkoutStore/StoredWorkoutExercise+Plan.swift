@@ -50,6 +50,25 @@ extension StoredWorkoutExercise {
         update(\.isRestAuto, to: plan.rest.isAuto)
     }
 
+    /// Makes it a row of `exerciseID`, with none of the numbers `write(_:for:)` would keep: they
+    /// were the exercise's before.
+    func swap(to exerciseID: String) {
+        self.exerciseID = exerciseID
+        reps = nil
+        seconds = nil
+        distance = nil
+        distanceUnit = nil
+        weight = nil
+        weightUnit = nil
+        setReps = nil
+        setSeconds = nil
+        setDistances = nil
+        setWeights = nil
+        heartRateZone = nil
+        heartRateLow = nil
+        heartRateHigh = nil
+    }
+
     /// Writes a value's numbers by set, none leaving what is stored.
     private func write<Value>(
         _ bySet: SetValues<Value>,

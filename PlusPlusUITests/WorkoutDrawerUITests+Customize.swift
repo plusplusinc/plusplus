@@ -2,6 +2,19 @@ import XCTest
 
 @MainActor
 extension WorkoutDrawerUITests {
+    /// From one saved workout, its row's Customize…, a built-in's hold menu in Add exercise, a
+    /// created exercise deleted there, which leaves the workout as it was, and the row's Swap
+    /// exercise….
+    func testCustomizeInTheSheetAndAddExercise() {
+        let app = XCUIApplication()
+        _ = launchIntoChest(app)
+        rowCustomizes(in: app)
+        customizedNameSurvivesLeaving(in: app)
+        builtInHoldMenuCustomizes(in: app)
+        customizeInPickerDeletes(in: app)
+        rowSwaps(in: app)
+    }
+
     /// A workout row's More menu offers Customize…, which pushes the exercise's Customize form
     /// inside the sheet: a built-in's opens with its name and ends in Clear customizations, not
     /// Delete, disabled while nothing is changed. Arms checked and Kind's menu set to

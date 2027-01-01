@@ -69,8 +69,7 @@ struct PerSideSwitchTests {
         let live = try Self.switching(done, perSide: true)
         let row = live.workout.exercises[0].id
         #expect(live.currentSet == PlannedSet(row: row, round: 3, side: .left))
-        #expect(live.workout.progress(of: row, logged: live.workoutSession.sets)
-            == RowProgress(done: 2, total: 3, sidesDone: 0))
+        #expect(live.progress(of: row) == RowProgress(done: 2, total: 3, sidesDone: 0))
         #expect(live.line(of: row).map(\.state) == [.logged, .logged, .current])
         #expect(live.bars(of: row, upTo: live.currentSet)
             == [[.done, .done], [.done, .done], [.current, .toDo]])
@@ -88,8 +87,7 @@ struct PerSideSwitchTests {
         let live = try Self.switching(done, perSide: false)
         let row = live.workout.exercises[0].id
         #expect(live.currentSet == PlannedSet(row: row, round: 3, side: nil))
-        #expect(live.workout.progress(of: row, logged: live.workoutSession.sets)
-            == RowProgress(done: 2, total: 3))
+        #expect(live.progress(of: row) == RowProgress(done: 2, total: 3))
         #expect(live.line(of: row).map(\.state) == [.logged, .logged, .current])
         #expect(live.bars(of: row, upTo: live.currentSet) == [[.done], [.done], [.current]])
         #expect(live.logText == "Log last set")

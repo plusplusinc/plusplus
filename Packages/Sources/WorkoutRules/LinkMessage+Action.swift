@@ -16,8 +16,9 @@ public struct WireAction: Codable, Equatable, Sendable {
     /// other keeps a pause it heard late as one (`WorkoutSession.resuming(at:since:)`).
     public internal(set) var since: Date?
     /// A log's: the set as the wrist logged it, its exercise's id and name with it, for a phone
-    /// whose workout no longer holds its row (`LiveWorkout.loggedInRowGone(_:)`). A phone build
-    /// without the field ignores it, and drops such a set.
+    /// whose workout no longer holds its row (`LiveWorkout.loggedInRowGone(_:)`), or holds
+    /// another exercise in it (`LiveWorkout.loggedAsAnother(_:)`). A phone build without the
+    /// field ignores it, and drops a set of a row gone.
     var logged: WireLogged?
     /// A change's: the one value it changes, a `PlanPart`'s raw value; nil for both. A build
     /// without the field takes both, as the wrist showed them.

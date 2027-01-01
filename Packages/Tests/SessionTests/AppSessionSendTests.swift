@@ -157,9 +157,10 @@ struct AppSessionSendTests: StoreFixture {
         eight.target = .reps(8)
         let own = SetOwnNumbers(set: set, target: .reps(8))
 
-        session.openRowSheet(RowSheet(id: row.id, set: SetOpening(set: set, part: .target)))
-        #expect(session.rowSheet?.set?.set == set)
-        session.change(set, to: eight, at: now)
+        let opening = session.opening(set, on: .target)
+        session.openRowSheet(RowSheet(id: row.id, set: opening))
+        #expect(session.rowSheet?.set == opening)
+        session.change(opening, side: nil, to: eight, at: now)
         #expect(session.workoutSession?.ownNumbers == own)
         await session.writesLanded()
         #expect(try await relaunch().launch(weightUnit: .pounds).workoutSession?.ownNumbers == own)
