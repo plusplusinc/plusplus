@@ -37,6 +37,8 @@ extension WorkoutScreen {
                         pulse: railPulse,
                         restDot: restDotRow,
                         isMoving: isMovingOn,
+                        cards: sectionCards,
+                        cardViews: sectionViews(isWorkingOut: shown != nil || isStarting),
                         onMove: move,
                         regroup: regroup,
                     ) { item in

@@ -38,25 +38,13 @@ extension Rail {
         RailDrag.groups(data.map(\.id), joined: links)
     }
 
-    /// Each row's id and height, in order.
-    var measuredRows: [(id: RowID, height: CGFloat)] {
-        // Read so heights measured while a row is held redraw its gap and card.
-        _ = remeasured
-        return data.map { ($0.id, heights.byID[$0.id] ?? 0) }
-    }
-
     /// The rows' stretch on the rail: from the first one's top to the last one's bottom, in the
     /// rail's space.
     func stretch(_ rows: Set<RowID>) -> ClosedRange<CGFloat>? {
-        var top: CGFloat = 0
-        var stretch: ClosedRange<CGFloat>?
-        for row in measuredRows {
-            if rows.contains(row.id) {
-                stretch = (stretch?.lowerBound ?? top) ... top + row.height
-            }
-            top += row.height
-        }
-        return stretch
+        let tops = RailDrag.tops(restRuns)
+        let ends = rows.compactMap { id in tops[id].map { ($0, $0 + (heights.byID[id] ?? 0)) } }
+        guard let top = ends.map(\.0).min(), let bottom = ends.map(\.1).max() else { return nil }
+        return top ... bottom
     }
 
     /// Holds a row's node: the rows stay put, and the drag draws a group.
@@ -90,11 +78,15 @@ extension Rail {
     }
 
     /// Previews what a drop on the row under the finger would make, with a tick when it changes.
+    /// It reaches only the rows of the held one's card: no group spans two.
     func reachFinger() {
+        let runs = restRuns
         guard let held = regrouping, let regroup,
+              let run = runs.first(where: { $0.rows.contains { $0.id == held.held } }),
               let reach = RailDrag.reach(
                   fingerY: held.fingerY,
-                  rows: measuredRows,
+                  rows: run.rows,
+                  from: run.rows.first.flatMap { RailDrag.tops(runs)[$0.id] } ?? 0,
                   current: held.reach,
               ),
               reach != held.reach

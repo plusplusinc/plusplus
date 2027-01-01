@@ -9,10 +9,12 @@ extension Rail {
     /// the reorder's tick, once it goes back toward its gap or the gap moves.
     func follow(_ id: RowID) {
         guard let held = drag, held.lifted == id, !held.isReleased else { return }
-        let rest = data.map(\.id).filter { $0 != id }
         let leaving = restGroup(of: id).subtracting([id])
-        let plain = held.isPaired ? RailSlot(held.slot.place) : held.slot
+        let plain = held.isPaired ? held.slot.joining(nil) : held.slot
         let slot = RailDrag.candidate(for: cardTop, in: candidates(lifting: id), current: plain)
+        // Of the slot's card alone: no pair spans two.
+        let rest = (cards.first { $0.id == slot.card }?.rows ?? data.map(\.id))
+            .filter { $0 != id }
         let gap = gapTop(lifting: id, at: slot) ?? cardTop
         func pairing(lean: CGFloat) -> RailSlot<RowID>? {
             RailDrag.pairing(
@@ -59,7 +61,7 @@ extension Rail {
     private func pair(_ target: RailSlot<RowID>) {
         dwell = nil
         guard let held = drag, !held.isReleased, !held.isOverBar,
-              held.slot == RailSlot(target.place)
+              held.slot == target.joining(nil)
         else { return }
         let gap = gapTop(lifting: held.lifted, at: target) ?? cardTop
         withAnimation(reduceMotion ? nil : .nudge) {
@@ -76,17 +78,20 @@ extension Rail {
         return drag.slot.joining
     }
 
-    /// How far each row moves, and the end view, so the partner of a pair sits clear of the card
-    /// and its name reads in full: the partner and every row past it, by the drag's `shift`,
-    /// down for a partner below, with the end view, and up for one above.
-    func pairShifts(_ ids: [RowID]) -> (rows: [RowID: CGFloat], end: CGFloat) {
-        guard let drag, let joining = shownPair, let gap = ids.firstIndex(of: drag.lifted) else {
-            return ([:], 0)
-        }
+    /// How far each view on the rail moves, and the end view, so the partner of a pair sits clear
+    /// of the card and its name reads in full: the partner and everything past it, the cards'
+    /// heads and feet too, by the drag's `shift`, down for a partner below, with the end view,
+    /// and up for one above.
+    func pairShifts(
+        _ pieces: [RailPiece<Data.Element>],
+    ) -> (pieces: [RailPiece<Data.Element>.Name: CGFloat], end: CGFloat) {
+        let ids = pieces.map(\.id)
+        guard let drag, let joining = shownPair, let gap = ids.firstIndex(of: .row(drag.lifted))
+        else { return ([:], 0) }
         let moved = joining == .below ? ids.suffix(from: gap + 1) : ids.prefix(gap)
         let shift = joining == .below ? drag.shift : -drag.shift
-        let rows = Dictionary(moved.map { ($0, shift) }) { first, _ in first }
-        return (rows, joining == .below ? shift : 0)
+        let shifts = Dictionary(moved.map { ($0, shift) }) { first, _ in first }
+        return (shifts, joining == .below ? shift : 0)
     }
 
     /// While dropping the held row would leave it in a superset, that superset as it shows: its
@@ -102,19 +107,15 @@ extension Rail {
         cardInset: CGFloat = 0,
     ) -> HeldWell? {
         guard !drag.isOverBar else { return nil }
-        let rows = shownRows.map(\.id)
+        let shown = shownRows
+        let rows = shown.map(\.id)
         let groups = RailDrag.groups(rows, joined: shownJoined)
         guard let group = groups[drag.lifted] else { return nil }
-        let shifts = pairShifts(rows).rows
+        let shifts = pairShifts(pieces(shown)).pieces
         let heights = heights.byID
-        var tops: [RowID: CGFloat] = [:]
-        var y: CGFloat = 0
-        for id in rows {
-            tops[id] = y
-            y += heights[id] ?? 0
-        }
+        let tops = RailDrag.tops(shownRuns)
         let others = rows.filter { groups[$0] == group && $0 != drag.lifted }
-        let top = { (id: RowID) in (tops[id] ?? 0) + (shifts[id] ?? 0) }
+        let top = { (id: RowID) in (tops[id] ?? 0) + (shifts[.row(id)] ?? 0) }
         let cardBottom = cardY + (heights[drag.lifted] ?? 0)
         guard let key = others.first,
               let first = others.map(top).min(),

@@ -14,15 +14,33 @@ public nonisolated struct RailSlot<ID: Hashable>: Hashable {
     /// The neighbor whose group the row joins there, or nil to land on its own. Between two rows
     /// of one group a row always joins it.
     public var joining: RailNeighbor?
+    /// The card it is in, on a rail with cards: the end of one and the start of the next are
+    /// above the same row.
+    public var card: UUID?
 
-    public init(_ place: Place, joining: RailNeighbor? = nil) {
+    public init(_ place: Place, joining: RailNeighbor? = nil, card: UUID? = nil) {
         self.place = place
         self.joining = joining
+        self.card = card
     }
 
     /// Just above `id`.
-    public static func before(_ id: ID, joining: RailNeighbor? = nil) -> Self {
-        Self(.before(id), joining: joining)
+    public static func before(
+        _ id: ID,
+        joining: RailNeighbor? = nil,
+        card: UUID? = nil,
+    ) -> Self {
+        Self(.before(id), joining: joining, card: card)
+    }
+
+    /// Whether `other` is in the same place, whatever each joins there: they share a gap.
+    func isSamePlace(as other: Self) -> Bool {
+        place == other.place && card == other.card
+    }
+
+    /// The same place, joining `neighbor` there, or nothing.
+    func joining(_ neighbor: RailNeighbor?) -> Self {
+        Self(place, joining: neighbor, card: card)
     }
 
     /// After the last row.
@@ -132,48 +150,12 @@ nonisolated enum RailDrag {
         var gapTop: CGFloat
     }
 
-    /// The candidates at each boundary between the rows other than the lifted one, top to
-    /// bottom: a gap opens above each row in turn, and after the last. Between plain rows, or two
-    /// rows of one group, there is one; at a group's edge, one inside the group and one outside,
-    /// and between two groups, one inside each and one between. `groups` names each grouped row's
-    /// group, as `groups(_:joined:)` gives it.
-    static func candidates<ID: Hashable>(
-        rows: [(id: ID, height: CGFloat)],
-        lifted: ID,
-        groups: [ID: Int] = [:],
-    ) -> [Candidate<ID>] {
-        var top: CGFloat = 0
-        var candidates: [Candidate<ID>] = []
-        var above: ID?
-        func boundary(_ place: RailSlot<ID>.Place, below: ID?) {
-            let upper = above.flatMap { groups[$0] }
-            let lower = below.flatMap { groups[$0] }
-            if let upper, upper == lower {
-                candidates.append(Candidate(slot: RailSlot(place, joining: .above), gapTop: top))
-                return
-            }
-            if upper != nil {
-                candidates.append(Candidate(slot: RailSlot(place, joining: .above), gapTop: top))
-            }
-            candidates.append(Candidate(slot: RailSlot(place), gapTop: top))
-            if lower != nil {
-                candidates.append(Candidate(slot: RailSlot(place, joining: .below), gapTop: top))
-            }
-        }
-        for row in rows where row.id != lifted {
-            boundary(.before(row.id), below: row.id)
-            top += row.height
-            above = row.id
-        }
-        boundary(.end, below: nil)
-        return candidates
-    }
-
     /// The slot the lifted row was lifted from, where dropping it changes nothing: its own place,
-    /// in its own group, or none.
+    /// in its own `card`, if the rail has any, and its own group, or none.
     static func origin<ID: Hashable>(
         of lifted: ID,
         in ids: [ID],
+        card: UUID? = nil,
         candidates: [Candidate<ID>],
         groups: [ID: Int],
     ) -> RailSlot<ID>? {
@@ -181,7 +163,7 @@ nonisolated enum RailDrag {
         let place: RailSlot<ID>.Place = index + 1 < ids.count ? .before(ids[index + 1]) : .end
         let rest = ids.filter { $0 != lifted }
         return candidates.first { candidate in
-            candidate.slot.place == place
+            candidate.slot.place == place && candidate.slot.card == card
                 && group(joinedAt: candidate.slot, in: rest, groups: groups) == groups[lifted]
         }?.slot
     }
@@ -268,16 +250,17 @@ nonisolated enum RailDrag {
         return Self.joined(order(ids, moving: lifted, to: slot), groups: groups)
     }
 
-    /// The row the finger is over, from `rows`' heights stacked from 0: the first above them and
-    /// the last below them. Leaving `current` takes `deadBand` past its edge.
+    /// The row the finger is over, from `rows`' heights stacked from `top`: the first above them
+    /// and the last below them. Leaving `current` takes `deadBand` past its edge.
     static func reach<ID: Hashable>(
         fingerY: CGFloat,
         rows: [(id: ID, height: CGFloat)],
+        from top: CGFloat = 0,
         current: ID?,
     ) -> ID? {
         // Each row's top, and the bottom of the last.
-        let edges = rows.reduce(into: [CGFloat(0)]) { edges, row in
-            edges.append((edges.last ?? 0) + row.height)
+        let edges = rows.reduce(into: [top]) { edges, row in
+            edges.append((edges.last ?? top) + row.height)
         }
         if let held = rows.firstIndex(where: { $0.id == current }),
            fingerY >= edges[held] - deadBand, fingerY < edges[held + 1] + deadBand
@@ -324,10 +307,10 @@ nonisolated enum RailDrag {
         in candidates: [Candidate<ID>],
     ) -> (y: CGFloat, margin: CGFloat) {
         let (upper, lower) = (candidates[index], candidates[index + 1])
-        guard upper.slot.place == lower.slot.place else {
+        guard upper.slot.isSamePlace(as: lower.slot) else {
             return ((upper.gapTop + lower.gapTop) / 2, deadBand)
         }
-        let isBetweenGroups = candidates.count(where: { $0.slot.place == upper.slot.place }) > 2
+        let isBetweenGroups = candidates.count { $0.slot.isSamePlace(as: upper.slot) } > 2
         let offset = isBetweenGroups ? (lower.slot.joining == .below ? deadBand : -deadBand) : 0
         return (upper.gapTop + offset, edgeSlotSpread)
     }

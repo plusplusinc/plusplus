@@ -35,6 +35,8 @@ struct RailPlace {
     /// to that one.
     var nodeBelow: CGFloat?
     var groupEndsBelow = false
+    /// How far in from the rail's leading edge the row rests, in a card on it.
+    var inset: CGFloat = 0
 }
 
 /// How a row's node shows where a workout is: one of four looks, so a done row that is also
@@ -279,15 +281,15 @@ private struct RailRow: ViewModifier {
     }
 }
 
-/// Tells the rail whether the row is swiped open: its swipe slides it sideways, off the rail's
-/// leading edge.
+/// Tells the rail whether the row is swiped open: its swipe slides it sideways, off where it rests.
 private struct SwipeReport: ViewModifier {
     @State private var isSwiped = false
+    @Environment(\.railPlace.inset) private var inset
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: Bool.self) { proxy in
-                abs(proxy.frame(in: .named(RailDrag.space)).minX) > 0.5
+            .onGeometryChange(for: Bool.self) { [inset] proxy in
+                abs(proxy.frame(in: .named(RailDrag.space)).minX - inset) > 0.5
             } action: { isSwiped = $0 }
             .preference(key: RailRowSwiped.self, value: isSwiped)
     }

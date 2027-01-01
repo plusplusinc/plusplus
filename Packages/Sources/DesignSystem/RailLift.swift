@@ -85,6 +85,8 @@ struct CardLook: ViewModifier {
     /// The rail's drawing, and the card's top in the rail's space, which places it.
     let strokes: HeldRailDrawing?
     let top: CGFloat
+    /// How far in from the rail's leading edge the card's is.
+    let leading: CGFloat
     /// Where the rail under the card shows no strokes, in the rail's space (`Rail.cutouts`).
     let holes: [CGRect]
     @State private var hasRisen: Bool
@@ -101,11 +103,13 @@ struct CardLook: ViewModifier {
         hasRisen: Bool = false,
         strokes: HeldRailDrawing? = nil,
         top: CGFloat = 0,
+        leading: CGFloat = 0,
         holes: [CGRect] = [],
     ) {
         self.isReleased = isReleased
         self.strokes = strokes
         self.top = top
+        self.leading = leading
         self.holes = holes
         _hasRisen = State(initialValue: hasRisen)
     }
@@ -126,6 +130,7 @@ struct CardLook: ViewModifier {
                         lifted: isRaised ? 1 : 0,
                         strokes: strokes,
                         top: top,
+                        leading: leading,
                         rest: isReleased ? top : nil,
                         holes: holes,
                     )
@@ -189,6 +194,8 @@ struct LiftedCard: View, Animatable {
     /// The card's top in the rail's space. The drawing is moved up by it rather than drawn from
     /// moved nodes, so the finger moving the card leaves the drawing's own animation running.
     var top: CGFloat = 0
+    /// How far in from the rail's leading edge the card's is, by which the drawing is moved back.
+    var leading: CGFloat = 0
     /// Where the card's top settles, once let go.
     var rest: CGFloat?
     /// Where the rail shows no strokes, in the rail's space.
@@ -212,7 +219,7 @@ struct LiftedCard: View, Animatable {
             // Drawn once, over the fill uncut, since the rail's cutouts don't reach a card held
             // over them, and over the shadow as the rail under it draws them.
             strokes?
-                .offset(y: -top)
+                .offset(x: -leading, y: -top)
                 .mask {
                     ZStack(alignment: .topLeading) {
                         CardFill(nodeX: at.x, plainNodeY: plainNodeY, top: inset, size: proxy.size)

@@ -191,12 +191,13 @@ struct SeededWorkout {
                 return varies ? Self.varied(row) : row
             },
         )
+        // First: a superset's rows added to a section one by one would come apart.
+        split(&workout)
         if let superset {
             for index in superset.dropLast() where workout.exercises.indices.contains(index + 1) {
                 workout.join(workout.exercises[index].id, .below)
             }
         }
-        split(&workout)
         return workout
     }
 
