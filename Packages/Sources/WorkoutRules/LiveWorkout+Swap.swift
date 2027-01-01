@@ -5,8 +5,7 @@ extension LiveWorkout {
     /// `set` as logged, where it, or with no side a side of it, was done as an exercise its row
     /// no longer is; nil for one done as the row's own, not logged, or of a row gone.
     public func doneAsAnother(_ set: PlannedSet) -> LoggedSet? {
-        guard let row = row(of: set) else { return nil }
-        return workoutSession.loggedSets(doing: set).first { $0.exerciseID != row.exercise.id }
+        workoutSession.loggedSets(doing: set).first(where: workout.isDoneAsAnother)
     }
 
     /// `set`, one its sheet steps (`setsToStep(in:)`), done as another exercise than its row's

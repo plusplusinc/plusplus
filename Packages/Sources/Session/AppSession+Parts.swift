@@ -11,6 +11,11 @@ extension AppSession {
         live?.parts(knowing: exercises)
     }
 
+    /// The row whose plan the sheet of `id`, a shown one, edits (`WorkoutParts.planned(by:)`).
+    public func planned(by id: WorkoutExercise.ID) -> WorkoutExercise.ID? {
+        parts.map { $0.planned(by: id) } ?? id
+    }
+
     /// Sends `action`, one on shown sets and rows, as the workout's own.
     private func send(shown action: LiveWorkoutAction, at now: Date) {
         send(.did(parts?.planned(action) ?? action), at: now)

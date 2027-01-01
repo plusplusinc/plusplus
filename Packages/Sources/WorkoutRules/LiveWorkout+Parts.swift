@@ -65,7 +65,7 @@ public struct WorkoutParts: Equatable, Sendable {
 
     /// The workout's own set that `set`, a shown one, is.
     public func planned(_ set: PlannedSet) -> PlannedSet {
-        guard let part = parts.first(where: { $0.id == set.row }) else { return set }
+        guard let part = parts.part(set.row) else { return set }
         return PlannedSet(row: part.row, round: part.first - 1 + set.round, side: set.side)
     }
 
@@ -81,14 +81,14 @@ public struct WorkoutParts: Equatable, Sendable {
     }
 
     /// The workout's own row that `id`, a shown one, is a part of.
-    public func row(of id: WorkoutExercise.ID) -> WorkoutExercise.ID {
-        parts.first { $0.id == id }?.row ?? id
+    func row(of id: WorkoutExercise.ID) -> WorkoutExercise.ID {
+        parts.part(id)?.row ?? id
     }
 
     /// Whether `id`, a shown row, is its exercise as the workout plans it, the one an edit
     /// changes: false for a part already done as another exercise, or before one that was.
     public func isOpen(_ id: WorkoutExercise.ID) -> Bool {
-        parts.first { $0.id == id }?.isOpen ?? true
+        parts.part(id)?.isOpen ?? true
     }
 
     /// The open part whose plan the sheet of `id`, a shown row, edits: itself, or, for a part of
@@ -96,7 +96,7 @@ public struct WorkoutParts: Equatable, Sendable {
     /// leaves, that exercise's open one. Nil for a part with nothing left to do, whose sheet has
     /// its sets alone.
     public func planned(by id: WorkoutExercise.ID) -> WorkoutExercise.ID? {
-        guard let part = parts.first(where: { $0.id == id }) else { return id }
+        guard let part = parts.part(id) else { return id }
         let isLeft = part.isPresent && !shown.finishedRows.contains(id)
         return part.isOpen || isLeft ? part.row : nil
     }
@@ -160,7 +160,7 @@ public struct WorkoutParts: Equatable, Sendable {
     /// rest and superset. Its sets stop short of taking a later part whole, which would take the
     /// sheet's part with it, and where the row's would. Nil for a part that plans nothing.
     public func editable(_ id: WorkoutExercise.ID) -> WorkoutExercise? {
-        guard let part = parts.first(where: { $0.id == id }) else {
+        guard let part = parts.part(id) else {
             return shown.workout.exercises.first { $0.id == id }
         }
         guard planned(by: id) != nil,
@@ -190,7 +190,7 @@ public struct WorkoutParts: Equatable, Sendable {
     /// The workout's own row with an edit of a part in it: a set added to the part is one more on
     /// the row, and every set the part's sheet doesn't have keeps its numbers.
     public func storing(_ edited: WorkoutExercise) -> WorkoutExercise? {
-        guard let part = parts.first(where: { $0.id == edited.id }) else { return edited }
+        guard let part = parts.part(edited.id) else { return edited }
         guard let base = editable(edited.id),
               var row = real.workout.exercises.first(where: { $0.id == part.row })
         else { return nil }
@@ -279,11 +279,10 @@ extension LiveWorkout {
         )
     }
 
-    /// Whether `id` is a part of an exercise with a set of its own done in another part, as a
-    /// superset's other exercise is once its partner was swapped.
+    /// Whether `id` is a part of an exercise with a set of its own done, in this part or another,
+    /// as a superset's other exercise is once its partner was swapped.
     func goesOn(_ id: WorkoutExercise.ID) -> Bool {
-        guard let origin,
-              let part = origin.parts.first(where: { $0.id == id }) else { return false }
+        guard let origin, let part = origin.parts.part(id) else { return false }
         return origin.live.workoutSession.sets.contains {
             $0.row == part.row && $0.exerciseID == part.exerciseID
         }

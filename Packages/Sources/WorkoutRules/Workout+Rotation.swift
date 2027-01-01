@@ -82,7 +82,7 @@ extension WorkoutSession {
     }
 }
 
-/// How far a row is through its sets, as its set bars show it (`Workout.progress(of:logged:)`).
+/// How far a row is through its sets, as its set bars show it (`LiveWorkout.progress(of:)`).
 public struct RowProgress: Equatable, Sendable {
     public var done: Int
     public var total: Int
@@ -187,27 +187,24 @@ extension Workout {
     /// before it heard of a swap. That exercise had the round, so the new one doesn't do it over.
     func done(_ logged: [LoggedSet]) -> Set<PlannedSet> {
         var done = Set(logged.map(\.planned))
-        for set in logged where set.side != nil {
-            if let row = exercises.first(where: { $0.id == set.row }),
-               row.exercise.id != set.exerciseID
-            {
-                done.insert(set.planned.wholeSet)
-            }
+        for set in logged where set.side != nil && isDoneAsAnother(set) {
+            done.insert(set.planned.wholeSet)
         }
         return done
+    }
+
+    /// Whether `set` was done as an exercise its row no longer is; not for a row gone.
+    func isDoneAsAnother(_ set: LoggedSet) -> Bool {
+        exercises.first { $0.id == set.row }.map { $0.exercise.id != set.exerciseID } ?? false
     }
 
     func nextSet(notIn done: Set<PlannedSet>, jump: PlannedSet? = nil) -> PlannedSet? {
         setsLeft(notIn: done, jump: jump).first
     }
 
-    /// What the key that logs `set` says, having logged `logged`: "Log last set" on the workout's
-    /// last planned set, "Log left" or "Log right" on a side, and otherwise "Log set". Never the
-    /// next exercise's name, which shows below.
-    public func logText(for set: PlannedSet, after logged: [LoggedSet]) -> String {
-        logText(for: set, done: done(logged))
-    }
-
+    /// What the key that logs `set` says, with `done` done: "Log last set" on the workout's last
+    /// planned set, "Log left" or "Log right" on a side, and otherwise "Log set". Never the next
+    /// exercise's name, which shows below.
     func logText(for set: PlannedSet, done: Set<PlannedSet>) -> String {
         guard nextSet(notIn: done.union([set])) != nil else {
             return String(localized: "Log last set")
@@ -223,13 +220,6 @@ extension Workout {
     /// its planned sets: what its set bars show. For a row done one side at a time, `sidesDone`
     /// is how many sides are logged of its first set not yet done, 0 or 1, which splits that
     /// set's bar; nil for any other row.
-    public func progress(
-        of row: WorkoutExercise.ID,
-        logged: [LoggedSet],
-    ) -> RowProgress {
-        progress(of: row, done: done(logged))
-    }
-
     func progress(of row: WorkoutExercise.ID, done: Set<PlannedSet>) -> RowProgress {
         guard let item = exercises.first(where: { $0.id == row }) else { return RowProgress() }
         let sidesIn = stride(from: 1, through: item.plan.sets, by: 1).map { round in

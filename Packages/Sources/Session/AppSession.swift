@@ -265,7 +265,7 @@ public final class AppSession {
         rowSheet = sheet
         // From the tap rather than the sheet, so they are there as it rises.
         // A part already done as another exercise has no words in its sheet, so reads none.
-        let id = parts.map { $0.planned(by: sheet.id) } ?? sheet.id
+        let id = planned(by: sheet.id)
         if sheet.set == nil, let row = current.exercises.first(where: { $0.id == id }) {
             Task { await readComments(on: row.exercise.id) }
         }

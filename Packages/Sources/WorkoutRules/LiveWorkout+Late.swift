@@ -25,9 +25,9 @@ extension LiveWorkout {
     /// as that device logged it before it heard of the swap (`Workout.swap(_:for:in:)`); nil for
     /// one of the row's own exercise, or as `loggedInRowGone(_:)` says.
     func loggedAsAnother(_ action: LinkAction) -> LoggedSet? {
-        guard case let .log(set, _) = action.action.action, let row = row(of: set),
+        guard case let .log(set, _) = action.action.action,
               let logged = action.action.logged?.logged, logged.planned == set,
-              logged.exerciseID != row.exercise.id
+              workout.isDoneAsAnother(logged)
         else { return nil }
         return logged
     }

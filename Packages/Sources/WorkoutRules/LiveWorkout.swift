@@ -30,7 +30,7 @@ public struct LiveWorkout: Equatable, Sendable {
         return Set(origin.live.done.map(origin.parts.shown))
     }
 
-    /// How far a row is through its sets (`Workout.progress(of:logged:)`).
+    /// How far a row is through its sets (`Workout.progress(of:done:)`).
     public func progress(of row: WorkoutExercise.ID) -> RowProgress {
         workout.progress(of: row, done: done)
     }

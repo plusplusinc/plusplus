@@ -261,7 +261,7 @@ extension LiveWorkout {
     var reading: String {
         var text = ""
         for (index, row) in workout.exercises.enumerated() {
-            let progress = workout.progress(of: row.id, logged: workoutSession.sets)
+            let progress = progress(of: row.id)
             if index > 0 {
                 let above = workout.exercises[index - 1].supersetID
                 text += above != nil && above == row.supersetID ? " + " : ", "

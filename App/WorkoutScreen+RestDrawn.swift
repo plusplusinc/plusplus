@@ -37,8 +37,8 @@ extension WorkoutScreen {
         }
         // Ended mid-rest, its room closes with the list showing the time it had.
         if let (rest, workoutSession) = phase.restLeft, !rest.isWithinExercise,
-           let row = restRow(of: rest, in: inParts(workoutSession)),
-           let left = inParts(workoutSession).rest()
+           case let ended = inParts(workoutSession),
+           let row = restRow(of: rest, in: ended), let left = ended.rest()
         {
             let block = RestBlock(
                 stage: .none,

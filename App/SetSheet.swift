@@ -30,7 +30,7 @@ struct SetSheet: View {
     /// The set, or its sides to change, left then right.
     let sets: [Editable]
     /// The row's plan, as the last line states it: "10 × 35 lb"; nil for a part already done
-    /// before a swap (`WorkoutParts.isOpen(_:)`), which has none.
+    /// before a swap (`WorkoutParts.planned(by:)`), which has none.
     let plan: String?
     /// The set, on its side, and the number it opens on.
     let opensOn: (set: PlannedSet, part: PlanPart)

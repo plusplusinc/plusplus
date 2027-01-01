@@ -65,15 +65,6 @@ extension AppSessionPartsTests {
         "plank", "side-plank", "dumbbell-row",
     ]
 
-    private static func newRow(_ id: String, sets: Int) throws -> WorkoutExercise {
-        var row = try WorkoutExercise(
-            exercise: #require(Exercise.builtIn(id: id)),
-            weightUnit: .pounds,
-        )
-        row.plan.sets = sets
-        return row
-    }
-
     /// Push-up and Pull-up in a superset of 3 rounds, Bulgarian split squat a side at a time,
     /// then Plank, started.
     private static func started() throws -> AppSession {

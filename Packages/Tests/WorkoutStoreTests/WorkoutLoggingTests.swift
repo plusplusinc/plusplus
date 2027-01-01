@@ -87,7 +87,7 @@ struct WorkoutLoggingTests {
         var workoutSession = workoutSession(workout)
         workoutSession = try logNext(workoutSession, workout)
         #expect(workoutSession.sets.map(\.side) == [.left])
-        #expect(workout.progress(of: row.id, logged: workoutSession.sets)
+        #expect(workout.progress(of: row.id, done: workout.done(workoutSession.sets))
             == RowProgress(done: 0, total: 3, sidesDone: 1))
         #expect(
             RowProgress(done: 0, total: 3, sidesDone: 1).afterSet
@@ -100,7 +100,7 @@ struct WorkoutLoggingTests {
         workoutSession = try logNext(workoutSession, workout)
         #expect(workoutSession.sets.map(\.side) == [.left, .right])
         #expect(
-            workout.progress(of: row.id, logged: workoutSession.sets)
+            workout.progress(of: row.id, done: workout.done(workoutSession.sets))
                 == RowProgress(done: 1, total: 3, sidesDone: 0),
             "The next set, neither side done",
         )
@@ -114,16 +114,16 @@ struct WorkoutLoggingTests {
         var workoutSession = workoutSession(workout)
         var said: [String] = []
         while let next = workout.nextSet(after: workoutSession.sets) {
-            said.append(workout.logText(for: next, after: workoutSession.sets))
+            said.append(workout.logText(for: next, done: workout.done(workoutSession.sets)))
             workoutSession = try logNext(workoutSession, workout)
         }
         // The last right side is the workout's last set, so it reads as the last, not as a side.
         #expect(said == ["Log set", "Log set", "Log left", "Log right", "Log left", "Log last set"])
         let single = Workout(exercises: [push])
         let first = PlannedSet(row: push.id, round: 1, side: nil)
-        #expect(single.logText(for: first, after: []) == "Log set")
+        #expect(single.logText(for: first, done: []) == "Log set")
         #expect(
-            single.logText(for: PlannedSet(row: push.id, round: 2, side: nil), after: [])
+            single.logText(for: PlannedSet(row: push.id, round: 2, side: nil), done: [])
                 == "Log set",
             "A set with an earlier one still to do is not the last",
         )
@@ -137,17 +137,15 @@ struct WorkoutLoggingTests {
         workoutSession = try logNext(workoutSession, workout)
         workoutSession = try logNext(workoutSession, workout)
         #expect(workout.nextSet(after: workoutSession.sets) == nil)
-        #expect(workout.progress(of: row.id, logged: workoutSession.sets) == RowProgress(
-            done: 2,
-            total: 2,
-        ))
+        #expect(workout.progress(of: row.id, done: workout.done(workoutSession.sets))
+            == RowProgress(done: 2, total: 2))
     }
 
     @Test("A row not started has no progress and isn't started")
     func notStarted() throws {
         let row = try WorkoutExercise.builtIn("Push-up") { $0.sets = 2 }
         let workout = Workout(exercises: [row])
-        #expect(workout.progress(of: row.id, logged: []) == RowProgress(done: 0, total: 2))
+        #expect(workout.progress(of: row.id, done: []) == RowProgress(done: 0, total: 2))
         #expect(!workout.isStarted(row.id, logged: []))
     }
 

@@ -31,11 +31,16 @@ struct WorkoutPart: Equatable, Sendable {
 }
 
 extension [WorkoutPart] {
+    /// The part shown as the row `id`; nil for one that isn't a part.
+    func part(_ id: WorkoutExercise.ID) -> WorkoutPart? {
+        first { $0.id == id }
+    }
+
     /// Where `set`, one of the workout's own, is shown: in the part with its round, and one past
     /// the row's sets, as after they were lowered, in its last. Itself for a row gone.
     func shown(_ set: PlannedSet) -> PlannedSet {
-        let parts = filter { $0.row == set.row }
-        guard let part = parts.first(where: { set.round < $0.rounds.upperBound }) ?? parts.last
+        guard let part = first(where: { $0.row == set.row && set.round < $0.rounds.upperBound })
+            ?? last(where: { $0.row == set.row })
         else { return set }
         return PlannedSet(row: part.id, round: set.round - part.first + 1, side: set.side)
     }
@@ -250,34 +255,19 @@ extension ExercisePlan {
         var taken = edited
         taken.sets = (sets + edited.sets - base.sets).clamped(to: PlanLimits.sets)
         // In the edit's units, as the plan then is.
-        let weighed = weighed(in: edited.weight?.unit)
-        var measured = self
-        if case let .distance(distance) = edited.target {
-            measured = self.measured(in: distance.unit)
+        let own = weighed(in: edited.weight?.unit).measured(in: edited.target.distance?.unit)
+        func values<Value>(
+            _ part: KeyPath<Self, SetValues<Value>>,
+            constant: Value,
+        ) -> SetValues<Value> {
+            let (kept, edit) = (own[keyPath: part], edited[keyPath: part])
+            return edit == base[keyPath: part] ? kept
+                : kept.taking(edit, at: rounds, of: sets, constant: constant)
         }
-        taken.repsBySet = edited.repsBySet == base.repsBySet ? repsBySet
-            : repsBySet.taking(edited.repsBySet, at: rounds, of: sets, constant: target.reps ?? 0)
-        taken.secondsBySet = edited.secondsBySet == base.secondsBySet ? secondsBySet
-            : secondsBySet.taking(
-                edited.secondsBySet,
-                at: rounds,
-                of: sets,
-                constant: target.seconds ?? 0,
-            )
-        taken.distanceBySet = edited.distanceBySet == base.distanceBySet ? measured.distanceBySet
-            : measured.distanceBySet.taking(
-                edited.distanceBySet,
-                at: rounds,
-                of: sets,
-                constant: measured.target.distance?.amount ?? 0,
-            )
-        taken.weightBySet = edited.weightBySet == base.weightBySet ? weighed.weightBySet
-            : weighed.weightBySet.taking(
-                edited.weightBySet,
-                at: rounds,
-                of: sets,
-                constant: weighed.weight?.amount ?? 0,
-            )
+        taken.repsBySet = values(\.repsBySet, constant: target.reps ?? 0)
+        taken.secondsBySet = values(\.secondsBySet, constant: target.seconds ?? 0)
+        taken.distanceBySet = values(\.distanceBySet, constant: own.target.distance?.amount ?? 0)
+        taken.weightBySet = values(\.weightBySet, constant: own.weight?.amount ?? 0)
         return taken
     }
 }
