@@ -104,6 +104,7 @@ extension WorkoutScreen {
                     }
                 },
                 opensCustomizing: opened.opensCustomizing,
+                opensSwapping: opened.opensSwapping,
                 opensOnCues: opened.editsNote,
             )
             .task {

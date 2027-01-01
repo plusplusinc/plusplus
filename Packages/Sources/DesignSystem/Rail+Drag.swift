@@ -3,6 +3,11 @@ import SwiftUI
 // A row held and dragged by its body: the lift, following the finger, and the drop.
 
 extension Rail {
+    /// The top of the gap the held row is over.
+    func gapTop(of drag: RailDragState<RowID>) -> CGFloat {
+        gapTop(lifting: drag.lifted, at: drag.slot) ?? 0
+    }
+
     /// A row's hold, from its lift or a node's hold to its drop.
     func dragged(_ id: RowID, _ phase: RailDrag.Phase, at finger: RailDrag.Finger) {
         switch phase {
@@ -40,7 +45,15 @@ extension Rail {
                 return moveNodeFinger(to: finger)
             }
             guard let held = drag, held.lifted == id else { return }
-            cardTop = finger.inRail - held.grab
+            if let edges, edges.isStepping {
+                // As far as the finger went on the screen. Its place in the rail is read from
+                // where the list was last laid out, which a scroll asked for this frame hasn't
+                // moved yet, though the card already has: placed by it, the card rode the list up
+                // and came back.
+                cardTop += finger.inScrollView - edges.fingerY
+            } else {
+                cardTop = finger.inRail - held.grab
+            }
             edges?.move(to: finger.inScrollView)
             // Over a bar, where a drop sends the row back, the rows show it back where it was.
             let overBar = isOverBar(finger)

@@ -44,6 +44,8 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
     let onRulerMotion: (RulerMotion) -> Void
     /// Whether it opens with Customize already pushed, as after Create.
     var opensCustomizing = false
+    /// Whether it opens with the swap list already pushed, as from a held row's menu.
+    var opensSwapping = false
     /// Whether it opens with the cues' page already pushed, as a tap on the note does.
     var opensOnCues = false
 
@@ -342,6 +344,12 @@ extension ExerciseSheet {
     /// After Create, Customize is pushed before the sheet's first frame, so the sheet rises on
     /// it with no push to see.
     private func pushCustomizeIfOpening() {
+        if opensSwapping, let swap {
+            withTransaction(\.disablesAnimations, true) {
+                fill()
+                swapping = swap()
+            }
+        }
         guard opensCustomizing else { return }
         withTransaction(\.disablesAnimations, true) {
             isCustomizing = true

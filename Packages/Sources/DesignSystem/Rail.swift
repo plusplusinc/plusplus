@@ -43,7 +43,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
     typealias RowID = Data.Element.ID
 
     let data: Data
-    private let arriving: RowID?
+    let arriving: RowID?
     /// The row a workout is on, whose node shows it in green, pulsing.
     private let current: RowID?
     /// The rows whose sets are all done in a workout, whose nodes show it in purple.
@@ -64,6 +64,9 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
     /// The rows with one set, and those in a group with one round.
     let doneOnce: Set<RowID>
     let regroup: RailRegroup<RowID>?
+    /// What a hold on a row's content offers in a menu, before a drag moves it; nil, a hold lifts
+    /// the row at once.
+    let menu: ((RowID) -> [RailMenuItem])?
     let row: (Data.Element) -> Row
     private let end: End
     /// Drawn at a moment of a drag: how far below its gap the card is, already risen.
@@ -101,7 +104,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
     /// its field.
     @State var remeasured = 0
     /// The rail column's width, where a press lifts nothing.
-    @State private var columnWidth: CGFloat = 0
+    @State var columnWidth: CGFloat = 0
     /// A light impact: a row lifted or a node held, and a group dropped.
     @State var lifts = 0
     @State var ticks = 0
@@ -137,6 +140,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
         isMoving: Bool = false,
         onMove: ((Data.Element.ID, RailSlot<Data.Element.ID>) -> Void)? = nil,
         regroup: RailRegroup<Data.Element.ID>? = nil,
+        menu: ((Data.Element.ID) -> [RailMenuItem])? = nil,
         @ViewBuilder row: @escaping (Data.Element) -> Row,
         @ViewBuilder end: () -> End,
     ) {
@@ -153,6 +157,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
             isMoving: isMoving,
             onMove: onMove,
             regroup: regroup,
+            menu: menu,
             drag: nil,
             row: row,
             end: end,
@@ -173,6 +178,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
         isMoving: Bool = false,
         onMove: ((RowID, RailSlot<RowID>) -> Void)? = nil,
         regroup: RailRegroup<RowID>? = nil,
+        menu: ((RowID) -> [RailMenuItem])? = nil,
         drag: RailDragState<RowID>?,
         regrouping: RailRegroupState<RowID>? = nil,
         cardOffset: CGFloat = 0,
@@ -191,6 +197,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
         self.isMoving = isMoving
         self.onMove = onMove
         self.regroup = regroup
+        self.menu = menu
         _drag = State(initialValue: drag)
         _regrouping = State(initialValue: regrouping)
         self.row = row
@@ -269,6 +276,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
                     isEnabled: (onMove != nil || regroup != nil) && arriving == nil,
                     columnWidth: columnWidth,
                     allowsColumn: regroup != nil,
+                    allowsContent: menu == nil,
                     onPhase: { dragged(item.id, $0, at: $1) },
                 )
                 .reportingNode(of: item.id)
@@ -296,6 +304,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
         }
         .background { spanField() }
         .background { drawnWells(held: well) }
+        .modifier(holdMenu)
         .coordinateSpace(.named(RailDrag.space))
         // The pulse, over the rows' strokes and nodes, from the nodes as they are on each frame.
         .overlayPreferenceValue(RowNodes.self) { nodes in
@@ -364,11 +373,6 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
     /// Where the card's top is: under the finger, or, for a moment drawn, placed from its gap.
     private func cardY(_ drag: RailDragState<RowID>) -> CGFloat {
         momentOffset.map { gapTop(of: drag) + $0 } ?? cardTop
-    }
-
-    /// The top of the gap the held row is over.
-    func gapTop(of drag: RailDragState<RowID>) -> CGFloat {
-        gapTop(lifting: drag.lifted, at: drag.slot) ?? 0
     }
 }
 

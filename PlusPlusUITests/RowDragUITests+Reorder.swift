@@ -39,12 +39,35 @@ extension RowDragUITests {
             XCTAssertEqual(app.exerciseNames, before.0, "A moving press moved a row")
             app.scrollToTop(titled: "Arm and back day")
         }
+        holdMenuOpensTheSwapList(in: app)
         XCTContext.runActivity(named: "A tap after a drag still opens the row") { _ in
             first.tap()
             let sets = app.buttons["Sets"]
             XCTAssertTrue(sets.appears(), "Tapping a row after a drag opened no sheet")
             app.buttons["Close"].tap()
             XCTAssertTrue(sets.disappears(), "Close left the sheet up")
+        }
+    }
+
+    /// A hold let go without moving leaves the row's menu up, and Swap exercise… there opens the
+    /// row's sheet on the swap list. That a drag from the hold moves the row is the checks' above.
+    private func holdMenuOpensTheSwapList(in app: XCUIApplication) {
+        XCTContext.runActivity(named: "A hold opens the row's menu") { _ in
+            let names = app.exerciseNames
+            app.exerciseRows.element(boundBy: 1).center.press(forDuration: 1)
+            let swap = app.buttons["Swap exercise…"]
+            XCTAssertTrue(swap.appears(), "The hold opened no menu")
+            XCTAssertTrue(app.buttons["Customize…"].exists, "The menu has no Customize…")
+            XCTAssertTrue(app.buttons["Remove"].exists, "The menu has no Remove")
+            XCTAssertFalse(app.buttons["Jump to here"].exists, "A jump with no workout under way")
+            attach(named: "hold-menu")
+            swap.tap()
+            let list = app.navigationBars["Swap exercise"]
+            XCTAssertTrue(list.appears(), "Swap exercise… opened no swap list")
+            attach(named: "hold-menu-swap")
+            app.swipeSheetDown(titled: "Swap exercise")
+            XCTAssertTrue(list.disappears(), "A swipe down left the swap list up")
+            XCTAssertEqual(app.exerciseNames, names, "The menu changed the rows")
         }
     }
 

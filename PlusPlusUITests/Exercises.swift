@@ -347,8 +347,9 @@ extension XCUICoordinate {
         )
     }
 
-    /// `points` further down, or up when negative.
+    /// `points` further down, or up when negative, and toward the trailing edge, past the side of
+    /// the menu a held row opens above or below itself: a drag that ends in the menu picks from it.
     func down(_ points: CGFloat) -> XCUICoordinate {
-        withOffset(CGVector(dx: 0, dy: points))
+        withOffset(CGVector(dx: 150, dy: points))
     }
 }

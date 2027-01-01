@@ -56,6 +56,14 @@ final nonisolated class SwapPartwayUITests: XCTestCase {
             let label = reading(row.label, until: { $0.hasPrefix(round) }, within: 3)
             XCTAssertTrue(label.hasPrefix(round), "The jump went to \(label)")
         }
+        XCTContext.runActivity(named: "A hold opens the menu while rows can't be moved") { _ in
+            XCTAssertTrue(more.disappears(), "The jump left the sheet up")
+            app.exerciseRows.element(boundBy: 4).center.press(forDuration: 1)
+            let customize = app.buttons["Customize…"]
+            XCTAssertTrue(customize.appears(), "The hold opened no menu")
+            app.point(x: 20, y: 120).tap()
+            XCTAssertTrue(customize.disappears(), "A tap outside left the menu up")
+        }
         XCTContext.runActivity(named: "Remove leaves the list on what stays") { _ in
             XCTAssertTrue(more.disappears(), "The jump left the sheet up")
             // The current one, landed under the bar: where the app hung.
