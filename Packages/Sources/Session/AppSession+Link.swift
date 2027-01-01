@@ -6,7 +6,8 @@ import WorkoutStore
 /// the Watch ran (`LiveWorkout.applying`), at the wrist's own time.
 extension AppSession {
     /// An action from the Watch, stored here once, at `date`: by the workout screen as it shows it,
-    /// when one does (`ShownScreen.showAction`), else here.
+    /// when one does (`ShownScreen.showAction`), else here. Its sets are the workout's own, which
+    /// the screen is handed as it shows them.
     public func receive(_ action: LiveWorkoutAction, at date: Date) {
         var isStored = false
         func store() {
@@ -14,7 +15,7 @@ extension AppSession {
             isStored = true
             send(.did(action), at: date)
         }
-        shownScreen?.showAction(action, store)
+        shownScreen?.showAction(parts?.shown(action) ?? action, store)
         store()
     }
 

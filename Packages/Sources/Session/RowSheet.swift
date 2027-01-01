@@ -50,14 +50,6 @@ public struct SetOpening: Equatable, Sendable {
 }
 
 extension AppSession {
-    /// Changes `set` to `numbers`: a logged set's numbers as done, or what the set whose turn it
-    /// is will be logged at (`LiveWorkoutAction.change`). The row's plan stays.
-    public func change(_ set: PlannedSet, to numbers: SetNumbers, at now: Date = .now) {
-        send(.did(.change(set, to: numbers)), at: now)
-    }
-}
-
-extension AppSession {
     /// Waits out `hold` and says whether the app is still on the screen and workout it was on:
     /// false if the wait was cancelled, as when the screen that waits goes and its task with it.
     func stays(after hold: Duration) async -> Bool {

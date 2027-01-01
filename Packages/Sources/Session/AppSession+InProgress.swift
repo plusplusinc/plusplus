@@ -74,26 +74,6 @@ extension AppSession {
         send(.did(workoutSession.isPaused ? .resume : .pause), at: now)
     }
 
-    /// Logs `planned`, a set of the open workout's row, at the numbers the row plans now, or a
-    /// timed set at the time its count has run (`LiveWorkout.logging`). Only the current set: a
-    /// jump, or a set taken back, may have moved on since the key that sent it was drawn, and it
-    /// would log the exercise left. The Watch's logs come another way, and are all kept.
-    public func log(_ planned: PlannedSet, at now: Date = .now) {
-        guard live?.currentSet == planned else { return }
-        send(.did(.log(planned)), at: now)
-    }
-
-    /// Goes to the first set not done of `row`, logging nothing (`LiveWorkout.jumping(to:at:)`).
-    public func jump(to row: WorkoutExercise.ID, at now: Date = .now) {
-        send(.did(.jump(to: row)), at: now)
-    }
-
-    /// Takes back `planned`, a logged set, and with no side, both its sides
-    /// (`LiveWorkout.unlogging(_:at:)`).
-    public func unlog(_ planned: PlannedSet, at now: Date = .now) {
-        send(.did(.unlog(planned)), at: now)
-    }
-
     /// Extends the rest running after the last set by `seconds`, unless it is over.
     public func extendRest(by seconds: Int, at now: Date = .now) {
         send(.did(.extendRest(by: seconds)), at: now)
