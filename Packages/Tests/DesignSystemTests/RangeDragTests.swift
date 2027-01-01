@@ -49,6 +49,13 @@ struct RangeDragTests {
         #expect(range(from: 3 ... 3, touching: 3.1, to: 3.1) == 3 ... 3)
     }
 
+    @Test("With both ends on one number, a touch on the bare line brings the end on its side")
+    func widens() {
+        #expect(range(from: 3 ... 3, touching: 5, to: 5) == 3 ... 5)
+        #expect(range(from: 1 ... 1, touching: 4, to: 4) == 1 ... 4)
+        #expect(range(from: 3 ... 3, touching: 1, to: 1) == 1 ... 3)
+    }
+
     @Test("Past the scale, an end stays at its last number")
     func staysOnScale() {
         #expect(range(from: 1 ... 5, touching: 5, to: 9) == 1 ... 5)

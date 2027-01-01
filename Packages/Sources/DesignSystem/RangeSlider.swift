@@ -36,10 +36,9 @@ struct RangeSlider: View {
         }
         .contentShape(.rect)
         .gesture(dragging)
-        // A drag the system takes away, as the sheet closing, ends without `onEnded`.
         .onChange(of: isTouched) { _, isTouched in
             if !isTouched {
-                drag = nil
+                endDrag(isLifted: false)
             }
         }
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
@@ -147,6 +146,19 @@ struct RangeSlider: View {
                     range = moved.range
                 }
             }
+            .onEnded { _ in endDrag(isLifted: true) }
+    }
+
+    /// Every drag ends here, once. Lifted, it keeps the range it reached; taken away by the
+    /// system, as by going Home, it puts back the one it started from. Only a lift reaches
+    /// `onEnded`, and it does before `isTouched` is seen to fall, a change SwiftUI can skip; so a
+    /// drag still held when it falls was taken away.
+    private func endDrag(isLifted: Bool) {
+        guard let ended = drag else { return }
+        drag = nil
+        if !isLifted {
+            range = ended.start
+        }
     }
 
     /// From one number to the next.
