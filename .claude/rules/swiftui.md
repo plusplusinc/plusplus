@@ -9,8 +9,7 @@ Leaf views take plain values and closures so they preview and snapshot without a
 - No raw colors, spacing, font sizes, or corner radii at call sites. Use `Color.pp(.token)`,
   `Font.pp*` or a `.pp*Font()` modifier, `Spacing`, and `Radius` from `DesignSystem`. If a
   token is missing, add a `ColorToken` case and its colorset.
-  A gray is one of the seven steps in `GrayScale`, which each look fills: pick one; an eighth
-  is the maintainer's call (`GrayScaleTests`).
+  A gray is one of `GrayScale`'s seven steps; an eighth is the maintainer's call.
   Green (`accent`) is what's
   active: data, and the controls that make something
   (`makesSomething()`). Purple (`done`) is done: a finished exercise's node, the bars of
