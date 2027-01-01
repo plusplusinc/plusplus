@@ -38,21 +38,13 @@ extension WorkoutScreen {
         guard let old = workout.exercises.first(where: { $0.id == id }), canSwap(id),
               old.exercise.id != exercise.id, !session.isDeleting(exercise.id)
         else { return false }
-        let before = session.parts
-        var hold = SwapHold(row: old, newName: exercise.name)
-        swapHold = hold
+        swapHold = SwapHold(row: old, newName: exercise.name)
         workout.swap(
             id,
             for: session.newRow(of: exercise, weightUnit: weightUnit),
             in: session.exercises.equipment,
         )
-        // Swapped back with no set done as the other, it is the exercise it was before the first
-        // swap, drawn so from the sheet's first frame down: there is nothing to roll to.
-        if let before, session.parts?.joins(id, since: before) == true {
-            hold.isShown = true
-        }
-        // Again: the screen settling on the parts a swap makes lets go of any hold.
-        swapHold = hold
+        swapHold?.isSettling = false
         return true
     }
 
@@ -139,6 +131,10 @@ struct SwapHold {
     let row: WorkoutExercise
     let newName: String
     let tapped = ContinuousClock.now
+    /// Whether the swap is still being stored. The screen settling on the parts it makes keeps
+    /// the hold then, and lets go of any other (`settleAtOnce()`): let go and held again, the
+    /// new list drew the new name first, which then faded out behind the old one.
+    var isSettling = true
     /// Whether the new exercise is drawn: from the start of its roll.
     var isShown = false
 }
