@@ -36,6 +36,21 @@ extension AppSessionPartsTests {
         }
     }
 
+    @Test("Each of an exercise's two places reads its comments as its sheet opens")
+    func readsComments() async throws {
+        for isFirst in [true, false] {
+            let session = try session(.swappedBack)
+            let done = try #require(session.parts?.shown.workout.exercises.first).id
+            session.unlog(PlannedSet(row: done, round: 1, side: nil), at: Self.at(200))
+            let places = try #require(session.parts).shown.workout.exercises
+                .filter { $0.exercise.id == "push-up" }
+            #expect(places.count == 2)
+            let place = try #require(isFirst ? places.first : places.last)
+            session.openRowSheet(RowSheet(id: place.id))
+            #expect(await eventually { session.comments["push-up"] != nil })
+        }
+    }
+
     @Test(
         "A set's open sheet stays on its set as a late one moves it to another part",
         arguments: [false, true],

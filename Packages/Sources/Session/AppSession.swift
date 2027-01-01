@@ -110,6 +110,12 @@ public final class AppSession {
     /// The exercises whose delete is confirmed and not yet stored
     /// (`deleteExercise(_:weightUnit:once:)`). Read only by taps, never by a view's body.
     @ObservationIgnored var deleting: Set<Exercise.ID> = []
+    /// Each exercise's comments, in the order written, once something has asked for them
+    /// (`readComments(on:)`), with any sent since; nil until they are read.
+    public internal(set) var comments: [Exercise.ID: [ExerciseComment]] = [:]
+    /// The comment being written on each exercise and not yet sent, so closing its sheet loses no
+    /// words. Never stored.
+    public var commentDrafts: [Exercise.ID: String] = [:]
     /// Called after every change to the workout or its session, at the write, with the session's
     /// write: how the Watch (`PhoneLink`) and the Live Activity (`followWorkout(_:)`) hear of it.
     @ObservationIgnored var onWorkoutChange: [(WorkoutSessionWrite?) -> Void] = []
@@ -257,6 +263,12 @@ public final class AppSession {
             return
         }
         rowSheet = sheet
+        // From the tap rather than the sheet, so they are there as it rises.
+        // A part already done as another exercise has no words in its sheet, so reads none.
+        let id = parts.map { $0.planned(by: sheet.id) } ?? sheet.id
+        if sheet.set == nil, let row = current.exercises.first(where: { $0.id == id }) {
+            Task { await readComments(on: row.exercise.id) }
+        }
     }
 
     /// Whether a finger holds the drawer, as the edge swipe brings it in.

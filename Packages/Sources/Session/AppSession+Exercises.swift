@@ -219,6 +219,8 @@ extension AppSession {
             weightUnit: weightUnit,
             storing: {
                 lastNumbers.forget(id)
+                comments[id] = nil
+                commentDrafts[id] = nil
                 return .delete(.exercise(id))
             },
             listing: { $0.removing(id) },

@@ -2,13 +2,17 @@ import Foundation
 
 /// What Delete asks before a created exercise goes, in its Customize form and in Add exercise's
 /// hold menu: the workouts it will be removed from, by count, not by name (Used in has those),
-/// then that workout history stays.
+/// that its comments go too, when it has some, then that workout history stays.
 public enum DeleteQuestion {
     /// When the open workout, the one behind the sheet, uses the exercise, it is named first, as
     /// "this workout", and the others are counted after it (decided 2026-11-18); otherwise the
     /// workouts are counted. `workoutCount` counts every workout that uses it, the open one
     /// included.
-    public static func message(workoutCount: Int, usedByOpenWorkout: Bool) -> String {
+    public static func message(
+        workoutCount: Int,
+        usedByOpenWorkout: Bool,
+        hasComments: Bool,
+    ) -> String {
         let others = workoutCount - 1
         let workouts = if usedByOpenWorkout {
             switch others {
@@ -25,6 +29,9 @@ public enum DeleteQuestion {
                 )
             }
         }
-        return workouts + " " + String(localized: "Deleting doesn’t affect your workout history.")
+        let comments = hasComments
+            ? String(localized: "Its comments will be deleted too.") : nil
+        let history = String(localized: "Deleting doesn’t affect your workout history.")
+        return [workouts, comments, history].compactMap(\.self).joined(separator: " ")
     }
 }
