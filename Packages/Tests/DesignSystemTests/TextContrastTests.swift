@@ -21,13 +21,17 @@ nonisolated struct TextContrastTests {
             name
         }
 
-        func color(_ token: ColorToken) -> Color.Resolved {
+        var environment: EnvironmentValues {
             var environment = EnvironmentValues()
             environment.colorScheme = scheme
             environment.isVoid = isVoid
             environment.isOnSheet = onSheet
             environment._colorSchemeContrast = contrast
-            return TokenColor(token: token).resolve(in: environment)
+            return environment
+        }
+
+        func color(_ token: ColorToken) -> Color.Resolved {
+            TokenColor(token: token).resolve(in: environment)
         }
     }
 

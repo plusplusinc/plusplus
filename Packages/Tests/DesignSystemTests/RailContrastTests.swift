@@ -5,7 +5,7 @@ import Testing
 
 /// The rail's line, loops, and nodes are its only marks: a row's place in the workout, and a
 /// superset's members, read from them alone, as the sets done and to do are from a row's bars.
-/// WCAG 2's 3:1 for graphics holds them legible on the screen and on `well`, where a held
+/// WCAG 2's 3:1 for graphics holds them legible on the screen and on `surface`, where a held
 /// superset's rows show. In Light, the bars of sets to do were once 1.8:1. A colorset can change
 /// with every snapshot re-recorded in good faith, so this computes the ratios from the colors
 /// themselves.
@@ -16,10 +16,10 @@ struct RailContrastTests {
     /// node is drawn on its card, not on these grounds. `toDo` is a row's bars for sets to do,
     /// whose done ones share the rail's `done`.
     private static let marks: [ColorToken] = [.rail, .railJoin, .done, .accent, .toDo]
-    private static let grounds: [ColorToken] = [.background, .well]
+    private static let grounds: [ColorToken] = [.background, .surface]
 
     @Test(
-        "The rail's and the set bars' colors keep 3:1 on the background and a well, dark and light",
+        "The rail's and the set bars' colors keep 3:1 on the background and a card, dark and light",
         arguments: [ColorScheme.dark, .light], [ColorSchemeContrast.standard, .increased],
     )
     func railColorsKeepContrast(scheme: ColorScheme, contrast: ColorSchemeContrast) {

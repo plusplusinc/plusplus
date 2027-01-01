@@ -60,7 +60,7 @@ struct SetLineFitTests {
     @Test("A logged set's numbers read purple; the set it is on and those to come, gray")
     func colors() {
         #expect(SetLine.color(of: .logged) == .done)
-        #expect(SetLine.color(of: .current) == .textTertiary)
-        #expect(SetLine.color(of: .toCome) == .textTertiary)
+        #expect(SetLine.color(of: .current) == .textSecondary)
+        #expect(SetLine.color(of: .toCome) == .textSecondary)
     }
 }

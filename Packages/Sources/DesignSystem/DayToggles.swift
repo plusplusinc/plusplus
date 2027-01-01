@@ -98,7 +98,7 @@ public struct DayToggles: View {
                         .overlay {
                             if day.weekday == today {
                                 Circle()
-                                    .strokeBorder(.pp(.well), lineWidth: Self.ringGap)
+                                    .strokeBorder(.pp(.surface), lineWidth: Self.ringGap)
                                 Circle()
                                     .strokeBorder(.pp(.accent), lineWidth: Self.ring)
                                     .padding(-Self.ring)
@@ -200,5 +200,5 @@ struct DayRow: Layout {
         today: 4,
     ) { _ in }
         .padding()
-        .background(Color.pp(.well))
+        .background(Color.pp(.surface))
 }
