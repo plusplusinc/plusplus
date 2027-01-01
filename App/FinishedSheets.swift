@@ -3,8 +3,9 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// A finished workout's exercise, opened from its row: its sets (`DoneSets`), one alone opening at
-/// once (`FinishedSetSheet`), over its cues and comments as they are now.
+/// A finished workout's exercise, opened from its row: its cues and comments as they are now,
+/// which are the whole exercise's, over its sets (`DoneSets`), one alone opening at once
+/// (`FinishedSetSheet`).
 struct FinishedExerciseSheet: View {
     let item: FinishedItem
     /// The workout it was done in.
@@ -24,9 +25,9 @@ struct FinishedExerciseSheet: View {
         } else {
             FittingSheet(title: item.name) {
                 VStack(alignment: .leading, spacing: Spacing.sm) {
+                    words
                     DoneSets(item: item, correct: correct)
                         .padding(.vertical, Spacing.sm)
-                    words
                 }
             }
         }
@@ -47,12 +48,12 @@ struct FinishedExerciseSheet: View {
 /// rows for its
 /// reps, time, or distance and its weight, or each of its sides'. The checkmark keeps what was
 /// changed, of both sides (`FittingSheet`). An exercise's one set has what else its sheet holds
-/// under it (`FinishedExerciseSheet`).
-struct FinishedSetSheet<Under: View>: View {
+/// over it (`FinishedExerciseSheet`).
+struct FinishedSetSheet<Over: View>: View {
     let name: String
     let set: ReviewedSet
     let correct: (PlannedSet, SetNumbers) -> Void
-    @ViewBuilder let under: Under
+    @ViewBuilder let over: Over
 
     /// The set, or each side of it, as changed here.
     @State private var changed: [PlannedSet: WorkoutExercise] = [:]
@@ -81,6 +82,7 @@ struct FinishedSetSheet<Under: View>: View {
             },
         ) {
             VStack(alignment: .leading, spacing: Spacing.sm) {
+                over
                 if let shown = set.editable.first(where: { $0.id == picked }) ?? set.editable
                     .first
                 {
@@ -100,7 +102,6 @@ struct FinishedSetSheet<Under: View>: View {
                         .id(shown.id)
                         .transition(.identity)
                 }
-                under
             }
         }
         // Not from the first layout, before the sheet has its width: a ruler then landed off its

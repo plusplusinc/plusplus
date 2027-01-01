@@ -7,8 +7,8 @@ import UIKit
 /// SwiftUI pushes a screen before it hands UIKit a sheet's new detent, though both change
 /// together, and UIKit keeps the pushed screen at the size it was pushed at until the push is
 /// over: pushed from the half height, a list came in with the rows that fit there over an empty
-/// lower half, and the rest showed all at once 0.6 s after the tap. Told here, UIKit has laid the sheet
-/// out at its full height, rising to it, before the push begins. Set the detent too, in the same
+/// lower half, and the rest showed all at once 0.6 s after the tap. Told here, UIKit has laid the
+/// sheet out at its full height, rising to it, before the push begins. Set the detent too, in the same
 /// tap, so SwiftUI has the height the sheet is at.
 @MainActor
 public final class SheetRise {
