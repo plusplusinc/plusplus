@@ -246,9 +246,43 @@ extension Rail {
                     top: y,
                     holes: cutouts,
                 ))
-                .offset(y: y)
+                .modifier(CardPlace(
+                    y: y,
+                    follows: edges != nil && momentOffset == nil,
+                    pinned: !drag.isReleased
+                        ? edges.map { .init(top: $0.fingerY - drag.grab, space: $0.space) } : nil,
+                ))
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+        }
+    }
+}
+
+/// Places a held row's card in the rail: at `y`, or, in the finger, `pinned` to where the finger
+/// is on the screen, worked out from where the rail is in the very frame it is drawn. Placed at
+/// `y` then too, which the list's scrolling corrects as it goes, it rode the list for a frame
+/// whenever the scroll landed before the correction. `edges.fingerY` isn't observed: `cardTop`,
+/// written with it, is what redraws this.
+private struct CardPlace: ViewModifier {
+    struct Pin {
+        /// The card's top, in the scroll view's space.
+        var top: CGFloat
+        var space: ObjectIdentifier
+    }
+
+    let y: CGFloat
+    /// Whether a finger can hold it, for good: not in a list that doesn't scroll, or a moment
+    /// drawn, where the effect alone moved its edges by a fraction of a pixel.
+    let follows: Bool
+    let pinned: Pin?
+
+    func body(content: Content) -> some View {
+        if follows {
+            content.visualEffect { [y, pinned] card, proxy in
+                card.offset(y: pinned.map { $0.top - proxy.frame(in: .named($0.space)).minY } ?? y)
+            }
+        } else {
+            content.offset(y: y)
         }
     }
 }

@@ -37,12 +37,14 @@ extension View {
         isEnabled: Bool,
         columnWidth: CGFloat,
         allowsColumn: Bool,
+        allowsContent: Bool = true,
         onPhase: @escaping (RailDrag.Phase, RailDrag.Finger) -> Void,
     ) -> some View {
         modifier(Liftable(
             isEnabled: isEnabled,
             columnWidth: columnWidth,
             allowsColumn: allowsColumn,
+            allowsContent: allowsContent,
             onPhase: onPhase,
         ))
     }
@@ -53,6 +55,7 @@ private struct Liftable: ViewModifier {
     let isEnabled: Bool
     let columnWidth: CGFloat
     let allowsColumn: Bool
+    let allowsContent: Bool
     let onPhase: (RailDrag.Phase, RailDrag.Finger) -> Void
     @Environment(\.railEdges) private var edges
 
@@ -62,6 +65,7 @@ private struct Liftable: ViewModifier {
             isEnabled: isEnabled,
             columnWidth: columnWidth,
             allowsColumn: allowsColumn,
+            allowsContent: allowsContent,
             scrollSpace: edges?.space,
             onPhase: onPhase,
         ))

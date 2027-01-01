@@ -285,6 +285,7 @@ public final class AppSession {
         guard !isDrawerOpen, !isDrawerHeld, canOpenSheet(of: sheet.id) else { return }
         if let rowSheet, rowSheet.id == sheet.id,
            rowSheet.opensCustomizing == sheet.opensCustomizing,
+           rowSheet.opensSwapping == sheet.opensSwapping,
            rowSheet.set == sheet.set, rowSheet.editsNote == sheet.editsNote
         {
             return

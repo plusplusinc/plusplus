@@ -104,6 +104,7 @@ extension WorkoutScreen {
                     }
                 },
                 opensCustomizing: opened.opensCustomizing,
+                opensSwapping: opened.opensSwapping,
                 opensOnCues: opened.editsNote,
             )
             .task {
@@ -235,7 +236,12 @@ extension WorkoutScreen {
     /// does. The wait is the screen's own task (`createdWait`), so it ends with the screen.
     func showCreated() async {
         guard let arrival = createdWait else { return }
-        await session.openCreatedSheet(arrival, after: Self.createdHold) { phase == .idle }
+        await session.openCreatedSheet(
+            arrival,
+            after: Self.createdHold,
+            isIdle: { phase == .idle },
+            isRowHeld: { isRowHeld },
+        )
         if !Task.isCancelled, createdWait?.id == arrival.id {
             createdWait = nil
         }

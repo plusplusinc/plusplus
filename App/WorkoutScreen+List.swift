@@ -45,6 +45,7 @@ extension WorkoutScreen {
                         isMoving: isMovingOn || swapHold != nil,
                         onMove: onMove,
                         regroup: onMove == nil ? nil : regroup,
+                        menu: rowMenu,
                     ) { item in
                         listRow(
                             item,
