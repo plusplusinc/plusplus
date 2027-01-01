@@ -6,7 +6,6 @@ import SwiftUI
 public struct SectionHead: View {
     private let name: String
     private let showsPlaceholder: Bool
-    @ScaledMetric(relativeTo: .body) private var nodeSize = railNodeSize
 
     public init(name: String, showsPlaceholder: Bool) {
         self.name = name
@@ -17,7 +16,7 @@ public struct SectionHead: View {
         if name.isEmpty, !showsPlaceholder {
             Color.clear.frame(height: 0)
         } else {
-            RailRowLayout(nodeSize: nodeSize) {
+            RailColumns {
                 RailNodeColumn()
                 Text(name.isEmpty ? "Section name" : name)
                     .font(.ppRowTitle)
@@ -33,12 +32,10 @@ public struct SectionHead: View {
 /// An empty section's row: the green + on the rail's line, where its first exercise's node will
 /// be.
 public struct AddExerciseRow: View {
-    @ScaledMetric(relativeTo: .body) private var nodeSize = railNodeSize
-
     public init() { }
 
     public var body: some View {
-        RailRowLayout(nodeSize: nodeSize) {
+        RailColumns {
             RailNodeColumn { GreenPlus().font(.ppRowTitle) }
             Text("Add exercise")
                 .font(.ppRowTitle)

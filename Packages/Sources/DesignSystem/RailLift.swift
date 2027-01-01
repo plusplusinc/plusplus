@@ -116,8 +116,9 @@ struct CardLook: ViewModifier {
 
     func body(content: Content) -> some View {
         let isRaised = hasRisen && !isReleased
+        let place = RailPlace(drawsOwnLine: false, isRaised: isRaised, inset: leading)
         content
-            .environment(\.railPlace, RailPlace(drawsOwnLine: false, isRaised: isRaised))
+            .environment(\.railPlace, place)
             .onPreferenceChange(CardMarks.self) { marks = $0 }
             .backgroundPreferenceValue(RailNodes.self) { nodes in
                 // Not drawn until a plain row's node is measured: from the row's own node, the

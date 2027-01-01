@@ -191,12 +191,11 @@ private struct NodeCenter: PreferenceKey {
 
 private struct RailRow: ViewModifier {
     @ScaledMetric(relativeTo: .body) private var lineWidth = railLineWidth
-    @ScaledMetric(relativeTo: .body) private var nodeSize = railNodeSize
     @Environment(\.railPlace) private var place
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        RailRowLayout(nodeSize: nodeSize) {
+        RailColumns {
             RailNode()
             content
                 .modifier(RailRowContentFrame())

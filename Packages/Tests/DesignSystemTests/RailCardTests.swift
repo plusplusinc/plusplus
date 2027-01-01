@@ -13,7 +13,7 @@ struct RailCardTests {
     private let runs = [
         RailRun(card: warmUp, head: 40, rows: [("a", 64), ("b", 64)], foot: 16),
         RailRun(card: heavy, head: 52, rows: [("c", 64), ("d", 64)], foot: 16),
-        RailRun(card: finisher, head: 52, rows: [], foot: 80),
+        RailRun(card: finisher, head: 52, rows: [], empty: 64, foot: 16),
     ]
 
     private let cards = [
@@ -50,6 +50,30 @@ struct RailCardTests {
         )
         #expect(candidates.first?.gapTop == 40)
         #expect(origin == .before("c", card: Self.warmUp))
+    }
+
+    /// What an empty card holds is as tall as a row, so nothing under the two cards moves.
+    @Test("An only row held over an empty card trades places with what it holds")
+    func onlyRowOverAnEmptyCard() {
+        func runs(_ first: [(id: String, height: CGFloat)], _ second: [(
+            id: String,
+            height: CGFloat,
+        )]) -> [RailRun<String>] {
+            [
+                RailRun(card: Self.warmUp, head: 40, rows: first, empty: 64, foot: 16),
+                RailRun(card: Self.finisher, head: 52, rows: second, empty: 64, foot: 16),
+                RailRun(card: Self.heavy, head: 52, rows: [("c", 64)], empty: 64, foot: 16),
+            ]
+        }
+        let before = RailDrag.tops(runs([("a", 64)], []))
+        let after = RailDrag.tops(runs([], [("a", 64)]))
+        #expect(before["a"] == 40)
+        #expect(after["a"] == 172)
+        #expect(before["c"] == after["c"])
+        // Wherever it is held, its places are the same ones.
+        let held = RailDrag.candidates(runs: runs([("a", 64)], []), lifted: "a")
+        #expect(held.map(\.gapTop) == [40, 172, 304, 368])
+        #expect(held == RailDrag.candidates(runs: runs([], [("a", 64)]), lifted: "a"))
     }
 
     @Test("A superset at a card's end is joined from that card, never from the next one's start")

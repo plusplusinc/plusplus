@@ -88,9 +88,8 @@ public struct Rail<
     @State var drag: RailDragState<RowID>?
     /// The row whose node is held, drawing a group, if any.
     @State var regrouping: RailRegroupState<RowID>?
-    /// The cards that showed as empty when a row was let go, until it has settled
-    /// (`emptyCards`).
-    @State var emptyAtDrop: Set<UUID>?
+    /// The cards left out when a row was let go, until it has settled (`hiddenCards`).
+    @State var hiddenAtDrop: Set<UUID>?
     /// Counts each row's group made by a node's drop, which flashes its loop in `railJoin`.
     @State var flashes: [RowID: Int] = [:]
     /// How far down each row its node is, at rest.

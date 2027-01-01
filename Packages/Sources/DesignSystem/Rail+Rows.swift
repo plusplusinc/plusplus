@@ -76,7 +76,7 @@ extension Rail {
                 dwell = nil
             }
             drag = nil
-            emptyAtDrop = nil
+            hiddenAtDrop = nil
         }
         if let held = regrouping, !ids.contains(held.held) || !ids.contains(held.reach) {
             edges?.letGo()
@@ -256,7 +256,7 @@ extension Rail {
                     strokes: strokes,
                     top: y,
                     leading: rowInset,
-                    holes: cutouts,
+                    holes: cutouts + lineBreaks,
                 ))
                 .padding(.horizontal, rowInset)
                 .offset(y: y)

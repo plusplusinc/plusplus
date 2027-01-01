@@ -23,6 +23,23 @@ extension EnvironmentValues {
     @Entry var restingLabelFloor: CGFloat = 0
 }
 
+/// A row's node column and its content, its two children, laid out by `RailRowLayout` for the
+/// current text size and the card the row is in (`RailPlace.inset`).
+struct RailColumns<Content: View>: View {
+    @ViewBuilder let content: Content
+    @ScaledMetric(relativeTo: .body) private var nodeSize = railNodeSize
+    @Environment(\.railPlace.inset) private var inset
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // At the accessibility sizes the longest words just fit a row: a card's inset broke them,
+        // so the content takes it back where the row has room to spare, after it.
+        RailRowLayout(nodeSize: nodeSize, regained: typeSize.isAccessibilitySize ? inset * 2 : 0) {
+            content
+        }
+    }
+}
+
 /// A row's node column and its content side by side, the column's baseline where the content puts
 /// it (`railNodeBaseline`: its first line's baseline, unless a grown name raises it), the content
 /// ending as far in from the row's trailing edge as the node's edge is from its leading one: the
@@ -32,6 +49,8 @@ extension EnvironmentValues {
 struct RailRowLayout: Layout {
     /// The node's diameter, at the current text size.
     var nodeSize: CGFloat
+    /// How much of the inset after the content the content takes instead.
+    var regained: CGFloat = 0
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
         frames(proposal, subviews).size
@@ -69,7 +88,8 @@ struct RailRowLayout: Layout {
         let column = subviews[0].dimensions(in: .unspecified)
         // The node's leading edge: the room before the column, then half of what the node leaves
         // of the rest.
-        let inset = max(railColumnLead + (column.width - railColumnLead - nodeSize) / 2, 0)
+        let nodeInset = railColumnLead + (column.width - railColumnLead - nodeSize) / 2
+        let inset = max(nodeInset - regained, 0)
         let offer = ProposedViewSize(
             width: proposal.width.map { max($0 - column.width - inset, 0) },
             height: proposal.height,

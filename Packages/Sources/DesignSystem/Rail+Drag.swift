@@ -96,8 +96,8 @@ extension Rail {
     /// no row moves. Back where it started, nothing moves, and the rows close up around it. Once
     /// it has settled, the row draws in its place again. A drop plays no haptic and shows no
     /// `railJoin`: nothing is arriving, the row was on the rail all along; a pair a drop makes
-    /// was already felt as it formed. A card the drop emptied or filled changes its foot only
-    /// then: in the drop's own transaction it would move the rows the card is settling among.
+    /// was already felt as it formed. In a workout, a card the drop emptied goes only then
+    /// (`hiddenCards`).
     private func settle(_ released: RailDragState<RowID>, goingBack: Bool) {
         let slot = goingBack ? released.origin : released.slot
         var settling = released
@@ -105,7 +105,7 @@ extension Rail {
         settling.isReleased = true
         settling.isOverBar = false
         let animation = goingBack ? Animation.railChange : .nudge
-        emptyAtDrop = emptyCards
+        hiddenAtDrop = hiddenCards
         withAnimation(reduceMotion ? nil : animation) {
             if slot != released.origin {
                 onMove?(released.lifted, slot)
@@ -115,7 +115,7 @@ extension Rail {
         } completion: {
             if drag?.lifted == released.lifted {
                 drag = nil
-                withAnimation(reduceMotion ? nil : .railChange) { emptyAtDrop = nil }
+                withAnimation(reduceMotion ? nil : .railChange) { hiddenAtDrop = nil }
             }
         }
     }

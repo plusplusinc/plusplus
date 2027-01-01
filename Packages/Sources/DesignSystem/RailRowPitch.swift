@@ -29,10 +29,9 @@ extension View {
 /// or the strokes and marks it reports to the rail.
 private struct RestingRailRow<Content: View>: View {
     let content: Content
-    @ScaledMetric(relativeTo: .body) private var nodeSize = railNodeSize
 
     var body: some View {
-        RailRowLayout(nodeSize: nodeSize) {
+        RailColumns {
             RailNodeColumn()
             content.modifier(RailRowContentFrame())
         }

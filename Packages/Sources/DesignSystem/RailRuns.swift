@@ -44,20 +44,23 @@ extension RailCardViews where Head == EmptyView, Empty == EmptyView {
 }
 
 /// A card's rows, or the whole rail's, with their heights, and the heights of what is above them
-/// and below them in it: the card's head, the gap over the card with it, and its foot.
+/// and below them in it: the card's head, the gap over the card with it, and its foot; and of what
+/// the card holds in their place while it has none.
 nonisolated struct RailRun<ID: Hashable> {
     var card: UUID?
     var head: CGFloat = 0
     var rows: [(id: ID, height: CGFloat)]
+    var empty: CGFloat = 0
     var foot: CGFloat = 0
 }
 
-/// Rows' heights by id, and the cards' heads' and feet's by their card's, in a box, so writing
-/// one doesn't redraw the rail.
+/// Rows' heights by id, and the cards' heads' by their card's, in a box, so writing one doesn't
+/// redraw the rail.
 final nonisolated class RowHeights<ID: Hashable> {
     var byID: [ID: CGFloat] = [:]
     var heads: [UUID: CGFloat] = [:]
-    var feet: [UUID: CGFloat] = [:]
+    /// What each card holds while it has no row, its frame in the rail's space.
+    var empties: [UUID: CGRect] = [:]
     /// Each row's frame, and the end view's, in the rail's space.
     var frames: [ID: CGRect] = [:]
     var end: CGRect = .zero
@@ -71,7 +74,8 @@ nonisolated extension RailDrag {
     /// group, as `groups(_:joined:)` gives it.
     ///
     /// Each card has its own, as if it were a rail of its own, so the end of one and the start of
-    /// the next, above the same row, are two, a head and a foot apart; an empty one has one.
+    /// the next, above the same row, are two, a head and a foot apart; an empty one has one, in
+    /// the place of what it holds, which the lifted row's own card holds too once it is away.
     static func candidates<ID: Hashable>(
         runs: [RailRun<ID>],
         lifted: ID,
@@ -101,7 +105,7 @@ nonisolated extension RailDrag {
             }
             let next = runs.dropFirst(index + 1).lazy.flatMap(\.rows).first { $0.id != lifted }
             boundary(next.map { .before($0.id) } ?? .end, below: nil)
-            top += run.foot
+            top += (above == nil ? run.empty : 0) + run.foot
         }
         return candidates
     }
@@ -125,7 +129,7 @@ nonisolated extension RailDrag {
                 tops[row.id] = top
                 top += row.height
             }
-            top += run.foot
+            top += (run.rows.isEmpty ? run.empty : 0) + run.foot
         }
         return tops
     }
