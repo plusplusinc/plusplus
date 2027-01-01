@@ -82,7 +82,7 @@ that draw it, its timings in named constants. Change them with the feature.
   past a count's end `WorkoutActivityState.drawn(isStale:)`'s.
 - Drawer, Workouts: `SideDrawer`, `DrawerPhase`, `DrawerSwipe`, `DrawerMenu`, `DrawerButtonStyle`,
   `WorkoutsScreen`, `WorkoutRow`, `LengthSheet`, `NeedsHeader`. The drawer's mark and its trip: `drawerMarks()`, `DrawerTripMotion`,
-  `AppSession.show(_:after:throughDrawer:markWait:)`. Routine: `RoutineScreen`, `SubroutineCard`, `DayToggles`, `SubroutineRow`, `RowArrival`, `CardArrival`, `OrderTurn`, `WorkoutNext`; `SubroutineAlerts`, `TimeSheet` (`FittingSheet`), `TimeCard`, `ClockWheel`.
+  `AppSession.show(_:after:throughDrawer:markWait:)`. Routine: `RoutineScreen`, `SubroutineCard`, `DayToggles`, `SubroutineRow`, `RowArrival`, `CardArrival`, `OrderTurn`, `WorkoutNext`; `NameAlerts`, `TimeSheet` (`FittingSheet`), `TimeCard`, `ClockWheel`.
 - Log: `LogScreen`, `+Calendar`, `+List`, `LoggedWorkoutScreen`, `DayCalendar`, `DayGrid`, `LogRow`,
   `PillButtonStyle`, `WorkoutLog`, `LogWeeks`, `PromptRow`, `CutAway`. Add, Swap exercise, Customize: `ExercisePicker`, `SwapScreen`, `ProgressionList`, `ExerciseListView`, `CustomizeScreen`,
   `ExerciseForm`, `EquipmentChecklist`, `EquipmentEditor`, `BarSearchField` (`BarSearchPhase`), `FilterBar`, `ChipSheet`, `LevelSheet` (`RangeSlider`), `FilterButtonRow`, `CreateLabel`.

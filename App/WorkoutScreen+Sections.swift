@@ -50,13 +50,12 @@ extension WorkoutScreen {
         }
     }
 
-    /// Under the cards, the button that adds one, as far from them as they are from each other.
+    /// Under the cards, the button that adds one.
     @ViewBuilder
     func addSectionButton(isWorkingOut: Bool) -> some View {
         if !workout.sections.isEmpty, !isWorkingOut {
             AddSectionButton(add: addSection)
                 .accessibilityIdentifier("workout.addSection")
-                .padding(.top, Spacing.sm + Spacing.xxs)
                 .transition(.opacity)
         }
     }

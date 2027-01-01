@@ -16,7 +16,7 @@ struct SectionHeadTests {
         assertThemedSnapshots(
             of: VStack(spacing: Spacing.lg) {
                 SectionNameChips { _ in }
-                AddSectionButton { }
+                AddPill("Add section") { }
             }
             .onSnapshotScreen(),
             width: 390,

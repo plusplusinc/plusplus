@@ -149,7 +149,6 @@ public struct FinishedList<
                 // The workout's own, for the page to turn into.
                 if !hasArrived, !rows.cards.isEmpty {
                     AddSectionButton { }
-                        .padding(.top, Spacing.sm + Spacing.xxs)
                         .allowsHitTesting(false)
                         .transition(.opacity)
                 }
