@@ -52,6 +52,9 @@ struct WatchSectionTests {
         #expect(rows.map(\.opens) == [
             "Warm up slowly, shoulders first", nil, "", nil, "Cool down on the mat with the kids",
         ])
+        let swapped = WatchFixture.sectionSwap.live.0.watchList().suffix(2)
+        #expect(swapped.map(\.name) == ["Barbell bench press", "Push-up"])
+        #expect(swapped.map(\.opens) == ["Cool down on the mat with the kids", nil])
         #expect(WatchFixture.set.live.0.watchList().allSatisfy { $0.opens == nil })
     }
 }

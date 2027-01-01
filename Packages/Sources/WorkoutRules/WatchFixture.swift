@@ -34,6 +34,8 @@ public enum WatchFixture: String, CaseIterable, Sendable {
     /// start of a workout whose first has one.
     case sectionRest
     case sectionStart
+    /// In the last section, its exercise swapped after a set: two rows under one name.
+    case sectionSwap
     /// Resting between a superset's two rounds, the first done: the push-up comes next.
     case supersetRest
     /// The same, paused through that rest.
@@ -81,6 +83,7 @@ public enum WatchFixture: String, CaseIterable, Sendable {
         case .next: Self.run(Self.pushDayWorkout, sets: 3, then: 10)
         case .sectionRest: Self.run(Self.sectionsWorkout, sets: 8, then: 1)
         case .sectionStart: Self.run(Self.sectionsWorkout, sets: 0, then: 0)
+        case .sectionSwap: Self.swappedInSection
         case .superset: Self.run(Self.supersetWorkout, sets: 2, then: 40)
         case .supersetRest: Self.run(Self.supersetDemo, sets: 2, then: 14)
         case .supersetRestPaused: Self.pausedInRest(Self.supersetDemo, sets: 2, then: 14)
@@ -116,6 +119,13 @@ public enum WatchFixture: String, CaseIterable, Sendable {
         workout.renameSection(workout.sections[0].id, to: "Warm up")
         workout.renameSection(workout.sections[1].id, to: "Cool down on the mat with the kids")
         return workout
+    }
+
+    private static var swappedInSection: (LiveWorkout, Date) {
+        var (live, now) = run(sectionsWorkout, sets: 9, then: 1)
+        let other = row("push-up", sets: 2, .reps(12), nil, rest: 60)
+        live.workout.swap(live.workout.exercises[4].id, for: other, in: .builtIn)
+        return (live, now)
     }
 
     // MARK: The workouts
