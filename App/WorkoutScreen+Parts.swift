@@ -59,6 +59,11 @@ extension WorkoutScreen {
         write()
         guard let before, let after = session.parts, !after.placesSets(as: before)
         else { return false }
+        // Swapped back with no set done as the other, a row is the exercise it was before the
+        // first swap, drawn so from the sheet's first frame down: there is nothing to roll to.
+        if let hold = swapHold, hold.isSettling, after.joins(hold.row.id, since: before) {
+            swapHold?.isShown = true
+        }
         landAtOnce()
         return true
     }
