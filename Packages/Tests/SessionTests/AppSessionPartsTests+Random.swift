@@ -222,7 +222,8 @@ extension AppSessionPartsTests {
         return name
     }
 
-    /// Swap exercise…, where the row's sheet offers it.
+    /// Swap exercise…, where the row's sheet offers it, and half the time a set from a Watch that
+    /// hadn't heard of it.
     private static func swap(_ tapping: Tapping, using random: inout Seeded) throws -> String {
         let (session, shown) = try (tapping.session, tapping.shown())
         let offering = session.current.exercises.filter { shown.offersSwap(of: $0.id) }
@@ -234,7 +235,35 @@ extension AppSessionPartsTests {
         session.send(.edited(edited), at: tapping.now)
         let name = "swap \(row.exercise.name) for \(next)"
         #expect(tapping.after == tapping.before, tapping.says("\(name) changed a logged set"))
-        return name
+        guard Bool.random(using: &random) else { return name }
+        let round = Int.random(in: 1 ... 5, using: &random)
+        try logLate(row, round: round, sides: .random(in: 1 ... 2, using: &random), tapping)
+        return "\(name), then \(row.exercise.name) \(round) from the Watch"
+    }
+
+    /// The Watch's log of `row`'s set, or one side of it or both, made before it heard of a swap.
+    private static func logLate(
+        _ row: WorkoutExercise,
+        round: Int,
+        sides: Int,
+        _ tapping: Tapping,
+    ) throws {
+        let numbers = row.plannedNumbers(round: round)
+        for side in row.sides.prefix(sides) {
+            let set = PlannedSet(row: row.id, round: round, side: side)
+            var action = LinkAction(seq: 1, at: tapping.now, action: .log(set))
+            action.action.logged = WireLogged(LoggedSet(
+                row: row.id,
+                exerciseID: row.exercise.id,
+                exerciseName: row.exercise.name,
+                round: round,
+                side: side,
+                numbers: numbers,
+                plannedNumbers: numbers,
+                loggedAt: tapping.now,
+            ))
+            tapping.session.receiveWhole(action)
+        }
     }
 
     /// One set more or fewer in the sheet of a row shown, as its Sets row steps it.

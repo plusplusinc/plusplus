@@ -27,6 +27,16 @@ extension AppSessionPartsTests {
             #expect(parts.shown(set.planned) == drawn.planned, "\(tap): a set is shown elsewhere")
             checkName(of: set, shownAs: drawn, on: parts.shown.workout.exercises, in: live, tap)
         }
+        // So a set's sheet steps it as its row's exercise.
+        for row in parts.shown.workout.exercises {
+            for set in parts.shown.line(of: row.id).compactMap(\.set) {
+                let logged = shown.filter { $0.planned.wholeSet == set.wholeSet }
+                #expect(
+                    logged.allSatisfy { $0.exerciseID == row.exercise.id },
+                    "\(tap): \(row.exercise.name) \(set.round) opens another exercise's set",
+                )
+            }
+        }
         // By round: a part done a side at a time has sides where its row, swapped since, has none.
         let rounds = { (sets: [PlannedSet]) in
             sets.map(\.wholeSet).reduce(into: [PlannedSet]()) { rounds, set in
