@@ -7,8 +7,9 @@ import SwiftUI
 ///
 /// A thumb follows the finger between the numbers and settles on the nearest as it lifts
 /// (`RangeDrag`), while `range` changes at each number passed; past the other thumb it carries it
-/// along. A tap on the line or a number brings the nearer thumb to it. With Reduce Motion a
-/// thumb jumps where it would settle. The system's `Slider` has one thumb.
+/// along. A tap on the line or a number brings the nearer thumb to it. A swipe more up or down than
+/// sideways is left to the sheet (`RangeDragGesture`). With Reduce Motion a thumb jumps where it
+/// would settle. The system's `Slider` has one thumb.
 ///
 /// VoiceOver reads each thumb by its end's meaning, "Easiest", "3", and moves it a number at a
 /// time, carrying the other as a drag does.
@@ -21,7 +22,6 @@ struct RangeSlider: View {
     let highest: String
 
     @State private var drag: RangeDrag?
-    @GestureState private var isTouched = false
     @State private var width: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -35,12 +35,12 @@ struct RangeSlider: View {
             numbers
         }
         .contentShape(.rect)
-        .gesture(dragging)
-        .onChange(of: isTouched) { _, isTouched in
-            if !isTouched {
-                endDrag(isLifted: false)
-            }
-        }
+        .onTapGesture { move(from: $0.x, to: $0.x) }
+        .gesture(RangeDragGesture { touched, current in
+            drag = move(from: touched, to: current)
+        } onEnd: { isLifted in
+            endDrag(isLifted: isLifted)
+        })
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
         .padding(.bottom, Spacing.xs)
         meanings
@@ -129,30 +129,24 @@ struct RangeSlider: View {
         .accessibilityHidden(true)
     }
 
-    private var dragging: some Gesture {
-        DragGesture(minimumDistance: 0)
-            .updating($isTouched) { _, isTouched, _ in isTouched = true }
-            .onChanged { value in
-                var moved = drag ?? RangeDrag(
-                    scale: scale,
-                    start: range,
-                    touched: number(at: value.startLocation.x),
-                    current: 0,
-                    grip: Touch.minimum / 2 / spacing,
-                )
-                moved.current = number(at: value.location.x)
-                drag = moved
-                if moved.range != range {
-                    range = moved.range
-                }
-            }
-            .onEnded { _ in endDrag(isLifted: true) }
+    /// Reads the range for a finger down at `touched` and now at `current`, across the slider.
+    @discardableResult
+    private func move(from touched: CGFloat, to current: CGFloat) -> RangeDrag {
+        let moved = RangeDrag(
+            scale: scale,
+            start: drag?.start ?? range,
+            touched: number(at: touched),
+            current: number(at: current),
+            grip: Touch.minimum / 2 / spacing,
+        )
+        if moved.range != range {
+            range = moved.range
+        }
+        return moved
     }
 
-    /// Every drag ends here, once. Lifted, it keeps the range it reached; taken away by the
-    /// system, as by going Home, it puts back the one it started from. Only a lift reaches
-    /// `onEnded`, and it does before `isTouched` is seen to fall, a change SwiftUI can skip; so a
-    /// drag still held when it falls was taken away.
+    /// Lifted, a drag keeps the range it reached; taken away by the system, as by going Home, it
+    /// puts back the one it started from.
     private func endDrag(isLifted: Bool) {
         guard let ended = drag else { return }
         drag = nil
