@@ -98,17 +98,11 @@ extension WorkoutScreen {
         return focus
     }
 
-    /// A row's label: the current exercise, grown, on `set`; else a row, with its parts. Given
+    /// A row's label: the current exercise, grown, on its set; else a row, with its parts. Given
     /// the screen's values read once, as the rows' closure holds them: read here, a list
     /// crossfading out took the bars of the workout it faded into, a finished row's gone at once.
-    func rowLabel(
-        _ item: WorkoutExercise,
-        current: WorkoutExercise.ID?,
-        on set: PlannedSet?,
-        parts: RowParts?,
-    ) -> RowLabel {
-        let focus = item.id == current
-            ? set.map { focus(of: item, on: $0, after: parts?.after) } : nil
+    func rowLabel(_ item: WorkoutExercise, parts: RowParts?) -> RowLabel {
+        let focus = parts?.set.map { focus(of: item, on: $0, after: parts?.after) }
         return RowLabel(
             title: item.exercise.name,
             subject: item.exercise.id,

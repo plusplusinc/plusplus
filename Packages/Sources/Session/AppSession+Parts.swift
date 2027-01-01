@@ -11,12 +11,6 @@ extension AppSession {
         live?.parts(knowing: exercises)
     }
 
-    /// Whether the rows shown are the workout's own, which a move or a superset drawn on them
-    /// changes: not while an exercise shows in parts.
-    public var canReorder: Bool {
-        parts?.isSplit != true
-    }
-
     /// Sends `action`, one on shown sets and rows, as the workout's own.
     private func send(shown action: LiveWorkoutAction, at now: Date) {
         send(.did(parts?.planned(action) ?? action), at: now)
