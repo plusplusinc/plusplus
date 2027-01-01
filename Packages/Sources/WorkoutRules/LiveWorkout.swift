@@ -20,7 +20,19 @@ public struct LiveWorkout: Equatable, Sendable {
     /// The set it does next: the first left to do (`Workout.setsLeft`), from where the person
     /// jumped, if they did. None once every one is logged.
     public var currentSet: PlannedSet? {
-        setsLeft(notIn: Set(workoutSession.sets.map(\.planned))).first
+        setsLeft(notIn: done).first
+    }
+
+    /// The sets done (`Workout.done(_:)`), where this shows them: told by the workout's own rows,
+    /// since a part done before a swap is the exercise it was done as.
+    var done: Set<PlannedSet> {
+        guard let origin else { return workout.done(workoutSession.sets) }
+        return Set(origin.live.done.map(origin.parts.shown))
+    }
+
+    /// How far a row is through its sets (`Workout.progress(of:logged:)`).
+    public func progress(of row: WorkoutExercise.ID) -> RowProgress {
+        workout.progress(of: row, done: done)
     }
 
     /// The exercise it is on: the row of the set it does next.
@@ -40,11 +52,11 @@ public struct LiveWorkout: Equatable, Sendable {
     /// passes the total, and reaches it only once every set is done. The one count the workout
     /// screen, the Watch's time page, and its finish page read.
     public var setsTally: (done: Int, total: Int) {
-        let logged = Set(workoutSession.sets.map(\.planned))
+        let done = done
         // Disjoint from the sets done: a set left has neither its whole nor every side logged.
-        let left = Set(workout.setOrder.lazy.filter { !$0.isDone(in: logged) }.map(\.wholeSet))
-        let done = workoutSession.setsDone
-        return (done, done + left.count)
+        let left = Set(workout.setOrder.lazy.filter { !$0.isDone(in: done) }.map(\.wholeSet))
+        let count = workoutSession.setsDone
+        return (count, count + left.count)
     }
 
     /// `setsTally` in the one wording the Watch's time page and the workout screen share:
@@ -57,8 +69,9 @@ public struct LiveWorkout: Equatable, Sendable {
     /// The rows with every set logged, whose nodes show them done. Never a row with none
     /// planned.
     public var finishedRows: Set<WorkoutExercise.ID> {
-        Set(workout.exercises.lazy.map(\.id).filter { id in
-            let progress = workout.progress(of: id, logged: workoutSession.sets)
+        let done = done
+        return Set(workout.exercises.lazy.map(\.id).filter { id in
+            let progress = workout.progress(of: id, done: done)
             return progress.total > 0 && progress.done == progress.total
         })
     }
@@ -67,7 +80,7 @@ public struct LiveWorkout: Equatable, Sendable {
     /// only once started and until finished, where its node shows it done. Nil for none. A part of
     /// an exercise started in the part before is started too (`goesOn(_:)`).
     public func bars(of id: WorkoutExercise.ID) -> RowProgress? {
-        let progress = workout.progress(of: id, logged: workoutSession.sets)
+        let progress = progress(of: id)
         let isStarted = workout.isStarted(id, logged: workoutSession.sets) || goesOn(id)
         guard id == currentSet?.row || isStarted && progress.done < progress.total
         else { return nil }
@@ -77,13 +90,13 @@ public struct LiveWorkout: Equatable, Sendable {
     /// What the key that logs the current set says ("Log set", "Log left", "Log last set"). None
     /// once every set is logged.
     public var logText: String? {
-        currentSet.map { workout.logText(for: $0, after: workoutSession.sets) }
+        currentSet.map { workout.logText(for: $0, done: done) }
     }
 
     /// What logging `set` leads to, from where the workout is, with `earlier` logged first, as a
     /// set's first side is before its second.
     public func step(logging set: PlannedSet, after earlier: [PlannedSet] = []) -> Step {
-        let done = Set(workoutSession.sets.map(\.planned)).union(earlier).union([set])
+        let done = done.union(earlier).union([set])
         return setsLeft(notIn: done).first.map { step(from: set, to: $0) } ?? .last
     }
 

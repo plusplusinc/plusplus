@@ -126,7 +126,9 @@ extension WorkoutExercise {
     /// nil for the weight of an exercise without one.
     func steps(of part: PlanPart) -> (range: ClosedRange<Double>, step: Double)? {
         switch part {
-        case .sets: return (PlanLimits.sets.asDoubles, 1)
+        case .sets:
+            let most = max(PlanLimits.sets.upperBound - setsElsewhere, PlanLimits.sets.lowerBound)
+            return ((PlanLimits.sets.lowerBound ... most).asDoubles, 1)
         case .target:
             switch shownTarget {
             case .reps: return (PlanLimits.reps.asDoubles, 1)

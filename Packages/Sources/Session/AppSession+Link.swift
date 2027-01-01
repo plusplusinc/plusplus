@@ -17,6 +17,7 @@ extension AppSession {
         }
         shownScreen?.showAction(parts?.shown(action) ?? action, store)
         store()
+        closeSheetGone()
     }
 
     /// The Watch's heart rate, for the workout screen to show; not another workout's, nor one
@@ -49,6 +50,7 @@ extension AppSession {
             storing()
         } else {
             show(current, storing)
+            closeSheetGone()
         }
     }
 

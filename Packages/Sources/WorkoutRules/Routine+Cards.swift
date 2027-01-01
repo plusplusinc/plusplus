@@ -16,6 +16,18 @@ extension Routine {
         return id == first.id ? Self.mainName : Self.newName
     }
 
+    /// The subroutines `workout` is in, in the order of their cards.
+    public func subroutines(having workout: Workout.ID) -> [Subroutine] {
+        subroutines.filter { $0.order.contains(workout) }
+    }
+
+    /// The subroutines a workout's own menu offers to add it to: every one, or none once it is in
+    /// any. It can be in several, but only Routine's Add workout puts it in a second, since the
+    /// menu needn't encourage it (Dave, 2026-12-31).
+    public func subroutinesOffered(to workout: Workout.ID) -> [Subroutine] {
+        subroutines(having: workout).isEmpty ? subroutines : []
+    }
+
     /// Names the subroutine `id` as typed, whether or not another is named the same; blank, it
     /// keeps the name it has.
     public mutating func rename(_ id: Subroutine.ID, to typed: String) {

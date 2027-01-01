@@ -50,9 +50,16 @@ extension LiveWorkout {
         if let logged = loggedInRowGone(action) {
             return keepingLogged(logged)
         }
+        let done = loggedAsAnother(action)
+        // A round is one exercise's: one begun here since the swap, a side of it alone, stays so.
+        if let done, workoutSession.sets.contains(where: {
+            $0.planned.wholeSet == done.planned.wholeSet && $0.exerciseID != done.exerciseID
+        }) {
+            return workoutSession
+        }
         guard let applied = applying(wanted, at: action.at) else { return nil }
         // Logged as any set is, then named for what was done.
-        guard let done = loggedAsAnother(action), applied.sets.count > workoutSession.sets.count,
+        guard let done, applied.sets.count > workoutSession.sets.count,
               let index = applied.sets.firstIndex(where: { $0.planned == done.planned })
         else { return applied }
         var kept = applied

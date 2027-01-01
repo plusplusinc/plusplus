@@ -13,9 +13,7 @@ extension WorkoutScreen {
     func unlog(_ set: PlannedSet) {
         go { session.unlog(set) }
         // Its exercise's last set done, the part of it that was done is gone, and its sheet.
-        if let sheet = session.rowSheet, !listed.exercises.contains(where: { $0.id == sheet.id }) {
-            session.closeRowSheet()
-        }
+        session.closeSheetGone()
     }
 
     private func go(_ storing: () -> Void) {

@@ -61,10 +61,11 @@ extension WorkoutScreen {
 
     /// A row's sheet, its More menu's Customize… pushing the exercise's form inside it. Each
     /// change shows in the workout behind it as it is stored; a Delete there shuts the sheet,
-    /// still on the form, and then takes the exercise's rows (`deleteExercise(_:closing:)`).
+    /// still on the form, and then takes the exercise's rows (`deleteExercise(_:closing:)`). It
+    /// edits the row `id`; the sets it lists, and where Jump to here goes, are those of the row
+    /// tapped, which of an exercise in parts can be another part of it.
     @ViewBuilder
-    func exerciseSheet(_ opened: RowSheet) -> some View {
-        let id = opened.id
+    func exerciseSheet(_ opened: RowSheet, of id: WorkoutExercise.ID) -> some View {
         if let item = row(id) {
             ExerciseSheet(
                 item: item,
@@ -86,9 +87,13 @@ extension WorkoutScreen {
                     )
                 },
                 onDelete: { delete(id, footDelay: Self.exerciseSheetGone) },
-                onJump: live?.offersJump(to: id) == true ? { jump(to: id) } : nil,
+                onJump: live?.offersJump(to: opened.id) == true ? { jump(to: opened.id) } : nil,
                 swap: exerciseSwap(of: id),
-                sets: { sheetSets(of: item.wrappedValue) },
+                sets: {
+                    if let tapped = listed.exercises.first(where: { $0.id == opened.id }) {
+                        sheetSets(of: tapped)
+                    }
+                },
                 onRulerMotion: { motion in
                     switch motion {
                     case .dragging: session.holdSaves(true)

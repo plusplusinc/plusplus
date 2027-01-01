@@ -86,14 +86,16 @@ public struct EquipmentList: Equatable, Sendable {
 
     /// The pieces as a line of text in display order, "Bench, dumbbells", or nil for none: a
     /// built-in lowercased after the first, as a sentence reads it; one someone created keeps
-    /// its own capitals ("Dumbbells, TRX").
-    public func line(of pieces: some Sequence<Equipment>) -> String? {
-        let ordered = ordered(pieces)
-        guard let first = ordered.first, let firstName = name(of: first) else { return nil }
-        let rest = ordered.dropFirst().compactMap { piece in
-            piece.isCreated ? name(of: piece) : name(of: piece)?.lowercased()
+    /// its own capitals ("Dumbbells, TRX"). With `dumbbells` one, "Bench, one dumbbell".
+    public func line(
+        of pieces: some Sequence<Equipment>,
+        dumbbells: Dumbbells? = nil,
+    ) -> String? {
+        let names = ordered(pieces).enumerated().compactMap { index, piece in
+            let name = piece == .dumbbells && dumbbells == .one ? "One dumbbell" : name(of: piece)
+            return index == 0 || piece.isCreated ? name : name?.lowercased()
         }
-        return ([firstName] + rest).joined(separator: ", ")
+        return names.isEmpty ? nil : names.joined(separator: ", ")
     }
 
     /// The Equipment filter's choices: No equipment, then every piece in display order.

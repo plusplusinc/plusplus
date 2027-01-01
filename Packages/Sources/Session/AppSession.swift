@@ -19,7 +19,7 @@ public final class AppSession {
     /// `closeDrawer()`.
     public private(set) var isDrawerOpen = false
     /// The workout screen's open sheets, a row's and Add exercise, each through its open and close.
-    public private(set) var rowSheet: RowSheet?
+    public internal(set) var rowSheet: RowSheet?
     public internal(set) var addExercise: AddExerciseSheet?
     /// The adds still coming in onto the workout screen, oldest first, each until it has landed,
     /// or is held for its sheet, or a later add has taken it over (`AddArrival`).
@@ -312,8 +312,11 @@ public final class AppSession {
         case .discard: workoutSession = nil
         }
         // A set's sheet changes the workout in progress, so it goes with it.
-        if workoutSession == nil, rowSheet?.set != nil {
-            rowSheet = nil
+        if workoutSession == nil {
+            openSetOver(nil)
+            if rowSheet?.set != nil {
+                rowSheet = nil
+            }
         }
         workoutSessionWrites.yield(.write(write))
         onWorkoutChange.forEach { $0(write) }

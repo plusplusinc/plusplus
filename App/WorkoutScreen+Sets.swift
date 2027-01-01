@@ -118,34 +118,48 @@ extension WorkoutScreen {
             0
         }
         guard let part = parts.dropFirst(index).first else { return }
-        session.openRowSheet(RowSheet(id: id, set: SetOpening(set: set, part: part)))
+        session.openRowSheet(RowSheet(id: id, set: session.opening(set, on: part)))
     }
 
-    /// A row's sheet: a set's own where it opened one, else the exercise's; of an exercise done
-    /// before a swap, its sets alone, since nothing of it is left to plan.
+    /// A row's sheet: a set's own where it opened one, else the exercise's; of one in parts, for a
+    /// part with nothing left to do, its sets alone (`WorkoutParts.planned(by:)`).
     @ViewBuilder
     func rowSheet(_ opened: RowSheet) -> some View {
         if let opening = opened.set {
-            setSheet(opening, of: opened.id)
-        } else if session.parts?.isOpen(opened.id) == false {
-            if let item = listed.exercises.first(where: { $0.id == opened.id }) {
-                FittingSheet(title: item.exercise.name) { sheetSets(of: item) }
-            }
-        } else {
-            exerciseSheet(opened)
+            setSheet(opening)
+        } else if let row = planned(by: opened.id) {
+            exerciseSheet(opened, of: row)
+        } else if let item = listed.exercises.first(where: { $0.id == opened.id }) {
+            FittingSheet(title: item.exercise.name) { sheetSets(of: item) }
         }
     }
 
-    /// `set` for its sheet to step, at its own numbers: as its row's exercise, or, done before a
-    /// swap, as the one it was done as; nil where that one has been deleted.
-    private func editable(_ set: PlannedSet, of item: WorkoutExercise) -> SetSheet.Editable? {
+    /// The row whose plan the sheet of `id`, a shown one, edits (`WorkoutParts.planned(by:)`).
+    private func planned(by id: WorkoutExercise.ID) -> WorkoutExercise.ID? {
+        session.parts.map { $0.planned(by: id) } ?? id
+    }
+
+    /// `side` of the set `opening` holds for its sheet to step, at its own numbers: as its row's
+    /// exercise, or, done before a swap, as the one it was done as; nil where that one has been
+    /// deleted. Each read and change finds the set where it is shown then.
+    private func editable(
+        _ side: Side?,
+        of opening: SetOpening,
+        in item: WorkoutExercise,
+    ) -> SetSheet.Editable? {
+        let place = {
+            let set = session.set(of: opening)
+            return PlannedSet(row: set.row, round: set.round, side: side)
+        }
+        let set = place()
         guard live?.doneAsAnother(set) != nil else {
             return SetSheet.Editable(
                 id: set,
                 item: Binding {
-                    live?.sheetRow(of: set) ?? item
+                    live?.sheetRow(of: place()) ?? item
                 } set: { changed in
-                    session.change(set, to: changed.plannedNumbers(round: set.round))
+                    let numbers = changed.plannedNumbers(round: place().round)
+                    session.change(opening, side: side, to: numbers)
                 },
                 parts: live?.sheetParts(of: set) ?? [],
             )
@@ -154,9 +168,9 @@ extension WorkoutScreen {
             SetSheet.Editable(
                 id: set,
                 item: Binding {
-                    live?.editableAsDone(set, in: session.exercises)?.row ?? done.row
+                    live?.editableAsDone(place(), in: session.exercises)?.row ?? done.row
                 } set: { changed in
-                    session.change(set, to: changed.plannedNumbers(round: 1))
+                    session.change(opening, side: side, to: changed.plannedNumbers(round: 1))
                 },
                 parts: done.parts,
             )
@@ -166,22 +180,23 @@ extension WorkoutScreen {
     /// A set's own sheet: its reps or time and its weight, at the set's own numbers, or each of
     /// its sides', each change sent for that set or side alone, the row's plan untouched.
     @ViewBuilder
-    func setSheet(_ opening: SetOpening, of id: WorkoutExercise.ID) -> some View {
-        if let item = listed.exercises.first(where: { $0.id == id }) {
+    func setSheet(_ opening: SetOpening) -> some View {
+        let set = session.set(of: opening)
+        if let item = listed.exercises.first(where: { $0.id == set.row }) {
             let place = item.place(
-                set: opening.set.round,
+                set: set.round,
                 inRounds: listed.goesInRounds(item.id),
                 locale: locale,
             )
             SetSheet(
                 title: place.text,
-                sets: (live?.setsToStep(in: opening.set) ?? []).compactMap {
-                    editable($0, of: item)
+                sets: (live?.setsToStep(in: set) ?? []).compactMap {
+                    editable($0.side, of: opening, in: item)
                 },
-                plan: session.parts?.isOpen(id) == false ? nil
-                    : item.plannedNumbers(round: opening.set.round).planText(locale: locale),
-                opensOn: (opening.set, opening.part),
-                unlogOffer: live?.unlogOffer(for: opening.set),
+                plan: planned(by: item.id) == nil ? nil
+                    : item.plannedNumbers(round: set.round).planText(locale: locale),
+                opensOn: (set, opening.part),
+                unlogOffer: live?.unlogOffer(for: set),
                 onUnlog: unlog,
             )
         }

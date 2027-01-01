@@ -179,6 +179,28 @@ extension WorkoutPartsTests {
             == [false, false, false, true])
     }
 
+    @Test("A part with a set left has its exercise's sheet, and a finished one its sets alone")
+    func sheets() throws {
+        let sheets = { (fixture: PartsFixture) in
+            let parts = try fixture.live().parts
+            let rows = parts.shown.workout.exercises.map(\.id)
+            return rows.map { id in parts.planned(by: id).flatMap { rows.firstIndex(of: $0) } }
+        }
+        #expect(try sheets(.secondOfSuperset) == [nil, nil, 2, 3, 4])
+        // The first is the third's exercise, up again once its earlier set was un-logged.
+        #expect(try sheets(.earlierUnlogged) == [2, nil, 2, 3])
+        // Gone to Plank, a jump back is offered by it, and lands on its set.
+        let away = try PartsFixture.earlierUnlogged.live().jumped(1, at: 900)
+        let shown = away.parts.shown
+        #expect(shown.workout.exercises.map { shown.offersJump(to: $0.id) }
+            == [true, false, false, false])
+        let back = away.did(
+            away.parts.planned(.jump(to: shown.workout.exercises[0].id)),
+            at: 910,
+        )
+        #expect(back.parts.shown.currentSet?.row == shown.workout.exercises[0].id)
+    }
+
     #if os(macOS)
     @Test("A workout shown by its parts refuses a change, whose set would be another's")
     func refusesWrites() async {
@@ -225,6 +247,20 @@ extension WorkoutPartsTests {
         #expect(stored.plan.target == .reps(20))
         #expect(stored.plan.rest == .byHand(seconds: 30))
         #expect(stored.exercise == row.exercise)
+    }
+
+    @Test("Sets step up to what the plan's most leaves the part, and a write keeps to that")
+    func mostSets() throws {
+        let live = try PartsFixture.alone.live()
+        var item = try #require(live.parts.editable(live.workout.exercises[0].id))
+        // One done as the exercise before.
+        item.plan.sets = PlanLimits.sets.upperBound - 2
+        #expect(item.canStep(.sets, by: .up))
+        item.step(.sets, by: .up)
+        #expect(!item.canStep(.sets, by: .up))
+        #expect(live.parts.storing(item)?.plan.sets == PlanLimits.sets.upperBound)
+        item.plan.sets += 1
+        #expect(live.parts.storing(item)?.plan.sets == PlanLimits.sets.upperBound)
     }
 
     @Test("Reps and weights by set go to the part's own rounds, those done before kept")

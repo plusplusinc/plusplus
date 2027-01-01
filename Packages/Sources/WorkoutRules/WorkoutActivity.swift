@@ -152,7 +152,7 @@ extension LiveWorkout {
     func loggingRunOutCount(at now: Date) -> LiveWorkout? {
         // Logged on the workout's own set, then shown again.
         if let origin {
-            return origin.live.loggingRunOutCount(at: now)?.parts.shown
+            return origin.live.loggingRunOutCount(at: now)?.shownAgain(as: self)
         }
         guard !workoutSession.isPaused, let timed = timedSet,
               timed.isOver(atClock: workoutSession.clock(at: now)), let item = currentExercise
