@@ -7,14 +7,18 @@ import Foundation
 /// A set's numbers for each of several sets, the first first.
 extension [SetNumbers] {
     /// Up to this many sets read one by one, "12, 10, 8"; more read as their range, "6–12".
-    static let mostListed = 5
+    private static let mostListed = 5
 
     /// The same in its rulers' shapes, which are wider.
-    static let mostListedDialed = 3
+    private static let mostListedDialed = 3
 
     /// Whether the sets are few enough to read one by one.
     var isListed: Bool {
-        count <= Self.mostListed
+        isListed(dialed: false)
+    }
+
+    private func isListed(dialed: Bool) -> Bool {
+        count <= (dialed ? Self.mostListedDialed : Self.mostListed)
     }
 
     /// The reps, the seconds, or the distance or the weight in its unit, of each set.
@@ -39,23 +43,18 @@ extension [SetNumbers] {
         dialed: Bool = false,
         locale: Locale,
     ) -> String? {
-        let isRange = isRange || count > (dialed ? Self.mostListedDialed : Self.mostListed)
+        let isRange = isRange || !isListed(dialed: dialed)
         guard let amounts = variedAmounts(of: part) ??
             (dialed && !isRange ? amounts(of: part) : nil)
         else { return nil }
         let shown = shownSets(amounts, isRange: isRange)
         return shown.enumerated().map { index, numbers in
-            // The last weight or distance brings the unit for them all.
-            if index == shown.count - 1 {
-                if part == .weight {
-                    return numbers.weight?
-                        .text(locale: locale, decimals: SetNumbers.decimals(dialed: dialed)) ?? ""
-                }
-                if case let .distance(distance) = numbers.target {
-                    return distance.text(dialed: dialed, locale: locale)
-                }
-            }
-            return numbers.lineValue(of: part, dialed: dialed, locale: locale)
+            numbers.lineValue(
+                of: part,
+                dialed: dialed,
+                hasUnit: index == shown.count - 1,
+                locale: locale,
+            )
         }
         .joined(separator: isRange ? "–" : ", ")
     }
@@ -90,19 +89,29 @@ extension [SetNumbers] {
 }
 
 extension SetNumbers {
-    static func decimals(dialed: Bool) -> ClosedRange<Int> {
+    private static func decimals(dialed: Bool) -> ClosedRange<Int> {
         dialed ? 1 ... 2 : 0 ... 2
     }
 
     /// The target's number alone, or the weight's: "12", "35", "1m 30s"; with `dialed`, in the
-    /// one shape it keeps while a ruler sets it, "35.0", "1m 0s".
-    func lineValue(of part: PlanPart, dialed: Bool = false, locale: Locale) -> String {
+    /// one shape it keeps while a ruler sets it, "35.0", "1m 0s". With `hasUnit`, as the last of
+    /// several that share one, "35 lb", "1.5 mi": reps are named by their label, and a time has
+    /// its units in it.
+    func lineValue(
+        of part: PlanPart,
+        dialed: Bool = false,
+        hasUnit: Bool = false,
+        locale: Locale,
+    ) -> String {
         if part == .weight {
-            return weight?.number(locale: locale, decimals: Self.decimals(dialed: dialed)) ?? ""
+            let decimals = Self.decimals(dialed: dialed)
+            if hasUnit { return weight?.text(locale: locale, decimals: decimals) ?? "" }
+            return weight?.number(locale: locale, decimals: decimals) ?? ""
         }
         return switch target {
         case let .time(seconds) where dialed:
             WorkoutExercise.dialedTimeParts(seconds, locale: locale).text
+        case let .distance(distance) where hasUnit: distance.text(dialed: dialed, locale: locale)
         case let .distance(distance): distance.number(dialed: dialed, locale: locale)
         case .reps, .time: target.number(locale: locale)
         }

@@ -12,7 +12,7 @@ Leaf views take plain values and closures so they preview and snapshot without a
   Green (`accent`) is what's
   active: data, and the controls that make something
   (`makesSomething()`). Purple (`done`) is done: a finished exercise's node, the bars of
-  the sets logged, and a timed set's key filling (`KeyFill`). Sets to do are `toDo` gray, the current row's `rail`. A resting row shows its
+  the sets logged, their numbers in a sheet, and a timed set's key filling (`KeyFill`). Sets to do are `toDo` gray, the current row's `rail`. A resting row shows its
   bars only once started and until finished, at its detail line's trailing end.
   Blue (`railJoin`) marks something arriving: a row joining a rail, a superset a node's drag
   just made, and a generated name typing into the title, for the moment it arrives; nothing

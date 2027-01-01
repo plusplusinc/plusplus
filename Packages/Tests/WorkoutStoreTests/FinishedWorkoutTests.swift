@@ -68,7 +68,7 @@ struct FinishedWorkoutTests {
         }
         let exercise = try #require(finished.workoutSession.loggedExercises(in: .builtIn).first)
         let sets = exercise.sets
-        #expect(sets[1].editable.map { $0.row.plannedNumbers(round: 1) }
+        #expect(sets[1].editable.map { $0.row?.plannedNumbers(round: 1) }
             == [SetNumbers(target: .reps(6), weight: Weight(135, .pounds))])
         #expect(sets.allSatisfy { $0.editable.map(\.parts) == [[.target, .weight]] })
     }

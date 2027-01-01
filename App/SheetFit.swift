@@ -64,7 +64,7 @@ private nonisolated struct SheetRoom: Equatable {
 ///
 /// One whose changes wait to be confirmed (`confirming`) has the app's checkmark at the top right,
 /// which keeps them and closes, and is disabled while nothing differs from what the sheet opened
-/// with. Close asks before it drops them (`question`), as Cues does. A drag down doesn't close the
+/// with. Close asks before it drops them (`question`). A drag down doesn't close the
 /// sheet while there are any: where changes are kept as they are made, it means done.
 struct FittingSheet<Content: View>: View {
     let title: String

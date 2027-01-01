@@ -17,7 +17,9 @@ struct FinishedExerciseSheet: View {
     let finished: WorkoutSession.ID
     let session: AppSession
 
-    @State private var draft: SetsDraft
+    /// What was changed here. Its sets are as they were when the sheet opened: `draft` has them as
+    /// they are now.
+    @State private var changed: SetsDraft
     @State private var open: PlanPart?
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -26,38 +28,48 @@ struct FinishedExerciseSheet: View {
         self.item = item
         self.finished = finished
         self.session = session
-        _draft = State(initialValue: SetsDraft(item.logged.sets))
+        _changed = State(initialValue: SetsDraft(item.logged.sets))
+    }
+
+    /// The sets as logged, one the Watch sent late included, with what was changed.
+    private var draft: SetsDraft {
+        var draft = changed
+        draft.logged = item.logged.sets
+        return draft
     }
 
     var body: some View {
+        let draft = draft
         let edits = draft.edits
         FittingSheet(
             title: item.name,
             confirming: .init(
                 isChanged: !edits.isEmpty,
-                question: draft.changedSets > 1
+                question: Set(edits.map(\.id.wholeSet)).count > 1
                     ? "Discard changes to these sets?" : "Discard changes to this set?",
             ) {
-                for edit in edits {
-                    session.correct(edit.id, to: edit.numbers, in: finished)
-                }
+                session.correct(edits, in: finished)
             },
         ) {
             VStack(alignment: .leading, spacing: Spacing.sm) {
                 words
-                numbers
+                numbers(draft)
             }
         }
         // Not from the first layout, before the sheet has its width: a ruler then landed off its
         // value.
         .onAppear { open = .target }
-        // One the Watch sent late.
-        .onChange(of: item.logged) { draft.logged = item.logged.sets }
     }
 
-    @ViewBuilder private var numbers: some View {
+    @ViewBuilder
+    private func numbers(_ draft: SetsDraft) -> some View {
         ForEach(draft.parts, id: \.self) { part in
-            LoggedValueRow(draft: $draft, part: part, isOpen: open == part) {
+            LoggedValueRow(
+                // Read afresh: two changes can come before the next draw.
+                draft: Binding { self.draft } set: { changed = $0 },
+                part: part,
+                isOpen: open == part,
+            ) {
                 withAnimation(reduceMotion ? nil : .tapChange) {
                     open = open == part ? nil : part
                 }
@@ -96,7 +108,9 @@ private struct LoggedValueRow: View {
     var body: some View {
         if let row = draft.constantRow(part) {
             let isVariable = draft.isVariable(part)
-            let ruler = ruler(row) { amount in draft.changeAll(part) { $0.set(part, to: amount) } }
+            let ruler = row.ruler(of: part, locale: locale) { amount in
+                draft.changeAll(part) { $0.set(part, to: amount) }
+            }
             ValueRow(
                 label: row.label(of: part),
                 value: value(of: row, dialed: isOpen && ruler != nil),
@@ -133,7 +147,7 @@ private struct LoggedValueRow: View {
             lines: draft.logged.indices.map { set in
                 .init(
                     id: set + 1,
-                    name: "Set \((set + 1).formatted(.number.locale(locale)))",
+                    name: "Set \((set + 1).localized(locale))",
                     numbers: isVariable ? numbers(of: set) : [number(row, of: nil)],
                     canSplit: isVariable && draft.canSplit(set, part),
                 )
@@ -180,15 +194,9 @@ private struct LoggedValueRow: View {
         of place: SetsDraft.Place?,
         side: SetSteps.Number.Side? = nil,
     ) -> SetSteps.Number {
-        .init(
-            side: side,
-            value: row.lineValue(of: part, round: 1, dialed: true, locale: locale),
-            number: row.amount(of: part),
-            spokenValue: row.spokenValue(of: part, locale: locale),
-            canDecrease: row.canStep(part, by: .down),
-            canIncrease: row.canStep(part, by: .up),
-            ruler: ruler(row) { amount in change(place) { $0.set(part, to: amount) } },
-        )
+        .init(row, part, side: side, locale: locale) { amount in
+            change(place) { $0.set(part, to: amount) }
+        }
     }
 
     private func change(_ place: SetsDraft.Place?, by change: (inout WorkoutExercise) -> Void) {
@@ -197,13 +205,6 @@ private struct LoggedValueRow: View {
         } else {
             draft.changeAll(part, by: change)
         }
-    }
-
-    private func ruler(
-        _ row: WorkoutExercise,
-        set: @escaping (Double) -> Void,
-    ) -> ValueRuler? {
-        row.ruler(of: part, locale: locale, set: set)
     }
 
     private func value(of row: WorkoutExercise, dialed: Bool) -> RowValue {

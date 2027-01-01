@@ -116,15 +116,20 @@ struct SetStepLines: View {
         )
     }
 
+    /// A line comes once the ones beside it have made its room, and goes before they close it.
+    private static var lineTransition: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.animation(.fade.delay(Motion.keyStrike)),
+            removal: .opacity.animation(.quickChange),
+        )
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(steps.lines.filter { isVariable || $0.id == shownID }) { line in
                 lineAndRoom(line)
                     .matchedGeometryEffect(id: line.id, in: cards)
-                    .transition(.asymmetric(
-                        insertion: .opacity.animation(.fade.delay(Motion.keyStrike)),
-                        removal: .opacity.animation(.quickChange),
-                    ))
+                    .transition(Self.lineTransition)
             }
         }
         // One ruler and one card, which go from line to line together, under them all: passing a
@@ -182,10 +187,7 @@ struct SetStepLines: View {
                     }
                     // The first's name reaches down beside the second, whose room lies over it.
                     .zIndex(index == 0 ? 1 : 0)
-                    .transition(.asymmetric(
-                        insertion: .opacity.animation(.fade.delay(Motion.keyStrike)),
-                        removal: .opacity.animation(.quickChange),
-                    ))
+                    .transition(Self.lineTransition)
                 }
             }
             // Each line keeps the card's room around its keys whether or not the card is there,

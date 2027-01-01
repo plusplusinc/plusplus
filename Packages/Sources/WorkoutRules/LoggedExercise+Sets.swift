@@ -6,34 +6,24 @@ public struct ReviewedSet: Identifiable, Equatable, Sendable {
     public let id: PlannedSet
     /// The set, or its left then its right, one of which may never have been logged.
     public let sides: [ReviewedSide]
-
-    /// What of it can be put right.
-    public var editable: [EditableSet] {
-        sides.compactMap(\.editable)
-    }
 }
 
 /// A set done, or one side of it.
 public struct ReviewedSide: Identifiable, Equatable, Sendable {
-    public let id: PlannedSet
-    /// As logged; nil for a side never logged.
-    public let numbers: SetNumbers?
-    /// To put it right. Nil where that can't be: a side never logged, one whose exercise has been
-    /// deleted, or one with a weight of an exercise that holds none now.
-    public let editable: EditableSet?
-}
-
-/// A set a finished workout logged, or a side of one, to put right on its own.
-public struct EditableSet: Identifiable, Equatable, Sendable {
     /// The set as logged, on its side, which a correction names
     /// (`WorkoutSession.correcting(_:to:)`): a pair's whole set names neither side.
     public let id: PlannedSet
-    /// A row of its exercise as it is now at the set's numbers.
-    public var row: WorkoutExercise
+    /// As logged; nil for a side never logged.
+    public let numbers: SetNumbers?
+    /// A row of its exercise as it is now at the set's numbers, to put it right by. Nil where that
+    /// can't be: a side never logged, one whose exercise has been deleted, or one with a weight of
+    /// an exercise that holds none now.
+    public let row: WorkoutExercise?
 
-    /// The numbers it has.
-    public var parts: [PlanPart] {
-        [.target] + (row.plan.weight == nil ? [] : [.weight])
+    /// Whether it has `part` to put right.
+    public func canChange(_ part: PlanPart) -> Bool {
+        guard let row else { return false }
+        return part == .target || row.plan.weight != nil
     }
 }
 
@@ -42,11 +32,7 @@ extension LoggedExercise {
     public var sets: [ReviewedSet] {
         rounds.map { round in
             let logged = round.ordered.map { set in
-                ReviewedSide(
-                    id: set.planned,
-                    numbers: set.numbers,
-                    editable: row(of: set).map { EditableSet(id: set.planned, row: $0) },
-                )
+                ReviewedSide(id: set.planned, numbers: set.numbers, row: row(of: set))
             }
             return ReviewedSet(
                 id: round.sides[0].planned.wholeSet,
@@ -63,7 +49,7 @@ extension LoggedExercise {
             return ReviewedSide(
                 id: PlannedSet(row: logged.id.row, round: logged.id.round, side: side),
                 numbers: nil,
-                editable: nil,
+                row: nil,
             )
         }
     }

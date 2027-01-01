@@ -13,26 +13,22 @@ extension SetsDraft {
         dialed: Bool = false,
         locale: Locale = .current,
     ) -> (full: String, short: String?) {
-        guard let row = constantRow(part) else { return (loggedValue(of: part, locale: locale), nil)
-        }
-        let sets = shownNumbers(of: part)
-        let all = sets.joined().compactMap(\.self)
-        guard isVariable(part), dialed || all.variedAmounts(of: part) != nil else {
-            let alike = all.first.map(row.at) ?? row
+        guard let row = constantRow(part) else { return ("", nil) }
+        let numbers = shownNumbers(of: part).compactMap { $0[0] }
+        guard isVariable(part),
+              let full = numbers.variedText(of: part, dialed: dialed, locale: locale)
+        else {
+            let alike = numbers.first.map(row.at) ?? row
             return (
                 dialed ? alike.dialedValue(of: part, locale: locale)
                     : alike.value(of: part, locale: locale),
                 nil,
             )
         }
-        let range = all.variedText(of: part, isRange: true, dialed: dialed, locale: locale)
-            .map { row.qualified($0, part) }
-        let isListed = sets.count <= (dialed ? [SetNumbers].mostListedDialed
-            : [SetNumbers].mostListed)
-        guard isListed || range == nil else { return (range ?? "", nil) }
+        let range = numbers.variedText(of: part, isRange: true, dialed: dialed, locale: locale)
         return (
-            row.qualified(Self.list(sets, of: part, dialed: dialed, locale: locale), part),
-            range,
+            row.qualified(full, part),
+            range == full ? nil : range.map { row.qualified($0, part) },
         )
     }
 
@@ -47,21 +43,17 @@ extension SetsDraft {
         guard let row = constantRow(part),
               let sides = Self.differing(in: shownNumbers(of: part), part)
         else { return nil }
-        let last = sides.lastIndex { $0 != nil }
-        return zip(Side.allCases, sides.indices).map { side, index in
-            (side, sides[index].map { numbers in
-                let number = numbers.lineValue(of: part, dialed: dialed, locale: locale)
-                guard index == last else { return number }
-                let unit = numbers.unit(of: part, dialed: dialed, locale: locale)
-                return row.qualified(number + unit, part)
-            })
+        let texts = Self.texts(sides, of: part, dialed: dialed, hasUnit: true, locale: locale)
+        let last = texts.lastIndex { $0 != nil }
+        return zip(Side.allCases, texts.indices).map { side, index in
+            (side, index == last ? texts[index].map { row.qualified($0, part) } : texts[index])
         }
     }
 
     /// The same in words, for VoiceOver: "8 reps", "8, 8, and 6 reps", or, with a set's sides
     /// apart, "8 reps, left 8 reps and right 6 reps, and 8 reps".
     public func spokenValue(of part: PlanPart, locale: Locale = .current) -> String {
-        guard let row = constantRow(part) else { return loggedValue(of: part, locale: locale) }
+        guard let row = constantRow(part) else { return "" }
         let sets = shownNumbers(of: part)
         func spoken(_ numbers: [SetNumbers]) -> String {
             row.qualified(numbers.spokenText(of: part, locale: locale), part, spoken: true)
@@ -103,11 +95,11 @@ extension SetsDraft {
         let all = sets.joined().compactMap(\.self)
         guard all.variedAmounts(of: part) != nil || hasGap(sets), all.isListed else {
             return Self.differing(in: sets, part)
-                .map { Self.list([$0], of: part, dialed: false, locale: locale) }
+                .map { Self.list([$0], of: part, locale: locale) }
                 ?? all.variedText(of: part, locale: locale)
-                ?? Self.list([all.prefix(1).map(\.self)], of: part, dialed: false, locale: locale)
+                ?? Self.list([all.prefix(1).map(\.self)], of: part, locale: locale)
         }
-        return Self.list(sets, of: part, dialed: false, locale: locale)
+        return Self.list(sets, of: part, locale: locale)
     }
 
     /// Each set's numbers as its lines have them: one, or its left and its right.
@@ -132,34 +124,37 @@ extension SetsDraft {
         }
     }
 
-    /// Each set's number, the sides that differ as both, and the unit once, after the last.
+    /// Each set's number, the sides that differ as both, and the unit once, by the last.
     private static func list(
         _ sets: [[SetNumbers?]],
         of part: PlanPart,
-        dialed: Bool,
         locale: Locale,
     ) -> String {
-        let texts = sets.map { sides in
-            bothSides(sides.map { $0?.lineValue(of: part, dialed: dialed, locale: locale) ?? "–" })
+        sets.enumerated().map { index, sides in
+            let shown = differing(in: [sides], part) ?? Array(sides.prefix(1))
+            return texts(shown, of: part, hasUnit: index == sets.count - 1, locale: locale)
+                .map { $0 ?? "–" }
+                .joined(separator: "/")
         }
-        let last = sets.joined().compactMap(\.self).last
-        return texts.joined(separator: ", ")
-            + (last?.unit(of: part, dialed: dialed, locale: locale) ?? "")
+        .joined(separator: ", ")
     }
-}
 
-extension SetNumbers {
-    /// What follows the last number of a list: " lb", " mi"; nothing for reps, which their label
-    /// names, or a time, which has its units in it.
-    fileprivate func unit(of part: PlanPart, dialed: Bool, locale: Locale) -> String {
-        let whole: String? = if part == .weight {
-            weight?.text(locale: locale, decimals: Self.decimals(dialed: dialed))
-        } else if case let .distance(distance) = target {
-            distance.text(dialed: dialed, locale: locale)
-        } else {
-            nil
+    /// Each side's number, with `hasUnit` the last one logged bringing the unit for both.
+    private static func texts(
+        _ sides: [SetNumbers?],
+        of part: PlanPart,
+        dialed: Bool = false,
+        hasUnit: Bool,
+        locale: Locale,
+    ) -> [String?] {
+        let last = sides.lastIndex { $0 != nil }
+        return sides.enumerated().map { index, numbers in
+            numbers?.lineValue(
+                of: part,
+                dialed: dialed,
+                hasUnit: hasUnit && index == last,
+                locale: locale,
+            )
         }
-        let number = lineValue(of: part, dialed: dialed, locale: locale)
-        return whole.map { String($0.dropFirst(number.count)) } ?? ""
     }
 }

@@ -62,26 +62,22 @@ public struct SetsDraft: Equatable, Sendable {
     public var edits: [(id: PlannedSet, numbers: SetNumbers)] {
         logged.indices.flatMap { set in
             logged[set].sides.indices.compactMap { side in
-                guard let editable = logged[set].sides[side].editable else { return nil }
-                let before = editable.row.plannedNumbers(round: 1)
-                let numbers = editable.parts.reduce(before) {
-                    $0.taking($1, from: numbers(of: $1, at: Place(set: set, side: side)) ?? before)
+                let place = Place(set: set, side: side)
+                let done = logged[set].sides[side]
+                guard let before = done.row?.plannedNumbers(round: 1) else { return nil }
+                let numbers = [.target, .weight].filter(done.canChange).reduce(before) {
+                    $0.taking($1, from: numbers(of: $1, at: place) ?? before)
                 }
-                return numbers == before ? nil : (editable.id, numbers)
+                return numbers == before ? nil : (done.id, numbers)
             }
         }
-    }
-
-    /// How many sets `edits` changes, a set's two sides being one.
-    public var changedSets: Int {
-        Set(edits.map(\.id.wholeSet)).count
     }
 
     // MARK: Constant and Variable
 
     public func isVariable(_ part: PlanPart) -> Bool {
         switch self[part].mode {
-        case .asLogged: !areAlike(places(with: part), part) { loggedNumbers(part, at: $0) }
+        case .asLogged: !areAlike(places(with: part), part) { loggedNumbers(at: $0) }
         case .constant: false
         case .variable: true
         }
@@ -107,7 +103,7 @@ public struct SetsDraft: Equatable, Sendable {
     /// Whether a set has each side to put right, so its two can share a number.
     public func canSplit(_ set: Int, _ part: PlanPart) -> Bool {
         let sides = logged[set].sides
-        return sides.count == 2 && sides.allSatisfy { $0.editable?.parts.contains(part) == true }
+        return sides.count == 2 && sides.allSatisfy { $0.canChange(part) }
     }
 
     /// Whether a set's sides each have their own number: asked for, logged so, or one of them
@@ -130,7 +126,7 @@ public struct SetsDraft: Equatable, Sendable {
     }
 
     private func sidesDiffer(_ set: Int, _ part: PlanPart) -> Bool {
-        !areAlike([0, 1].map { Place(set: set, side: $0) }, part) { loggedNumbers(part, at: $0) }
+        !areAlike([0, 1].map { Place(set: set, side: $0) }, part) { loggedNumbers(at: $0) }
     }
 
     // MARK: Reading and stepping
@@ -138,16 +134,15 @@ public struct SetsDraft: Equatable, Sendable {
     /// The row to read and step a part by, Constant at its number: every set's while the part is
     /// Constant, else the one at `place`. Nil for one that can't be changed.
     public func row(_ part: PlanPart, at place: Place) -> WorkoutExercise? {
-        guard let editable = logged[place.set].sides[place.side].editable,
-              editable.parts.contains(part), let numbers = numbers(of: part, at: place)
-        else { return nil }
-        return editable.row.at(numbers)
+        let side = logged[place.set].sides[place.side]
+        guard side.canChange(part), let numbers = numbers(of: part, at: place) else { return nil }
+        return side.row?.at(numbers)
     }
 
     /// The row every set's number is stepped by while a part is Constant.
     public func constantRow(_ part: PlanPart) -> WorkoutExercise? {
         guard let first = places(with: part).first, let numbers = constant(part) else { return nil }
-        return logged[first.set].sides[first.side].editable?.row.at(numbers)
+        return logged[first.set].sides[first.side].row?.at(numbers)
     }
 
     /// Changes a part for every set and side, whether or not it was Constant.
@@ -173,9 +168,8 @@ public struct SetsDraft: Equatable, Sendable {
     /// The numbers at `place` as the sheet has them, of which `part` counts; as logged for a set
     /// that can't be changed, and nil for a side never logged.
     func numbers(of part: PlanPart, at place: Place) -> SetNumbers? {
-        guard let before = loggedNumbers(part, at: place) else { return nil }
-        guard logged[place.set].sides[place.side].editable?.parts.contains(part) == true
-        else { return before }
+        guard let before = loggedNumbers(at: place) else { return nil }
+        guard logged[place.set].sides[place.side].canChange(part) else { return before }
         let numbers = isVariable(part) ? ownNumbers(part, at: place) : constant(part)
         // One that reads as it did is as it was: a weight logged in the other unit stays.
         guard let numbers, fits(numbers, part, at: place),
@@ -208,19 +202,19 @@ public struct SetsDraft: Equatable, Sendable {
     private func places(with part: PlanPart) -> [Place] {
         logged.indices.flatMap { set in
             logged[set].sides.indices.lazy.map { Place(set: set, side: $0) }.filter {
-                logged[$0.set].sides[$0.side].editable?.parts.contains(part) == true
+                logged[$0.set].sides[$0.side].canChange(part)
             }
         }
     }
 
-    private func loggedNumbers(_: PlanPart, at place: Place) -> SetNumbers? {
+    private func loggedNumbers(at place: Place) -> SetNumbers? {
         let side = logged[place.set].sides[place.side]
-        return side.editable?.row.plannedNumbers(round: 1) ?? side.numbers
+        return side.row?.plannedNumbers(round: 1) ?? side.numbers
     }
 
     private func ownNumbers(_ part: PlanPart, at place: Place) -> SetNumbers? {
         let owner = owner(of: place, part)
-        return self[part].own[id(of: owner)] ?? loggedNumbers(part, at: owner)
+        return self[part].own[id(of: owner)] ?? loggedNumbers(at: owner)
     }
 
     private func constant(_ part: PlanPart) -> SetNumbers? {
@@ -230,7 +224,7 @@ public struct SetsDraft: Equatable, Sendable {
     /// Whether `numbers` can stand at `place`: an exercise given another measure mid-workout has
     /// sets of both.
     private func fits(_ numbers: SetNumbers, _ part: PlanPart, at place: Place) -> Bool {
-        guard let before = loggedNumbers(part, at: place) else { return false }
+        guard let before = loggedNumbers(at: place) else { return false }
         return part == .weight || numbers.target.measure == before.target.measure
     }
 

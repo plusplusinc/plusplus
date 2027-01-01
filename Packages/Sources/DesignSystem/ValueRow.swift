@@ -275,8 +275,8 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         Int(28 / max(typeScale, 1))
     }
 
-    /// Whether the value is one its sets can each have, short enough for one line, where each
-    /// number changes in its own place.
+    /// Whether the value is one its sets can each have, where each number changes in its own place:
+    /// short enough for one line, or with something shorter to read where it isn't.
     private var isPieced: Bool {
         value.short != nil || value.sides != nil || sets != nil && !dynamicTypeSize
             .isAccessibilitySize

@@ -49,12 +49,16 @@ struct SetsDraftTests {
             .joined(separator: " ")
     }
 
+    private func changedSets(_ draft: SetsDraft) -> Int {
+        Set(draft.edits.map(\.id.wholeSet)).count
+    }
+
     /// Every number the workout would have with the changes kept.
     private func kept(_ draft: SetsDraft) -> [Int] {
         let edits = draft.edits
-        return draft.logged.flatMap(\.editable).map { set in
+        return draft.logged.flatMap(\.editable).compactMap { set in
             let numbers = edits.first { $0.id == set.id }?.numbers
-            return (numbers ?? set.row.plannedNumbers(round: 1)).target.amount
+            return (numbers ?? set.numbers)?.target.amount
         }
     }
 
@@ -72,7 +76,7 @@ struct SetsDraftTests {
         draft.changeAll(.target, by: down)
         #expect(reps(draft) == "7")
         #expect(kept(draft) == [7, 7, 7, 7, 7, 7])
-        #expect(draft.changedSets == 3)
+        #expect(changedSets(draft) == 3)
     }
 
     @Test("A set's sides taken apart change alone, together again take the left's, and come back")
@@ -85,7 +89,7 @@ struct SetsDraftTests {
         draft.change(.target, at: right, by: down)
         #expect(reps(draft) == "L 8 R 6")
         #expect(kept(draft) == [8, 8, 8, 6, 8, 8])
-        #expect(draft.changedSets == 1)
+        #expect(changedSets(draft) == 1)
         #expect(draft.spokenValue(of: .target, locale: locale)
             == "8 reps, left 8 reps and right 6 reps, and 8 reps")
         // The weight keeps its own.
@@ -206,5 +210,18 @@ struct SetsDraftTests {
         let second = try squat([[8, 8], [5, 5]]).logged[1]
         draft.logged = [first, second]
         #expect(kept(draft) == [7, 7, 5, 5])
+    }
+}
+
+extension ReviewedSet {
+    /// What of it can be put right.
+    var editable: [ReviewedSide] {
+        sides.filter { $0.canChange(.target) }
+    }
+}
+
+extension ReviewedSide {
+    var parts: [PlanPart] {
+        [.target, .weight].filter(canChange)
     }
 }

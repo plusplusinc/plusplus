@@ -81,22 +81,16 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
                 let set = row.at(round: round)
                 return SetSteps.Line(
                     id: round,
-                    name: "\(bySet.word) \(round.formatted(.number.locale(locale)))",
-                    numbers: [.init(
-                        value: row.lineValue(of: part, round: round, dialed: true, locale: locale),
-                        number: set.amount(of: part),
-                        spokenValue: set.spokenValue(of: part, locale: locale),
-                        canDecrease: set.canStep(part, by: .down),
-                        canIncrease: set.canStep(part, by: .up),
-                        ruler: set.ruler(of: part, locale: locale) { amount in
-                            if isVariable {
-                                item.set(part, round: round, to: amount)
-                            } else {
-                                item.set(part, to: amount)
-                            }
-                        }?
-                            .onMotionChange(onRulerMotion),
-                    )],
+                    name: "\(bySet.word) \(round.localized(locale))",
+                    numbers: [.init(set, part, locale: locale) { amount in
+                        if isVariable {
+                            item.set(part, round: round, to: amount)
+                        } else {
+                            item.set(part, to: amount)
+                        }
+                    } onMotion: {
+                        onRulerMotion($0)
+                    }],
                 )
             },
             onStep: { round, _, key in
@@ -195,6 +189,28 @@ extension RowValue {
         self = .time(
             time.units.map { TimePiece(id: $0.id, number: $0.number, unit: $0.unit) },
             words: time.words,
+        )
+    }
+}
+
+extension SetSteps.Number {
+    /// `row`'s number for `part`, Constant at it, which its ruler sets.
+    init(
+        _ row: WorkoutExercise,
+        _ part: PlanPart,
+        side: Side? = nil,
+        locale: Locale,
+        set: @escaping (Double) -> Void,
+        onMotion: @escaping (RulerMotion) -> Void = { _ in },
+    ) {
+        self.init(
+            side: side,
+            value: row.lineValue(of: part, round: 1, dialed: true, locale: locale),
+            number: row.amount(of: part),
+            spokenValue: row.spokenValue(of: part, locale: locale),
+            canDecrease: row.canStep(part, by: .down),
+            canIncrease: row.canStep(part, by: .up),
+            ruler: row.ruler(of: part, locale: locale, set: set)?.onMotionChange(onMotion),
         )
     }
 }

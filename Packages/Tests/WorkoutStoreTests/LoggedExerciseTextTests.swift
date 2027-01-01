@@ -92,7 +92,7 @@ struct LoggedExerciseTextTests {
     @Test("A set is put right at its own numbers, or its sides at theirs; a deleted one's, never")
     func rows() {
         let bench = sets("barbell-bench-press", [(5, 55)], planned: (5, 45)).sets
-        #expect(bench[0].editable.map(\.row.plan.weight) == [Fixture.pounds(55)])
+        #expect(bench[0].editable.map(\.row?.plan.weight) == [Fixture.pounds(55)])
         #expect(bench[0].editable.map(\.parts) == [[.target, .weight]])
         let side = exercise("side-plank", [
             Fixture.set("side-plank", .time(seconds: 45), side: .left),

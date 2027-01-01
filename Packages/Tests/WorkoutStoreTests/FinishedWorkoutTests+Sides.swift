@@ -46,7 +46,7 @@ extension FinishedWorkoutTests {
         let sets = try #require(after.loggedExercises(in: .builtIn).first).sets
         #expect(sets.count == 3)
         #expect(sets[0].editable.map(\.id) == [side(.left, of: before), right])
-        #expect(sets[0].editable.map { $0.row.plannedNumbers(round: 1) } == [
+        #expect(sets[0].editable.map { $0.row?.plannedNumbers(round: 1) } == [
             numbers(10), numbers(8, 25),
         ])
     }
