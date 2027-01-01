@@ -17,9 +17,7 @@ struct FinishedExerciseSheet: View {
     let finished: WorkoutSession.ID
     let session: AppSession
 
-    /// What was changed here. Its sets are as they were when the sheet opened: `draft` has them as
-    /// they are now.
-    @State private var changed: SetsDraft
+    @State private var draft: SetsDraft
     @State private var open: PlanPart?
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -28,18 +26,10 @@ struct FinishedExerciseSheet: View {
         self.item = item
         self.finished = finished
         self.session = session
-        _changed = State(initialValue: SetsDraft(item.logged.sets))
-    }
-
-    /// The sets as logged, one the Watch sent late included, with what was changed.
-    private var draft: SetsDraft {
-        var draft = changed
-        draft.logged = item.logged.sets
-        return draft
+        _draft = State(initialValue: SetsDraft(item.logged.sets))
     }
 
     var body: some View {
-        let draft = draft
         let edits = draft.edits
         FittingSheet(
             title: item.name,
@@ -53,7 +43,7 @@ struct FinishedExerciseSheet: View {
         ) {
             VStack(alignment: .leading, spacing: Spacing.sm) {
                 words
-                numbers(draft)
+                numbers
             }
         }
         // Not from the first layout, before the sheet has its width: a ruler then landed off its
@@ -61,23 +51,18 @@ struct FinishedExerciseSheet: View {
         .onAppear { open = .target }
     }
 
-    @ViewBuilder
-    private func numbers(_ draft: SetsDraft) -> some View {
+    @ViewBuilder private var numbers: some View {
         ForEach(draft.parts, id: \.self) { part in
-            LoggedValueRow(
-                // Read afresh: two changes can come before the next draw.
-                draft: Binding { self.draft } set: { changed = $0 },
-                part: part,
-                isOpen: open == part,
-            ) {
+            LoggedValueRow(draft: $draft, part: part, isOpen: open == part) {
                 withAnimation(reduceMotion ? nil : .tapChange) {
                     open = open == part ? nil : part
                 }
             }
         }
-        if draft.parts.isEmpty {
+        let unchanging = draft.loggedValues(locale: locale)
+        if !unchanging.isEmpty {
             VStack(spacing: 0) {
-                ForEach(draft.loggedValues(locale: locale), id: \.label) { label, value in
+                ForEach(unchanging, id: \.label) { label, value in
                     InfoRow(label, value: value)
                 }
             }

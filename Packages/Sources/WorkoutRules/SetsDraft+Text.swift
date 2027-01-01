@@ -6,7 +6,8 @@ import Foundation
 extension SetsDraft {
     /// A part's value where no set's sides differ (`sidesValue(of:)`): its one number, or each
     /// set's, "8, 8, 6", "30, 27.5 lb"; for more sets than a line lists, or in place of the list
-    /// where that doesn't fit (`short`), their range, "6–8". `dialed`, in the shape a ruler sets
+    /// where that doesn't fit (`short`), their range, "6–8"; each with what it counts where they
+    /// count different things, "1.5 mi, 10 reps". `dialed`, in the shape a ruler sets
     /// it in.
     public func value(
         of part: PlanPart,
@@ -15,6 +16,9 @@ extension SetsDraft {
     ) -> (full: String, short: String?) {
         guard let row = constantRow(part) else { return ("", nil) }
         let numbers = shownNumbers(of: part).compactMap { $0[0] }
+        if isVariable(part), isMixed(part) {
+            return (numbers.map { $0.target.text(locale: locale) }.joined(separator: ", "), nil)
+        }
         guard isVariable(part),
               let full = numbers.variedText(of: part, dialed: dialed, locale: locale)
         else {
@@ -58,7 +62,8 @@ extension SetsDraft {
         func spoken(_ numbers: [SetNumbers]) -> String {
             row.qualified(numbers.spokenText(of: part, locale: locale), part, spoken: true)
         }
-        guard isVariable(part), sets.contains(where: { $0.count > 1 }) else {
+        guard isVariable(part) else { return spoken([row.plannedNumbers(round: 1)]) }
+        guard isMixed(part) || sets.contains(where: { $0.count > 1 }) else {
             return spoken(sets.joined().compactMap(\.self))
         }
         return sets.map { sides in
@@ -81,17 +86,27 @@ extension SetsDraft {
         numbers(of: part, at: place)?.lineValue(of: part, dialed: true, locale: locale)
     }
 
-    /// What was logged of an exercise whose sets can't be changed, since deleted or with no
-    /// weight now: its measure's name and the numbers, then its weight.
+    /// What was logged that no set has to change, its exercise since deleted or with no weight
+    /// now: its measure's name and the numbers, then its weight.
     public func loggedValues(locale: Locale = .current) -> [(label: String, value: String)] {
-        guard let first = logged.lazy.flatMap(\.sides).compactMap(\.numbers).first
-        else { return [] }
-        return [(first.target.measure.name, loggedValue(of: .target, locale: locale))]
-            + (first.weight == nil ? [] : [("Weight", loggedValue(of: .weight, locale: locale))])
+        let all = logged.flatMap(\.sides).compactMap(\.numbers)
+        let parts = parts
+        var values: [(label: String, value: String)] = []
+        if let first = all.first, !parts.contains(.target) {
+            values.append((first.target.measure.name, loggedValue(of: .target, locale: locale)))
+        }
+        if all.contains(where: { $0.weight != nil }), !parts.contains(.weight) {
+            values.append(("Weight", loggedValue(of: .weight, locale: locale)))
+        }
+        return values
     }
 
     private func loggedValue(of part: PlanPart, locale: Locale) -> String {
-        let sets = logged.map { $0.sides.map(\.numbers) }
+        let sets = logged.map { set in
+            set.sides.map { side in
+                side.numbers.flatMap { part == .weight && $0.weight == nil ? nil : $0 }
+            }
+        }
         let all = sets.joined().compactMap(\.self)
         guard all.variedAmounts(of: part) != nil || hasGap(sets), all.isListed else {
             return Self.differing(in: sets, part)
@@ -108,6 +123,13 @@ extension SetsDraft {
             let sides = isVariable(part) && isSplit(set, part) ? logged[set].sides.count : 1
             return (0 ..< sides).map { numbers(of: part, at: Place(set: set, side: $0)) }
         }
+    }
+
+    /// Whether its sets count different things: its exercise was given another measure between
+    /// them.
+    private func isMixed(_ part: PlanPart) -> Bool {
+        part == .target
+            && Set(logged.flatMap(\.sides).compactMap(\.numbers?.target.measure)).count > 1
     }
 
     private func hasGap(_ sets: [[SetNumbers?]]) -> Bool {
@@ -130,9 +152,10 @@ extension SetsDraft {
         of part: PlanPart,
         locale: Locale,
     ) -> String {
-        sets.enumerated().map { index, sides in
+        let last = sets.lastIndex { $0.contains { $0 != nil } }
+        return sets.enumerated().map { index, sides in
             let shown = differing(in: [sides], part) ?? Array(sides.prefix(1))
-            return texts(shown, of: part, hasUnit: index == sets.count - 1, locale: locale)
+            return texts(shown, of: part, hasUnit: index == last, locale: locale)
                 .map { $0 ?? "–" }
                 .joined(separator: "/")
         }

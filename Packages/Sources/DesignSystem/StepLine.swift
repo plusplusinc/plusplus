@@ -88,6 +88,8 @@ struct StepLine: View, Equatable {
             .animation(keyedFade) { $0.opacity(isVariable ? 1 : 0) }
             .geometryGroup()
             .accessibilityShown(isVariable)
+            // A tap on it picks its side, by the line's room behind it (`SetStepLines`).
+            .allowsHitTesting(false)
             key(.decrease)
                 .disabled(!number.canDecrease)
             key(.increase)
@@ -99,6 +101,7 @@ struct StepLine: View, Equatable {
                     .lineLimit(1)
                     .animation(keyedFade) { $0.opacity(isVariable ? 1 : 0) }
                     .geometryGroup()
+                    .allowsHitTesting(false)
                     .transition(.opacity)
             }
         }

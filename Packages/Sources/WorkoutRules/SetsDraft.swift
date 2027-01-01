@@ -9,8 +9,10 @@ import Foundation
 /// Going back to one number loses nothing while the draft lasts: the sets' own numbers come back
 /// with Variable, and a set's right side with its sides apart.
 public struct SetsDraft: Equatable, Sendable {
-    /// As logged, which can grow while the sheet is up: the Watch can send a set late.
-    public var logged: [ReviewedSet]
+    /// As logged when the sheet opened. One the Watch sends late is there the next time: joining
+    /// here, it could land ahead of the set being changed, or take a Constant number nobody saw it
+    /// take.
+    public let logged: [ReviewedSet]
     private var target = Changes()
     private var weight = Changes()
 
@@ -23,7 +25,7 @@ public struct SetsDraft: Equatable, Sendable {
     /// What was changed of one part.
     private struct Changes: Equatable {
         var mode = Mode.asLogged
-        /// The Constant number once it has been one.
+        /// The Constant number once it has been one, until a set is given its own.
         var constant: SetNumbers?
         /// Each set's or side's own number, its left's for both sides together.
         var own: [PlannedSet: SetNumbers] = [:]
@@ -77,7 +79,7 @@ public struct SetsDraft: Equatable, Sendable {
 
     public func isVariable(_ part: PlanPart) -> Bool {
         switch self[part].mode {
-        case .asLogged: !areAlike(places(with: part), part) { loggedNumbers(at: $0) }
+        case .asLogged: !areAlike(loggedPlaces(with: part), part) { loggedNumbers(at: $0) }
         case .constant: false
         case .variable: true
         }
@@ -162,6 +164,7 @@ public struct SetsDraft: Equatable, Sendable {
         guard isVariable(part), var row = row(part, at: place) else { return }
         change(&row)
         self[part].mode = .variable
+        self[part].constant = nil
         self[part].own[id(of: owner(of: place, part))] = row.plannedNumbers(round: 1)
     }
 
@@ -203,6 +206,15 @@ public struct SetsDraft: Equatable, Sendable {
         logged.indices.flatMap { set in
             logged[set].sides.indices.lazy.map { Place(set: set, side: $0) }.filter {
                 logged[$0.set].sides[$0.side].canChange(part)
+            }
+        }
+    }
+
+    /// Every set and side done with `part`, those that can't be changed included.
+    private func loggedPlaces(with part: PlanPart) -> [Place] {
+        logged.indices.flatMap { set in
+            logged[set].sides.indices.lazy.map { Place(set: set, side: $0) }.filter {
+                loggedNumbers(at: $0).map { part == .target || $0.weight != nil } ?? false
             }
         }
     }

@@ -201,15 +201,57 @@ struct SetsDraftTests {
         #expect(draft.loggedValues(locale: locale).map(\.value) == ["8, 6", "45\u{00A0}lb"])
     }
 
-    @Test("A set logged late, while the sheet is up, joins with the changes made kept")
-    func late() throws {
-        var draft = try squat([[8, 8]])
+    @Test("Every set stepped to the same number keeps it through Constant and back")
+    func alikeAgain() throws {
+        var draft = try squat([[8, 8], [8, 8]])
         draft.setVariable(true, .target)
-        draft.change(.target, at: .init(set: 0, side: 0), by: down)
-        let first = draft.logged[0]
-        let second = try squat([[8, 8], [5, 5]]).logged[1]
-        draft.logged = [first, second]
-        #expect(kept(draft) == [7, 7, 5, 5])
+        for set in 0 ... 1 {
+            draft.change(.target, at: .init(set: set, side: 0), by: down)
+        }
+        draft.setVariable(false, .target)
+        #expect(reps(draft) == "7")
+        draft.setVariable(true, .target)
+        #expect(kept(draft) == [7, 7, 7, 7])
+    }
+
+    @Test("With only right sides logged, a Constant number is still read out")
+    func rightAlone() throws {
+        let draft = try squat([[nil, 8]])
+        #expect(!draft.isVariable(.target))
+        #expect(reps(draft) == "8")
+        #expect(draft.spokenValue(of: .target, locale: locale) == "8 reps")
+    }
+
+    /// A push-up holds no weight, so its first set, logged with one, can't be changed.
+    @Test(
+        "A set that can't be changed counts in whether they vary, and its weight is there to read",
+    )
+    func someUnchangeable() throws {
+        let sets = [
+            LogFixture.set("push-up", round: 1, .reps(12), Weight(30, .pounds)),
+            LogFixture.set("push-up", round: 2, .reps(10)),
+        ]
+        let session = LogFixture.workoutSession(daysAgo: 0, sets)
+        let draft = try SetsDraft(#require(session.loggedExercises(in: .builtIn).first).sets)
+        #expect(draft.parts == [.target])
+        #expect(reps(draft) == "12, 10")
+        #expect(draft.loggedValues(locale: locale).map(\.label) == ["Weight"])
+        #expect(draft.loggedValues(locale: locale).map(\.value) == ["30\u{00A0}lb, –"])
+    }
+
+    @Test("Sets that count different things each say what, and no step crosses between them")
+    func mixed() throws {
+        let sets = [
+            LogFixture.set("push-up", round: 1, .reps(30)),
+            LogFixture.set("push-up", round: 2, .time(seconds: 30)),
+        ]
+        let session = LogFixture.workoutSession(daysAgo: 0, sets)
+        var draft = try SetsDraft(#require(session.loggedExercises(in: .builtIn).first).sets)
+        #expect(draft.isVariable(.target))
+        #expect(reps(draft) == "30\u{00A0}reps, 30s")
+        #expect(draft.spokenValue(of: .target, locale: locale) == "30 reps and 30 seconds")
+        draft.changeAll(.target, by: down)
+        #expect(draft.edits.map(\.numbers.target) == [.reps(29)])
     }
 }
 
