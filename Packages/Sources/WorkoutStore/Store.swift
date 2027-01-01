@@ -173,7 +173,7 @@ public actor Store {
     /// two writes.
     private func deleteIfCleared(workoutID: UUID) throws {
         guard let workout = try stored(id: workoutID),
-              Workout.holdsNothing(name: workout.name, rowCount: workout.exercises?.count ?? 0)
+              holdsNothing(workout, rowCount: workout.exercises?.count ?? 0)
         else { return }
         try dropFromRoutine(workoutID)
         modelContext.delete(workout)
@@ -237,7 +237,12 @@ public actor Store {
             let rowCount = try writeRows(workout.exercises, of: target)
             // Left in the routine's order, which reads back only saved workouts: one cleared
             // while open and built again keeps its place.
-            if Workout.holdsNothing(name: workout.name, rowCount: rowCount), !keepsEmpty {
+            let isCleared = Workout.holdsNothing(
+                name: workout.name,
+                rowCount: rowCount,
+                sectionCount: workout.sections.count,
+            )
+            if isCleared, !keepsEmpty {
                 modelContext.delete(target)
             }
         }

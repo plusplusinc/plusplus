@@ -166,7 +166,7 @@ extension Store {
             }
             for workout in touched {
                 let left = (workout.exercises ?? []).filter { $0.exerciseID != id }
-                if Workout.holdsNothing(name: workout.name, rowCount: left.count) {
+                if holdsNothing(workout, rowCount: left.count) {
                     modelContext.delete(workout)
                 }
             }

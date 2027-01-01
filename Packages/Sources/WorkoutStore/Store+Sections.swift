@@ -25,6 +25,15 @@ extension Store {
         )
     }
 
+    /// Whether `workout`, with `rowCount` rows, has nothing in it, its kept sections counted.
+    func holdsNothing(_ workout: StoredWorkout, rowCount: Int) -> Bool {
+        Workout.holdsNothing(
+            name: workout.name,
+            rowCount: rowCount,
+            sectionCount: keptSections[workout.id]?.sections.count ?? 0,
+        )
+    }
+
     /// Puts the sections kept for `workout` back on it, as just read from the store.
     func restoreSections(of workout: inout Workout) {
         guard let kept = keptSections[workout.id] else { return }

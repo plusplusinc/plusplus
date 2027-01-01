@@ -10,14 +10,15 @@ import WorkoutStore
 /// its end, out of sight, so the last card can get there. Return, a chip, or a touch anywhere else
 /// ends the typing, and the list goes back as far as its end, if it was past it.
 extension WorkoutScreen {
-    /// Puts the caret in `section`'s name at `time`, once its card is there.
+    /// Puts the caret in `section`'s name at `time`, once its card is there, unless Start was
+    /// pressed or a sheet opened meanwhile.
     func nameSection(_ section: WorkoutSection.ID, at time: ContinuousClock.Instant) {
         Task {
             try? await Task.sleep(until: time, tolerance: .zero, clock: .continuous)
             try? await laterTurn()
-            guard live == nil, workout.sections.contains(where: { $0.id == section }) else {
-                return
-            }
+            guard live == nil, phase == .idle, editing == nil, session.addExercise == nil,
+                  workout.sections.contains(where: { $0.id == section })
+            else { return }
             namedSection = section
         }
     }

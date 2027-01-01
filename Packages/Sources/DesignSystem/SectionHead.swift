@@ -89,11 +89,10 @@ public struct SectionHead: View {
             name
         } set: { typed in
             guard typed != name else { return }
-            let words = typed.filter { !$0.isNewline }
-            if words == name {
-                // Return. Pasted, a line's end is a space.
+            if Self.isReturn(typed, in: name) {
                 focus?.wrappedValue = nil
             } else {
+                // Pasted, a line's end is a space.
                 rename(String(typed.map { $0.isNewline ? " " : $0 }))
             }
         }
@@ -113,6 +112,15 @@ public struct SectionHead: View {
         .accessibilityLabel(Self.placeholder)
         .accessibilityIdentifier("section.name")
         .accessibilityShown(isEditing)
+    }
+
+    /// Whether `typed` is `name` with Return pressed in it: one line's end at the caret, or in
+    /// place of the words selected, which the name keeps.
+    static func isReturn(_ typed: String, in name: String) -> Bool {
+        let parts = typed.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        guard parts.count == 2 else { return false }
+        return parts[0].count + parts[1].count <= name.count
+            && name.hasPrefix(parts[0]) && name.hasSuffix(parts[1])
     }
 
     /// What VoiceOver reads while the name isn't being typed.

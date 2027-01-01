@@ -24,6 +24,17 @@ struct SectionHeadTests {
         )
     }
 
+    @Test(
+        "Return ends the typing and keeps the words selected; a pasted line doesn't end it",
+        arguments: [
+            ("Warm up\n", true), ("Warm\n up", true), ("Warm \n", true), ("\n", true),
+            ("Warm up", false), ("Warm up\nSlow", false), ("Warm\n\n", false),
+        ],
+    )
+    func returnKey(typed: String, ends: Bool) {
+        #expect(SectionHead.isReturn(typed, in: "Warm up") == ends)
+    }
+
     /// Looks can't show it: a name that stopped being a heading would read the same.
     @Test(
         "A name is a heading, which a double tap edits except in a workout",

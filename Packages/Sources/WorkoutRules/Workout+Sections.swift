@@ -139,10 +139,17 @@ extension Workout {
     }
 
     /// The section just above or below `section`, which a row at its edge moves into.
-    func section(_ side: WorkoutNeighbor, of section: WorkoutSection.ID?) -> WorkoutSection? {
+    func section(
+        _ side: WorkoutNeighbor,
+        of section: WorkoutSection.ID?,
+        skippingEmpty: Bool,
+    ) -> WorkoutSection? {
         guard let index = sections.firstIndex(where: { $0.id == section }) else { return nil }
-        let other = side == .above ? index - 1 : index + 1
-        return sections.indices.contains(other) ? sections[other] : nil
+        func isOffered(_ section: WorkoutSection) -> Bool {
+            !skippingEmpty || !rows(in: section.id).isEmpty
+        }
+        return side == .above ? sections[..<index].last(where: isOffered)
+            : sections[(index + 1)...].first(where: isOffered)
     }
 
     /// Where a section at `id` starts: its row, or its superset's first.

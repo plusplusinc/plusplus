@@ -44,6 +44,20 @@ struct StoreSectionTests: StoreFixture {
         #expect(plain.sections.isEmpty)
     }
 
+    @Test("An unnamed workout emptied of exercises is kept for its sections, until they go too")
+    func emptied() async throws {
+        let store = relaunch()
+        var emptied = workout
+        emptied.name = ""
+        emptied.exercises = []
+        try await store.save(emptied)
+        #expect(try await store.workoutsByRecency(weightUnit: .pounds) == [emptied])
+        #expect(!emptied.holdsNothing)
+        emptied.sections = []
+        try await store.save(emptied)
+        #expect(try await store.workoutsByRecency(weightUnit: .pounds).isEmpty)
+    }
+
     @Test("A save that fails leaves the sections as last saved")
     func failedSave() async throws {
         let store = relaunch()

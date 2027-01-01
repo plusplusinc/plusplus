@@ -101,10 +101,10 @@ extension WorkoutScreen {
             // None where it would do nothing: at an end, or with one row. None logs a set, on the
             // current exercise either: the key logs.
             .accessibilityActions {
-                if let up = workout.slotMovingUp(id) {
+                if let up = workout.slotMovingUp(id, skippingEmpty: live != nil) {
                     Button("Move up") { step(id, to: up, wentUp: true) }
                 }
-                if let down = workout.slotMovingDown(id) {
+                if let down = workout.slotMovingDown(id, skippingEmpty: live != nil) {
                     Button("Move down") { step(id, to: down, wentUp: false) }
                 }
                 supersetActions(id)

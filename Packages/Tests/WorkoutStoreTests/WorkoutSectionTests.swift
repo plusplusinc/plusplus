@@ -261,6 +261,20 @@ struct WorkoutSectionTests {
         #expect(workout.slotMovingDown(ids[5]) == nil)
     }
 
+    @Test("Where empty sections aren't shown, Move up and down pass them")
+    func stepsPastEmpty() throws {
+        var workout = split(2, 0, 4)
+        try workout.move(
+            ids[1],
+            to: #require(workout.slotMovingDown(ids[1], skippingEmpty: true)),
+        )
+        #expect(runs(workout) == [[0], [], [1, 2, 3, 4, 5]])
+        try workout.move(ids[1], to: #require(workout.slotMovingUp(ids[1], skippingEmpty: true)))
+        #expect(runs(workout) == [[0, 1], [], [2, 3, 4, 5]])
+        let ended = split(6, 0)
+        #expect(ended.slotMovingDown(ids[5], skippingEmpty: true) == nil)
+    }
+
     // MARK: - Rebuilt
 
     @Test("Read through changed exercises, or in another unit, the sections stay as they were")

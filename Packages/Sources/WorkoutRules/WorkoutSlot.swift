@@ -101,8 +101,11 @@ extension Workout {
     /// The slot one row up from `id`'s, or nil when there is none. A row in a superset moves only
     /// among its members, so it is nil at the superset's top; a plain row moves past a whole
     /// superset above it, staying plain, and from the top of its section to the end of the one
-    /// above, an empty one too.
-    public func slotMovingUp(_ id: WorkoutExercise.ID) -> WorkoutSlot? {
+    /// above, an empty one too, unless `skippingEmpty`, as in a workout, which doesn't show those.
+    public func slotMovingUp(
+        _ id: WorkoutExercise.ID,
+        skippingEmpty: Bool = false,
+    ) -> WorkoutSlot? {
         guard let index = exercises.firstIndex(where: { $0.id == id }) else { return nil }
         let section = exercises[index].sectionID
         if let run = supersetRun(at: index) {
@@ -114,7 +117,10 @@ extension Workout {
             )
         }
         guard index > 0, exercises[index - 1].sectionID == section else {
-            return self.section(.above, of: section).map { slot(after: index, in: $0.id) }
+            return self.section(.above, of: section, skippingEmpty: skippingEmpty).map { slot(
+                after: index,
+                in: $0.id,
+            ) }
         }
         let passed = supersetRun(at: index - 1)?.lowerBound ?? index - 1
         return WorkoutSlot(.before(exercises[passed].id), section: section)
@@ -122,7 +128,10 @@ extension Workout {
 
     /// The slot one row down from `id`'s, or nil when there is none: as `slotMovingUp`, the other
     /// way.
-    public func slotMovingDown(_ id: WorkoutExercise.ID) -> WorkoutSlot? {
+    public func slotMovingDown(
+        _ id: WorkoutExercise.ID,
+        skippingEmpty: Bool = false,
+    ) -> WorkoutSlot? {
         guard let index = exercises.firstIndex(where: { $0.id == id }) else { return nil }
         let section = exercises[index].sectionID
         if let run = supersetRun(at: index) {
@@ -130,7 +139,10 @@ extension Workout {
                 ? slot(after: index + 1, joining: .above, in: section) : nil
         }
         guard index + 1 < exercises.count, exercises[index + 1].sectionID == section else {
-            return self.section(.below, of: section).map { slot(after: index, in: $0.id) }
+            return self.section(.below, of: section, skippingEmpty: skippingEmpty).map { slot(
+                after: index,
+                in: $0.id,
+            ) }
         }
         return slot(after: supersetRun(at: index + 1)?.upperBound ?? index + 1, in: section)
     }
