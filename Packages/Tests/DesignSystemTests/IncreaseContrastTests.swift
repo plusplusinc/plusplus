@@ -29,13 +29,13 @@ nonisolated struct IncreaseContrastTests {
         (.background, [.textPrimary, .done]),
     ]
 
-    /// Each mark, and what it has to stand off: the title's `_`, the picked part of a choice, the
-    /// outline of the drawer's place, and a bar's fill on its track. The rail's own marks are
-    /// `RailContrastTests`'.
+    /// Each mark, and what it has to stand off: the title's `_`, a pill on a card, the outlines of
+    /// today's square, of the drawer's place, and of a choice's picked part on its track, and a
+    /// bar's fill on its track. The rail's own marks are `RailContrastTests`'.
     private static let marks: [(ColorToken, on: [ColorToken])] = [
         (.borderStrong, [.background]),
         (.pillOnSurface, [.background]),
-        (.textTertiary, [.background, .selectionFill]),
+        (.textTertiary, [.background, .selectionFill, .pill]),
         (.rail, [.background]),
         (.done, [.toDo, .borderStrong]),
     ]

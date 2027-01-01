@@ -2,8 +2,9 @@ import SwiftUI
 
 /// Two or more choices side by side with one picked, in the app's own colors, where the system's
 /// segmented control is a cooler gray than the fill it sits on here. The picked part is lighter
-/// than its track in both appearances, as the system's is: in light a white part on a pill's gray,
-/// outlined with Increase Contrast on; in dark a lighter gray on the screen's color or a pill's.
+/// than its track in both appearances, as the system's is: in light a white part on a pill's gray;
+/// in dark a lighter gray on the screen's color or a pill's. With Increase Contrast on it is
+/// outlined, since no fill here stands 3:1 from a pill's gray.
 ///
 /// It is a capsule, and so is its picked part, as the app's other pills are; stacked, where a
 /// capsule's ends would cut into its lines, its corners are a key's, and the picked part's
@@ -34,13 +35,12 @@ struct SegmentedChoice<Value: Hashable, Part: View>: View {
 
     /// The gray of the pills beside it on the screen, and, in light, in a row's fill too, where
     /// the picked part is the white one.
-    @ViewBuilder private var track: some View {
-        let color = Color.pp(colorScheme == .dark && isInRow ? .background : .pill)
-        if isStacked {
-            RoundedRectangle(cornerRadius: Radius.key).fill(color)
-        } else {
-            Capsule().fill(color)
-        }
+    private var track: ColorToken {
+        colorScheme == .dark && isInRow ? .background : .pill
+    }
+
+    private var trackShape: AnyShape {
+        isStacked ? AnyShape(.rect(cornerRadius: Radius.key)) : AnyShape(.capsule)
     }
 
     @ViewBuilder private var pill: some View {
@@ -55,8 +55,8 @@ struct SegmentedChoice<Value: Hashable, Part: View>: View {
         shape
             .fill(.pp(colorScheme == .light ? .background : .pillOnSurface))
             .overlay {
-                if colorScheme == .light, contrast == .increased {
-                    shape.strokeBorder(.pp(.borderStrong), lineWidth: 1)
+                if contrast == .increased {
+                    shape.strokeBorder(.pp(.textTertiary), lineWidth: 1)
                 }
             }
     }
@@ -92,7 +92,7 @@ struct SegmentedChoice<Value: Hashable, Part: View>: View {
             .animation(.fade, value: selection == nil)
         }
         .padding(Self.inset)
-        .background { track }
+        .background(Color.pp(track), in: trackShape)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
     }

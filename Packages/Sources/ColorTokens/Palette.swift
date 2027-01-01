@@ -12,7 +12,7 @@ package nonisolated enum Palette {
     static let voidUnderDrawer = RGB(0x111113)
 
     /// A sheet's ground in Void, for the system, which draws it outside the sheet's environment.
-    package static let voidSheetGround = GrayScale.voidSheet[.ground]
+    package static let voidSheetGround = RGB(GrayScale.voidSheet.ground).resolved()
 
     /// Void's own color for `token`; nil where it draws PlusPlus dark's.
     static func void(_ token: ColorToken) -> Color.Resolved? {

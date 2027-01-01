@@ -58,7 +58,7 @@ public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     /// `rail`. Never at rest, and never the line.
     case railJoin = "ppRailJoin"
     /// A set still to do: its bar, filled, in `rail`'s gray, at least 3:1 on `background`, on
-    /// `surface`, and, in dark, on a held row's `surfaceRaised`.
+    /// `surface`, and, in dark with Increase Contrast off, on a held row's `surfaceRaised`.
     case toDo = "ppToDo"
     /// The ledge under a secondary key's `pill` face, darker than the face in both appearances:
     /// black in dark, as a shadow is, and in light `borderStrong`'s gray.
@@ -108,12 +108,11 @@ nonisolated struct TokenColor: ShapeStyle, Hashable {
     let token: ColorToken
 
     func resolve(in environment: EnvironmentValues) -> Color.Resolved {
-        let contrast = environment.colorSchemeContrast
-        if let gray = GrayScale.drawn(in: environment).color(token, contrast) {
+        if let gray = GrayScale.color(token, in: environment) {
             return gray
         }
         #if os(watchOS)
-        return WatchPalette[token, contrast]
+        return WatchPalette[token, environment.colorSchemeContrast]
         #else
         if environment.drawsVoid, let own = Palette.void(token) {
             return own

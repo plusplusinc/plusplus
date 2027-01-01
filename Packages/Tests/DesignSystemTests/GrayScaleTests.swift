@@ -10,17 +10,12 @@ nonisolated struct GrayScaleTests {
     /// The text and light keys, near white in dark and near black in light, past the scale's end.
     private static let inks: Set<ColorToken> = [.textPrimary, .barTitle, .primaryKey]
 
-    /// Every gray `look` may draw: its steps, light's few more, and black.
+    /// Every gray `look` may draw: its steps, black, and, in light, the few it keeps besides,
+    /// whose outline is the keys' ledge in either contrast.
     private static func allowed(in look: TextContrastTests.Look) -> Set<Color.Resolved> {
-        let scales: [GrayScale] = switch (look.scheme, look.isVoid, look.onSheet) {
-        case (.light, _, _): [.light, .lightIncreased]
-        case (_, false, _): [.dark, .darkIncreased]
-        case (_, true, false): [.void, .voidIncreased]
-        case (_, true, true): [.voidSheet, .voidSheetIncreased]
-        }
-        let more = look.scheme == .light ? scales.flatMap(\.own.values) : []
-        let hexes = scales.flatMap(\.steps.values) + more + [0x000000]
-        return Set(hexes.map { RGB($0).resolved() })
+        let scale = GrayScale.drawn(in: look.environment)
+        let more = look.scheme == .light ? Array(GrayScale.light.own.values) : []
+        return Set((Gray.allCases.map { scale[$0] } + more + [0x000000]).map { RGB($0).resolved() })
     }
 
     /// Whether a color is a gray, however warm: the app's palest color is twice as far from one as
@@ -50,15 +45,25 @@ nonisolated struct GrayScaleTests {
         }
     }
 
-    /// A set to do, the rail, and the quiet marks share one gray, drawn on the screen, in a held
-    /// superset's region, and on the held row itself.
-    @Test("In dark, the marks' gray keeps 3:1 on the ground, a card, and a control")
+    @Test("The dark looks draw their seven steps alone, and light four grays besides")
+    func graysBesideTheSteps() {
+        for look in TextContrastTests.looks + IncreaseContrastTests.looks {
+            let scale = GrayScale.drawn(in: look.environment)
+            let more = Set(scale.own.values).subtracting(Gray.allCases.map { scale[$0] })
+            #expect(
+                more.count <= (look.scheme == .light ? 4 : 0),
+                "\(look.name) draws \(more.count) grays beside its steps: pick one of the seven",
+            )
+        }
+    }
+
+    /// The rail and a set to do share their gray, drawn on the held row itself too. On the screen
+    /// and a card, `RailContrastTests` and `VoidTests` hold it.
+    @Test("In dark, the marks' gray keeps 3:1 on a held row")
     func marksHold() {
         for look in TextContrastTests.looks where look.scheme == .dark {
-            for ground in [ColorToken.background, .surface, .surfaceRaised] {
-                let ratio = wcagContrast(look.color(.toDo), look.color(ground))
-                #expect(ratio >= 3, "\(look.name): on \(ground), \(ratio):1")
-            }
+            let ratio = wcagContrast(look.color(.toDo), look.color(.surfaceRaised))
+            #expect(ratio >= 3, "\(look.name): \(ratio):1")
         }
     }
 }
