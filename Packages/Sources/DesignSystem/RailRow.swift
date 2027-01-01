@@ -281,14 +281,18 @@ private struct RailRow: ViewModifier {
 }
 
 /// Tells the rail whether the row is swiped open: its swipe slides it sideways, off where it rests.
-private struct SwipeReport: ViewModifier {
+/// Measured in the row's own place (`space`), which moves with it: against the rail's edge, every
+/// row read as swiped while it moved into a card, hiding every loop until it got there.
+struct SwipeReport: ViewModifier {
+    /// Where the row rests, around its swipe.
+    static let space = "railRow"
+
     @State private var isSwiped = false
-    @Environment(\.railPlace.inset) private var inset
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: Bool.self) { [inset] proxy in
-                abs(proxy.frame(in: .named(RailDrag.space)).minX - inset) > 0.5
+            .onGeometryChange(for: Bool.self) { proxy in
+                abs(proxy.frame(in: .named(Self.space)).minX) > 0.5
             } action: { isSwiped = $0 }
             .preference(key: RailRowSwiped.self, value: isSwiped)
     }

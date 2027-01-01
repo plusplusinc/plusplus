@@ -292,6 +292,7 @@ public struct Rail<
                     OpeningSpace(progress: isArriving ? 0 : 1) {
                         row(item)
                             .environment(\.railPlace, place)
+                            .coordinateSpace(.named(SwipeReport.space))
                             .onPreferenceChange(RailRowSwiped.self) { noteSwipe(item.id, $0) }
                             .modifier(inCard(item.id))
                     }

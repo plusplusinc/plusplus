@@ -137,6 +137,9 @@ public struct RowLabel: View {
                 growth: nameGrowth,
                 color: isDone ? .textSecondary : .textPrimary,
             )
+            // A name that takes another line as its row narrows into a card breaks at once, and
+            // the line shows as what is under it makes room, never over it.
+            .clipShape(BottomClip())
             // Only the current exercise's, whole, wrapped by the system; with none, the column
             // is as it was before notes.
             if let note = focus?.note {
