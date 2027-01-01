@@ -20,7 +20,7 @@ struct Swapping {
     /// Whether the filters are as the list opened with them, whatever Level is: until one is
     /// changed, `current` is always listed, and a search looks past them
     /// (`ExerciseFilter.inForce`).
-    let isFilterAsOpened: Bool
+    @Binding var isFilterAsOpened: Bool
 
     func check(on exercise: Exercise.ID) -> ExerciseListRow.Check {
         exercise == checked ? .on : .off
@@ -29,6 +29,13 @@ struct Swapping {
     /// The view showing with `query` typed.
     func shown(matching query: String) -> SwapView {
         hasProgression ? view.shown(matching: query) : .all
+    }
+
+    /// Once someone changes a filter, Level aside, which a search from Progression can: those are
+    /// All exercises', so the list stays there, no longer as it opened.
+    func filterChosen() {
+        isFilterAsOpened = false
+        view = .all
     }
 
     /// `filter` as what is typed goes from `old` to `new`, which can take the list to its other

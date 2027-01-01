@@ -95,4 +95,15 @@ extension ExerciseFilter {
         current != nil && !ExerciseList.createdName(from: query).isEmpty
             ? Self(level: level) : self
     }
+
+    /// The filter to keep once someone changes the one in force, `shown`, to `changed`, and
+    /// whether the rest are as they were. Level alone changed leaves them so, a search still
+    /// looking past those the list opened with; any other is then a filter someone chose, one of
+    /// those it opened with included, picked again in a search that was looking past it.
+    public func keeping(_ changed: Self, from shown: Self) -> (filter: Self, isLevelAlone: Bool) {
+        let isLevelAlone = changed.isSameButLevel(as: shown)
+        var kept = isLevelAlone ? self : changed
+        kept.level = changed.level
+        return (kept, isLevelAlone)
+    }
 }

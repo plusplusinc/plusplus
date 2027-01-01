@@ -91,19 +91,6 @@ struct SwapScreen: View {
         }
     }
 
-    /// The filters as someone changes them, which a search from Progression can. All but
-    /// Level are All exercises', so the list stays there, no longer as it opened; Level
-    /// is in both views, and changes neither.
-    private var changedFilter: Binding<ExerciseFilter> {
-        Binding { filter } set: { changed in
-            let isLevelAlone = changed.isSameButLevel(as: filter)
-            filter = changed
-            guard !isLevelAlone else { return }
-            isFilterAsOpened = false
-            view = .all
-        }
-    }
-
     var body: some View {
         ExerciseListView(
             exercises: swap.exercises,
@@ -112,9 +99,9 @@ struct SwapScreen: View {
                 checked: checked,
                 hasProgression: !swap.exercises.progression(with: swap.current).isEmpty,
                 view: $view,
-                isFilterAsOpened: isFilterAsOpened,
+                isFilterAsOpened: $isFilterAsOpened,
             ),
-            filter: changedFilter,
+            filter: $filter,
             onTap: { exercise in
                 guard !isPicked else { return }
                 isPicked = true
