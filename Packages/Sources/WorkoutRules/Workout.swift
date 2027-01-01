@@ -6,6 +6,9 @@ public struct Workout: Identifiable, Equatable, Sendable {
     /// The name the user chose; empty when they haven't.
     public var name: String
     public var exercises: [WorkoutExercise]
+    /// The sections the exercises are split into, in order, the empty ones too; none in a workout
+    /// without them (`normalizeSections()`).
+    public var sections: [WorkoutSection]
     /// How many of its stored rows this build can't read, left out of `exercises` and kept by
     /// its saves (`Store.writeRows`).
     let unreadableCount: Int
@@ -14,11 +17,13 @@ public struct Workout: Identifiable, Equatable, Sendable {
         id: UUID = UUID(),
         name: String = "",
         exercises: [WorkoutExercise] = [],
+        sections: [WorkoutSection] = [],
         unreadableCount: Int = 0,
     ) {
         self.id = id
         self.name = name
         self.exercises = exercises
+        self.sections = sections
         self.unreadableCount = unreadableCount
     }
 

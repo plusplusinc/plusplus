@@ -4,7 +4,7 @@ extension Workout {
     /// exercise is gone is left out, and a number the exercise no longer plans is dropped for its
     /// default.
     public func read(as list: ExerciseList) -> Self {
-        var rows = exercises.compactMap { row -> WorkoutExercise? in
+        let rows = exercises.compactMap { row -> WorkoutExercise? in
             guard let exercise = list.exercise(id: row.exercise.id) else { return nil }
             var read = WorkoutExercise(
                 id: row.id,
@@ -15,12 +15,15 @@ extension Workout {
                 ),
                 supersetID: row.supersetID,
                 roundRest: row.roundRest,
+                sectionID: row.sectionID,
             )
             read.plan.rest = row.plan.rest
             return read
         }
-        rows.normalizeSupersets()
-        return Self(id: id, name: name, exercises: rows, unreadableCount: unreadableCount)
+        var workout = self
+        workout.exercises = rows
+        workout.normalizeSections()
+        return workout
     }
 }
 

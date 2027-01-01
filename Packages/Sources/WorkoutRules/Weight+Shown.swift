@@ -95,6 +95,7 @@ extension Workout {
                 plan: row.plan,
                 supersetID: row.supersetID,
                 roundRest: row.roundRest,
+                sectionID: row.sectionID,
             )
         }
         return workout
