@@ -18,7 +18,7 @@ time. Every `@Model` follows these from the start:
   `Set.stored(over:)`, `PlanNumbers.reads`).
 
 `Store` is the one `@ModelActor`, opened by `Store.open` with its own schema, versioned: each
-stored shape a phone may hold is a `VersionedSchema` (`StoreSchemaV32` and `V33`; older ones are
+stored shape a phone may hold is a `VersionedSchema` (`StoreSchemaV32` to `V34`; older ones are
 gone, but rows first stored under them remain, so their nils still have to read), with a
 lightweight stage between in `StoreMigrationPlan`; a renamed model needs its rows moved, as #311
 did, since a plain rename drops them silently. Staged migration refuses a store whose shape matches none of the plan's versions, so a shipped version
@@ -58,7 +58,7 @@ comment. Each `StoredWeekPlan` is a subroutine: days, order, ordering, draw, (V2
 `Routine` works out what is up.
 
 A row's `exerciseID`, which a swap changes, resolves through `ExerciseList`, the customized built-ins (V10) and the `StoredExercise`s, each
-with a `note` (V22) that Clear keeps and a `kind` (V23); a row
+with a `note` (V22) that Clear keeps and a `kind` (V23), a created one with `dumbbells` (V34); a row
 it can't resolve is left out, and kept by saves. `deleteExercise` removes its rows too.
 `StoredLastNumbers` holds what an exercise was last set at, for its next add (`LastNumbers`).
 `StoredEquipment`: the person's pieces, with (V25) a `property`, and (V29) any own `weightUnit`.

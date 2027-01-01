@@ -7,8 +7,8 @@ extension WorkoutScreen {
     /// Under the workout's name: what it needs (`equipmentLine`) and, while a workout runs, how
     /// far along it is and how long it takes (`setsAndLength(_:)`), the equipment at the trailing
     /// edge on the same line where all of it fits there, else under it. When the workout is next
-    /// and how long it takes are in the bar (`WorkoutDay`), whose place the running workout's
-    /// heart rate and time take.
+    /// is in the bar (`WorkoutDay`), how long it takes heading its menu; a running workout's heart
+    /// rate and time take that place.
     @ViewBuilder var underTitle: some View {
         let sets = opensSetsLine ? setsText : nil
         if sets != nil || !equipmentNames.isEmpty {

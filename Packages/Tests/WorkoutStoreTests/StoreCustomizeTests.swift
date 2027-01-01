@@ -66,6 +66,32 @@ struct StoreCustomizeTests: StoreFixture {
         }
     }
 
+    @Test(
+        "One dumbbell chosen reaches every workout's row, its weight kept; another change keeps it",
+    )
+    func dumbbellsReachRows() async throws {
+        try await relaunch().save(Self.curl)
+        let workout = Workout(name: "A", exercises: [Self.row(of: Self.curl)])
+        try await relaunch().save(workout)
+        #expect(try await reread(workout.id).exercises.first?.exercise.load == .pair)
+
+        // As the form saves it: over the settings the list reads.
+        var list = try await relaunch().exercises()
+        var settings = try #require(list.exercise(id: Self.curl.id)?.settings)
+        settings.dumbbellsHeld = .one
+        list = list.customizing(Self.curl.id, to: settings)
+        try await relaunch().save(#require(list.created(id: Self.curl.id)))
+        let row = try await reread(workout.id).exercises.first
+        #expect(row?.exercise.load == .single)
+        #expect(row?.plan.weight == Weight(30, .pounds))
+
+        settings = try #require(try await relaunch().exercises().exercise(id: Self.curl.id)?
+            .settings)
+        settings.kind = .conditioning
+        list = list.customizing(Self.curl.id, to: settings)
+        #expect(list.created(id: Self.curl.id)?.dumbbells == .one)
+    }
+
     @Test("A rename reaches every workout; a set logged before keeps the old name")
     func renameKeepsLoggedName() async throws {
         let store = relaunch()

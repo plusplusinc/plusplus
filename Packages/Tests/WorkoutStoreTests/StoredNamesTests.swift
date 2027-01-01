@@ -58,11 +58,13 @@ struct StoredNamesTests {
     /// What each version after V32 added, by entity. None has stopped storing a property.
     private static let added: [Int: [String: [String]]] = [
         33: ["StoredWeekPlan": ["name", "position"], "StoredWorkoutSession": ["subroutineID"]],
+        34: ["StoredExercise": ["dumbbells"]],
     ]
 
     private static let shipped: [Int: any VersionedSchema.Type] = [
         32: StoreSchemaV32.self,
         33: StoreSchemaV33.self,
+        34: StoreSchemaV34.self,
     ]
 
     /// The entities a version stores, each with its property names sorted.
