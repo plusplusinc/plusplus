@@ -17,7 +17,7 @@ import SwiftUI
 /// which beside it broke mid-word.
 ///
 /// The sheet is the screen's own color (`background`), as the exercise sheet and Add exercise
-/// are: an unchosen chip's `pill` stands 1.29:1 from it, and 1.14 to 1.17:1 from `surface`. In
+/// are: in light an unchosen chip's `pill` stands 1.29:1 from it, and 1.17:1 from `surface`. In
 /// Void `sheetGround()` lifts it to a gray over the black screen.
 struct FilterSheetFrame<Content: View>: View {
     let title: String

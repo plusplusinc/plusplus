@@ -2,7 +2,7 @@
 import SwiftUI
 
 /// The capsule a filter's button and a sheet's chip both are: one line of `.ppRowDetail` in
-/// the same insets, off in the `pill` gray, on in the primary key's fill, so the two are one
+/// the same insets, off in `FilterFill`'s gray, on in the primary key's fill, so the two are one
 /// height. (A chip sheet that floats clear of the screen's edges is drawn at about 96% by the
 /// system, so its chips measure a point shorter on screen than the buttons behind it.)
 private struct FilterCapsule: ViewModifier {
@@ -14,13 +14,30 @@ private struct FilterCapsule: ViewModifier {
             .foregroundStyle(Color.pp(isOn ? .onPrimaryKey : .textPrimary))
             .padding(.horizontal, Spacing.md - Spacing.xs)
             .padding(.vertical, Spacing.sm)
-            .background(Color.pp(isOn ? .primaryKey : .pill), in: .capsule)
+            .modifier(FilterFill(isOn: isOn))
             .animation(.tapChange, value: isOn)
     }
 }
 
+/// The capsule behind a filter's button, its sheet's chips, Clear, and an offer. Off, in dark, it
+/// is the gray of a segmented control's picked part, which Swap exercise shows right above it: in
+/// `pill`, the track's gray, the button read as another thing (decided 2027-01-01). In light,
+/// where that part is white, it is `pill`, and with Increase Contrast on, where that part is
+/// lighter still and an offer's green + would fall under 3:1 on it.
+struct FilterFill: ViewModifier {
+    var isOn = false
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        let isLighter = colorScheme == .dark && contrast == .standard
+        let off: ColorToken = isLighter ? .pillOnSurface : .pill
+        content.background(Color.pp(isOn ? .primaryKey : off), in: .capsule)
+    }
+}
+
 /// What a filter's button shows: a capsule with its words and a small chevron. Off, it reads
-/// the filter's name in the `pill` gray; on, it reads what is chosen in the primary key's fill.
+/// the filter's name in `FilterFill`'s gray; on, it reads what is chosen in the primary key's fill.
 /// Every filter's trigger draws this one view, whether it opens a sheet or a menu, so they look
 /// alike. VoiceOver reads the filter's name, then the choice, in `spoken` words where given, and
 /// selected while on, without the chevron.
@@ -261,7 +278,7 @@ struct SmallCapsuleLabel: View {
         .padding(.leading, Spacing.sm)
         .padding(.trailing, Spacing.sm + Spacing.xs)
         .padding(.vertical, Spacing.xs)
-        .background(Color.pp(.pill), in: .capsule)
+        .modifier(FilterFill())
     }
 }
 

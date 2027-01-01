@@ -45,13 +45,15 @@ public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     /// that marks a group of rows, a superset. At least 3:1 on `background` and on `surface`, where
     /// a held superset's loop and line show.
     case rail = "ppRail"
-    /// The fill of a neutral control on the screen: a filter's capsule, a chip, a gray pill, a
-    /// secondary key's face. About 1.29:1 from `background` in both appearances: darker than the
+    /// The fill of a neutral control on the screen: a gray pill, a secondary key's face, and, in
+    /// light, a filter's capsule (`FilterFill`). About 1.29:1 from `background` in both
+    /// appearances: darker than the
     /// white screen in light, where `surfaceRaised`, white too, showed no edge.
     case pill = "ppPill"
     /// The fill of a neutral pill on a `surface` card, as Settings' "Manage in Apple Health": about
     /// 1.5:1 from the card in both appearances, where `pill`, the pill's fill on the
-    /// screen, stands 1.14 to 1.17:1 from it and barely reads as a button.
+    /// screen, stands 1.14 to 1.17:1 from it and barely reads as a button. In dark, also a
+    /// filter's capsule.
     case pillOnSurface = "ppPillOnSurface"
     /// Something joining a rail, for the moment it joins: an added row's node draws in it, then
     /// settles to `rail`; a group's loop as a drop makes the group, then settling to
