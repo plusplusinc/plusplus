@@ -219,7 +219,7 @@ extension WorkoutScreen {
         // The row goes in with no space yet, so nothing moves; its fade, of a row that draws
         // nothing yet, starts the wait for the list's end a moment into the sheet's slide.
         withAnimation(.linear(duration: RailArrival.appendFade)) {
-            workout.exercises.append(row)
+            workout.add(row)
         }
         settleFoot(after: Self.pickerGone)
         // Beats on deadlines, not this animation's completion, which once never came, and the

@@ -57,6 +57,9 @@ enum LaunchOptions {
     /// in the picker.
     /// `-seedSuperset` joins the seeded rows from one index to another, from 0, into a
     /// superset ("1,2"), for a workout to step through one.
+    /// `-seedSections` splits them into sections, each a count of rows and a name, in order
+    /// ("2:Warm-up|3:|0:Finisher": a named one, an unnamed one, and an empty one); rows left
+    /// over go in the last.
     /// `-seedSets` gives every seeded row that many sets, for a test that needs fewer logs to
     /// reach a workout's end. `-seedLiveWorkout <n>` also starts the seeded workout, with its
     /// first `n` sets logged as taps would, so the app opens mid-workout through the relaunch
@@ -70,6 +73,14 @@ enum LaunchOptions {
             name: defaults.string(forKey: "seedName") ?? "",
             exercises: ids.split(separator: ",").compactMap { Exercise.builtIn(id: String($0)) },
             superset: ends.count == 2 && ends[0] < ends[1] ? ends[0] ... ends[1] : nil,
+            sections: defaults.string(forKey: "seedSections")?.split(separator: "|").map { entry in
+                let parts = entry.split(
+                    separator: ":",
+                    maxSplits: 1,
+                    omittingEmptySubsequences: false,
+                )
+                return (Int(parts[0]) ?? 0, parts.count > 1 ? String(parts[1]) : "")
+            } ?? [],
             // At least a set per row, and no fewer than none logged.
             sets: defaults.string(forKey: "seedSets").flatMap { Int($0) }.map { max($0, 1) },
             loggedSets: defaults.string(forKey: "seedLiveWorkout").flatMap { Int($0) }
@@ -136,6 +147,8 @@ struct SeededWorkout {
     let exercises: [Exercise]
     /// The rows joined into a superset, by index from 0.
     let superset: ClosedRange<Int>?
+    /// How many of the rows each section takes, in order, and its name.
+    let sections: [(count: Int, name: String)]
     /// Every row's sets, in place of its exercise's default.
     let sets: Int?
     /// With a workout in progress, how many of its sets are logged.
@@ -183,7 +196,24 @@ struct SeededWorkout {
                 workout.join(workout.exercises[index].id, .below)
             }
         }
+        split(&workout)
         return workout
+    }
+
+    /// Takes each section's rows off the front and adds them to it, the rest to the last.
+    private func split(_ workout: inout Workout) {
+        guard !sections.isEmpty else { return }
+        var rows = workout.exercises[...]
+        workout.exercises = []
+        for (index, section) in sections.enumerated() {
+            let made = WorkoutSection(name: section.name)
+            workout.sections.append(made)
+            let count = index == sections.count - 1 ? rows.count : max(section.count, 0)
+            for row in rows.prefix(count) {
+                workout.add(row, to: made.id)
+            }
+            rows = rows.dropFirst(count)
+        }
     }
 }
 #endif

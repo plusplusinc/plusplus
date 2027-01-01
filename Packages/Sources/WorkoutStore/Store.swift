@@ -13,6 +13,8 @@ public actor Store {
     static let schema = Schema(versionedSchema: StoreMigrationPlan.current)
 
     private let queue = DispatchSerialQueue(label: "fit.plusplus.store")
+    /// The saved workouts' sections, by workout (`keepSections(of:)`).
+    var keptSections: [Workout.ID: KeptSections] = [:]
 
     public nonisolated var unownedExecutor: UnownedSerialExecutor {
         queue.asUnownedSerialExecutor()
@@ -63,7 +65,7 @@ public actor Store {
             let workoutSession = current.workoutSession
             let exercises = try exercises(weightUnit: weightUnit)
             let workout = try stored(id: workoutSession.workoutID)
-                .map { Self.workout(from: $0, exercises: exercises, weightUnit: weightUnit) }
+                .map { self.workout(from: $0, exercises: exercises, weightUnit: weightUnit) }
                 ?? Workout(id: workoutSession.workoutID, name: workoutSession.workoutName)
             return .inProgress(workout, workoutSession)
         }
@@ -71,7 +73,7 @@ public actor Store {
         let workouts = try modelContext.fetch(FetchDescriptor<StoredWorkout>())
         guard let latest = workouts.min(by: Self.isMoreRecent(_:than:)) else { return .newWorkout }
         if let up = try workoutUp(among: workouts, now: now, calendar: calendar) {
-            return try .workout(Self.workout(
+            return try .workout(workout(
                 from: up,
                 exercises: exercises(weightUnit: weightUnit),
                 weightUnit: weightUnit,
@@ -84,7 +86,7 @@ public actor Store {
         finished.fetchLimit = 1
         let lastFinish = try modelContext.fetch(finished).first?.endedAt ?? .distantPast
         guard lastFinish <= latest.recency else { return .workouts }
-        return try .workout(Self.workout(
+        return try .workout(workout(
             from: latest,
             exercises: exercises(weightUnit: weightUnit),
             weightUnit: weightUnit,
@@ -202,7 +204,7 @@ public actor Store {
         let exercises = try exercises(weightUnit: weightUnit)
         return try modelContext.fetch(FetchDescriptor<StoredWorkout>())
             .sorted(by: Self.isMoreRecent(_:than:))
-            .map { Self.workout(from: $0, exercises: exercises, weightUnit: weightUnit) }
+            .map { workout(from: $0, exercises: exercises, weightUnit: weightUnit) }
     }
 
     /// Saves the workout as it is now, edited at `now`, or deletes it once it is empty, unless
@@ -239,6 +241,7 @@ public actor Store {
                 modelContext.delete(target)
             }
         }
+        keepSections(of: workout)
     }
 
     /// Every exercise there is to pick: the built-ins, as customized, and each created one this
@@ -295,14 +298,15 @@ public actor Store {
 
     /// A row whose exercise isn't in `list`, from a newer version, a renamed slug, or a created
     /// exercise this build can't read, is left out rather than failing the workout, and kept in
-    /// the store by its saves (`writeRows`). Supersets come back whole, as the rules keep them.
-    static func workout(
+    /// the store by its saves (`writeRows`). Supersets and sections come back whole, as the rules
+    /// keep them.
+    func workout(
         from stored: StoredWorkout,
         exercises list: ExerciseList,
         weightUnit: WeightUnit,
     ) -> Workout {
         let rows = (stored.exercises ?? []).sorted { $0.position < $1.position }
-        var exercises = rows.compactMap { row -> WorkoutExercise? in
+        let exercises = rows.compactMap { row -> WorkoutExercise? in
             guard let exercise = list.exercise(id: row.exerciseID) else {
                 Logger.storage
                     .error("Skipped a row for unknown exercise \(row.exerciseID, privacy: .public)")
@@ -316,10 +320,16 @@ public actor Store {
                 roundRest: row.storedRoundRest,
             )
         }
+        var workout = Workout(
+            id: stored.id,
+            name: stored.name,
+            exercises: exercises,
+            unreadableCount: rows.count - exercises.count,
+        )
+        restoreSections(of: &workout)
         // A row left out, or a store written elsewhere, can leave a superset broken or of one.
-        exercises.normalizeSupersets()
-        let (id, name, unreadable) = (stored.id, stored.name, rows.count - exercises.count)
-        return Workout(id: id, name: name, exercises: exercises, unreadableCount: unreadable)
+        workout.normalizeSections()
+        return workout
     }
 }
 
