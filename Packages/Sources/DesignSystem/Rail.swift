@@ -25,8 +25,8 @@ import SwiftUI
 /// Rows in `links` are joined to the row after them, into a group, a superset, with a loop beside
 /// the line. A row dragged by its content to a group's edge can land just inside it, the loop
 /// wrapping the gap, or just outside; the slot `onMove` gets says which. Held still over a plain
-/// neighbor, it pairs with it. While a drop would leave the held row in a superset, a well, sunk
-/// into the screen, shows that superset as the drop would leave it, the card over it, where the
+/// neighbor, it pairs with it. While a drop would leave the held row in a superset, a well
+/// under its rows shows that superset as the drop would leave it, the card over it, where the
 /// thumb covers its loop; with `railAutoscroll`, the list scrolls to make room for it where the
 /// rail has none above, the rail and the card staying still on the screen.
 ///

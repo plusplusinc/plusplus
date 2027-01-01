@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Two or more choices side by side with one picked, in the app's own colors: its track is
-/// a key's fill and its picked part a neutral pill's, where the system's segmented control is a
-/// cooler gray than the fill it sits on here. Its corners are a key's, so inset `Spacing.sm` in a
-/// row's fill it is concentric with it, and the picked part with the track.
+/// Two or more choices side by side with one picked, in the app's own colors, where the system's
+/// segmented control is a cooler gray than the fill it sits on here. It is a capsule, and so is its
+/// picked part, as the app's other pills are; stacked, where a capsule's ends would cut into its
+/// lines, its corners are a key's, and the picked part's concentric with them.
 ///
 /// The pill slides from one part to another in the change's own animation. With `selection` nil
 /// none is picked: the pill fades out where it was, and fades in where one is picked next.
@@ -12,7 +12,8 @@ struct SegmentedChoice<Value: Hashable, Part: View>: View {
     let label: String
     let values: [Value]
     let selection: Value?
-    /// Whether it is in a row's fill, its track the screen's color, or on the screen itself.
+    /// Whether it is in a row's fill, its track the screen's color, or on the screen itself, its
+    /// track the gray of the pills beside it.
     var isInRow = true
     /// One over another, for parts too wide at the accessibility sizes.
     var isStacked = false
@@ -24,6 +25,13 @@ struct SegmentedChoice<Value: Hashable, Part: View>: View {
 
     private static var inset: CGFloat {
         Spacing.xxs
+    }
+
+    /// The track's shape, or, `inset` in from it, the picked part's.
+    private func shape(inset: CGFloat = 0) -> AnyShape {
+        isStacked
+            ? AnyShape(RoundedRectangle(cornerRadius: Radius.key - inset))
+            : AnyShape(Capsule())
     }
 
     var body: some View {
@@ -49,7 +57,7 @@ struct SegmentedChoice<Value: Hashable, Part: View>: View {
         .background {
             ZStack {
                 if let selection {
-                    RoundedRectangle(cornerRadius: Radius.key - Self.inset)
+                    shape(inset: Self.inset)
                         .fill(.pp(.pillOnSurface))
                         .matchedGeometryEffect(id: selection, in: parts, isSource: false)
                         .transition(.opacity)
@@ -58,7 +66,7 @@ struct SegmentedChoice<Value: Hashable, Part: View>: View {
             .animation(.fade, value: selection == nil)
         }
         .padding(Self.inset)
-        .background(Color.pp(isInRow ? .background : .well), in: .rect(cornerRadius: Radius.key))
+        .background(Color.pp(isInRow ? .background : .pill), in: shape())
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
     }

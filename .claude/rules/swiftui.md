@@ -8,16 +8,18 @@ Leaf views take plain values and closures so they preview and snapshot without a
 
 - No raw colors, spacing, font sizes, or corner radii at call sites. Use `Color.pp(.token)`,
   `Font.pp*` or a `.pp*Font()` modifier, `Spacing`, and `Radius` from `DesignSystem`. If a
-  token is missing, add a `ColorToken` case, its colorset, and its `Palette` value.
+  token is missing, add a `ColorToken` case and its colorset.
+  A gray is one of the seven steps in `GrayScale`, which each look fills: pick one; an eighth
+  is the maintainer's call (`GrayScaleTests`).
   Green (`accent`) is what's
   active: data, and the controls that make something
   (`makesSomething()`). Purple (`done`) is done: a finished exercise's node, the bars of
-  the sets logged, and a timed set's key filling (`KeyFill`). Sets to do are `toDo` gray, the current row's `rail`. A resting row shows its
+  the sets logged, and a timed set's key filling (`KeyFill`). Sets to do are `toDo`, the rail's gray. A resting row shows its
   bars only once started and until finished, at its detail line's trailing end.
   Blue (`railJoin`) marks something arriving: a row joining a rail, a superset a node's drag
   just made, and a generated name typing into the title, for the moment it arrives; nothing
   rests in it. Whatever the rail draws keeps at least 3:1 on
-  `background` and on `well`, where a held superset shows. With Increase Contrast on, words keep
+  `background` and on `surface`, where a held superset shows. With Increase Contrast on, words keep
   4.5:1 and marks 3:1 (`IncreaseContrastTests`); with Differentiate Without Color on, what color
   says has a shape (`SolidOrOutline`). Off, neither changes a pixel.
 - Numbers on a row's detail line and in a sheet's values are SF Mono, set with

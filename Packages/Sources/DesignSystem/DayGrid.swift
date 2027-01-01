@@ -88,7 +88,7 @@ public struct DayGrid: View {
             .overlay {
                 if square.isToday {
                     shape.strokeBorder(
-                        .pp(square.isDone ? .textPrimary : .rail),
+                        .pp(square.isDone ? .textPrimary : .textTertiary),
                         lineWidth: Self.outline,
                     )
                 }
