@@ -34,10 +34,34 @@ struct LevelTests {
         }
     }
 
-    @Test("A created one has the level of the built-in its name holds, else none")
+    @Test("A created one has the level of its place, else the built-in's its name holds, else none")
     func created() throws {
-        #expect(try list.level(of: exercise("Depth pushup")) == 2)
-        #expect(try list.level(of: exercise("Sled drag")) == nil)
+        let depth = Self.depth.id
+        let sled = Self.sled.id
+        func level(_ id: Exercise.ID, in list: ExerciseList) throws -> Int? {
+            try list.level(of: #require(list.exercise(id: id)))
+        }
+        // In none, by its name alone.
+        let out = list.making(.remove(depth, from: "push-ups"))
+        #expect(try level(depth, in: out) == 2)
+        #expect(try level(sled, in: list) == nil)
+        // The nearest built-in's before it, past one that is created itself.
+        let ring = ["incline-push-up", "push-up", "decline-push-up", "ring-push-up", depth]
+        let hard = list.making(.reorder("push-ups", to: ring))
+        #expect(try level(depth, in: hard) == 4)
+        let both = hard.making(.add(sled, to: "push-ups"))
+        #expect(try level(sled, in: both) == 4)
+        // The highest across its progressions, here past an easier one's row.
+        let rows = ["inverted-row", sled, "chin-up", "pull-up"]
+        let pulls = list.making(.add(sled, to: "pull-ups")).making(.reorder("pull-ups", to: rows))
+        #expect(try level(sled, in: pulls) == level("inverted-row", in: list))
+        let two = pulls.making(.add(sled, to: "push-ups"))
+        #expect(try level(sled, in: two) == 4)
+        // With none before it, the lowest after.
+        let first = list.making(.start(sled, with: "ring-dip"))
+        #expect(try level(sled, in: first) == 5)
+        let starts = first.making(.start(sled, with: "push-up"))
+        #expect(try level(sled, in: starts) == 2)
     }
 
     @Test("A customized built-in keeps its own, whatever it is renamed")

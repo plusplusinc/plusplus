@@ -137,12 +137,13 @@ struct CustomizationTests {
         settings.measure = .time
         settings.kind = .mobility
         settings.isPerSide = true
-        #expect(settings.changes(from: original, equipment: list) == [
+        #expect(settings.changes(from: original, equipment: list, isMoved: true) == [
             "Renamed from Barbell bench press",
             "Chest removed",
             "Arms added",
             "Barbell removed",
             "Dumbbells added",
+            "Progressions",
             "Kind set to Mobility",
             "Timed",
             "Per side",
@@ -161,6 +162,34 @@ struct CustomizationTests {
         let cleared = list.clearingCustomizations(bench.id)
         #expect(cleared == .builtIn)
         #expect(cleared.exercise(id: bench.id) == bench)
+    }
+
+    @Test("Clearing puts it back in the app's progressions it comes in, and in no others of them")
+    func clearingProgressions() {
+        func ids(_ progression: Progression.ID, in list: ExerciseList) -> [Exercise.ID]? {
+            list.progression(id: progression)?.exercises.map(\.id)
+        }
+        let id = "push-up"
+        #expect(!ExerciseList.builtIn.isMovedAmongProgressions(id))
+        let moved = ExerciseList.builtIn
+            .making(.remove(id, from: "push-ups")).making(.add(id, to: "squats"))
+        #expect(moved.isMovedAmongProgressions(id))
+        #expect(moved.making(.restore(id)) == .builtIn)
+
+        // The order someone left the rest in stays, and so does one of their own.
+        let order = ["ring-push-up", "incline-push-up", "decline-push-up"]
+        let own = moved.making(.reorder("push-ups", to: order)).making(.start(id, with: "plank"))
+        let restored = own.making(.restore(id))
+        #expect(ids("push-ups", in: restored)
+            == ["ring-push-up", "incline-push-up", "push-up", "decline-push-up"])
+        #expect(!restored.isMovedAmongProgressions(id))
+        #expect(restored.progressions(with: id).count == 2)
+
+        // A new order alone, or one of their own, isn't a change to the exercise.
+        let only = ExerciseList.builtIn.making(.start(id, with: "plank"))
+            .making(.reorder("push-ups", to: order + [id]))
+        #expect(!only.isMovedAmongProgressions(id))
+        #expect(only.making(.restore(id)) == only)
     }
 
     @Test("A renamed built-in's shipped name stays taken, but for itself")

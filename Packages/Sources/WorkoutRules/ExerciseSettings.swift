@@ -69,9 +69,15 @@ extension ExerciseSettings {
 
     /// What differs from `original`, in the form's order: "Renamed from Barbell bench press",
     /// each group and piece of equipment added or removed ("Arms added", "Bench removed"),
-    /// "Kind set to Mobility", "Timed", "In reps", or "By distance", and "Per side" or "Not per
-    /// side". Empty when nothing differs. Pieces are named and ordered by `list`.
-    public func changes(from original: Self, equipment list: EquipmentList) -> [String] {
+    /// "Progressions" where the exercise `isMoved` among them
+    /// (`ExerciseList.isMovedAmongProgressions(_:)`), "Kind set to Mobility", "Timed", "In reps",
+    /// or "By distance", and "Per side" or "Not per side". Empty when nothing differs. Pieces are
+    /// named and ordered by `list`.
+    public func changes(
+        from original: Self,
+        equipment list: EquipmentList,
+        isMoved: Bool = false,
+    ) -> [String] {
         var changes: [String] = []
         if name != original.name {
             changes.append("Renamed from \(original.name)")
@@ -84,6 +90,9 @@ extension ExerciseSettings {
             case (false, true): "\(name) removed"
             default: nil
             }
+        }
+        if isMoved {
+            changes.append("Progressions")
         }
         if kind != original.kind {
             changes.append("Kind set to \(kind.name)")

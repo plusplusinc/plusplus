@@ -265,18 +265,20 @@ struct ExerciseForm: View {
         .listRowBackground(Color.pp(.surface))
     }
 
-    /// Red, as Delete is; nothing to clear while the settings are as they shipped. It asks
-    /// first, saying what changed; confirmed, the form reads as shipped.
+    /// Red, as Delete is; nothing to clear while the settings are as they shipped and it is in
+    /// the progressions it came in. It asks first, saying what changed; confirmed, the form reads
+    /// as shipped.
     private func clearSection(
         _ original: ExerciseSettings,
         _ onClear: @escaping () async -> Void,
     ) -> some View {
-        Section {
+        let isMoved = exercises.isMovedAmongProgressions(id)
+        return Section {
             Button("Clear customizations", role: .destructive) {
                 isAskingToClear = true
             }
             .frame(maxWidth: .infinity)
-            .disabled(stored == original)
+            .disabled(stored == original && !isMoved)
             // A centered alert, as Delete's is.
             .alert(
                 "Clear your customizations to \(original.name)?",
@@ -288,22 +290,20 @@ struct ExerciseForm: View {
                     stored = original
                     name = original.name
                     endedName = original.name
+                    _ = progressionEditing.change(.restore(id))
                     afterLastSave { await onClear() }
                 }
             } message: {
-                Text(Self.clearMessage(stored, from: original, equipment: exercises.equipment))
+                Text(clearMessage(from: original, isMoved: isMoved))
             }
         }
         .listRowBackground(Color.pp(.surface))
     }
 
     /// What changed, then that the workouts' numbers stay: Clear's question.
-    private static func clearMessage(
-        _ stored: ExerciseSettings,
-        from original: ExerciseSettings,
-        equipment: EquipmentList,
-    ) -> String {
-        let changes = stored.changes(from: original, equipment: equipment)
+    private func clearMessage(from original: ExerciseSettings, isMoved: Bool) -> String {
+        let changes = stored
+            .changes(from: original, equipment: exercises.equipment, isMoved: isMoved)
             .joined(separator: ", ")
         return String(localized: "Changed from the original: \(changes).") + " "
             + String(localized: "Sets, reps, and weights in your workouts stay.")

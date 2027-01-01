@@ -17,6 +17,10 @@ public enum ProgressionEdit: Equatable, Sendable {
     case delete(Progression.ID)
     /// Puts one of the app's back as it comes.
     case clear(Progression.ID)
+    /// Puts a built-in back in those of the app's it comes in, and takes it out of those of the
+    /// app's it was added to, the rest of their order and someone's own as they left them: the
+    /// progressions' part of clearing its customizations.
+    case restore(Exercise.ID)
 }
 
 extension ExerciseList {
@@ -51,7 +55,34 @@ extension ExerciseList {
             return dropping(id, isBuiltIn: false)
         case let .clear(id):
             return dropping(id, isBuiltIn: true)
+        case let .restore(id):
+            return isMovedAmongProgressions(id) ? restoring(id) : self
         }
+    }
+
+    /// Whether the built-in `id` is out of one of the app's progressions it comes in, or in one
+    /// it was added to, which clearing its customizations puts back.
+    public func isMovedAmongProgressions(_ id: Exercise.ID) -> Bool {
+        original(id: id) != nil && Progression.shipped.contains { shipped in
+            progression(id: shipped.id)?.exercises.contains { $0.id == id }
+                != shipped.order.contains(id)
+        }
+    }
+
+    private func restoring(_ id: Exercise.ID) -> Self {
+        let changes = progressionChanges.filter(\.value.isBuiltIn).mapValues { change in
+            var change = change
+            // Once it isn't taken out, reading the progression puts it where it comes.
+            change.removed.remove(id)
+            if Progression.shipped.first(where: { $0.id == change.id })?.order
+                .contains(id) != true
+            {
+                change.order.removeAll { $0 == id }
+            }
+            return change
+        }
+        return with(progressionChanges: progressionChanges.merging(changes) { $1 })
+            .settling(changes.keys)
     }
 
     private func dropping(_ id: Progression.ID, isBuiltIn: Bool) -> Self {
