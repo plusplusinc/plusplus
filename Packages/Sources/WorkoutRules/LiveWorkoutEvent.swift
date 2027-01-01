@@ -64,6 +64,7 @@ extension LiveWorkout {
     /// The workout after `event` at `now`; nil once discarded. Unchanged where the event no
     /// longer applies. A workout already ended is the session's to refuse: it holds none.
     public func handling(_ event: LiveWorkoutEvent, at now: Date) -> LiveWorkout? {
+        guard !isShown() else { return self }
         var handled = self
         switch event {
         case .start:
