@@ -1,5 +1,7 @@
 import Foundation
+import Observation
 import SwiftData
+import Synchronization
 import Testing
 @testable import Session
 @testable import WorkoutStore
@@ -68,6 +70,23 @@ struct AppSessionEditTests: StoreFixture {
             case .rename: workout.name = "Push"
             }
         }
+    }
+
+    /// SwiftUI can draw the list while it is being told of a change, and isn't told again.
+    @Test("A screen that draws as it hears of an edit draws the edited workout")
+    func editIsInPlaceWhenHeard() {
+        let session = AppSession(workout: workout, store: nil, namer: .muscleGroupsOnly)
+        var edited = workout
+        edited.move(workout.exercises[2].id, to: .before(workout.exercises[0].id))
+        let drawn = Mutex<Workout?>(nil)
+        withObservationTracking { _ = session.current } onChange: {
+            let heard = MainActor.assumeIsolated { session.current }
+            drawn.withLock { $0 = heard }
+        }
+
+        session.edit(workout.id, to: edited)
+
+        #expect(drawn.withLock { $0 } == edited)
     }
 
     @Test(
