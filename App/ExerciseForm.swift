@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-/// Customize, an exercise's six settings, and no more, pushed from a workout row's Customize…
+/// Customize, an exercise's settings, and no more, pushed from a workout row's Customize…
 /// in its sheet (the sheet a created exercise's row opens on after Create), or from Customize…
 /// in a row's hold menu in Add exercise. Name (`ExerciseNameRow`), not focused, since the next
 /// thing to set is the
@@ -191,18 +191,12 @@ struct ExerciseForm: View {
                 } label: {
                     FormValueRow("Muscle groups", stored.muscleGroups.line ?? "None")
                 }
-                NavigationLink {
-                    EquipmentChecklist(
-                        exercises: exercises,
-                        checked: saving(\.equipment),
-                        editing: afterSaves(equipmentEditing),
-                    )
-                } label: {
-                    FormValueRow(
-                        "Equipment",
-                        exercises.equipment.line(of: stored.equipment) ?? "Bodyweight",
-                    )
-                }
+                ExerciseFormEquipmentRow(
+                    exercises: exercises,
+                    settings: saving(\.self),
+                    isCreated: exercises.original(id: id) == nil,
+                    editing: afterSaves(equipmentEditing),
+                )
             }
             .listRowBackground(Color.pp(.surface))
             ExerciseFormKindSection(
