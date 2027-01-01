@@ -90,6 +90,19 @@ struct ListOnKeyboardTests {
         }
     }
 
+    /// VoiceOver scrolls with no finger on the list. Read minutes later or while typing, an old
+    /// comment then gave way to the newest.
+    @Test("Scrolled off its end with no finger on it, it stays there as the bar grows")
+    func staysWhereVoiceOverLeftIt() throws {
+        let content = Content(rows: 40)
+        try onScreen(content) { window, scroll in
+            scroll.contentOffset.y = 100
+            content.barHeight = 140
+            window.settle()
+            #expect(scroll.contentOffset.y == 100)
+        }
+    }
+
     /// Through the comments' own page; spaces and blank lines are nothing to send.
     @Test("VoiceOver always finds the comments' Send, dimmed while there is nothing to send")
     func sendIsDimmedWithoutWords() throws {

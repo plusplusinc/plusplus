@@ -6,8 +6,9 @@ import UIKit
 /// of the safe area with the keyboard down. Lay it over the whole screen (`ignoresSafeArea()`).
 ///
 /// It opens at the list's end, and stays there as the keyboard comes and goes and as the bar
-/// grows, until a finger scrolls it off. A row added fades in and scrolls it back there, at once
-/// with Reduce Motion. A row taken out in an animation goes in it, the list scrolling with it no
+/// grows, until the person scrolls it off, by finger or VoiceOver. A row added fades in and
+/// scrolls it back there, at once with Reduce Motion. A row taken out in an animation goes in it,
+/// the list scrolling with it no
 /// farther than its end; in none, the list fades. A list shorter than its room stays at the top.
 /// The list, the bar, and the keyboard move as one, a drag that takes the keyboard down included.
 ///
@@ -103,9 +104,11 @@ final class ListOnKeyboardController: UIViewController, UIScrollViewDelegate {
     private var textSizeChanged = false
     /// The animation the list last changed in.
     private var listAnimation: Animation?
-    /// Whether the list stays at its end: until a finger scrolls it off, and again once one
-    /// brings it back.
+    /// Whether the list stays at its end: until the person scrolls it off, and again once they
+    /// bring it back.
     private var isAtEnd = true
+    /// While the list is laid out, whose scrolls are not the person's.
+    private var isLayingOut = false
 
     init(list: AnyView, bar: AnyView) {
         self.list = UIHostingController(rootView: list)
@@ -200,6 +203,8 @@ final class ListOnKeyboardController: UIViewController, UIScrollViewDelegate {
     /// Runs in the keyboard's own animation as that moves the bar, so the list moves in it too.
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        isLayingOut = true
+        defer { isLayingOut = false }
         if isArriving {
             bar.view.layer.removeAllAnimations()
         }
@@ -283,7 +288,8 @@ final class ListOnKeyboardController: UIViewController, UIScrollViewDelegate {
     }
 
     func scrollViewDidScroll(_ scroll: UIScrollView) {
-        if isUnderFinger {
+        // Any other, as VoiceOver's has no finger on it.
+        if !isLayingOut {
             isAtEnd = scroll.contentOffset.y > endY - 1
         }
     }

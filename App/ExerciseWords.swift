@@ -59,11 +59,11 @@ struct ExerciseWords: View {
             switch page {
             case .cues:
                 CuesPage(text: Binding { cues } set: { draft = $0 })
-                    .onDisappear(perform: save)
+                    .onDisappear { save() }
                     .onReceive(
                         NotificationCenter.default
                             .publisher(for: UIApplication.willResignActiveNotification),
-                    ) { _ in save() }
+                    ) { _ in saveForLeaving() }
             case .comments:
                 ExerciseComments(id: exercise.id, session: session, finished: finished)
             }
@@ -86,10 +86,19 @@ struct ExerciseWords: View {
         fillSheet(false)
     }
 
-    private func save() {
-        guard let words = draft?.trimmedNote, words != saved ?? exercise.note else { return }
+    /// As the app is left, which iOS may end before it comes back: iOS is asked to hold off
+    /// suspending it until the save has landed, as `ExerciseForm` does for a name.
+    private func saveForLeaving() {
+        guard let saving = save() else { return }
+        BackgroundLanding.land("Save cues") { await saving.value }
+    }
+
+    /// The save under way; nil with nothing changed.
+    @discardableResult
+    private func save() -> Task<Void, Never>? {
+        guard let words = draft?.trimmedNote, words != saved ?? exercise.note else { return nil }
         saved = words
-        Task { [session, id = exercise.id, weightUnit] in
+        return Task { [session, id = exercise.id, weightUnit] in
             await session.setNote(words, of: id, weightUnit: weightUnit)
         }
     }
