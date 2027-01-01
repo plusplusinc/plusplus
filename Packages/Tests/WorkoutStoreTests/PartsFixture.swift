@@ -93,6 +93,14 @@ struct PartsFixture: CustomTestStringConvertible, Sendable {
         reads: "Push-up 1/1, Decline push-up 0/1, Incline push-up 1/1, Plank 0/3",
     )
 
+    static let partnerAheadSwapped = Self(
+        name: "A partner's last set done ahead, then the partner swapped",
+        plan: .superset,
+        taps: [.log, .log, .logAt(1, 3), .swap(1, "Chin-up")],
+        reads: "Push-up 1/1 + Pull-up 1/1, Push-up 0/1 + Chin-up 0/1, "
+            + "Push-up 0/1 + Pull-up 1/1, Plank 0/3",
+    )
+
     static let away = Self(
         name: "Away at another exercise",
         plan: .superset,
@@ -110,7 +118,8 @@ struct PartsFixture: CustomTestStringConvertible, Sendable {
 
     static let swapped = [
         firstOfSuperset, secondOfSuperset, alone, swappedBack, swappedBackInSuperset,
-        earlierUnlogged, earlierUnloggedLastDone, swappedAgainBeforeOneDone, away,
+        earlierUnlogged, earlierUnloggedLastDone, swappedAgainBeforeOneDone,
+        partnerAheadSwapped, away,
         Self(
             name: "Having done a round its partner hasn't",
             plan: .superset,

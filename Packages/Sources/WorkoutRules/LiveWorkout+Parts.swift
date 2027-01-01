@@ -158,9 +158,9 @@ public struct WorkoutParts: Equatable, Sendable {
     /// `id`, a part with its exercise's sheet (`planned(by:)`), as that edits it: its own sets
     /// first, numbered as it shows them, then those of its exercise's later parts, with the row's
     /// rest and superset. Its sets stop short of taking a later part whole, which would take the
-    /// sheet's part with it, and where the row's would, and add none to an open part with another
-    /// exercise done after it: the set would come after that one, in a part of its own, and the
-    /// sheet would move there. Nil for a part that plans nothing.
+    /// sheet's part with it, and where the row's would, and an open part takes no more where
+    /// one would be a part of its own (`endsAsAnother(_:)`), as the sheet would move there. Nil for
+    /// a part that plans nothing.
     public func editable(_ id: WorkoutExercise.ID) -> WorkoutExercise? {
         guard let part = parts.part(id) else {
             return shown.workout.exercises.first { $0.id == id }
@@ -178,10 +178,18 @@ public struct WorkoutParts: Equatable, Sendable {
             roundRest: row.roundRest,
         )
         let elsewhere = row.plan.sets - rounds.count
-        let isFollowed = part.isOpen && parts.last { $0.row == part.row } != part
-        let most = isFollowed ? 0 : PlanLimits.sets.upperBound - elsewhere
+        let most = part.isOpen && endsAsAnother(row) ? 0 : PlanLimits.sets.upperBound - elsewhere
         item.setRange = (rounds.count - last + 1) ... max(most, rounds.count)
         return item
+    }
+
+    /// Whether `row`'s last round, or a partner's, was done as an exercise swapped out since: a
+    /// round added is then a part of its own.
+    private func endsAsAnother(_ row: WorkoutExercise) -> Bool {
+        real.workout.exercises.contains { other in
+            (other.id == row.id || row.supersetID != nil && other.supersetID == row.supersetID)
+                && parts.last { $0.row == other.id }?.isPresent == false
+        }
     }
 
     /// The row's rounds the sheet of `part` edits, in the order it numbers them.

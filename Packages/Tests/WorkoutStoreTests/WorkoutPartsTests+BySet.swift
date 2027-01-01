@@ -75,6 +75,8 @@ extension WorkoutPartsTests {
         }
         #expect(stopped == [
             "An earlier set un-logged, then swapped again, Decline push-up",
+            "A partner's last set done ahead, then the partner swapped, Chin-up",
+            "A partner's last set done ahead, then the partner swapped, Push-up",
             "A set done ahead of its turn, Incline push-up",
         ])
     }
