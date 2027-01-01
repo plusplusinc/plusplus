@@ -10,7 +10,7 @@ extension AppSessionFinishedTests {
         let id = try #require(session.finished?.workoutSession.id)
         let set = try #require(session.finished?.workoutSession.sets.first?.planned)
 
-        try session.correct(set, to: bench(at: 500, of: session), in: id)
+        try session.correct([(set, bench(at: 500, of: session))], in: id)
         func weight(_ workoutSession: WorkoutSession?) -> Double? {
             workoutSession?.sets.first?.numbers.weight?.amount
         }
@@ -24,7 +24,7 @@ extension AppSessionFinishedTests {
         await later.refreshLog()
         #expect(later.finished == nil)
         #expect(weight(later.finishedWorkoutSession(id)) == 500)
-        try later.correct(set, to: bench(at: 45, of: session), in: id)
+        try later.correct([(set, bench(at: 45, of: session))], in: id)
         #expect(weight(later.log?.workoutSession(id: id)) == 45)
         await later.workoutSessionWritesLanded()
         let stored = try await fixture.store().finishedWorkoutSessions()

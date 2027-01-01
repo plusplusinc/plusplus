@@ -155,6 +155,7 @@ extension WorkoutScreen {
                 session.change(opening, side: side, to: numbers)
             },
             parts: live?.sheetParts(of: set) ?? [],
+            isLogged: live?.workoutSession.loggedSets(doing: set).isEmpty == false,
         )
     }
 

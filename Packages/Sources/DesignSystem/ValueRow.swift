@@ -23,7 +23,7 @@ public enum StepKey: Sendable, Hashable {
 /// went (`.quickChange`), a time's units, handed over as `RowValue.time`, each kept in place as its
 /// shape changes (`TimePiece`), a weight's number apart from its unit. With Reduce Motion a new
 /// number crossfades, the old value and the new each at its own place, and nothing beside it
-/// moves.
+/// moves. The numbers of sets already done (`isDone`) are purple.
 public struct ValueRow<Accessory: View, Footer: View>: View {
     private let label: String
     private let note: String?
@@ -37,6 +37,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
     private let sets: SetSteps?
     private let spokenValue: String
     private let isOpen: Bool
+    private let isDone: Bool
     private let canDecrease: Bool
     private let canIncrease: Bool
     private let onToggle: () -> Void
@@ -69,6 +70,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         showsTag: Bool = true,
         spokenValue: String,
         isOpen: Bool,
+        isDone: Bool = false,
         canDecrease: Bool,
         canIncrease: Bool,
         onToggle: @escaping () -> Void,
@@ -90,6 +92,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         self.sets = sets
         self.spokenValue = spokenValue
         self.isOpen = isOpen
+        self.isDone = isDone
         self.canDecrease = canDecrease
         self.canIncrease = canIncrease
         self.onToggle = onToggle
@@ -107,6 +110,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
                 ValueRowFooter(isShown: isOpen, inset: Self.inset) { footer }
             }
         }
+        .environment(\.isValueDone, isDone)
     }
 
     /// The whole row opens and closes its stepper. It's a tap, not a `Button`: a button's label
@@ -236,7 +240,15 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
 
     @ViewBuilder
     private func valueText(stacked: Bool) -> some View {
-        if isPieced, !reduceMotion {
+        if let sides = value.sides {
+            SidesValue(sides: sides)
+        } else if let short = value.short {
+            // Measured, where a list that is only long wraps: its range says it in less.
+            ViewThatFits(in: .horizontal) {
+                listText(value.text)
+                listText(short)
+            }
+        } else if isPieced, !reduceMotion {
             PiecedValue(text: value.text)
         } else if ruler != nil, sets?.isVariable.wrappedValue != true {
             RulerValue(value: value, number: number)
@@ -247,16 +259,28 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         }
     }
 
+    @ViewBuilder
+    private func listText(_ text: String) -> some View {
+        if reduceMotion {
+            ValueText(text: text, number: sets?.total ?? number)
+                .lineLimit(1)
+        } else {
+            PiecedValue(text: text)
+        }
+    }
+
     /// The longest value its header's one line holds beside a label, in characters: fewer as the
     /// type grows.
     private var mostPieced: Int {
         Int(28 / max(typeScale, 1))
     }
 
-    /// Whether the value is one its sets can each have, short enough for one line, where each
-    /// number changes in its own place.
+    /// Whether the value is one its sets can each have, where each number changes in its own place:
+    /// short enough for one line, or with something shorter to read where it isn't.
     private var isPieced: Bool {
-        sets != nil && !dynamicTypeSize.isAccessibilitySize && value.text.count <= mostPieced
+        value.short != nil || value.sides != nil || sets != nil && !dynamicTypeSize
+            .isAccessibilitySize
+            && value.text.count <= mostPieced
     }
 
     private var changeKey: ValueChange {

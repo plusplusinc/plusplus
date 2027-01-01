@@ -14,6 +14,8 @@ import WorkoutStore
 /// and "Right" over the rows pick which (`SideChoice`), and the same number stays open from one
 /// to the other; with one, as on the left before its log, the title names it, "Set 2 of 3, Left".
 ///
+/// A logged set's numbers are purple, as in Log.
+///
 /// Last, "Un-log set" takes a logged set back, both its sides, or "Un-log left" the left while the
 /// right is still to do (`UnlogOffer`), and closes the sheet.
 struct SetSheet: View {
@@ -24,6 +26,8 @@ struct SetSheet: View {
         @Binding var item: WorkoutExercise
         /// What it steps, in order: reps, time, or distance, and weight.
         let parts: [PlanPart]
+        /// Whether it is done, its numbers purple.
+        let isLogged: Bool
     }
 
     let title: String
@@ -74,6 +78,7 @@ struct SetSheet: View {
                 SetValueRows(
                     item: shown.$item,
                     parts: shown.parts,
+                    isLogged: shown.isLogged,
                     open: $open,
                     isGoing: isUnlogging,
                 )
@@ -129,6 +134,7 @@ struct SetSheet: View {
 struct SetValueRows: View {
     @Binding var item: WorkoutExercise
     let parts: [PlanPart]
+    let isLogged: Bool
     @Binding var open: PlanPart?
     /// Whether the set is being taken back: a ruler still coasting then sends nothing, or the set,
     /// up again, would hold its value in place of the plan's.
@@ -146,6 +152,7 @@ struct SetValueRows: View {
                     item: held,
                     part: part,
                     isOpen: open == part,
+                    isDone: isLogged,
                     onToggle: {
                         withAnimation(reduceMotion ? nil : .tapChange) {
                             open = open == part ? nil : part
