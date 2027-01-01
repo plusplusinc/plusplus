@@ -80,14 +80,17 @@ extension AppSession {
         rowSheet?.setOver = opening
     }
 
-    /// Closes an open sheet whose set has gone to another exercise, as a set the Watch logged
-    /// late can take it.
-    func closeSheetGone() {
-        guard parts != nil, let sheet = rowSheet else { return }
+    /// Closes an open sheet with nothing left to show: a set's, gone to another exercise, or an
+    /// exercise's whose row is gone, as a set logged late on the Watch, or one taken back, leaves
+    /// them where that was the last of the exercise.
+    public func closeSheetGone() {
+        guard let parts, let sheet = rowSheet else { return }
         if let over = sheet.setOver, !holds(over) {
             openSetOver(nil)
         }
-        if let set = sheet.set, !holds(set) {
+        let stays = sheet.set.map(holds)
+            ?? parts.shown.workout.exercises.contains { $0.id == sheet.id }
+        if !stays {
             closeRowSheet()
         }
     }

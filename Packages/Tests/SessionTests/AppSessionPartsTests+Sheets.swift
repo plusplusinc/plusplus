@@ -60,6 +60,18 @@ extension AppSessionPartsTests {
         #expect(own?.target == .reps(4))
     }
 
+    @Test("An exercise's open sheet closes once late sets used up the last of its own")
+    func closesOnAnExerciseGone() throws {
+        let session = try session(.firstOfSuperset)
+        let incline = session.current.exercises[0].id
+        session.openRowSheet(RowSheet(id: incline))
+
+        try session.receiveWhole(Self.late(Spot(0, 2), in: session))
+        #expect(session.rowSheet?.id == incline, "It has a set left")
+        try session.receiveWhole(Self.late(Spot(0, 3), in: session))
+        #expect(session.rowSheet == nil)
+    }
+
     @Test(
         "A set's open sheet closes, and changes nothing more, once its set was another exercise's",
         arguments: [false, true],
