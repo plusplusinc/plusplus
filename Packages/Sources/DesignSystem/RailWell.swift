@@ -13,6 +13,9 @@ nonisolated let wellEndGap = Spacing.xxs
 /// `Spacing.md` on every screen with a rail, keeping a little of it clear.
 private nonisolated let wellReach = Spacing.md - Spacing.xs
 
+/// How far inside a card's sides a well in it is, so the card shows all around it.
+private nonisolated let wellCardInset = RailCardMetrics.rowInset + Spacing.xxs
+
 nonisolated extension RailDrag {
     /// Where a row's node sits, which places the wells: the same on every row, so the furthest
     /// across of `insets`, each row's node in its row, a row swiped open having slid its node to
@@ -98,6 +101,29 @@ nonisolated struct WellOutline: Equatable {
             bottomRadius = cardRadius
         }
     }
+
+    /// The well of rows in a card on the rail (`RailCard`), which has less room around them: its
+    /// sides are `wellCardInset` inside the card's, which are the rail's own, or a little out from
+    /// the loop where large text puts the loop nearer the edge than that, and its ends
+    /// `wellEndGap` inside the rows'. Where the held card is an end, the well's is `wellEndGap`
+    /// past it: as far as at its sides, it would come out under the card's bottom.
+    init(inCard rows: ClosedRange<CGFloat>, node: CGPoint, pen: LoopPen, card: WellCard) {
+        let loop = pen.runX(nodeX: node.x)
+        leading = min(wellCardInset, loop - pen.half - wellEndGap)
+        topRadius = pen.radius + loop - leading
+        bottomRadius = topRadius
+        top = rows.lowerBound + wellEndGap
+        bottom = rows.upperBound - wellEndGap
+        let cardRadius = node.y + max(node.x - node.y - leading, 0)
+        if let cardTop = card.top {
+            top = cardTop - wellEndGap
+            topRadius = cardRadius
+        }
+        if let cardBottom = card.bottom {
+            bottom = cardBottom + wellEndGap
+            bottomRadius = cardRadius
+        }
+    }
 }
 
 /// A well, or a stretch of one, as `outline` draws it: a continuous rounded rectangle. Its ends
@@ -143,25 +169,34 @@ nonisolated struct WellShape: Shape {
 /// The well a hold shows, as `outline` places it in the rail's space, across a rail `width` wide:
 /// the held row's superset's or a node's field. It fades in as the hold
 /// lands, and, `isReleased`, out as the card settles, on the drop's transaction, so it is gone by
-/// the time the row draws in its place again. With Reduce Motion it comes and goes at once.
+/// the time the row draws in its place again. With Reduce Motion it comes and goes at once. In a
+/// card it is the screen's own color, as though cut through the card.
 struct HeldWellFill: View {
     let outline: WellOutline
     let width: CGFloat
+    let isInCard: Bool
     let isReleased: Bool
     @State private var isShown: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// `hasRisen` draws it already shown, for a preview or a snapshot of a moment of a drag.
-    init(outline: WellOutline, width: CGFloat, isReleased: Bool, hasRisen: Bool) {
+    init(
+        outline: WellOutline,
+        width: CGFloat,
+        isInCard: Bool = false,
+        isReleased: Bool,
+        hasRisen: Bool,
+    ) {
         self.outline = outline
         self.width = width
+        self.isInCard = isInCard
         self.isReleased = isReleased
         _isShown = State(initialValue: hasRisen)
     }
 
     var body: some View {
         WellShape(outline: outline)
-            .fill(.pp(.well))
+            .fill(.pp(isInCard ? .background : .well))
             // From the rail's top, where the outline's ys start, so it lies where they put it.
             .frame(width: width, height: max(outline.bottom, 0), alignment: .topLeading)
             .opacity(isShown && !isReleased ? 1 : 0)

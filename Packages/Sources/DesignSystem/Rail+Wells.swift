@@ -8,7 +8,11 @@ extension Rail {
     /// The well of the rows from `rows.lowerBound` to `rows.upperBound` in the rail's space, with
     /// `card`'s ends, or nil until the rows have reported their nodes.
     func wellOutline(rows: ClosedRange<CGFloat>, card: WellCard = WellCard()) -> WellOutline? {
-        railNode.map { WellOutline(rows: rows, node: $0, pen: pen, card: card) }
+        railNode.map { node in
+            cards.isEmpty
+                ? WellOutline(rows: rows, node: node, pen: pen, card: card)
+                : WellOutline(inCard: rows, node: node, pen: pen, card: card)
+        }
     }
 
     /// While a row is held, the well of the superset the held row is in, or would be in if
@@ -26,6 +30,7 @@ extension Rail {
                     HeldWellFill(
                         outline: held.outline,
                         width: proxy.size.width,
+                        isInCard: !cards.isEmpty,
                         isReleased: drag.isReleased,
                         hasRisen: isMoment,
                     )

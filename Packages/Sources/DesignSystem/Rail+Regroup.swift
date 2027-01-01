@@ -135,6 +135,7 @@ extension Rail {
                 HeldWellFill(
                     outline: outline,
                     width: proxy.size.width,
+                    isInCard: !cards.isEmpty,
                     isReleased: false,
                     hasRisen: isMoment,
                 )

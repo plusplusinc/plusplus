@@ -39,15 +39,24 @@ struct RailCardSnapshotTests {
         RailCard(id: ids[3], rows: []),
     ]
 
+    /// Two supersets in one card, one right under the other, and a row in the next.
+    private static let twoSupersets: [RailCard<UUID>] = [
+        RailCard(id: ids[0], rows: rows[0 ... 3].map(\.id)),
+        RailCard(id: ids[2], rows: [rows[4].id]),
+    ]
+
     private func rail(
+        _ cards: [RailCard<UUID>] = Self.cards,
+        links: Set<UUID> = [Self.rows[2].id],
         isWorkingOut: Bool = false,
         holding drag: RailDragState<UUID>? = nil,
+        regrouping: RailRegroupState<UUID>? = nil,
         offset: CGFloat = 0,
     ) -> some View {
         Rail(
             Self.rows,
-            links: [Self.rows[2].id],
-            cards: Self.cards,
+            links: links,
+            cards: cards,
             cardViews: RailCardViews(hidesEmpty: isWorkingOut) { id in
                 let name = zip(Self.ids, Self.names).first { $0.0 == id }?.1 ?? ""
                 SectionHead(name: name, showsPlaceholder: !isWorkingOut)
@@ -55,6 +64,7 @@ struct RailCardSnapshotTests {
                 AddExerciseRow()
             },
             drag: drag,
+            regrouping: regrouping,
             cardOffset: offset,
         ) { row in
             RowLabel(row).railRow()
@@ -66,12 +76,16 @@ struct RailCardSnapshotTests {
 
     /// The row at `lifted` held over `slot`, its card `offset` below the gap.
     private func rail(
+        _ cards: [RailCard<UUID>] = Self.cards,
+        links: Set<UUID> = [Self.rows[2].id],
         lifting lifted: Int,
         from origin: RailSlot<UUID>,
         over slot: RailSlot<UUID>,
         offset: CGFloat,
     ) -> some View {
         rail(
+            cards,
+            links: links,
             holding: RailDragState(
                 lifted: Self.rows[lifted].id,
                 origin: origin,
@@ -113,6 +127,24 @@ struct RailCardSnapshotTests {
         )
     }
 
+    /// One held right above it, its shadow over the +: the line it draws there breaks too.
+    @Test("An empty card between two: the line stops above its + and starts again below it")
+    func emptyBetweenTwo() {
+        let cards = [
+            RailCard(id: Self.ids[0], rows: Self.rows[0 ... 1].map(\.id)),
+            RailCard(id: Self.ids[3], rows: []),
+            RailCard(id: Self.ids[1], rows: Self.rows[2 ... 4].map(\.id)),
+        ]
+        let own = RailSlot.before(Self.rows[2].id, card: Self.ids[0])
+        assertThemedSnapshots(of: rail(cards), width: Self.width)
+        assertThemedSnapshots(
+            of: rail(cards, lifting: 1, from: own, over: own, offset: 32),
+            width: Self.width,
+            atLargestSize: false,
+            testName: "aboveTheEmptyCard",
+        )
+    }
+
     @Test("A card's only row held over the empty card, its own left empty")
     func overTheEmptyCard() {
         assertThemedSnapshots(
@@ -126,11 +158,40 @@ struct RailCardSnapshotTests {
         )
     }
 
-    @Test("A superset's row held in its card, the well inside the card's sides")
+    /// The card's last row, where the card has least room under it for the well.
+    @Test(
+        "Two supersets in a card, a row of one held: its well inside the card, and the other none",
+    )
     func heldInASuperset() {
-        let own = RailSlot.before(Self.rows[3].id, joining: .below, card: Self.ids[1])
+        let own = RailSlot.before(Self.rows[4].id, joining: .above, card: Self.ids[0])
         assertThemedSnapshots(
-            of: rail(lifting: 2, from: own, over: own, offset: 8),
+            of: rail(
+                Self.twoSupersets,
+                links: [Self.rows[0].id, Self.rows[2].id],
+                lifting: 3,
+                from: own,
+                over: own,
+                offset: 0,
+            ),
+            width: Self.width,
+            includingLight: true,
+        )
+    }
+
+    @Test("A superset's end node pressed in a card: the well inside the card")
+    func nodeHeld() {
+        let pair: Set = [Self.rows[2].id, Self.rows[3].id]
+        assertThemedSnapshots(
+            of: rail(
+                Self.twoSupersets,
+                links: [Self.rows[0].id, Self.rows[2].id],
+                regrouping: RailRegroupState(
+                    held: Self.rows[3].id,
+                    reach: Self.rows[3].id,
+                    fingerY: 0,
+                    pickedUp: pair,
+                ),
+            ),
             width: Self.width,
             atLargestSize: false,
         )
