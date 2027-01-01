@@ -58,21 +58,8 @@ extension AppSessionPartsTests {
     @Test("A set the Watch did as the exercise before, heard after the swap, joins its part")
     func hearsASetBeforeTheSwap() throws {
         let session = try session(.firstOfSuperset)
-        let push = session.current.exercises[0]
-        let set = PlannedSet(row: push.id, round: 2, side: nil)
         let first = try #require(session.workoutSession?.sets.first)
-        let logged = LoggedSet(
-            row: push.id,
-            exerciseID: first.exerciseID,
-            exerciseName: first.exerciseName,
-            round: 2,
-            side: nil,
-            numbers: first.numbers,
-            plannedNumbers: first.plannedNumbers,
-            loggedAt: Self.at(200),
-        )
-        var action = LinkAction(seq: 1, at: Self.at(200), action: .log(set))
-        action.action.logged = WireLogged(logged)
+        let action = try Self.late(Spot(0, 2), in: session)
         var settles = 0
         session.attach(ShownScreen(
             id: UUID(),
@@ -86,7 +73,7 @@ extension AppSessionPartsTests {
         session.receiveWhole(action)
         #expect(settles == 1, "The screen settles on the parts as they are now")
         #expect(Self.logged(in: session) == [Spot(0, 1), Spot(1, 1), Spot(0, 2)])
-        #expect(session.workoutSession?.sets.last?.exerciseID == logged.exerciseID)
+        #expect(session.workoutSession?.sets.last?.exerciseID == first.exerciseID)
         let names = session.parts?.shown.workout.exercises.map {
             "\($0.exercise.name) \($0.plan.sets)"
         }

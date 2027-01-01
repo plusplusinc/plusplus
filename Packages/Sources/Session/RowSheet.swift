@@ -18,6 +18,8 @@ public struct RowSheet: Identifiable {
     /// nil for the exercise's sheet. One value, so a set's sheet and the exercise's are never up
     /// together, and every guard that keeps a row's sheet apart from the drawer holds for both.
     public var set: SetOpening?
+    /// A set opened on its own sheet over this one, from the sets in it.
+    public internal(set) var setOver: SetOpening?
     /// Whether the exercise's sheet opens at full height with its note being written, as a tap
     /// on the note does.
     public var editsNote: Bool
@@ -39,13 +41,20 @@ public struct RowSheet: Identifiable {
 
 /// A set opened on its own sheet, and the part it opens on: a tap on the reps opens Reps, on
 /// the weight Weight, on its label the first row its sheet has.
-public struct SetOpening: Equatable, Sendable {
-    public var set: PlannedSet
-    public var part: PlanPart
+///
+/// It holds the workout's own set, which stays the same one while a set the Watch logged late
+/// moves where it is shown (`AppSession.set(of:)`): a shown one held by an open sheet named
+/// another set from then on, and a step changed that.
+public struct SetOpening: Equatable, Identifiable, Sendable {
+    public let id = UUID()
+    let set: PlannedSet
+    /// The exercise it was as it opened.
+    let exerciseID: Exercise.ID?
+    public let part: PlanPart
 
-    public init(set: PlannedSet, part: PlanPart) {
-        self.set = set
-        self.part = part
+    /// The same set on the same part, whichever tap opened it.
+    public static func == (one: Self, other: Self) -> Bool {
+        one.set == other.set && one.exerciseID == other.exerciseID && one.part == other.part
     }
 }
 

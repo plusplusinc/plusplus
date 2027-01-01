@@ -70,6 +70,12 @@ public struct WorkoutParts: Equatable, Sendable {
         parts.shown(set)
     }
 
+    /// The exercise `set`, one of the workout's own, was done as, or is to be; nil for a row gone.
+    public func exerciseID(of set: PlannedSet) -> Exercise.ID? {
+        let row = shown(set).row
+        return shown.workout.exercises.first { $0.id == row }?.exercise.id
+    }
+
     /// The workout's own row that `id`, a shown one, is a part of.
     public func row(of id: WorkoutExercise.ID) -> WorkoutExercise.ID {
         parts.first { $0.id == id }?.row ?? id

@@ -278,8 +278,8 @@ struct AppSessionPartsTests {
     func opensADonePart() throws {
         let session = try session(.firstOfSuperset)
         let set = try Self.shown(Spot(0, 1), in: session)
-        session.openRowSheet(RowSheet(id: set.row, set: SetOpening(set: set, part: .target)))
-        #expect(session.rowSheet?.set?.set == set)
+        session.openRowSheet(RowSheet(id: set.row, set: session.opening(set, on: .target)))
+        #expect(session.rowSheet?.set.map(session.set) == set)
         session.closeRowSheet()
         session.unlog(set, at: Self.at(200))
         #expect(session.parts?.isSplit == false)

@@ -43,10 +43,53 @@ extension AppSession {
         send(shown: .unlog(set), at: now)
     }
 
-    /// Changes `set`, a shown one, to `numbers`: a logged set's numbers as done, or what the set
-    /// whose turn it is will be logged at (`LiveWorkoutAction.change`). The row's plan stays.
-    public func change(_ set: PlannedSet, to numbers: SetNumbers, at now: Date = .now) {
-        send(shown: .change(set, to: numbers), at: now)
+    /// `set`, a shown one, for a sheet to open on `part` and hold.
+    public func opening(_ set: PlannedSet, on part: PlanPart) -> SetOpening {
+        let own = parts?.planned(set) ?? set
+        return SetOpening(set: own, exerciseID: parts?.exerciseID(of: own), part: part)
+    }
+
+    /// The set `opening` holds, as it is shown now.
+    public func set(of opening: SetOpening) -> PlannedSet {
+        parts?.shown(opening.set) ?? opening.set
+    }
+
+    /// Changes the set `opening` holds, or its `side`, to `numbers`: a logged set's numbers as
+    /// done, or what the set whose turn it is will be logged at (`LiveWorkoutAction.change`). The
+    /// row's plan stays. Nothing once the set is another exercise's, as when the Watch logged it
+    /// before hearing of the swap, so a ruler still coasting as its sheet closes leaves that
+    /// one's numbers alone.
+    public func change(
+        _ opening: SetOpening,
+        side: Side?,
+        to numbers: SetNumbers,
+        at now: Date = .now,
+    ) {
+        guard holds(opening) else { return }
+        let set = PlannedSet(row: opening.set.row, round: opening.set.round, side: side)
+        send(.did(.change(set, to: numbers)), at: now)
+    }
+
+    /// Whether `opening`'s set is still the exercise it was opened as.
+    private func holds(_ opening: SetOpening) -> Bool {
+        parts?.exerciseID(of: opening.set) == opening.exerciseID
+    }
+
+    /// Opens a set's own sheet over the row's sheet it was tapped in, or with nil closes it.
+    public func openSetOver(_ opening: SetOpening?) {
+        rowSheet?.setOver = opening
+    }
+
+    /// Closes an open sheet whose set has gone to another exercise, as a set the Watch logged
+    /// late can take it.
+    func closeSheetGone() {
+        guard parts != nil, let sheet = rowSheet else { return }
+        if let over = sheet.setOver, !holds(over) {
+            openSetOver(nil)
+        }
+        if let set = sheet.set, !holds(set) {
+            closeRowSheet()
+        }
     }
 
     /// Saves `row`, a shown one as edited, in the workout `id`, as `edit(_:to:storing:)` does an
