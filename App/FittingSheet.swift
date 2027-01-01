@@ -1,50 +1,9 @@
 import DesignSystem
 import SwiftUI
 
-/// The height a sheet stands at to fit its content, and the one it left for it.
-struct SheetFit: Equatable {
-    /// Inside the sheet's safe area, as a `.height` detent measures; nil until measured, and the
-    /// sheet at the system's medium.
-    private(set) var height: CGFloat?
-    /// At full height for a page pushed in it, whatever its content's, until the page is gone.
-    private(set) var isFull = false
-    private(set) var left: PresentationDetent?
-    /// How many times it has moved, which an animated move runs up to.
-    private(set) var moves: CGFloat = 0
-
-    /// Goes to `height`, unless it is there already, within the fraction of a point a scroll view
-    /// rests on.
-    mutating func move(to height: CGFloat) {
-        if let current = self.height, abs(current - height) <= 1 { return }
-        let left = self.height == nil ? nil : detent
-        self.height = height
-        guard !isFull else { return }
-        moved(from: left)
-    }
-
-    /// Goes to full height, or back to its content's.
-    mutating func fill(_ isFull: Bool) {
-        guard isFull != self.isFull else { return }
-        let left = detent
-        self.isFull = isFull
-        moved(from: left)
-    }
-
-    private mutating func moved(from left: PresentationDetent?) {
-        self.left = left
-        moves += 1
-    }
-
-    var detent: PresentationDetent {
-        isFull ? .large : height.map { .height($0) } ?? .medium
-    }
-}
-
 /// The room a sheet leaves around its content and its title.
 private nonisolated struct SheetRoom: Equatable {
-    /// The Home indicator's room is under the content: all it needs there, as more on top of that
-    /// read as a gap under its last card, three times the one beside it.
-    var isAboveIndicator = true
+    var bottom = SheetBottomRoom()
     /// The widest a title goes and is still centered in the sheet, with a button on one side
     /// alone: wider, the bar centers it in what the button leaves. Nil until measured.
     var title: CGFloat?
@@ -52,7 +11,7 @@ private nonisolated struct SheetRoom: Equatable {
     init() { }
 
     init(_ sheet: GeometryProxy) {
-        isAboveIndicator = sheet.safeAreaInsets.bottom > 0
+        bottom = SheetBottomRoom(sheet)
         title = max(0, sheet.size.width - 2 * (Spacing.md + Touch.minimum + Spacing.md))
     }
 }
@@ -89,7 +48,7 @@ struct FittingSheet<Content: View>: View {
             ScrollView {
                 content
                     .padding([.horizontal, .top], Spacing.md)
-                    .padding(.bottom, room.isAboveIndicator ? 0 : Spacing.md)
+                    .padding(.bottom, room.bottom.padding)
             }
             .scrollBounceBehavior(.basedOnSize)
             .onScrollGeometryChange(for: CGFloat?.self, of: fittingHeight) { _, height in
@@ -136,9 +95,9 @@ struct FittingSheet<Content: View>: View {
         .interactiveDismissDisabled(confirming?.isChanged == true)
         .onGeometryChange(for: SheetRoom.self, of: SheetRoom.init) { room = $0 }
         .environment(\.fillSheet, SheetFill { isFull in
-            withAnimation(motion) { fitted.fill(isFull) }
+            withAnimation(fitted.motion(reduceMotion: reduceMotion)) { fitted.fill(isFull) }
         })
-        .modifier(FittedSheet(moved: fitted.moves, fit: fitted))
+        .sheetFits(fitted)
         .presentationDragIndicator(.visible)
         .sheetGround()
     }
@@ -156,37 +115,8 @@ struct FittingSheet<Content: View>: View {
     /// its animation, so the sheet moves with it.
     private func fit(_ height: CGFloat?) {
         guard let height else { return }
-        withAnimation(motion) {
+        withAnimation(fitted.motion(reduceMotion: reduceMotion)) {
             fitted.move(to: height)
         }
-    }
-
-    /// Nothing the first time, before the sheet has risen far, nor with Reduce Motion, as its rows
-    /// open; else the motion of the row that opened or closed.
-    private var motion: Animation? {
-        fitted.height == nil || reduceMotion ? nil : .tapChange
-    }
-}
-
-/// The move as drawn, which the animation runs to its end. Until it is there the old height is a
-/// detent too: at no detent as it set off, the sheet jumped to its new
-/// height in one frame, ahead of its rows. Then the new one is alone, so a drag has one height
-/// to rest at.
-private struct FittedSheet: ViewModifier, Animatable {
-    var moved: CGFloat
-    let fit: SheetFit
-
-    var animatableData: CGFloat {
-        get { moved }
-        set { moved = newValue }
-    }
-
-    func body(content: Content) -> some View {
-        content.presentationDetents(detents, selection: .constant(fit.detent))
-    }
-
-    private var detents: Set<PresentationDetent> {
-        guard let left = fit.left, moved != fit.moves else { return [fit.detent] }
-        return [left, fit.detent]
     }
 }

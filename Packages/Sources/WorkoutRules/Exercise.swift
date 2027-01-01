@@ -8,6 +8,9 @@ public struct Exercise: Identifiable, Equatable, Sendable {
     /// (`CreatedExercise.newID()`).
     public let id: String
     public let name: String
+    /// How hard one good rep of it is (`Level`), a built-in's; nil for a created one, which
+    /// goes by its name (`ExerciseList.level(of:)`).
+    let level: Int?
     /// One for a built-in, the group it mostly works; any number, all equal, for one someone
     /// created. Never empty.
     public let muscleGroups: Set<MuscleGroup>
@@ -43,6 +46,7 @@ public struct Exercise: Identifiable, Equatable, Sendable {
     init(
         id: String,
         name: String,
+        level: Int?,
         muscleGroups: Set<MuscleGroup>,
         equipment: Set<Equipment> = [],
         plan defaultPlan: ExercisePlan,
@@ -56,6 +60,7 @@ public struct Exercise: Identifiable, Equatable, Sendable {
     ) {
         self.id = id
         self.name = name
+        self.level = level
         self.muscleGroups = muscleGroups
         self.equipment = equipment
         plan = defaultPlan
@@ -179,6 +184,7 @@ extension Exercise {
         self.init(
             id: shipped.id,
             name: settings.name,
+            level: shipped.level,
             muscleGroups: settings.muscleGroups,
             equipment: settings.equipment,
             plan: plan,

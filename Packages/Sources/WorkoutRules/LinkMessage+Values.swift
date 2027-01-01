@@ -112,6 +112,7 @@ public struct WirePlan: Codable, Equatable, Sendable {
                 exercise: Exercise(
                     id: row.exerciseID,
                     name: row.name,
+                    level: nil,
                     muscleGroups: [],
                     plan: ExercisePlan(sets: row.sets, target: row.target.target),
                     load: row.load.flatMap(Load.init(wire:)),

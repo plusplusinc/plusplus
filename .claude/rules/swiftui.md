@@ -85,7 +85,7 @@ that draw it, its timings in named constants. Change them with the feature.
   `AppSession.show(_:after:throughDrawer:markWait:)`. Routine: `RoutineScreen`, `SubroutineCard`, `DayToggles`, `SubroutineRow`, `RowArrival`, `CardArrival`, `OrderTurn`, `WorkoutNext`; `SubroutineAlerts`, `TimeSheet` (`FittingSheet`), `TimeCard`, `ClockWheel`.
 - Log: `LogScreen`, `+Calendar`, `+List`, `LoggedWorkoutScreen`, `DayCalendar`, `DayGrid`, `LogRow`,
   `PillButtonStyle`, `WorkoutLog`, `LogWeeks`, `PromptRow`, `CutAway`. Add, Swap exercise, Customize: `ExercisePicker`, `SwapScreen`, `ProgressionList`, `ExerciseListView`, `CustomizeScreen`,
-  `ExerciseForm`, `EquipmentChecklist`, `EquipmentEditor`, `BarSearchField` (`BarSearchPhase`), `FilterBar`, `ChipSheet`, `FilterButtonRow`, `CreateLabel`.
+  `ExerciseForm`, `EquipmentChecklist`, `EquipmentEditor`, `BarSearchField` (`BarSearchPhase`), `FilterBar`, `ChipSheet`, `LevelSheet` (`RangeSlider`), `FilterButtonRow`, `CreateLabel`.
 - The title, the day in the bar (`WorkoutDay`, `BarDay`, `BarEnd`), its small copy (`BarTitle`), and a generated name typing in: `TitleTextView`, `EditableTitle+Typing.swift`,
   `SuggestionTiming`. The exercise sheet: `ValueRow`, `ValueRuler` (`RulerScale`), `TimePiece`,
   `PlanValueRow`, each set's `SetSteps`, `SegmentedChoice`, `SideChoice`, `PiecedValue`, `ExerciseSheet.swift`, its words `ExerciseWords` (`SheetRise`): cues `CuesCard`, `CuesPage`, comments `CommentsCard`, `CommentsPage` (`ListOnKeyboard`), sets `SheetSets`; a set's, `SetSheet`. The current exercise's
@@ -155,8 +155,8 @@ The code at each named spot works around it.
   the content it showed as the room arrives: the ruler's line sat half its width past the value.
   Place a value by a scroll anchor, a fraction of the content (`RulerScale.anchor(of:)`), which
   holds at any width, and set offsets only once laid out.
-- A scroll view laid out while hidden (opacity 0) gets its UIKit view only when it first draws,
-  which starts at an offset from an earlier layout pass, not SwiftUI's current one. Build it only while it shows
+- A scroll view laid out while hidden (opacity 0) gets its UIKit view only when first drawn,
+  starting at an offset from an earlier layout pass, not SwiftUI's current one. Build it only while it shows
   (`ValueRuler.shown(_:)`).
 - A lazy stack laid out again at a new text size puts back the scroll
   offset it had over the scroll anchor. Give it an identity per size (`.id(spacing)`).

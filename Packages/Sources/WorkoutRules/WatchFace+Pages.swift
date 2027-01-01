@@ -81,7 +81,7 @@ extension LiveWorkout {
                 )
             }
             if let current, current.row == row.id {
-                let word = WorkoutExercise.progressWord(inRounds: workout.goesInRounds(row.id))
+                let word = WorkoutExercise.progressWord(inRounds: goesInRounds(row.id))
                 let round = current.round.localized(locale)
                 let place = "\(round) of \(row.plan.sets.localized(locale))"
                 return WatchListRow(

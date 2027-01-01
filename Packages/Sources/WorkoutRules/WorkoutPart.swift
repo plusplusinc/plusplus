@@ -302,6 +302,7 @@ extension Exercise {
         self.init(
             id: id,
             name: sets.lazy.compactMap(\.exerciseName).first ?? known?.name ?? "Exercise",
+            level: known?.level,
             muscleGroups: known?.muscleGroups ?? present.muscleGroups,
             equipment: known?.equipment ?? [],
             plan: plan,
