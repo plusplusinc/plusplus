@@ -56,4 +56,14 @@ struct ProgressionListTests {
         #expect(shown([.chest], " ", isAsOpened: true) == ["Push-ups"])
         #expect(shown([.chest], "squat").isEmpty)
     }
+
+    @Test("Level turns off where it would hide an exercise just added, and stays where it shows")
+    func showsAdded() {
+        var easier = ExerciseFilter()
+        easier.level = 1 ... 2
+        #expect(list.filter(easier, showing: ["push-up"]) == easier)
+        // A ring dip is 5, and a sled drag has no Level.
+        #expect(!list.filter(easier, showing: ["push-up", "ring-dip"]).isLevelOn)
+        #expect(!list.filter(easier, showing: [Self.sled.id]).isLevelOn)
+    }
 }

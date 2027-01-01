@@ -20,6 +20,8 @@ struct ProgressionExercisePicker: View {
     @State private var opened: Set<Exercise.ID>?
     /// From a pick or Create on, a second tap picks nothing.
     @State private var isPicked = false
+    /// Left before what Create made was stored, which then joins nothing.
+    @State private var isGone = false
     @Environment(\.expandSheet) private var expandSheet
 
     init(
@@ -57,9 +59,12 @@ struct ProgressionExercisePicker: View {
             onCreate: { created, _ in
                 guard !isPicked else { return }
                 isPicked = true
-                await onPick(create(created))
+                let exercise = await create(created)
+                guard !isGone else { return }
+                onPick(exercise)
             },
         )
+        .onDisappear { isGone = true }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
     }

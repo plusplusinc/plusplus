@@ -28,6 +28,8 @@ struct ProgressionNameTests {
         #expect(name("Press", "Pressing") == "Progression")
         #expect(name("L sit", "L hang") == "Progression")
         #expect(name("Row with a band", "Squat with a band") == "Band")
+        // Of two that read the same, the one without the mark.
+        #expect(name("Bench press - wide", "Bench press - close") == "Bench press")
     }
 
     @Test("Sharing no words, the muscle most of them mainly work, else Progression")
@@ -41,6 +43,8 @@ struct ProgressionNameTests {
         #expect(try name("Depth pushup", "Dumbbell bench press") == "Chest")
         #expect(try name("Push-up", "Dumbbell bench press", "Goblet squat") == "Chest")
         #expect(try name("Push-up", "Goblet squat") == "Progression")
+        // Two muscles as common, A to Z.
+        #expect(self.name("Sled drag", "Rope climb", working: [.back, .arms]) == "Arms")
     }
 
     @Test("It follows the exercises until someone sets one, which then stays")

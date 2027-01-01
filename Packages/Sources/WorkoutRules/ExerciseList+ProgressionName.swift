@@ -30,8 +30,8 @@ extension ExerciseList {
                 && !Self.joiners.contains(run.words.last?.lowercased() ?? "")
                 && others.allSatisfy { $0.contains(run.folded) }
         }
-        // The first of the longest: `max` keeps the last of equals.
-        return shared.reversed().max { $0.folded.count < $1.folded.count }
+        // `max` keeps the first of equals, so "Bench press" and not "Bench press -".
+        return shared.max { $0.folded.count < $1.folded.count }
             .map { Self.createdName(from: $0.words.joined(separator: " ")) }
     }
 
@@ -56,7 +56,7 @@ extension ExerciseList {
         let counts = MuscleGroup.alphabetical.map { group in
             (name: group.name, count: groups.count { $0.contains(group) })
         }
-        return counts.reversed().max { $0.count < $1.count }
+        return counts.max { $0.count < $1.count }
             .flatMap { $0.count * 2 > exercises.count ? $0.name : nil }
     }
 }

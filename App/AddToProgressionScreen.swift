@@ -28,6 +28,8 @@ struct AddToProgressionScreen: View {
     @State private var query = ""
     @State private var top = ListTop()
     @State private var isStarting = false
+    /// From a progression's pick on, a second tap picks nothing.
+    @State private var isPicked = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.expandSheet) private var expandSheet
 
@@ -92,6 +94,7 @@ struct AddToProgressionScreen: View {
         let current = Set(exercises.progressions(with: exercise.id).map(\.id))
         return List {
             Button {
+                guard !isPicked else { return }
                 UIApplication.shared.dropKeyboard()
                 isStarting = true
             } label: {
@@ -108,6 +111,8 @@ struct AddToProgressionScreen: View {
             )) { progression in
                 let isIn = current.contains(progression.id)
                 Button {
+                    guard !isPicked else { return }
+                    isPicked = true
                     UIApplication.shared.dropKeyboard()
                     onPick(progression.id)
                 } label: {

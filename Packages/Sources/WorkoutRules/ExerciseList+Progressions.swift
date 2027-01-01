@@ -14,6 +14,16 @@ extension ExerciseList {
         progression.exercises.filter { passesLevel($0, in: filter) }
     }
 
+    /// `filter`, with Level off where it would hide one of `added`, just put in a progression: a
+    /// card without what was added to it reads as an add that failed.
+    public func filter(_ filter: ExerciseFilter, showing added: [Exercise.ID]) -> ExerciseFilter {
+        let isHiding = added.compactMap(exercise(id:)).contains { !passesLevel($0, in: filter) }
+        guard isHiding else { return filter }
+        var filter = filter
+        filter.level = Level.scale
+        return filter
+    }
+
     /// The filter Add to progression opens with for `exercise`: its muscle groups, or none where
     /// no progression would show.
     public func progressionFilter(openingFor exercise: Exercise) -> ExerciseFilter {

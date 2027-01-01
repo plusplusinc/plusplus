@@ -120,10 +120,13 @@ struct SwapScreen: View {
         }
     }
 
-    /// Makes `edit`, an add, and comes back from wherever it was picked, one screen or two away,
-    /// to the change already made, none of it fading in as the screens part.
-    private func add(_ edit: ProgressionEdit) {
-        withTransaction(\.disablesAnimations, true) { change(edit) }
+    /// Makes `edit`, which adds `added`, and comes back from wherever it was picked, one screen or
+    /// two away, to the change already made, none of it fading in as the screens part.
+    private func add(_ edit: ProgressionEdit, of added: Exercise.ID...) {
+        withTransaction(\.disablesAnimations, true) {
+            change(edit)
+            filter = exercises.filter(filter, showing: added)
+        }
         growing = nil
         isAddingToProgression = false
     }
@@ -179,7 +182,7 @@ struct SwapScreen: View {
                 exercises: exercises,
                 goingWith: exercises.progression(id: id)?.exercises ?? [],
                 create: swap.editing.create,
-                onPick: { add(.add($0.id, to: id)) },
+                onPick: { add(.add($0.id, to: id), of: $0.id) },
             )
         }
         .navigationDestination(isPresented: $isAddingToProgression) {
@@ -187,8 +190,8 @@ struct SwapScreen: View {
                 adding: swap.current,
                 exercises: exercises,
                 create: swap.editing.create,
-                onPick: { add(.add(swap.current.id, to: $0)) },
-                onStart: { add(.start(swap.current.id, with: $0.id)) },
+                onPick: { add(.add(swap.current.id, to: $0), of: swap.current.id) },
+                onStart: { add(.start(swap.current.id, with: $0.id), of: swap.current.id, $0.id) },
             )
         }
     }
