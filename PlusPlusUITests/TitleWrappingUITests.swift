@@ -205,9 +205,7 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
             // full. Opened first, the row grows the sheet, and a tap on the grabber after it
             // races the growth, or takes the grown sheet back to half.
             attach(named: "sheet-ax5")
-            let grabber = app.buttons["Sheet Grabber"]
-            grabber.tap()
-            XCTAssertEqual(grabber.value(becoming: "Expanded"), "Expanded")
+            app.expandSheet()
             time.tap()
             XCTAssertTrue(app.buttons["Increase"].appears(), "Tapping Time opened no stepper")
             app.buttons["Variable"].tap()
@@ -245,6 +243,9 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
         let name = app.descendants(matching: .any)["customize.name"]
         XCTAssertTrue(app.createdSheetOpens(), "The created row's sheet isn't on Customize")
         XCTAssertEqual(name.value as? String, created, "Create's name isn't the search capitalized")
+        // At half height, a size the audit steps through has the sheet's edge across the
+        // Progressions row, which it reports as clipped.
+        app.expandSheet()
         attach(named: "customize-form-ax5")
         try auditBelowTheBar(in: app)
         // The sheet's: the workout, pushed from Workouts, has a back button of its own.
