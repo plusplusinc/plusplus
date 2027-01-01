@@ -162,6 +162,44 @@ struct LoggedSectionTests: StoreFixture {
         #expect(text?.contains("section") == false)
     }
 
+    @Test("A Watch build before sections reads the rest, and its sets land in the phone's")
+    func olderWatch() throws {
+        /// What that build keeps of a state: all but the keys it doesn't know.
+        func older(_ value: Any) -> Any {
+            if let object = value as? [String: Any] {
+                object.filter { !["sections", "sectionID", "section"].contains($0.key) }
+                    .mapValues(older)
+            } else if let list = value as? [Any] {
+                list.map(older)
+            } else {
+                value
+            }
+        }
+        var phone = try live(workout, [set(0)])
+        let state = LinkState(
+            rev: 1, watchSeq: 0, plan: workout, planRev: 1, session: phone.workoutSession,
+        )
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(state))
+        let read = try JSONDecoder().decode(
+            LinkState.self,
+            from: JSONSerialization.data(withJSONObject: older(json)),
+        )
+        var wrist = LinkedWorkout()
+        wrist.take(read, for: phone.workoutSession.id)
+        #expect(!wrist.lacksPlan)
+        let shown = try #require(wrist.live)
+        #expect(shown.workout.exercises.map(\.id) == workout.exercises.map(\.id))
+        #expect(shown.watchList().allSatisfy { $0.opens == nil })
+
+        wrist.act(.log(set(0, 2)), at: Self.start + 300)
+        wrist.act(.log(set(1)), at: Self.start + 400)
+        for action in wrist.pending {
+            phone.workoutSession = try #require(phone.applying(action))
+        }
+        let finished = phone.finishing(at: Self.start + 600)
+        #expect(names(finished) == [Self.early, Self.early, ""])
+    }
+
     private static func sent(_ plan: WirePlan) throws -> WirePlan {
         try JSONDecoder().decode(WirePlan.self, from: JSONEncoder().encode(plan))
     }
