@@ -26,6 +26,13 @@ struct ListLandingTests {
         #expect(listLanding(of: -8, leaving: leaving, restingAt: 60) == 0)
     }
 
+    @Test("A card lands by its name, until the name is too tall to share the screen with its row")
+    func tallHead() {
+        #expect(headLands(60, upTo: 220))
+        #expect(headLands(220, upTo: 220))
+        #expect(!headLands(272, upTo: 220))
+    }
+
     @Test("Below a row whose height at rest isn't known, there is nowhere to land")
     func unknown() {
         #expect(listLanding(of: 590, leaving: leaving, restingAt: nil) == nil)

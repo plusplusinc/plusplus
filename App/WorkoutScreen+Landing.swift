@@ -37,11 +37,18 @@ extension WorkoutScreen {
 
     /// What goes under the bar as the list lands on `id`'s row, in the list's content: the row's
     /// top, or as far above its card's as a label is below its row's, so the card's edge lands
-    /// where a label does.
+    /// where a label does. Under a head too tall to share the screen, the row's own top.
     private func landingTop(of id: WorkoutExercise.ID) -> CGFloat? {
         guard let section = landingSection(of: id) else { return rowFrames.rows[id]?.minY }
-        return rowFrames.cardTops[section].map { $0 - RailRowMetrics.verticalInset }
+        guard let head = rowFrames.heads[section] else { return nil }
+        return headLands(head.height, upTo: Self.tallestHead)
+            ? head.minY - RailRowMetrics.verticalInset
+            : rowFrames.rows[id]?.minY
     }
+
+    /// The tallest a card's head lands at, a quarter of a phone's screen: three lines of a name at
+    /// the largest text size. Under a fourth, the exercise's numbers went behind the key.
+    static let tallestHead: CGFloat = 220
 
     /// Where Start's grow lands the first exercise: lower by the sets' line opening above it, and
     /// higher by the empty sections' cards above it, which leave in the same motion.
@@ -54,9 +61,9 @@ extension WorkoutScreen {
     private var emptyCardsAbove: CGFloat {
         guard let section = landingSection(of: workout.exercises.first?.id),
               let first = workout.sections.first?.id,
-              let top = rowFrames.cardTops[section], let firstTop = rowFrames.cardTops[first]
+              let head = rowFrames.heads[section], let firstHead = rowFrames.heads[first]
         else { return 0 }
-        return top - firstTop
+        return head.minY - firstHead.minY
     }
 
     /// Notes where `id`'s row, the one the list lands on, is.
@@ -65,14 +72,14 @@ extension WorkoutScreen {
         placeLanded()
     }
 
-    /// Notes where `section`'s card starts. Where `placing`, the row the list lands on, lands by
-    /// that card, the list's place for it moves too.
+    /// Notes where `section`'s card starts, and its head. Where `placing`, the row the list lands
+    /// on, lands by that card, the list's place for it moves too.
     func placeCard(
         of section: WorkoutSection.ID,
-        at top: CGFloat,
+        at head: CGRect,
         placing: WorkoutExercise.ID?,
     ) {
-        rowFrames.cardTops[section] = top
+        rowFrames.heads[section] = head
         if let placed = rowFrames.placed?.id, placed == placing,
            landingSection(of: placed) == section
         {
@@ -87,8 +94,10 @@ extension WorkoutScreen {
         guard let placed = rowFrames.placed else { return }
         var place = placed.place
         if let section = landingSection(of: placed.id) {
-            guard let top = rowFrames.cardTops[section] else { return }
-            place.contentTop = top
+            guard let head = rowFrames.heads[section] else { return }
+            if headLands(head.height, upTo: Self.tallestHead) {
+                place.contentTop = head.minY
+            }
         }
         placeCurrent(place)
     }
@@ -99,8 +108,8 @@ extension WorkoutScreen {
 /// would redraw it on every frame of a move.
 final class RowFrames {
     var rows: [WorkoutExercise.ID: CGRect] = [:]
-    /// The top of each section's card.
-    var cardTops: [WorkoutSection.ID: CGFloat] = [:]
+    /// The head of each section's card, whose top is the card's.
+    var heads: [WorkoutSection.ID: CGRect] = [:]
     /// The row the list lands on, where it last said it is.
     var placed: (id: WorkoutExercise.ID, place: CurrentPlace)?
     /// Each row's pitch at rest, top to the next row's top, as it will rest once a set has moved

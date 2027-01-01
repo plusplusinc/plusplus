@@ -31,10 +31,20 @@ extension View {
 
     /// While `isOn`, marks this view's top as where a `roomToLand(top:fromMark:)` around it
     /// lands. One view at a time is marked. Off, the top goes on a guide nothing reads, so the
-    /// view stays the same view either way.
-    public func landingMark(_ isOn: Bool) -> some View {
-        alignmentGuide(isOn ? .landing : .unmarked) { $0[.top] }
+    /// view stays the same view either way. A card's head passes the `tallest` it lands at
+    /// (`headLands(_:upTo:)`): taller, the mark is its bottom, where the row under it starts.
+    public func landingMark(_ isOn: Bool, upTo tallest: CGFloat = .infinity) -> some View {
+        alignmentGuide(isOn ? .landing : .unmarked) {
+            headLands($0.height, upTo: tallest) ? $0[.top] : $0[.bottom]
+        }
     }
+}
+
+/// Whether a list lands the row first in a card by the card's top, its head in view, rather than
+/// by the row's own: not under a head taller than `tallest`, as a long name is at the largest text
+/// sizes, which would leave the row too little of the screen.
+public nonisolated func headLands(_ height: CGFloat, upTo tallest: CGFloat) -> Bool {
+    height <= tallest
 }
 
 extension VerticalAlignment {

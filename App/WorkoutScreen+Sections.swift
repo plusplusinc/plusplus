@@ -39,9 +39,9 @@ extension WorkoutScreen {
                 rename: { typed(name: $0, of: id) },
                 remove: { removeSection(id) },
             )
-            .landingMark(id == tracking.section)
+            .landingMark(id == tracking.section, upTo: Self.tallestHead)
             .reportingFrame(tracking.isOn || id == namedSection) {
-                placeCard(of: id, at: $0.minY, placing: tracking.placing)
+                placeCard(of: id, at: $0, placing: tracking.placing)
                 placeName(of: id, at: $0)
             }
         } empty: { id in
