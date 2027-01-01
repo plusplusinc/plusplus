@@ -59,11 +59,7 @@ extension WorkoutScreen {
         write()
         guard let before, let after = session.parts, !after.placesSets(as: before)
         else { return false }
-        // A new transaction: setting `disablesAnimations` alone keeps the animation a Remove is
-        // under, and with the list replaced under it, the screen updated without end.
-        var transaction = Transaction(animation: nil)
-        transaction.disablesAnimations = true
-        withTransaction(transaction) { landAtOnce() }
+        landAtOnce()
         return true
     }
 }

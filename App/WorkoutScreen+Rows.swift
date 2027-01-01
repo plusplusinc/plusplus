@@ -20,8 +20,14 @@ extension WorkoutScreen {
             .environment(\.openSet, setOpener(for: item.id, current: currentID))
             .id(item.id)
             .topSpace(item.id == currentID ? Self.currentTopSpace : 0)
-            // Only while it is read: as the list scrolls, every change redraws the screen.
-            .reportingPlace(item.id == tracking.placing, to: placeCurrent)
+            // Only while it is read: as the list scrolls, every change redraws the screen. And
+            // not from a list fading out as another comes in: each landed the scroll on its own
+            // row, which moved the other's, without end.
+            .reportingPlace(item.id == tracking.placing) { place in
+                if tracking.list == listChanges {
+                    placeCurrent(place)
+                }
+            }
             .landingMark(item.id == tracking.placing)
             // Until an added row has entered it takes no taps, and its frame is where it will be
             // rather than where it is drawn, so VoiceOver and the UI tests find it once it has.
@@ -211,6 +217,8 @@ extension WorkoutScreen {
 /// the log ahead of the screen's phase, and the next exercise reported its place for a pass
 /// between two where the row left did, which SwiftUI logged as a geometry action cycling.
 struct RowTracking {
+    /// The list the rows are in (`WorkoutScreen.listChanges`).
+    let list: Int
     /// Every row reports its frame: in a workout, and from Start's press.
     let isOn: Bool
     /// The row that reports its place (`WorkoutScreen.growingID(in:current:)`), while `isOn`.
@@ -221,11 +229,13 @@ struct RowTracking {
     let swapped: WorkoutExercise.ID?
 
     init(
+        list: Int,
         isOn: Bool,
         growing: WorkoutExercise.ID?,
         comingUp: WorkoutExercise.ID?,
         swapped: WorkoutExercise.ID?,
     ) {
+        self.list = list
         self.isOn = isOn
         placing = isOn ? growing : nil
         self.comingUp = comingUp

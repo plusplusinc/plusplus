@@ -147,9 +147,13 @@ public struct WatchFace: Equatable, Sendable {
 }
 
 extension LiveWorkout {
-    /// The set page at `now`; nil with no workout in progress or nothing in it to do.
+    /// The set page at `now`; nil with no workout in progress or nothing in it to do. It reads as
+    /// the phone does, an exercise swapped partway in two (`WorkoutParts`), and its `set`, which
+    /// the crown changes, is the workout's own.
     public func watchFace(at now: Date, locale: Locale = .current) -> WatchFace? {
-        guard var face = unpausedFace(at: now, locale: locale) else { return nil }
+        let parts = parts
+        guard var face = parts.shown.unpausedFace(at: now, locale: locale) else { return nil }
+        face.set = face.set.map(parts.planned)
         if workoutSession.isPaused {
             // No "Paused" in the caption: the gray dot, the quiet middle, and Continue say it,
             // and on a two-line name the longer caption pushed the count onto the key.
@@ -347,7 +351,7 @@ extension LiveWorkout {
         let ids = workout.exercises.map(\.id)
         let logged = workoutSession.sets.map(\.planned)
         let order = logged.filter { ids.contains($0.row) }
-            + workout.setsLeft(notIn: Set(logged), jump: workoutSession.jump)
+            + setsLeft(notIn: Set(logged))
         guard let at = order.firstIndex(of: set), order.indices.contains(at + step),
               let here = ids.firstIndex(of: set.row),
               let there = ids.firstIndex(of: order[at + step].row)
