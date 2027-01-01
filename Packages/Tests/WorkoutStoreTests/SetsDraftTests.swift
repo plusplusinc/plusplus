@@ -253,6 +253,34 @@ struct SetsDraftTests {
         draft.changeAll(.target, by: down)
         #expect(draft.edits.map(\.numbers.target) == [.reps(29)])
     }
+
+    /// Reps alike and each set at its own weight, the last logged in kilograms in an app that
+    /// reads pounds.
+    @Test("A number changed leaves each set's other number as logged, in the unit it was logged in")
+    func otherNumberStays() throws {
+        let row = UUID()
+        let weights = [Weight(135, .pounds), Weight(145, .pounds), Weight(65, .kilograms)]
+        let logged = weights.enumerated().map { index, weight in
+            LogFixture.set("barbell-bench-press", round: index + 1, .reps(8), weight, row: row)
+        }
+        let session = LogFixture.workoutSession(daysAgo: 0, logged)
+        let sets = try #require(session.loggedExercises(in: .builtIn).first).sets
+        func stored(_ draft: SetsDraft) -> [SetNumbers] {
+            draft.edits.reduce(session) { $0.correcting($1.id, to: $1.numbers) }.sets.map(\.numbers)
+        }
+
+        var fewer = SetsDraft(sets)
+        #expect(!fewer.isVariable(.target))
+        #expect(fewer.isVariable(.weight))
+        fewer.changeAll(.target, by: down)
+        #expect(stored(fewer) == weights.map { SetNumbers(target: .reps(7), weight: $0) })
+
+        var heavier = SetsDraft(sets)
+        heavier.change(.weight, at: .init(set: 0, side: 0)) { $0.step(.weight, by: .up) }
+        #expect(stored(heavier) == [Weight(140, .pounds), weights[1], weights[2]].map {
+            SetNumbers(target: .reps(8), weight: $0)
+        })
+    }
 }
 
 extension ReviewedSet {
