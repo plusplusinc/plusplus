@@ -2,13 +2,14 @@ import XCTest
 
 @MainActor
 extension WorkoutDrawerUITests {
-    /// From one saved workout, its row's Customize…, a built-in's hold menu in Add exercise, a
-    /// created exercise deleted there, which leaves the workout as it was, and the row's Swap
-    /// exercise….
+    /// From one saved workout, its row's Customize…, the progressions changed from it, a
+    /// built-in's hold menu in Add exercise, a created exercise deleted there, which leaves the
+    /// workout as it was, and the row's Swap exercise….
     func testCustomizeInTheSheetAndAddExercise() {
         let app = XCUIApplication()
         _ = launchIntoChest(app)
         rowCustomizes(in: app)
+        progressionsEdit(in: app)
         customizedNameSurvivesLeaving(in: app)
         builtInHoldMenuCustomizes(in: app)
         customizeInPickerDeletes(in: app)

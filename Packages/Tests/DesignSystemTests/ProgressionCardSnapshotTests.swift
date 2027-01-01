@@ -26,22 +26,38 @@ struct ProgressionCardSnapshotTests {
                 menu: { },
                 middle: { },
                 rows: {
-                    ProgressionRow(
-                        "Push-up",
-                        equipment: nil,
-                        isChecked: false,
-                        isLast: false,
-                    )
-                    ProgressionRow(
-                        Self.longName,
-                        equipment: "Barbell, landmine",
-                        isChecked: true,
-                        isLast: true,
-                    )
+                    ProgressionRow("Push-up", equipment: nil, isChecked: false)
+                    ProgressionRow(Self.longName, equipment: "Barbell, landmine", isChecked: true)
+                        .environment(\.isLastRow, true)
                 },
             )
             AddPill("Add to another progression") { }
         }
+        assertThemedSnapshots(of: page.onSnapshotScreen(), width: 390, includingLight: true)
+    }
+
+    @Test("In Customize, each row's grip at its end, past the check, clear of a long name")
+    func movable() {
+        let page = RowCard(
+            "Push-ups",
+            menuID: "more",
+            hasRows: true,
+            addTitle: "Add exercise",
+            addID: "add",
+            add: { },
+            menu: { },
+            middle: { },
+            rows: {
+                ProgressionRow("Push-up", equipment: nil, isChecked: false, hasGrip: true)
+                ProgressionRow(
+                    Self.longName,
+                    equipment: "Barbell, landmine",
+                    isChecked: true,
+                    hasGrip: true,
+                )
+                .environment(\.isLastRow, true)
+            },
+        )
         assertThemedSnapshots(of: page.onSnapshotScreen(), width: 390, includingLight: true)
     }
 
@@ -53,8 +69,8 @@ struct ProgressionCardSnapshotTests {
                     "Dumbbell bench press",
                     equipment: "Bench, dumbbells",
                     isChecked: true,
-                    isLast: true,
                 )
+                .environment(\.isLastRow, true)
             }
             AddPill("Add to progression") { }
         }

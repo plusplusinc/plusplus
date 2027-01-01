@@ -8,6 +8,16 @@ extension ExerciseList {
         progressions.filter { $0.exercises.contains { $0.id == id } }
     }
 
+    /// The names of those the exercise `id` is in as a line of text, "Explosive push-ups,
+    /// push-ups", or nil for none: one of the app's lowercased after the first, as a built-in
+    /// piece of equipment is (`EquipmentList.line(of:dumbbells:)`), and one someone made as it is.
+    public func progressionLine(of id: Exercise.ID) -> String? {
+        let names = progressions(with: id).enumerated().map { index, progression in
+            index > 0 && progression.isBuiltIn ? progression.name.lowercased() : progression.name
+        }
+        return names.isEmpty ? nil : names.joined(separator: ", ")
+    }
+
     /// The exercises of `progression` that pass `filter`'s Level, the one filter it has, which
     /// leaves them in its order.
     public func shown(of progression: Progression, by filter: ExerciseFilter) -> [Exercise] {

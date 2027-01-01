@@ -48,6 +48,19 @@ struct ProgressionTests {
             == Self.pushUps)
     }
 
+    @Test("Its line names them A to Z, the app's lowercased past the first, someone's as written")
+    func line() throws {
+        #expect(list.progressionLine(of: "dumbbell-bench-press") == nil)
+        let (made, id) = try own(["push-up", "ring-dip"], in: list.making(
+            .add("push-up", to: "squats"),
+        ))
+        let named = made.making(.rename(id, to: "Garage Push"))
+        #expect(named.progressionLine(of: "push-up") == "Garage Push, push-ups, squats")
+        #expect(named.progressionLine(of: "ring-dip") == "Garage Push")
+        #expect(made.making(.rename(id, to: "Rings at Home")).progressionLine(of: "push-up")
+            == "Push-ups, Rings at Home, squats")
+    }
+
     @Test("A created one is right after the built-in its name holds, until taken out for good")
     func created() {
         let clap = CreatedExercise(name: "Clap push-up", muscleGroups: [])

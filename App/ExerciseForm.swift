@@ -8,7 +8,8 @@ import WorkoutStore
 /// thing to set is the
 /// muscle groups; Muscle groups and Equipment, each one row reading what is checked ("Back,
 /// shoulders"; None and Bodyweight for none) that opens its full list to check any number on
-/// (`Checklist`); Kind, Measure, and Per side (`ExerciseFormKindSection`). All checked groups are
+/// (`Checklist`); Progressions, those it is in, to change (`ExerciseFormProgressionsRow`); Kind,
+/// Measure, and Per side (`ExerciseFormKindSection`). All checked groups are
 /// equal; none is needed. Everything else (its weight, plan, rest, and naming) is derived
 /// (`Exercise(created:)`), or for a built-in shipped (`Exercise(builtIn:customized:)`).
 ///
@@ -45,6 +46,8 @@ struct ExerciseForm: View {
     /// Creating, renaming, and deleting pieces of equipment from the Equipment list
     /// (`EquipmentChecklist`).
     let equipmentEditing: EquipmentEditing
+    /// Changing the progressions the exercise is in, and their order (`ProgressionsScreen`).
+    let progressionEditing: ProgressionEditing
 
     @State private var name: String
     /// The name the last edit of it ended on, which an edit ending on a name that can't be
@@ -73,10 +76,12 @@ struct ExerciseForm: View {
         onSave: @escaping (ExerciseSettings) async -> Void,
         ending: Ending,
         equipmentEditing: EquipmentEditing,
+        progressionEditing: ProgressionEditing,
         focusesName: Bool = false,
     ) {
         self.focusesName = focusesName
         self.equipmentEditing = equipmentEditing
+        self.progressionEditing = progressionEditing
         self.id = id
         self.exercises = exercises
         self.usedIn = usedIn
@@ -195,6 +200,11 @@ struct ExerciseForm: View {
                     settings: saving(\.self),
                     isCreated: exercises.original(id: id) == nil,
                     editing: afterSaves(equipmentEditing),
+                )
+                ExerciseFormProgressionsRow(
+                    id: id,
+                    exercises: exercises,
+                    editing: progressionEditing,
                 )
             }
             .listRowBackground(Color.pp(.surface))
@@ -361,6 +371,7 @@ struct UsedInList: View {
             onSave: { _ in },
             ending: .delete(question: "It will be removed from this workout.") { },
             equipmentEditing: .preview,
+            progressionEditing: .preview,
         )
     }
 }
@@ -376,6 +387,7 @@ struct UsedInList: View {
             onSave: { _ in },
             ending: .clear(original: bench) { },
             equipmentEditing: .preview,
+            progressionEditing: .preview,
         )
     }
 }

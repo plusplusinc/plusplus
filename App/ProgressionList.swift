@@ -73,21 +73,13 @@ struct ProgressionList: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(progressions) { progression in
-                    ProgressionCard(
-                        progression: progression,
-                        list: list,
-                        filter: filter,
-                        marked: marked,
-                        onTap: onTap,
-                        addExercise: { views.addExercise(progression.id) },
-                        question: $question,
-                    )
-                    .padding(.bottom, Spacing.sm + Spacing.xs)
-                    .transition(.asymmetric(
-                        insertion: .identity,
-                        removal: reduceMotion || progressions.count == 1
-                            ? .opacity.animation(.fadeOut) : AnyTransition(.cutAway),
-                    ))
+                    card(of: progression)
+                        .padding(.bottom, Spacing.sm + Spacing.xs)
+                        .transition(.asymmetric(
+                            insertion: .identity,
+                            removal: reduceMotion || progressions.count == 1
+                                ? .opacity.animation(.fadeOut) : AnyTransition(.cutAway),
+                        ))
                 }
                 if !views.hasProgression {
                     alone.transition(.asymmetric(
@@ -112,6 +104,31 @@ struct ProgressionList: View {
 
     private var progressions: [Progression] {
         list.progressions(with: views.current.id)
+    }
+
+    private func card(of progression: Progression) -> some View {
+        let exercises = list.shown(of: progression, by: filter)
+        return ProgressionCard(
+            progression: progression,
+            isEmpty: exercises.isEmpty,
+            addExercise: { views.addExercise(progression.id) },
+            question: $question,
+            rows: {
+                ForEach(exercises) { exercise in
+                    ProgressionExerciseRow(
+                        exercise: exercise,
+                        equipment: list.equipment,
+                        isMarked: marked.contains(exercise.id),
+                        isLast: exercise.id == exercises.last?.id,
+                        onTap: { onTap(exercise) },
+                    )
+                    // Cut off as Add exercise rises over it, so the two are never read together.
+                    .transition(
+                        reduceMotion ? .opacity.animation(.fadeOut) : AnyTransition(.cutAway),
+                    )
+                }
+            },
+        )
     }
 
     /// The exercise, in no progression.

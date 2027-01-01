@@ -54,27 +54,26 @@ public struct CheckedRowLabel: View {
 }
 
 /// An exercise's row in a progression's card (`RowCard`): its name over its equipment, the one
-/// being swapped checked (`CheckedRowLabel`). `isLast` leaves off the line under it, where the
-/// card's own is, or none.
+/// being swapped or customized checked (`CheckedRowLabel`), with a grip where a hold moves it
+/// (`GripRow`).
 public struct ProgressionRow: View {
     private let name: String
     private let equipment: String?
     private let isChecked: Bool
-    private let isLast: Bool
+    private let hasGrip: Bool
 
-    public init(_ name: String, equipment: String?, isChecked: Bool, isLast: Bool) {
+    public init(_ name: String, equipment: String?, isChecked: Bool, hasGrip: Bool = false) {
         self.name = name
         self.equipment = equipment
         self.isChecked = isChecked
-        self.isLast = isLast
+        self.hasGrip = hasGrip
     }
 
     public var body: some View {
-        GripRow(hasGrip: false) {
+        GripRow(hasGrip: hasGrip) {
             CheckedRowLabel(title: name, detail: equipment, isChecked: isChecked)
                 .padding(.vertical, Spacing.sm + Spacing.xs)
         }
-        .environment(\.isLastRow, isLast)
     }
 }
 
@@ -94,14 +93,15 @@ public struct ProgressionRow: View {
                     "Dumbbell bench press",
                     equipment: "Bench, dumbbells",
                     isChecked: true,
-                    isLast: false,
+                    hasGrip: true,
                 )
                 ProgressionRow(
                     "Barbell bench press",
                     equipment: "Barbell, bench",
                     isChecked: false,
-                    isLast: true,
+                    hasGrip: true,
                 )
+                .environment(\.isLastRow, true)
             },
         )
         AddPill("Add to another progression") { }

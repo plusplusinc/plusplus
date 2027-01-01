@@ -48,10 +48,8 @@ struct ExerciseSwap: Hashable {
 /// progressions' one filter, and going to the other view turns it off, by the control or by a
 /// search (`ExerciseFilter.moved(from:to:)`).
 ///
-/// A card's Add exercise pushes the exercise list (`ProgressionExercisePicker`), whose pick joins
-/// that card, and the pill under the cards pushes Add to progression (`AddToProgressionScreen`).
-/// A pick there, or the exercise picked for a new progression a screen further on, comes straight
-/// back here, where the change already shows.
+/// A card's Add exercise and the pill under the cards push the screens that pick what joins a
+/// progression (`ProgressionPicking`).
 ///
 /// The row's own exercise is checked wherever it is listed, and a tap on it does nothing. A tap on
 /// another, or Create, gives the row that exercise at once, and shows it in beats: the check moves
@@ -73,9 +71,7 @@ struct SwapScreen: View {
     /// The row's exercise, while the filters are those the list opened with for it.
     @State private var opened: Set<Exercise.ID>?
     @State private var view: SwapView
-    /// The progression Add exercise is open for.
-    @State private var growing: Progression.ID?
-    @State private var isAddingToProgression = false
+    @State private var pick = ProgressionPick()
     /// The exercise checked. A created one is not in the list, so the check only leaves the old.
     @State private var checked: Exercise.ID?
     /// From a pick or Create on, a second tap picks nothing.
@@ -120,17 +116,6 @@ struct SwapScreen: View {
         }
     }
 
-    /// Makes `edit`, which adds `added`, and comes back from wherever it was picked, one screen or
-    /// two away, to the change already made, none of it fading in as the screens part.
-    private func add(_ edit: ProgressionEdit, of added: Exercise.ID...) {
-        withTransaction(\.disablesAnimations, true) {
-            change(edit)
-            filter = exercises.filter(filter, showing: added)
-        }
-        growing = nil
-        isAddingToProgression = false
-    }
-
     private var views: SwapViews {
         SwapViews(
             current: swap.current,
@@ -139,11 +124,11 @@ struct SwapScreen: View {
             change: change,
             addExercise: { id in
                 guard !isPicked else { return }
-                growing = id
+                pick.growing = id
             },
             addToProgression: {
                 guard !isPicked else { return }
-                isAddingToProgression = true
+                pick.isAddingToProgression = true
             },
         )
     }
@@ -176,24 +161,16 @@ struct SwapScreen: View {
         .sensoryFeedback(.picked, trigger: checked)
         .navigationTitle("Swap exercise")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $growing) { id in
-            ProgressionExercisePicker(
-                "Add exercise",
-                exercises: exercises,
-                goingWith: exercises.progression(id: id)?.exercises ?? [],
-                create: swap.editing.create,
-                onPick: { add(.add($0.id, to: id), of: $0.id) },
-            )
-        }
-        .navigationDestination(isPresented: $isAddingToProgression) {
-            AddToProgressionScreen(
-                adding: swap.current,
-                exercises: exercises,
-                create: swap.editing.create,
-                onPick: { add(.add(swap.current.id, to: $0), of: swap.current.id) },
-                onStart: { add(.start(swap.current.id, with: $0.id), of: swap.current.id, $0.id) },
-            )
-        }
+        .modifier(ProgressionPicking(
+            pick: $pick,
+            exercise: swap.current,
+            exercises: exercises,
+            create: swap.editing.create,
+            onAdd: { edit, added in
+                change(edit)
+                filter = exercises.filter(filter, showing: added)
+            },
+        ))
     }
 }
 
