@@ -52,6 +52,33 @@ extension WorkoutPartsTests {
         }
     }
 
+    /// Added to an exercise with another done after it, the set would come after that one, in a
+    /// place of its own, and the sheet would move there.
+    @Test("A set added in an exercise's sheet is one more there, and can't be before one done")
+    func addsASetThere() throws {
+        var stopped: [String] = []
+        for fixture in Self.all {
+            let live = try fixture.live()
+            for id in live.parts.shown.workout.exercises.map(\.id) {
+                guard var sheet = live.parts.editable(id) else { continue }
+                guard sheet.canStep(.sets, by: .up) else {
+                    stopped.append("\(fixture.name), \(sheet.exercise.name)")
+                    continue
+                }
+                let sets = sheet.plan.sets
+                sheet.step(.sets, by: .up)
+                var edited = live.workout
+                try edited.update(#require(live.parts.storing(sheet)))
+                let after = try #require(live.handling(.edited(edited), at: JumpFixture.at(2000)))
+                #expect(after.parts.editable(id)?.plan.sets == sets + 1, "\(fixture.name)")
+            }
+        }
+        #expect(stopped == [
+            "An earlier set un-logged, then swapped again, Decline push-up",
+            "A set done ahead of its turn, Incline push-up",
+        ])
+    }
+
     @Test("Each part with its exercise's sheet edits it, its sets from there on")
     func editsFromThere() throws {
         let parts = try PartsFixture.earlierUnloggedLastDone.live().parts
