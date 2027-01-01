@@ -84,10 +84,11 @@ public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     /// In light 4.7:1 on `background`, darker than `textTertiary`, where the line read too faint;
     /// in dark the same as it.
     case textQuiet = "ppTextQuiet"
-    /// Placeholder text: the default title while it is being edited.
+    /// The words beside the main ones, small ones included: a set's caption, "next", the default
+    /// title while it is being edited. At least 4.5:1 on `background`.
     case textSecondary = "ppTextSecondary"
-    /// Small marks and labels: a set's caption, "next", a grip's dots.
-    /// 3.5:1 on `background` in light.
+    /// Small marks, such as a grip's dots and an outline, and no words: it is 3.5:1 on
+    /// `background` in light, and 4:1 in dark.
     case textTertiary = "ppTextTertiary"
 }
 
