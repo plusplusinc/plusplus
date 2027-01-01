@@ -299,18 +299,20 @@ extension ExerciseList {
     /// The exercises matching `query` that pass `filter`, in its order (`ExerciseFilter`), and
     /// those one piece of equipment short among the exercises that pass the search and every
     /// other filter (`NeedsSection`), inside a section in the matches' order. An exercise is in
-    /// the matches or in one section, never both. While the filters are those Swap exercise's
-    /// list opened with for `current`, it is among those that mainly work their muscles, though
-    /// it may have none set, and a search looks past them (`ExerciseFilter.inForce`).
+    /// the matches or in one section, never both. `opened` is the exercises the list opened with
+    /// its filters for (`filter(openingFor:)`), while nobody has changed them, else nil: those
+    /// are then among the ones that mainly work its muscles, though they may have none set or be
+    /// of another kind, and a search looks past the filters (`ExerciseFilter.inForce`).
     public func filtered(
         by filter: ExerciseFilter,
         matching query: String,
-        openedFor current: Exercise.ID? = nil,
+        opened: Set<Exercise.ID>? = nil,
     ) -> FilteredExercises {
-        let filter = filter.inForce(openedFor: current, matching: query)
+        let filter = filter.inForce(isAsOpened: opened != nil, matching: query)
         var byMatch: [ExerciseFilter.MuscleMatch: [Exercise]] = [:]
-        for exercise in matching(query) where filter.passesKind(exercise) {
-            let isKept = exercise.id == current
+        for exercise in matching(query) {
+            let isKept = opened?.contains(exercise.id) ?? false
+            guard isKept || filter.passesKind(exercise) else { continue }
             if let match = filter.muscleMatch(exercise) ?? (isKept ? .everyGroupMainly : nil) {
                 byMatch[match, default: []].append(exercise)
             }
@@ -335,9 +337,9 @@ extension ExerciseList {
     public func creation(
         from query: String,
         by filter: ExerciseFilter,
-        openedFor current: Exercise.ID? = nil,
+        opened: Set<Exercise.ID>? = nil,
     ) -> CreatedExercise {
-        let filter = filter.inForce(openedFor: current, matching: query)
+        let filter = filter.inForce(isAsOpened: opened != nil, matching: query)
         let typed = Self.createdName(from: query)
         return CreatedExercise(
             name: typed.isEmpty ? unusedName(Self.unnamedExerciseName) : typed,

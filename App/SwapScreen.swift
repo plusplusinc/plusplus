@@ -39,9 +39,10 @@ struct ExerciseSwap: Hashable {
 /// exercise with a progression it opens on that (`ProgressionList`), under a control whose other
 /// view is all exercises; for one with none, all exercises is the only view. That is Add
 /// exercise's list (`ExerciseListView`), opening at each swap with the row's exercise's muscle
-/// groups and kind on in its filters (`ExerciseList.swapFilter(for:)`), so it shows the exercises
-/// like it, and Clear shows them all. A search looks through every exercise until those filters
-/// are changed. They are apart from Add exercise's, which stay as they were. Level is in both
+/// groups and kind on in its filters (`ExerciseList.filter(openingFor:)`), so it shows the
+/// exercises like it, and Clear shows them all. A search looks through every exercise until those
+/// filters are changed. They are apart from Add exercise's, which stay as they were. Level is in
+/// both
 /// views, the progression's one filter, and going to the other view turns it off, by the control
 /// or by a search (`ExerciseFilter.moved(from:to:)`).
 ///
@@ -60,7 +61,8 @@ struct SwapScreen: View {
     let onRefused: () -> Void
 
     @State private var filter: ExerciseFilter
-    @State private var isFilterAsOpened = true
+    /// The row's exercise, while the filters are those the list opened with for it.
+    @State private var opened: Set<Exercise.ID>?
     @State private var view = SwapView.progression
     /// The exercise checked. A created one is not in the list, so the check only leaves the old.
     @State private var checked: Exercise.ID?
@@ -76,7 +78,8 @@ struct SwapScreen: View {
         self.swap = swap
         self.onSwapped = onSwapped
         self.onRefused = onRefused
-        _filter = State(initialValue: swap.exercises.swapFilter(for: swap.current))
+        _filter = State(initialValue: swap.exercises.filter(openingFor: [swap.current]))
+        _opened = State(initialValue: [swap.current.id])
         _checked = State(initialValue: swap.current.id)
     }
 
@@ -94,14 +97,14 @@ struct SwapScreen: View {
     var body: some View {
         ExerciseListView(
             exercises: swap.exercises,
-            swapping: Swapping(
+            marked: checked.map { [$0] } ?? [],
+            views: SwapViews(
                 current: swap.current,
-                checked: checked,
                 hasProgression: !swap.exercises.progressions(with: swap.current.id).isEmpty,
-                view: $view,
-                isFilterAsOpened: $isFilterAsOpened,
+                picked: $view,
             ),
             filter: $filter,
+            opened: $opened,
             onTap: { exercise in
                 guard !isPicked else { return }
                 isPicked = true

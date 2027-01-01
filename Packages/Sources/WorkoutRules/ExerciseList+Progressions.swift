@@ -22,14 +22,14 @@ extension ExerciseList {
     }
 
     /// The progressions named by `query`, A to Z, with an exercise that mainly works one of
-    /// `filter`'s muscle groups. While the filter is the one opened with for `opened`, a search
-    /// looks past it (`ExerciseFilter.inForce`).
+    /// `filter`'s muscle groups. While the filter `isAsOpened`, a search looks past it
+    /// (`ExerciseFilter.inForce`).
     public func progressions(
         by filter: ExerciseFilter,
         matching query: String,
-        openedFor opened: Exercise.ID? = nil,
+        isAsOpened: Bool = false,
     ) -> [Progression] {
-        let groups = filter.inForce(openedFor: opened, matching: query).muscleGroups
+        let groups = filter.inForce(isAsOpened: isAsOpened, matching: query).muscleGroups
         return progressions.matching(query, name: \.name).filter { progression in
             groups.isEmpty || progression.exercises.contains {
                 !$0.mainGroups.union(self.groups(of: $0)).isDisjoint(with: groups)

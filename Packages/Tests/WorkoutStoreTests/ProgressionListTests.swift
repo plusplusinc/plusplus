@@ -11,12 +11,12 @@ struct ProgressionListTests {
     private func shown(
         _ groups: Set<MuscleGroup>,
         _ query: String = "",
-        openedFor opened: Exercise.ID? = nil,
+        isAsOpened: Bool = false,
     ) -> [String] {
         list.progressions(
             by: ExerciseFilter(muscleGroups: groups),
             matching: query,
-            openedFor: opened,
+            isAsOpened: isAsOpened,
         ).map(\.name)
     }
 
@@ -52,8 +52,8 @@ struct ProgressionListTests {
 
     @Test("A search looks past the filter it opened with, and stays within one chosen")
     func searches() {
-        #expect(shown([.chest], "squat", openedFor: "push-up") == ["Squats"])
-        #expect(shown([.chest], " ", openedFor: "push-up") == ["Push-ups"])
+        #expect(shown([.chest], "squat", isAsOpened: true) == ["Squats"])
+        #expect(shown([.chest], " ", isAsOpened: true) == ["Push-ups"])
         #expect(shown([.chest], "squat").isEmpty)
     }
 }

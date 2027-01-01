@@ -44,6 +44,19 @@ final class ListTop {
     }
 }
 
+/// The letter over the exercises whose names start with it.
+struct LetterHeading: View {
+    let letter: String
+
+    var body: some View {
+        Text(letter)
+            .font(.ppRowDetail)
+            .fontWeight(.semibold)
+            .foregroundStyle(.pp(.textSecondary))
+            .modifier(PinnedHeading())
+    }
+}
+
 /// A heading's ground as it pins under the filters, the list's width, so the rows go under it as
 /// they do under the filters and never show through its words.
 struct PinnedHeading: ViewModifier {

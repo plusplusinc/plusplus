@@ -2,40 +2,22 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-/// What Swap exercise adds to the list it shares with Add exercise (`ExerciseListView`): the
-/// exercise being swapped marked where it is listed (`ExerciseListRow`), and for one with a
-/// progression, a control of the two views over the list.
+/// The two views Swap exercise gives the list it shares with Add exercise (`ExerciseListView`),
+/// for an exercise with a progression, and the control of them over it.
 ///
 /// Typing searches every exercise from either view, so while something is typed the control and
 /// the list are All exercises'; with the search cleared or closed, both are back as they were,
 /// but for Level, off each time the view changes.
-struct Swapping {
+struct SwapViews {
+    /// The exercise being swapped, whose progressions show.
     let current: Exercise
-    /// The exercise the check is on: `current`, then the one picked; none once one is created.
-    let checked: Exercise.ID?
     /// Not for an exercise with none, whose list has one view and no control.
     let hasProgression: Bool
-    /// The view picked.
-    @Binding var view: SwapView
-    /// Whether the filters are as the list opened with them, whatever Level is: until one is
-    /// changed, `current` is always listed, and a search looks past them
-    /// (`ExerciseFilter.inForce`).
-    @Binding var isFilterAsOpened: Bool
-
-    func check(on exercise: Exercise.ID) -> ExerciseListRow.Check {
-        exercise == checked ? .on : .off
-    }
+    @Binding var picked: SwapView
 
     /// The view showing with `query` typed.
     func shown(matching query: String) -> SwapView {
-        hasProgression ? view.shown(matching: query) : .all
-    }
-
-    /// Once someone changes a filter, Level aside, which a search from Progression can: those are
-    /// All exercises', so the list stays there, no longer as it opened.
-    func filterChosen() {
-        isFilterAsOpened = false
-        view = .all
+        hasProgression ? picked.shown(matching: query) : .all
     }
 }
 
@@ -66,11 +48,12 @@ struct ProgressionList: View {
     let list: ExerciseList
     /// Only its Level narrows it (`ExerciseList.shown(of:by:)`).
     let filter: ExerciseFilter
-    let swapping: Swapping
+    let current: Exercise
+    let marked: Set<Exercise.ID>?
     let onTap: (Exercise) -> Void
 
     var body: some View {
-        let exercises = list.progressions(with: swapping.current.id)
+        let exercises = list.progressions(with: current.id)
             .flatMap { list.shown(of: $0, by: filter) }
         List {
             if exercises.isEmpty {
@@ -84,7 +67,7 @@ struct ProgressionList: View {
                 ExerciseListRow(
                     exercise: exercise,
                     equipment: list.equipment,
-                    check: swapping.check(on: exercise.id),
+                    check: .init(on: exercise.id, among: marked),
                     onTap: { onTap(exercise) },
                 )
                 .listRowSeparator(

@@ -19,12 +19,12 @@ struct LevelTests {
     /// Swap exercise's list for `name` as it opened, then by the shortcut of that name.
     private func swapped(_ name: String, by shortcut: String) throws -> [Exercise] {
         let current = try exercise(name)
-        var filter = list.swapFilter(for: current)
+        var filter = list.filter(openingFor: [current])
         filter.level = try #require(
             Level.shortcuts(around: list.level(of: current))
                 .first { $0.name == shortcut },
         ).range
-        return list.filtered(by: filter, matching: "", openedFor: current.id).matches
+        return list.filtered(by: filter, matching: "", opened: [current.id]).matches
     }
 
     @Test("Every built-in's level is on the scale, one no longer offered's too")
@@ -110,9 +110,9 @@ struct LevelTests {
     @Test("A swap's search looks past the filters it opened with, but not past Level")
     func swapSearch() throws {
         let pushUp = try exercise("Push-up")
-        var filter = list.swapFilter(for: pushUp)
+        var filter = list.filter(openingFor: [pushUp])
         filter.level = 4 ... 5
-        let found = list.filtered(by: filter, matching: "up", openedFor: pushUp.id).matches
+        let found = list.filtered(by: filter, matching: "up", opened: [pushUp.id]).matches
         #expect(found.map(\.name) == ["Chin-up", "Pull-up", "Ring push-up", "Turkish get-up"])
     }
 
@@ -129,12 +129,12 @@ struct LevelTests {
     @Test("A search from a progression turns Level off, and so does going back to it")
     func searchFromProgression() throws {
         let pushUp = try exercise("Push-up")
-        let opened = list.swapFilter(for: pushUp)
+        let opened = list.filter(openingFor: [pushUp])
         var filter = opened
         filter.level = 2 ... 2
         filter = typed(filter, from: "", to: "r")
         #expect(filter == opened)
-        #expect(list.filtered(by: filter, matching: "ring dip", openedFor: pushUp.id)
+        #expect(list.filtered(by: filter, matching: "ring dip", opened: [pushUp.id])
             .matches.map(\.name) == ["Ring dip"])
         // Chosen while searching, it holds as more is typed, until the progression is back.
         filter.level = 5 ... 5
@@ -157,7 +157,7 @@ struct LevelTests {
             matching: "",
             swapping: pushUp,
             in: .progression,
-            openedFor: pushUp.id,
+            opened: [pushUp.id],
         ).map(\.name) == [
             "Push-up", "Depth pushup", "Decline push-up", "Goblet squat", "Push-up",
         ])

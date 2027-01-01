@@ -1,8 +1,13 @@
 extension ExerciseList {
-    /// The filters Swap exercise's list opens with, which show the exercises like `exercise`: its
-    /// muscle groups (`groups(of:)`) and its kind; with no groups, its kind alone.
-    public func swapFilter(for exercise: Exercise) -> ExerciseFilter {
-        ExerciseFilter(muscleGroups: groups(of: exercise), kind: exercise.kind)
+    /// The filters a list opens with to show the exercises like `exercises`, the one a swap
+    /// replaces or those in a progression: their muscle groups (`groups(of:)`) and the kind most
+    /// of them are; with no groups, the kind alone, and with no exercises, none.
+    public func filter(openingFor exercises: [Exercise]) -> ExerciseFilter {
+        guard !exercises.isEmpty else { return ExerciseFilter() }
+        return ExerciseFilter(
+            muscleGroups: exercises.reduce(into: []) { $0.formUnion(groups(of: $1)) },
+            kind: exercises.kind,
+        )
     }
 
     /// `exercise`'s muscle groups; one with none set has those of the built-in its name holds.
@@ -15,13 +20,13 @@ extension ExerciseList {
     /// (`ExerciseFilter.keeping(_:from:)`). In place of `current`, with `view` the view picked
     /// until then: its progressions' rows, if they are what shows and Level alone changed, since
     /// any other filter takes the list to All exercises. Else the filters' matches. `current` is
-    /// nil in Add exercise, and `opened` is it while the filters are those the list opened with.
+    /// nil but in a swap, and `opened` is as `filtered(by:matching:opened:)` has it.
     public func listed(
         after change: (filter: ExerciseFilter, isLevelAlone: Bool),
         matching query: String,
         swapping current: Exercise?,
         in view: SwapView,
-        openedFor opened: Exercise.ID?,
+        opened: Set<Exercise.ID>?,
     ) -> [Exercise] {
         if let current, change.isLevelAlone, view.shown(matching: query) == .progression {
             return progressions(with: current.id).flatMap { shown(of: $0, by: change.filter) }
@@ -29,7 +34,7 @@ extension ExerciseList {
         return filtered(
             by: change.filter,
             matching: query,
-            openedFor: change.isLevelAlone ? opened : nil,
+            opened: change.isLevelAlone ? opened : nil,
         ).matches
     }
 
@@ -84,13 +89,13 @@ extension ExerciseFilter {
         return moved
     }
 
-    /// The filter as it narrows the list. Swap exercise's opens with filters nobody chose
-    /// (`ExerciseList.swapFilter(for:)`), and until someone changes them, while they are still
-    /// those opened for `current`, a search looks past them: an exercise outside them would look
-    /// missing, with no Create for a name one has. Nil in Add exercise, and once changed.
-    /// Level, which someone did choose, holds through it.
-    public func inForce(openedFor current: Exercise.ID?, matching query: String) -> Self {
-        current != nil && !ExerciseList.createdName(from: query).isEmpty
+    /// The filter as it narrows the list. A list can open with filters nobody chose, as Swap
+    /// exercise's does (`ExerciseList.filter(openingFor:)`), and while it `isAsOpened`, until
+    /// someone changes them, a search looks past them: an exercise outside them would look
+    /// missing, with no Create for a name one has. Level, which someone did choose, holds
+    /// through it.
+    public func inForce(isAsOpened: Bool, matching query: String) -> Self {
+        isAsOpened && !ExerciseList.createdName(from: query).isEmpty
             ? Self(level: level) : self
     }
 
