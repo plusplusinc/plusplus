@@ -57,6 +57,32 @@ struct SetStepsSnapshotTests {
         assertRow(fixture.row("107.5, 110.0, 112.5 lb/side"))
     }
 
+    @Test("Done a side at a time, one set's sides apart, its name beside both")
+    func sides() {
+        var fixture = SetStepsFixture.weight()
+        fixture.values = ["22.5", "22.5", "22.5"]
+        fixture.rights = [0: "25.0"]
+        fixture.isDone = true
+        assertRow(fixture.row(.sides([
+            .init(letter: "L", value: "22.5"),
+            .init(letter: "R", value: "25.0\u{00A0}lb/side"),
+        ])), includingLight: true)
+    }
+
+    @Test("Times by side, one of them never logged")
+    func sideNotLogged() {
+        var fixture = SetStepsFixture()
+        fixture.label = "Time"
+        fixture.isTime = true
+        fixture.values = ["1m\u{00A0}30s", "1m\u{00A0}30s"]
+        fixture.rights = [1: nil]
+        fixture.isDone = true
+        assertRow(fixture.row(.sides([
+            .init(letter: "L", value: "1m\u{00A0}30s"),
+            .init(letter: "R", value: nil),
+        ])))
+    }
+
     @Test("Closed, more sets than a line lists read their range")
     func closedRange() {
         var fixture = SetStepsFixture()

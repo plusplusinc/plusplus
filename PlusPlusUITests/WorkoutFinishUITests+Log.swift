@@ -167,7 +167,11 @@ extension WorkoutFinishUITests {
         }
         raise()
         app.buttons["Close"].tap()
-        XCTAssertTrue(more.disappears(), "The × left the sheet up")
+        let discard = app.buttons["Discard changes"]
+        XCTAssertTrue(discard.appears(), "The × dropped the change without asking")
+        XCTAssertTrue(discard.settles(), "The question kept moving")
+        discard.tap()
+        XCTAssertTrue(more.disappears(), "Discard changes left the sheet up")
         XCTAssertEqual(exercise.label, before, "The × kept the change")
         XCTAssertTrue(exercise.settles(), "The exercise kept moving")
         raise()

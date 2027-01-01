@@ -3,18 +3,19 @@ import SwiftUI
 /// A row's value as text: numbers in SF Mono, words in the system font. With `number`, the
 /// digits roll by the way it went, up or down; without, the system's default roll. With Reduce
 /// Motion, text that changes with its number, as a row opens ("25" to "25.0"), crossfades; a
-/// new number `ValueRow` crossfades as a new view.
+/// new number `ValueRow` crossfades as a new view. Purple where it is one done (`isValueDone`).
 struct ValueText: View {
     let text: String
     let number: Double?
 
+    @Environment(\.isValueDone) private var isDone
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Text(AttributedString.monoNumbers(text, font: .ppRowTitleNumber))
             .font(.ppRowTitle)
             .contentTransition(Self.transition(rolling: number, reduceMotion: reduceMotion))
-            .foregroundStyle(.pp(.textPrimary))
+            .foregroundStyle(.pp(isDone ? .done : .textPrimary))
     }
 
     static func transition(rolling number: Double?, reduceMotion: Bool) -> ContentTransition {
@@ -23,6 +24,11 @@ struct ValueText: View {
         }
         return number.map { .numericText(value: $0) } ?? .numericText()
     }
+}
+
+extension EnvironmentValues {
+    /// Whether a `ValueRow`'s numbers are of sets done, its value and its sets' alike.
+    @Entry var isValueDone = false
 }
 
 /// The value of a row with a ruler, as it turns: a time in its pieces, a weight's number apart
