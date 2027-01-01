@@ -25,7 +25,7 @@ extension AppSessionFinishedTests {
         let planned = row.plannedNumbers(round: 1)
         let fewer = SetNumbers(target: .reps(8), weight: planned.weight)
         let id = try #require(session.finished?.workoutSession.id)
-        session.correct(sides[0], to: fewer, in: id)
+        session.correct([(sides[0], fewer)], in: id)
         #expect(session.current == workout)
         await session.writesLanded()
         func stored() async throws -> [SetNumbers]? {
@@ -33,5 +33,10 @@ extension AppSessionFinishedTests {
                 .sets.map(\.numbers)
         }
         #expect(try await stored() == [fewer, planned])
+
+        // Both kept at once.
+        session.correct([(sides[0], planned), (sides[1], fewer)], in: id)
+        await session.writesLanded()
+        #expect(try await stored() == [planned, fewer])
     }
 }

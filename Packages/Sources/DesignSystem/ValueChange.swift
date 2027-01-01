@@ -10,7 +10,7 @@ enum ValueChange: Hashable {
 
     init(number: Double?, sets: SetSteps? = nil, value: String) {
         if let sets, sets.isVariable.wrappedValue {
-            self = .sets(sets.lines.map(\.number))
+            self = .sets(sets.numbers)
         } else {
             self = number.map(Self.number) ?? .text(value)
         }
