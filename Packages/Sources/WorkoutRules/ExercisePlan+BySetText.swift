@@ -7,10 +7,10 @@ import Foundation
 /// A set's numbers for each of several sets, the first first.
 extension [SetNumbers] {
     /// Up to this many sets read one by one, "12, 10, 8"; more read as their range, "6–12".
-    private static let mostListed = 5
+    static let mostListed = 5
 
     /// The same in its rulers' shapes, which are wider.
-    private static let mostListedDialed = 3
+    static let mostListedDialed = 3
 
     /// Whether the sets are few enough to read one by one.
     var isListed: Bool {
@@ -19,7 +19,7 @@ extension [SetNumbers] {
 
     /// The reps, the seconds, or the distance or the weight in its unit, of each set.
     func amounts(of part: PlanPart) -> [Double] {
-        map { part == .weight ? $0.weight?.amount ?? 0 : $0.target.shownAmount }
+        map { $0.amount(of: part) }
     }
 
     /// `amounts(of:)` where they differ; nil where every set is alike, which reads as one number.
@@ -90,7 +90,7 @@ extension [SetNumbers] {
 }
 
 extension SetNumbers {
-    fileprivate static func decimals(dialed: Bool) -> ClosedRange<Int> {
+    static func decimals(dialed: Bool) -> ClosedRange<Int> {
         dialed ? 1 ... 2 : 0 ... 2
     }
 

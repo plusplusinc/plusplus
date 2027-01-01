@@ -84,7 +84,7 @@ extension Side {
     }
 
     /// "L", "R": the side where its word doesn't fit.
-    var initial: String {
+    public var initial: String {
         switch self {
         case .left: String(localized: "L")
         case .right: String(localized: "R")

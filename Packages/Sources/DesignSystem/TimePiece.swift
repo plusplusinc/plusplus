@@ -5,10 +5,16 @@ public struct RowValue: Equatable, ExpressibleByStringInterpolation {
     /// its unit, or a count.
     let pieces: [TimePiece]?
     let text: String
+    /// What it reads where `text` doesn't fit its line: a list's range.
+    let short: String?
+    /// A set's left and right in place of `text`, each after its letter (`SidesValue`).
+    let sides: [SideValue]?
 
-    public init(_ text: String) {
+    public init(_ text: String, short: String? = nil) {
         pieces = nil
         self.text = text
+        self.short = short
+        sides = nil
     }
 
     public init(stringLiteral value: String) {
@@ -25,6 +31,20 @@ public struct RowValue: Equatable, ExpressibleByStringInterpolation {
     private init(pieces: [TimePiece]) {
         self.pieces = pieces
         text = pieces.map(\.text).joined()
+        short = nil
+        sides = nil
+    }
+
+    /// A set's two sides where they differ: "L 8  R 6".
+    public static func sides(_ sides: [SideValue]) -> Self {
+        Self(sides: sides)
+    }
+
+    private init(sides: [SideValue]) {
+        pieces = nil
+        text = sides.map { "\($0.letter) \($0.value ?? "–")" }.joined(separator: " ")
+        short = nil
+        self.sides = sides
     }
 }
 

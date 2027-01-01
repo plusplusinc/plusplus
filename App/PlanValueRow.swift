@@ -20,6 +20,8 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
     /// In place of the part's own spoken value, as a superset's bare round count.
     var spokenValue: String?
     let isOpen: Bool
+    /// Whether its numbers are a set's as done.
+    var isDone = false
     let onToggle: () -> Void
     /// Told as a ruler starts moving, as the finger lifts, and as it comes to rest.
     var onRulerMotion: (RulerMotion) -> Void = { _ in }
@@ -53,6 +55,7 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
             showsTag: showsTag,
             spokenValue: spokenValue ?? row.spokenValue(of: part, locale: locale),
             isOpen: isOpen,
+            isDone: isDone,
             canDecrease: !isVariable && row.canStep(part, by: .down),
             canIncrease: !isVariable && row.canStep(part, by: .up),
             onToggle: onToggle,
@@ -79,22 +82,24 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
                 return SetSteps.Line(
                     id: round,
                     name: "\(bySet.word) \(round.formatted(.number.locale(locale)))",
-                    value: row.lineValue(of: part, round: round, dialed: true, locale: locale),
-                    number: set.amount(of: part),
-                    spokenValue: set.spokenValue(of: part, locale: locale),
-                    canDecrease: set.canStep(part, by: .down),
-                    canIncrease: set.canStep(part, by: .up),
-                    ruler: set.ruler(of: part, locale: locale) { amount in
-                        if isVariable {
-                            item.set(part, round: round, to: amount)
-                        } else {
-                            item.set(part, to: amount)
-                        }
-                    }?
-                        .onMotionChange(onRulerMotion),
+                    numbers: [.init(
+                        value: row.lineValue(of: part, round: round, dialed: true, locale: locale),
+                        number: set.amount(of: part),
+                        spokenValue: set.spokenValue(of: part, locale: locale),
+                        canDecrease: set.canStep(part, by: .down),
+                        canIncrease: set.canStep(part, by: .up),
+                        ruler: set.ruler(of: part, locale: locale) { amount in
+                            if isVariable {
+                                item.set(part, round: round, to: amount)
+                            } else {
+                                item.set(part, to: amount)
+                            }
+                        }?
+                            .onMotionChange(onRulerMotion),
+                    )],
                 )
             },
-            onStep: { round, key in
+            onStep: { round, _, key in
                 if isVariable {
                     item.step(part, round: round, by: StepDirection(key))
                 } else {
@@ -125,6 +130,7 @@ extension PlanValueRow where Accessory == EmptyView, Footer == EmptyView {
         note: String? = nil,
         spokenValue: String? = nil,
         isOpen: Bool,
+        isDone: Bool = false,
         onToggle: @escaping () -> Void,
         onRulerMotion: @escaping (RulerMotion) -> Void = { _ in },
         bySet: BySet? = nil,
@@ -136,6 +142,7 @@ extension PlanValueRow where Accessory == EmptyView, Footer == EmptyView {
             note: note,
             spokenValue: spokenValue,
             isOpen: isOpen,
+            isDone: isDone,
             onToggle: onToggle,
             onRulerMotion: onRulerMotion,
             bySet: bySet,

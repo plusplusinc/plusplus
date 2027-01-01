@@ -4,32 +4,72 @@ import SwiftUI
 import WorkoutStore
 
 /// A finished workout's exercise, opened from its row: its cues and comments as they are now,
-/// which are the whole exercise's, over its sets (`DoneSets`), one alone opening at once
-/// (`FinishedSetSheet`).
+/// then what was done, in the workout's own cards, its numbers purple: its reps, time, or
+/// distance, and its weight, each one number for every set, Constant, or each set's own, Variable
+/// (`LoggedValueRow`). An exercise's one set has its numbers alone. Those of an exercise since
+/// deleted are there to read.
+///
+/// The checkmark keeps what was changed (`FittingSheet`), which until then is the sheet's own
+/// (`SetsDraft`).
 struct FinishedExerciseSheet: View {
     let item: FinishedItem
     /// The workout it was done in.
     let finished: WorkoutSession.ID
     let session: AppSession
 
+    @State private var draft: SetsDraft
+    @State private var open: PlanPart?
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(item: FinishedItem, finished: WorkoutSession.ID, session: AppSession) {
+        self.item = item
+        self.finished = finished
+        self.session = session
+        _draft = State(initialValue: SetsDraft(item.logged.sets))
+    }
 
     var body: some View {
-        let sets = item.logged.sets(locale: locale)
-        if sets.count == 1, !sets[0].editable.isEmpty {
-            FinishedSetSheet(
-                name: item.name,
-                set: sets[0],
-                correct: correct,
-            ) { words }
-        } else {
-            FittingSheet(title: item.name) {
-                VStack(alignment: .leading, spacing: Spacing.sm) {
-                    words
-                    DoneSets(item: item, correct: correct)
-                        .padding(.vertical, Spacing.sm)
+        let edits = draft.edits
+        FittingSheet(
+            title: item.name,
+            confirming: .init(
+                isChanged: !edits.isEmpty,
+                question: draft.changedSets > 1
+                    ? "Discard changes to these sets?" : "Discard changes to this set?",
+            ) {
+                for edit in edits {
+                    session.correct(edit.id, to: edit.numbers, in: finished)
+                }
+            },
+        ) {
+            VStack(alignment: .leading, spacing: Spacing.sm) {
+                words
+                numbers
+            }
+        }
+        // Not from the first layout, before the sheet has its width: a ruler then landed off its
+        // value.
+        .onAppear { open = .target }
+        // One the Watch sent late.
+        .onChange(of: item.logged) { draft.logged = item.logged.sets }
+    }
+
+    @ViewBuilder private var numbers: some View {
+        ForEach(draft.parts, id: \.self) { part in
+            LoggedValueRow(draft: $draft, part: part, isOpen: open == part) {
+                withAnimation(reduceMotion ? nil : .tapChange) {
+                    open = open == part ? nil : part
                 }
             }
+        }
+        if draft.parts.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(draft.loggedValues(locale: locale), id: \.label) { label, value in
+                    InfoRow(label, value: value)
+                }
+            }
+            .settingsCard()
         }
     }
 
@@ -38,141 +78,144 @@ struct FinishedExerciseSheet: View {
             ExerciseWords(of: exercise, session: session, finished: finished)
         }
     }
-
-    private func correct(_ set: PlannedSet, to numbers: SetNumbers) {
-        session.correct(set, to: numbers, in: finished)
-    }
 }
 
-/// A set of a finished workout, to put right, opened from its sets (`DoneSets`): the workout's own
-/// rows for its
-/// reps, time, or distance and its weight, or each of its sides'. The checkmark keeps what was
-/// changed, of both sides (`FittingSheet`). An exercise's one set has what else its sheet holds
-/// over it (`FinishedExerciseSheet`).
-struct FinishedSetSheet<Over: View>: View {
-    let name: String
-    let set: ReviewedSet
-    let correct: (PlannedSet, SetNumbers) -> Void
-    @ViewBuilder let over: Over
+/// One of a finished exercise's numbers across its sets, as its workout's row has it planned
+/// (`PlanValueRow`): Constant, stepped for every set and side, or Variable, a line for each set.
+/// Of an exercise done a side at a time, a set's name is the menu that gives its left and right
+/// a number each. While it is open a value with a ruler keeps the ruler's shape.
+private struct LoggedValueRow: View {
+    @Binding var draft: SetsDraft
+    let part: PlanPart
+    let isOpen: Bool
+    let onToggle: () -> Void
 
-    /// The set, or each side of it, as changed here.
-    @State private var changed: [PlannedSet: WorkoutExercise] = [:]
-    @State private var open: PlanPart?
-    @State private var picked: PlannedSet?
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// What the checkmark has to keep.
-    private var edits: [(id: PlannedSet, numbers: SetNumbers)] {
-        let sides = set.editable
-        return sides.compactMap { side in
-            let numbers = row(of: side).plannedNumbers(round: 1)
-            return numbers == side.row.plannedNumbers(round: 1) ? nil : (side.id, numbers)
+    var body: some View {
+        if let row = draft.constantRow(part) {
+            let isVariable = draft.isVariable(part)
+            let ruler = ruler(row) { amount in draft.changeAll(part) { $0.set(part, to: amount) } }
+            ValueRow(
+                label: row.label(of: part),
+                value: value(of: row, dialed: isOpen && ruler != nil),
+                number: row.amount(of: part),
+                spokenValue: draft.spokenValue(of: part, locale: locale),
+                isOpen: isOpen,
+                isDone: true,
+                canDecrease: !isVariable && row.canStep(part, by: .down),
+                canIncrease: !isVariable && row.canStep(part, by: .up),
+                onToggle: onToggle,
+                onStep: { key in draft.changeAll(part) { $0.step(part, by: StepDirection(key)) } },
+                ruler: ruler,
+                sets: draft.canVary ? steps(row) : nil,
+                accessory: EmptyView?.none,
+                footer: EmptyView?.none,
+            )
         }
     }
 
-    var body: some View {
-        FittingSheet(
-            title: name,
-            subtitle: set.title,
-            confirming: .init(isChanged: !edits.isEmpty) {
-                for edit in edits {
-                    correct(edit.id, edit.numbers)
+    /// As a row of a sheet turns Variable, slower than it opens (`ExerciseSheet`), or a set's
+    /// sides apart: more of it moves.
+    private func vary(_ change: () -> Void) {
+        withAnimation(reduceMotion ? nil : .roll, change)
+    }
+
+    private func steps(_ row: WorkoutExercise) -> SetSteps {
+        let isVariable = draft.isVariable(part)
+        return SetSteps(
+            label: row.label(of: part),
+            isTime: part == .target && row.plan.target.isTime,
+            isVariable: Binding { isVariable } set: { isOn in
+                vary { draft.setVariable(isOn, part) }
+            },
+            lines: draft.logged.indices.map { set in
+                .init(
+                    id: set + 1,
+                    name: "Set \((set + 1).formatted(.number.locale(locale)))",
+                    numbers: isVariable ? numbers(of: set) : [number(row, of: nil)],
+                    canSplit: isVariable && draft.canSplit(set, part),
+                )
+            },
+            onStep: { set, side, key in
+                change(isVariable ? .init(set: set - 1, side: side) : nil) {
+                    $0.step(part, by: StepDirection(key))
                 }
             },
-        ) {
-            VStack(alignment: .leading, spacing: Spacing.sm) {
-                over
-                if let shown = set.editable.first(where: { $0.id == picked }) ?? set.editable
-                    .first
-                {
-                    if set.editable.count > 1 {
-                        SideChoice(
-                            set.editable.map {
-                                .init(id: $0.id, item: row(of: $0), locale: locale)
-                            },
-                            picked: shown.id,
-                        ) { side in
-                            withAnimation(reduceMotion ? nil : .quickChange) { picked = side }
-                        }
-                    }
-                    rows(shown)
-                        // Each side's own, so a ruler still coasting lands on the side it was
-                        // moved on.
-                        .id(shown.id)
-                        .transition(.identity)
-                }
-            }
-        }
-        // Not from the first layout, before the sheet has its width: a ruler then landed off its
-        // value.
-        .onAppear { open = .target }
+            onSplit: draft.logged.contains { $0.sides.count > 1 } ? { set, isOn in
+                vary { draft.setSplit(isOn, set - 1, part) }
+            } : nil,
+        )
     }
 
-    private func rows(_ side: EditableSet) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.sm) {
-            ForEach(side.parts, id: \.self) { part in
-                PlanValueRow<EmptyView, EmptyView>(
-                    item: Binding { row(of: side) } set: { changed[side.id] = $0 },
-                    part: part,
-                    isOpen: open == part,
-                    onToggle: {
-                        withAnimation(reduceMotion ? nil : .tapChange) {
-                            open = open == part ? nil : part
-                        }
-                    },
+    private func numbers(of set: Int) -> [SetSteps.Number] {
+        let isSplit = draft.isSplit(set, part)
+        return (0 ..< (isSplit ? 2 : 1)).map { index in
+            let place = SetsDraft.Place(set: set, side: index)
+            let side = isSplit ? draft.logged[set].sides[index].id.side.map {
+                SetSteps.Number.Side(letter: $0.initial, name: $0.rawValue)
+            } : nil
+            if let row = draft.row(part, at: place) {
+                return number(row, of: place, side: side)
+            }
+            // Done, but not to be changed.
+            if let value = draft.lineValue(of: part, at: place, locale: locale), !value.isEmpty {
+                return .init(
+                    side: side,
+                    value: value,
+                    number: 0,
+                    spokenValue: value,
+                    canDecrease: false,
+                    canIncrease: false,
                 )
             }
+            return .init(notLogged: side)
         }
     }
 
-    private func row(of side: EditableSet) -> WorkoutExercise {
-        changed[side.id] ?? side.row
-    }
-}
-
-/// What was done of a finished workout's exercise: its sets as the workout's own sheet has them
-/// (`RowSets`). A tap on one opens it over this, to put right.
-struct DoneSets: View {
-    let item: FinishedItem
-    let correct: (PlannedSet, SetNumbers) -> Void
-
-    @State private var opened: Opened?
-    @Environment(\.locale) private var locale
-
-    /// By the set, not its place: one the Watch sends late can land ahead of it.
-    private struct Opened: Identifiable {
-        let id: PlannedSet
-    }
-
-    var body: some View {
-        let sets = item.logged.sets(locale: locale)
-        let halves = Set(sets.indices.filter { sets[$0].isOneSide })
-        RowSets(
-            progress: SetProgress(
-                done: sets.count,
-                total: sets.count,
-                sidesDone: item.logged.isPerSide ? 0 : nil,
-                doneSets: Set(sets.indices).subtracting(halves),
-                halfSets: halves,
-                spoken: "Sets",
-            ),
-            marks: sets.map { mark($0) },
-        ) { opened = Opened(id: sets[$0].id) }
-            .sheet(item: $opened) { opened in
-                if let set = sets.first(where: { $0.id == opened.id }) {
-                    FinishedSetSheet(name: item.name, set: set, correct: correct) { }
-                }
-            }
-    }
-
-    private func mark(_ set: ReviewedSet) -> SetMark {
-        SetMark(
-            full: set.label.full,
-            short: set.label.short,
-            state: .logged,
-            opens: !set.editable.isEmpty,
-            spoken: set.spoken,
+    /// A line's number, `row` Constant at it; every set's with no `place`.
+    private func number(
+        _ row: WorkoutExercise,
+        of place: SetsDraft.Place?,
+        side: SetSteps.Number.Side? = nil,
+    ) -> SetSteps.Number {
+        .init(
+            side: side,
+            value: row.lineValue(of: part, round: 1, dialed: true, locale: locale),
+            number: row.amount(of: part),
+            spokenValue: row.spokenValue(of: part, locale: locale),
+            canDecrease: row.canStep(part, by: .down),
+            canIncrease: row.canStep(part, by: .up),
+            ruler: ruler(row) { amount in change(place) { $0.set(part, to: amount) } },
         )
+    }
+
+    private func change(_ place: SetsDraft.Place?, by change: (inout WorkoutExercise) -> Void) {
+        if let place {
+            draft.change(part, at: place, by: change)
+        } else {
+            draft.changeAll(part, by: change)
+        }
+    }
+
+    private func ruler(
+        _ row: WorkoutExercise,
+        set: @escaping (Double) -> Void,
+    ) -> ValueRuler? {
+        row.ruler(of: part, locale: locale, set: set)
+    }
+
+    private func value(of row: WorkoutExercise, dialed: Bool) -> RowValue {
+        if !draft.isVariable(part),
+           let time = row.timeParts(of: part, dialed: dialed, locale: locale)
+        {
+            return RowValue(time)
+        }
+        if let sides = draft.sidesValue(of: part, dialed: dialed, locale: locale) {
+            return .sides(sides.map { .init(letter: $0.side.initial, value: $0.value) })
+        }
+        let value = draft.value(of: part, dialed: dialed, locale: locale)
+        return RowValue(value.full, short: value.short)
     }
 }

@@ -67,10 +67,9 @@ struct FinishedWorkoutTests {
             round == 2 ? SetNumbers(target: .reps(6), weight: planned.weight) : nil
         }
         let exercise = try #require(finished.workoutSession.loggedExercises(in: .builtIn).first)
-        let sets = exercise.sets(locale: locale)
-        #expect(sets.map(\.title) == ["Set 1", "Set 2", "Set 3"])
-        #expect(sets[1].spoken == "Set 2, 6 reps at 135 pounds")
-        #expect(sets[1].label.full == "6×135")
+        let sets = exercise.sets
+        #expect(sets[1].editable.map { $0.row.plannedNumbers(round: 1) }
+            == [SetNumbers(target: .reps(6), weight: Weight(135, .pounds))])
         #expect(sets.allSatisfy { $0.editable.map(\.parts) == [[.target, .weight]] })
     }
 
@@ -82,8 +81,8 @@ struct FinishedWorkoutTests {
         let sets = try #require(
             finished.workoutSession.loggedExercises(in: DistanceTests.list(.kilograms)).first,
         )
-        .sets(locale: locale)
-        #expect(sets.allSatisfy { !$0.spoken.contains("pound") })
+        .sets
+        #expect(sets.flatMap(\.sides).allSatisfy { $0.numbers?.weight?.unit == .kilograms })
     }
 
     @Test("Heart rate over the link: thinned to fit, and back as it was to the second and beat")

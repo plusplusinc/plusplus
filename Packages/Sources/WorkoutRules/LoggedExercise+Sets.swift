@@ -4,19 +4,23 @@ import Foundation
 public struct ReviewedSet: Identifiable, Equatable, Sendable {
     /// The set, whole: a set done a side at a time is one, not two.
     public let id: PlannedSet
-    /// "Set 1", and with one side alone done, which, "Set 1, Left".
-    public let title: String
-    /// Whether one side alone of it was done.
-    public let isOneSide: Bool
-    /// Its numbers as its bar's label reads them, "10×35", or where its sides differ, "10/8×35";
-    /// of one number, with what it counts, "6 reps", "1.2 mi", as nothing by it says.
-    public let label: LineSet.Label
-    /// "Set 1, 10 reps at 35 pounds".
-    public let spoken: String
-    /// What of it can be put right: the set, or each side it was logged on, left then
-    /// right. Empty where nothing can be: one whose exercise has been deleted, or one with a
-    /// weight of an exercise that holds none now.
-    public let editable: [EditableSet]
+    /// The set, or its left then its right, one of which may never have been logged.
+    public let sides: [ReviewedSide]
+
+    /// What of it can be put right.
+    public var editable: [EditableSet] {
+        sides.compactMap(\.editable)
+    }
+}
+
+/// A set done, or one side of it.
+public struct ReviewedSide: Identifiable, Equatable, Sendable {
+    public let id: PlannedSet
+    /// As logged; nil for a side never logged.
+    public let numbers: SetNumbers?
+    /// To put it right. Nil where that can't be: a side never logged, one whose exercise has been
+    /// deleted, or one with a weight of an exercise that holds none now.
+    public let editable: EditableSet?
 }
 
 /// A set a finished workout logged, or a side of one, to put right on its own.
@@ -34,39 +38,34 @@ public struct EditableSet: Identifiable, Equatable, Sendable {
 }
 
 extension LoggedExercise {
-    /// Its sets in the order done, numbered from 1.
-    public func sets(locale: Locale = .current) -> [ReviewedSet] {
-        rounds.enumerated().map { index, round in
-            let number = "Set \((index + 1).localized(locale))"
-            let logged = round.ordered
-            let lone = logged.count == 1 ? logged[0].side : nil
+    /// Its sets in the order done.
+    public var sets: [ReviewedSet] {
+        rounds.map { round in
+            let logged = round.ordered.map { set in
+                ReviewedSide(
+                    id: set.planned,
+                    numbers: set.numbers,
+                    editable: row(of: set).map { EditableSet(id: set.planned, row: $0) },
+                )
+            }
             return ReviewedSet(
                 id: round.sides[0].planned.wholeSet,
-                title: number + (lone.map { ", \($0.text)" } ?? ""),
-                isOneSide: lone != nil,
-                label: label(of: round, locale: locale),
-                spoken: number + (lone.map { ", \($0.rawValue)" } ?? "") + ", "
-                    + round.spokenFigure(load: load, locale: locale),
-                editable: logged.compactMap { set in
-                    row(of: set).map { EditableSet(id: set.planned, row: $0) }
-                },
+                sides: logged.count == 1 ? withOtherSide(logged[0]) : logged,
             )
         }
     }
 
-    private func label(of round: LoggedRound, locale: Locale) -> LineSet.Label {
-        let logged = round.ordered
-        var label = LineSet(
-            round: round.round,
-            state: .logged,
-            sides: logged.map { .init(side: $0.side, numbers: $0.numbers) },
-        )
-        .label(resting: true, locale: locale)
-        let targets = logged.map { $0.numbers.target.text(locale: locale) }
-        if logged.allSatisfy({ $0.numbers.weight == nil }), Set(targets).count == 1 {
-            label.full = targets[0]
+    /// Left, then right, of a set with one of them alone logged; a set of no side as it is.
+    private func withOtherSide(_ logged: ReviewedSide) -> [ReviewedSide] {
+        guard logged.id.side != nil else { return [logged] }
+        return Side.allCases.map { side in
+            guard side != logged.id.side else { return logged }
+            return ReviewedSide(
+                id: PlannedSet(row: logged.id.row, round: logged.id.round, side: side),
+                numbers: nil,
+                editable: nil,
+            )
         }
-        return label
     }
 
     private func row(of set: LoggedSet) -> WorkoutExercise? {

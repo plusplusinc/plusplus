@@ -43,20 +43,16 @@ extension FinishedWorkoutTests {
         var after = before.workoutSession.correcting(right, to: numbers(8, 25))
         // As a merge with the Watch's could leave them.
         after.sets.swapAt(0, 1)
-        let sets = try #require(after.loggedExercises(in: .builtIn).first).sets(locale: locale)
+        let sets = try #require(after.loggedExercises(in: .builtIn).first).sets
         #expect(sets.count == 3)
-        #expect(sets[0].title == "Set 1")
         #expect(sets[0].editable.map(\.id) == [side(.left, of: before), right])
         #expect(sets[0].editable.map { $0.row.plannedNumbers(round: 1) } == [
             numbers(10), numbers(8, 25),
         ])
-        #expect(sets[0].label.full == "10/8×20/25")
-        #expect(sets[0].spoken.contains("left 10 reps at 20 pounds"))
-        #expect(sets[0].spoken.contains("right 8 reps at 25 pounds"))
     }
 
     @Test(
-        "A set with one side done gives that side and names it; one done with no side gives itself",
+        "A set with one side done gives that side, the other not logged; one of no side, itself",
     )
     func reviewedHalves() throws {
         let row = UUID()
@@ -66,19 +62,18 @@ extension FinishedWorkoutTests {
             }
             let exercise = try #require(LogFixture.workoutSession(daysAgo: 0, sets)
                 .loggedExercises(in: .builtIn).first)
-            return try #require(exercise.sets(locale: locale).first)
+            return try #require(exercise.sets.first)
         }
         let left = try reviewed([.left])
         #expect(left.editable.map(\.id.side) == [.left])
-        #expect(left.title == "Set 1, Left")
-        #expect(left.isOneSide)
-        #expect(try !reviewed([.left, .right]).isOneSide)
-        #expect(try reviewed([nil]).editable.map(\.id.side) == [nil])
+        #expect(left.sides.map(\.id.side) == [.left, .right])
+        #expect(left.sides.map { $0.numbers == nil } == [false, true])
+        #expect(try reviewed([.right]).sides.map { $0.numbers == nil } == [true, false])
+        #expect(try reviewed([nil]).sides.map(\.id.side) == [nil])
         // The left done, then Per side turned off and the set done whole.
         let whole = try reviewed([.left, nil])
         #expect(whole.editable.map(\.id.side) == [nil])
-        #expect(whole.title == "Set 1")
-        #expect(!whole.isOneSide)
+        #expect(whole.sides.count == 1)
     }
 
     @Test("What was done and what each round counts as follow the lesser side")
@@ -89,8 +84,6 @@ extension FinishedWorkoutTests {
             after = after.correcting(side(.left, round: round, of: before), to: numbers(8))
         }
         let exercise = try #require(after.loggedExercises(in: .builtIn).first)
-        let first = try #require(exercise.sets(locale: locale).first)
-        #expect(first.label.full == "8/10×20")
         #expect(exercise.rounds.map(\.counted.numbers) == [numbers(8), numbers(8), numbers(8)])
     }
 

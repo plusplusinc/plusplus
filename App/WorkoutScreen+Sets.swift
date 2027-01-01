@@ -152,6 +152,7 @@ extension WorkoutScreen {
                             session.change(set, to: changed.plannedNumbers(round: set.round))
                         },
                         parts: live?.sheetParts(of: set) ?? [],
+                        isLogged: live?.workoutSession.loggedSets(doing: set).isEmpty == false,
                     )
                 },
                 plan: item.plannedNumbers(round: opening.set.round).planText(locale: locale),
