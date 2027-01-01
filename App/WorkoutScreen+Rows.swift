@@ -166,6 +166,7 @@ extension WorkoutScreen {
             ?? (phase.leavingRest?.beat != nil)
         let nextUp = isRestingBetween ? set?.row : nil
         let rest = drawnRestBlock()
+        let doneOnce = shown?.doneOnce ?? drawn.doneOnce
         return drawn.exercises.reduce(into: [:]) { parts, item in
             parts[item.id] = RowParts(
                 bars: bars[item.id],
@@ -176,7 +177,7 @@ extension WorkoutScreen {
                 isNextUp: item.id == nextUp,
                 set: item.id == current ? set : nil,
                 after: item.id == current ? after : nil,
-                superset: drawn.supersetText(of: item.id) ?? "",
+                superset: drawn.supersetText(of: item.id, doneOnce: doneOnce) ?? "",
             )
         }
     }

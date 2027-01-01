@@ -107,6 +107,11 @@ extension WorkoutPartsTests {
         // Its loop, which a superset planned for one round doesn't draw.
         #expect(shown.doneOnce.isEmpty)
         #expect(shown.workout.doneOnce == Set(rows[..<2]))
+        // And VoiceOver says it as one.
+        #expect(rows.map { shown.workout.supersetText(of: $0, doneOnce: shown.doneOnce) } == [
+            "In a superset with Pull-up", "In a superset with Push-up",
+            "In a superset with Pull-up", "In a superset with Incline push-up", nil,
+        ])
         // The set before it leads on to another exercise, which a rest is then before.
         let pull = PlannedSet(row: rows[1], round: 1, side: nil)
         let resting = try steps[2].swapped(0, for: "Incline push-up", at: 210)

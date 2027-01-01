@@ -64,13 +64,22 @@ extension Workout {
     }
 
     /// What VoiceOver says of a superset's member, its partners by name, so two supersets next to
-    /// each other read apart: "In a superset with Plank", or in one of a single round, which
-    /// doesn't repeat, "Back to back with Plank"; nil for a plain row.
-    public func supersetText(of id: WorkoutExercise.ID) -> String? {
+    /// each other read apart: "In a superset with Plank", or for one in `doneOnce`, whose loop has
+    /// no arrows, "Back to back with Plank"; nil for a plain row. A workout under way has its own
+    /// (`LiveWorkout.doneOnce`).
+    public func supersetText(
+        of id: WorkoutExercise.ID,
+        doneOnce: Set<WorkoutExercise.ID>,
+    ) -> String? {
         partnerNames(of: id).map { names in
-            goesInRounds(id)
-                ? "In a superset with \(names)" : "Back to back with \(names)"
+            doneOnce.contains(id)
+                ? "Back to back with \(names)" : "In a superset with \(names)"
         }
+    }
+
+    /// The same, of the workout as planned.
+    public func supersetText(of id: WorkoutExercise.ID) -> String? {
+        supersetText(of: id, doneOnce: doneOnce)
     }
 
     /// What holding `held`'s node and dragging it to `reach`'s would make. A superset's first or
