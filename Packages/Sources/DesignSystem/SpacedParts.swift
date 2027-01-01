@@ -3,7 +3,7 @@
 public nonisolated enum SpacedParts {
     /// An em space: about four of the line's own spaces, so it never reads as one of them, and it
     /// grows with the type.
-    private static let gap = "\u{2003}"
+    static let gap = "\u{2003}"
 
     /// The line, or nil for no parts. Each part is kept whole, so a long line wraps between two,
     /// the gap going with the line's end; stacked, at the accessibility sizes, a part to a line.

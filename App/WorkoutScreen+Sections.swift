@@ -10,10 +10,11 @@ import WorkoutStore
 /// its name is then ready to type. None of it is offered during a workout, where a card shows its
 /// name and no menu.
 extension WorkoutScreen {
-    /// One for each section, none for a workout that has none.
-    var sectionCards: [RailCard<WorkoutExercise.ID>] {
-        workout.sections.map { section in
-            RailCard(id: section.id, rows: workout.rows(in: section.id).map(\.id))
+    /// One for each section of `drawn`, the workout as the list draws it, none for one that has
+    /// none. An exercise swapped partway has both its rows in its section.
+    func sectionCards(of drawn: Workout) -> [RailCard<WorkoutExercise.ID>] {
+        drawn.sections.map { section in
+            RailCard(id: section.id, rows: drawn.rows(in: section.id).map(\.id))
         }
     }
 

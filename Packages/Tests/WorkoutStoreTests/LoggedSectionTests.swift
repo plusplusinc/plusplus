@@ -123,6 +123,34 @@ struct LoggedSectionTests: StoreFixture {
         #expect(try names(#require(phone.applying(action))) == [Self.early, Self.early])
     }
 
+    @Test("""
+    An exercise swapped partway has both in its section, in the workout, on the Watch, and in \
+    Log, with one the Watch did before it heard of the swap
+    """)
+    func swapped() throws {
+        var live = try live(workout, [set(0)])
+        try live.workout.swap(
+            set(0).row, for: .builtIn("Pull-up") { $0.sets = 2 }, in: .builtIn,
+        )
+        let shown = live.parts.shown.workout
+        #expect(shown.exercises.map(\.exercise.name) == ["Push-up", "Pull-up", "Plank", "Push-up"])
+        #expect(shown.sections.map { shown.rows(in: $0.id).count } == [2, 2])
+        let heard = try Self.sent(WirePlan(live.workout)).workout
+        let wrist = LiveWorkout(workout: heard, workoutSession: live.workoutSession)
+        #expect(wrist.parts.shown.workout.exercises.map(\.sectionID)
+            == shown.exercises.map(\.sectionID))
+
+        let second = try #require(live.workout.exercises.first)
+        live.workoutSession = live.logging(set(0, 2), of: second, at: Self.start + 300)
+        let items = live.finishing(at: Self.start + 600).items(in: .builtIn, of: live.workout)
+        #expect(items.map(\.name) == ["Push-up", "Pull-up"])
+        #expect(items.map(\.section?.name) == [Self.early, Self.early])
+
+        // The Watch's own log of the exercise swapped out, in the swapped one's place.
+        let logged = try #require(live.workoutSession.sets.last)
+        #expect(logged.done(as: live.workoutSession.sets[0]).section?.name == Self.early)
+    }
+
     @Test("The plan reaches the Watch with its sections, and without any is sent as before them")
     func plan() throws {
         #expect(try Self.sent(WirePlan(workout)).workout.sections == workout.sections)

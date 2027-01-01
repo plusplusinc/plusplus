@@ -21,6 +21,9 @@ extension WorkoutScreen {
         session.landOnFirstSet()
         withTransaction(\.disablesAnimations, true) {
             phase.settleAtOnce(resuming: live, at: .now)
+            if swapHold?.isSettling != true {
+                swapHold = nil
+            }
             closingRoomTop = nil
             isCrossfading = false
             // Start's ride down, and any lift drawn for a motion, are over.

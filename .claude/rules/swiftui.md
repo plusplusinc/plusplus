@@ -84,7 +84,7 @@ that draw it, its timings in named constants. Change them with the feature.
   `WorkoutsScreen`, `WorkoutRow`, `LengthSheet`, `NeedsHeader`. The drawer's mark and its trip: `drawerMarks()`, `DrawerTripMotion`,
   `AppSession.show(_:after:throughDrawer:markWait:)`. Routine: `RoutineScreen`, `SubroutineCard`, `DayToggles`, `SubroutineRow`, `RowArrival`, `CardArrival`, `OrderTurn`, `WorkoutNext`; `SubroutineAlerts`, `TimeSheet` (`FittingSheet`), `TimeCard`, `ClockWheel`.
 - Log: `LogScreen`, `+Calendar`, `+List`, `LoggedWorkoutScreen`, `DayCalendar`, `DayGrid`, `LogRow`,
-  `PillButtonStyle`, `WorkoutLog`, `LogWeeks`, `PromptRow`, `CutAway`. Add exercise, Customize: `ExercisePicker`, `ExerciseListView`, `CustomizeScreen`,
+  `PillButtonStyle`, `WorkoutLog`, `LogWeeks`, `PromptRow`, `CutAway`. Add, Swap exercise, Customize: `ExercisePicker`, `SwapScreen`, `ProgressionList`, `ExerciseListView`, `CustomizeScreen`,
   `ExerciseForm`, `EquipmentChecklist`, `EquipmentEditor`, `BarSearchField` (`BarSearchPhase`), `FilterBar`, `ChipSheet`, `FilterButtonRow`, `CreateLabel`.
 - The title, the day in the bar (`WorkoutDay`, `BarDay`, `BarEnd`), its small copy (`BarTitle`), and a generated name typing in: `TitleTextView`, `EditableTitle+Typing.swift`,
   `SuggestionTiming`. The exercise sheet: `ValueRow`, `ValueRuler` (`RulerScale`), `TimePiece`,
@@ -125,7 +125,7 @@ The code at each named spot works around it.
 - Never clear state that must hold for a motion from `withAnimation`'s completion: SwiftUI
   sometimes runs it before the first frame. Change a count on the motion's own animation
   and read the animated value against its target (`listResizes(_:)`).
-- Compare recordings from the second run after an install: the first runs late.
+- Compare recordings from an install's second run: the first runs late.
 - A `keyframeAnimator` whose initial value follows its trigger runs from the new value to the
   new value, and the view snaps. Animate a state that flips with its trigger with
   `.animation(_:body:)` on the view that draws it. A keyframe timeline ending on a

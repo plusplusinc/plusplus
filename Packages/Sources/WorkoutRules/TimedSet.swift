@@ -139,9 +139,17 @@ extension LiveWorkout {
 
     /// The seconds of "Start in" due before `set` as its turn comes, after the set logged last
     /// (`Workout.startIn(before:after:)`), never the one before it in the plan: an exercise come
-    /// back to after another's set, as after a move, gets its "Start in".
+    /// back to after another's set, as after a move, gets its "Start in". So does one swapped in
+    /// partway, which is another row as shown (`WorkoutParts`), for its first set.
     public func startIn(before set: PlannedSet) -> Int {
-        Workout.startIn(before: set, after: workoutSession.sets.last?.planned)
+        startIn(before: set, after: workoutSession.sets.last?.planned)
+    }
+
+    /// The same, had `previous` been logged last.
+    func startIn(before set: PlannedSet, after previous: PlannedSet?) -> Int {
+        guard origin == nil else { return Workout.startIn(before: set, after: previous) }
+        let parts = parts
+        return Workout.startIn(before: parts.shown(set), after: previous.map(parts.shown))
     }
 
     /// The seconds of "Start in" due before the current set, or, with none due, the one a timed
@@ -176,13 +184,15 @@ extension LiveWorkout {
     /// The workout session as `edited` replaces the workout: a count kept for a set whose row
     /// changed measure, reps to a time or back, goes, so it never comes back with its old start
     /// and the set opens on the "Start in" due before it from the edit
-    /// (`beginningCount(at:)`). Decided as the edit is written, never from a
+    /// (`beginningCount(at:)`). So does one whose row was swapped for a timed exercise, even from
+    /// another: none of the new one was done yet. Decided as the edit is written, never from a
     /// reaction to it, which SwiftUI can skip for a second change in one frame.
     func droppingCount(for edited: Workout) -> WorkoutSession {
         guard let count = workoutSession.count,
               let before = workout.exercises.first(where: { $0.id == count.set.row }),
               let after = edited.exercises.first(where: { $0.id == count.set.row }),
               before.plan.target.isTime != after.plan.target.isTime
+              || after.plan.target.isTime && before.exercise.id != after.exercise.id
         else { return workoutSession }
         var dropped = workoutSession
         dropped.count = nil
@@ -266,6 +276,7 @@ extension LiveWorkout {
         done: SetNumbers? = nil,
         at now: Date,
     ) -> WorkoutSession {
+        guard !isShown() else { return workoutSession }
         let clock = workoutSession.clock(at: now)
         let plan = row.plannedNumbers(round: set.round)
         let timed = timedSet.flatMap { $0.set == set ? $0 : nil }
@@ -319,6 +330,7 @@ extension LiveWorkout {
 
     /// The same, each set in the section it was logged in.
     func finishingInSectionsLogged(at now: Date) -> WorkoutSession {
+        guard !isShown() else { return workoutSession }
         let logged = loggingCount(at: now)
         return leftOpen(at: now) == nil
             ? logged.finishing(at: now) : logged.finishingAtLastLogged()
@@ -336,8 +348,8 @@ extension LiveWorkout {
     /// during "Start in" or once over, so a tap landing as it ends brings nothing back.
     public func extendingCount(by seconds: Int, at now: Date) -> WorkoutSession {
         let clock = workoutSession.clock(at: now)
-        guard workoutSession.isInProgress, let timed = timedSet, timed.startIn(atClock: clock) == 0,
-              !timed.isOver(atClock: clock)
+        guard !isShown(), workoutSession.isInProgress, let timed = timedSet,
+              timed.startIn(atClock: clock) == 0, !timed.isOver(atClock: clock)
         else { return workoutSession }
         var extended = workoutSession
         extended.count?.added += seconds

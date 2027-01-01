@@ -35,7 +35,7 @@ public final class AppSession {
     /// `closeDrawer()`.
     public private(set) var isDrawerOpen = false
     /// The workout screen's open sheets, a row's and Add exercise, each through its open and close.
-    public private(set) var rowSheet: RowSheet?
+    public internal(set) var rowSheet: RowSheet?
     public internal(set) var addExercise: AddExerciseSheet?
     /// The adds still coming in onto the workout screen, oldest first, each until it has landed,
     /// or is held for its sheet, or a later add has taken it over (`AddArrival`).
@@ -291,7 +291,9 @@ public final class AppSession {
         }
         rowSheet = sheet
         // From the tap rather than the sheet, so they are there as it rises.
-        if sheet.set == nil, let row = current.exercises.first(where: { $0.id == sheet.id }) {
+        // A part already done as another exercise has no words in its sheet, so reads none.
+        let id = planned(by: sheet.id)
+        if sheet.set == nil, let row = current.exercises.first(where: { $0.id == id }) {
             Task { await readComments(on: row.exercise.id) }
         }
     }
@@ -349,8 +351,11 @@ public final class AppSession {
         case .discard: workoutSession = nil
         }
         // A set's sheet changes the workout in progress, so it goes with it.
-        if workoutSession == nil, rowSheet?.set != nil {
-            rowSheet = nil
+        if workoutSession == nil {
+            openSetOver(nil)
+            if rowSheet?.set != nil {
+                rowSheet = nil
+            }
         }
         workoutSessionWrites.yield(.write(write))
         onWorkoutChange.forEach { $0(write) }

@@ -29,8 +29,9 @@ extension WorkoutScreen {
     /// The section whose card the list lands for `id`: the one it is first in, so the section's
     /// name shows above it. Nil for any other row, which lands by itself.
     func landingSection(of id: WorkoutExercise.ID?) -> WorkoutSection.ID? {
-        guard let id, let section = workout.section(of: id)?.id,
-              workout.rows(in: section).first?.id == id
+        let listed = listed
+        guard let id, let section = listed.section(of: id)?.id,
+              listed.rows(in: section).first?.id == id
         else { return nil }
         return section
     }
@@ -59,7 +60,7 @@ extension WorkoutScreen {
     /// How far down the first exercise's card is from the first section's: every card between
     /// them is empty.
     private var emptyCardsAbove: CGFloat {
-        guard let section = landingSection(of: workout.exercises.first?.id),
+        guard let section = landingSection(of: listed.exercises.first?.id),
               let first = workout.sections.first?.id,
               let head = rowFrames.heads[section], let firstHead = rowFrames.heads[first]
         else { return 0 }
@@ -117,4 +118,7 @@ final class RowFrames {
     var restingPitch: [WorkoutExercise.ID: CGFloat] = [:]
     /// The height of the rest under each row, open or not.
     var restHeights: [WorkoutExercise.ID: CGFloat] = [:]
+    /// The row just swapped, until its new exercise shows, and the list as scrolled.
+    var swapped: CGRect?
+    var extent: ScrollExtent?
 }

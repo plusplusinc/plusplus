@@ -233,10 +233,11 @@ extension AppSession {
         deleting.contains(id)
     }
 
-    /// Whether the open workout has the row `row`, of an exercise not being deleted: the only
+    /// Whether the open workout shows the row `row`, of an exercise not being deleted: the only
     /// rows whose sheet can open.
     func canOpenSheet(of row: WorkoutExercise.ID) -> Bool {
-        current.exercises.contains { $0.id == row && !deleting.contains($0.exercise.id) }
+        (parts?.shown.workout ?? current).exercises
+            .contains { $0.id == row && !deleting.contains($0.exercise.id) }
     }
 
     /// Whether the open workout has a row of `id`: the workout a delete's question names first.
@@ -290,7 +291,7 @@ extension AppSession {
     }
 
     /// Has the screen showing the open workout, if one does, take `workout`, and makes `change`.
-    private func show(_ workout: Workout, _ change: @escaping () -> Void) {
+    func show(_ workout: Workout, _ change: @escaping () -> Void) {
         if let shownScreen {
             shownScreen.show(workout, change)
         } else {

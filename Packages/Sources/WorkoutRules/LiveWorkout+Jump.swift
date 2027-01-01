@@ -13,9 +13,15 @@ extension LiveWorkout {
     }
 
     /// Whether a jump to `row` goes anywhere: in a workout, to an exercise other than the current
-    /// one, with a set left.
+    /// one, with a set left. Of an exercise shown in parts, to the one it goes to, the part its
+    /// first set left is in.
     public func offersJump(to row: WorkoutExercise.ID) -> Bool {
-        workoutSession.isInProgress && currentSet?.row != row && firstLeft(of: row) != nil
+        if let origin {
+            let own = parts.row(of: row)
+            return origin.live.offersJump(to: own)
+                && origin.live.firstLeft(of: own).map { parts.shown($0).row } == row
+        }
+        return workoutSession.isInProgress && currentSet?.row != row && firstLeft(of: row) != nil
     }
 
     /// Whether `row`'s sheet lists its sets: in a workout, once one is logged, or a side of one,
@@ -36,9 +42,9 @@ extension LiveWorkout {
         return UnlogOffer(set: isLeft && logged.count == 1 ? first : set.wholeSet)
     }
 
-    private func firstLeft(of row: WorkoutExercise.ID) -> PlannedSet? {
-        let done = Set(workoutSession.sets.map(\.planned))
-        return workout.setsLeft(notIn: done).first { $0.row == row }
+    /// The first set of `row` not done, in the workout's own order.
+    func firstLeft(of row: WorkoutExercise.ID) -> PlannedSet? {
+        workout.setsLeft(notIn: done).first { $0.row == row }
     }
 
     /// The workout session gone to the first set not done of `row`, at `now`. Nothing is logged;
@@ -68,8 +74,7 @@ extension LiveWorkout {
         let current = currentSet
         var unlogged = self
         unlogged.workoutSession.sets.removeAll(where: isTaken)
-        let done = Set(unlogged.workoutSession.sets.map(\.planned))
-        let again = workout.setsLeft(notIn: done).first { $0.wholeSet == set.wholeSet }
+        let again = workout.setsLeft(notIn: unlogged.done).first { $0.wholeSet == set.wholeSet }
         let isAgain = isTaken(newest) || current == nil || current?.row == set.row
         if let wanted = isAgain ? again ?? current : current {
             unlogged.workoutSession.jump = unlogged.jump(leadingTo: wanted)
@@ -89,7 +94,7 @@ extension LiveWorkout {
         guard let next = after.currentSet, next != current,
               edited.group(of: jump.row).contains(where: { $0.id == next.row })
         else { return workoutSession }
-        let left = edited.setsLeft(notIn: Set(workoutSession.sets.map(\.planned)))
+        let left = edited.setsLeft(notIn: after.done)
         after.workoutSession.jump = left.contains(current)
             ? after.jump(leadingTo: current, from: [after.start(of: current)]) : nil
         return after.workoutSession

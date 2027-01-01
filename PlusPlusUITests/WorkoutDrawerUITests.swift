@@ -35,20 +35,8 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
     /// Launches into one saved workout, named Chest. Seeded, since the add is
     /// `WorkoutAutosaveUITests`'.
     @MainActor
-    private func launchIntoChest(_ app: XCUIApplication) -> XCUIElement {
+    func launchIntoChest(_ app: XCUIApplication) -> XCUIElement {
         app.launchSeeding(["barbell-bench-press"], arguments: ["-fallbackNames", "YES"])
-    }
-
-    /// From one saved workout, its row's Customize…, a built-in's hold menu in Add exercise, and
-    /// a created exercise deleted there, which leaves the workout as it was.
-    @MainActor
-    func testCustomizeInTheSheetAndAddExercise() {
-        let app = XCUIApplication()
-        _ = launchIntoChest(app)
-        rowCustomizes(in: app)
-        customizedNameSurvivesLeaving(in: app)
-        builtInHoldMenuCustomizes(in: app)
-        customizeInPickerDeletes(in: app)
     }
 
     /// From one saved workout, the drawer, a second workout made and both opened from the

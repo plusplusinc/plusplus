@@ -136,7 +136,8 @@ extension WorkoutScreen {
     /// rest or its figures.
     func setWait(of id: WorkoutExercise.ID, current: WorkoutExercise.ID?) -> SlotCount? {
         let rest = setRest(of: id, current: current)
-        guard id == current, let shown, let row = workout.exercises.first(where: { $0.id == id })
+        guard id == current, let shown,
+              let row = shown.workout.exercises.first(where: { $0.id == id })
         else { return rest }
         if let within = phase.drawnRest, within.isWithinExercise, within.beat >= .shown,
            within.beat < .returning
@@ -147,8 +148,7 @@ extension WorkoutScreen {
             return untimedStartIn(of: row, in: shown) ?? rest
         }
         // The workout with every log, the one drawn hidden included.
-        let logs = (session.workoutSession ?? phase.drawnWorkoutSession)
-            .map { LiveWorkout(workout: workout, workoutSession: $0) }
+        let logs = (session.workoutSession ?? phase.drawnWorkoutSession).map(inParts)
         if let logged = phase.loggedAndDrawn ?? phase.endingHidden, logged.row == id,
            let kept = logs?.loggedCount(of: logged)
         {
@@ -298,19 +298,26 @@ extension WorkoutScreen {
     /// lets the added row enter where it is, with no scroll to the list's end, and the list
     /// landing the row the rest is drawn in under the bar, where a relaunch opens on it. A rest
     /// the edit turns into one within an exercise needs no room: it goes with it.
+    ///
+    /// An edit that shows sets in other rows than before, as a swap partway through does, lands
+    /// the screen on them at once instead (`landsOnParts(after:)`).
     func settlingPhase(after write: () -> Void) {
         let (set, count) = (live?.currentSet, live?.setCount)
-        write()
+        let isShown = landsOnParts {
+            write()
+            beginSwapCount()
+        }
+        guard !isShown else { return }
         var settled = phase
         guard settled.settleEdit(on: live, upOn: set, from: count, at: .now) else { return }
         let cuts = reduceMotion && (phase.resting != nil || settled.resting != nil)
         var target: CGFloat?
-        if let rest = settled.resting, let workoutSession = session.workoutSession {
+        if let rest = settled.resting, let live {
             if rest.isWithinExercise {
                 withTransaction(\.disablesAnimations, true) { isMakingRoom = false }
             } else if phase.resting == nil {
                 withTransaction(\.disablesAnimations, true) { makeRoomBelow() }
-                target = restRow(of: rest, in: workoutSession)
+                target = restRow(of: rest, in: live)
                     .flatMap { landing(on: $0, leaving: rest.set.row) }
             }
         }

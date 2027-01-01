@@ -11,8 +11,9 @@ public struct ShownScreen {
     /// Shows an exercise change's edit of the open workout, and stores it (the closure) in the
     /// same write, so nothing on it draws the edit's count against the workout before it.
     let show: (Workout, () -> Void) -> Void
-    /// Shows an action from the Watch, calling the closure, which stores it, within the
-    /// transaction its motion needs. The session stores it once however often it is called, and
+    /// Shows an action from the Watch, on the sets as shown (`WorkoutParts`), calling the closure,
+    /// which stores it, within the transaction its motion needs. The session stores it once however
+    /// often it is called, and
     /// after this returns if it never was.
     let showAction: (LiveWorkoutAction, () -> Void) -> Void
 

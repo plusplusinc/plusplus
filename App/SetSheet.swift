@@ -5,7 +5,8 @@ import WorkoutStore
 /// One set's own sheet, opened from its label on the current exercise's line or from the large
 /// figures: its title "Set 2 of 3", the exercise sheet's rows for its reps and, where the
 /// exercise holds one, its weight, at the set's own numbers, and under them one fixed sentence,
-/// "Changes this set. The plan stays 10 × 35 lb.", whatever the set's state. A change applies as
+/// "Changes this set. The plan stays 10 × 35 lb.", whatever the set's state, but without its plan
+/// for a set of an exercise swapped out since, which nothing plans. A change applies as
 /// it is made, to that set alone; the row's plan stays. The sheet is as tall as what it holds, and
 /// grows and shrinks with a row as it opens and closes, in the row's own motion.
 ///
@@ -32,8 +33,9 @@ struct SetSheet: View {
     let title: String
     /// The set, or its sides to change, left then right.
     let sets: [Editable]
-    /// The row's plan, as the last line states it: "10 × 35 lb".
-    let plan: String
+    /// The row's plan, as the last line states it: "10 × 35 lb"; nil for a part already done
+    /// before a swap (`WorkoutParts.planned(by:)`), which has none.
+    let plan: String?
     /// The set, on its side, and the number it opens on.
     let opensOn: (set: PlannedSet, part: PlanPart)
     /// What its last button takes back, "Un-log set"; no button where nothing of it is logged.
@@ -85,19 +87,21 @@ struct SetSheet: View {
                 .id(shown.id)
                 .transition(.identity)
             }
-            Text(AttributedString.monoNumbers(
-                "Changes this set. The plan stays \(plan).",
-                font: .ppCaptionNumber,
-            ))
-            .font(.ppCaption)
-            .foregroundStyle(.pp(.textSecondary))
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .padding(.top, Spacing.xs)
+            Text(footnote)
+                .font(.ppCaption)
+                .foregroundStyle(.pp(.textSecondary))
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.top, Spacing.xs)
             if let unlogOffer {
                 unlogButton(unlogOffer)
             }
         }
+    }
+
+    private var footnote: AttributedString {
+        guard let plan else { return AttributedString("Changes this set.") }
+        return .monoNumbers("Changes this set. The plan stays \(plan).", font: .ppCaptionNumber)
     }
 
     /// Asks nothing first: the set can be logged again.

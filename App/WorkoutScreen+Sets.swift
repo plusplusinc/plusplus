@@ -26,7 +26,7 @@ extension WorkoutScreen {
     func setFocus(of item: WorkoutExercise, on set: PlannedSet, resting: Bool) -> RowFocus {
         // Read once: each read builds the workout as drawn.
         let shown = shown
-        let inRounds = workout.goesInRounds(item.id)
+        let inRounds = shown?.workout.goesInRounds(item.id) ?? false
         var focus = item.at(set, in: shown).focus(on: set, inRounds: inRounds, locale: locale)
         // Each figure opens the part its sheet steps, in the same order; a timed set's number is
         // its count, nothing to tap.
@@ -118,46 +118,67 @@ extension WorkoutScreen {
             0
         }
         guard let part = parts.dropFirst(index).first else { return }
-        session.openRowSheet(RowSheet(id: id, set: SetOpening(set: set, part: part)))
+        session.openRowSheet(RowSheet(id: id, set: session.opening(set, on: part)))
     }
 
-    /// A row's sheet: a set's own where it opened one, else the exercise's.
+    /// A row's sheet: a set's own where it opened one, else the exercise's; of one in parts, for a
+    /// part with nothing left to do, its sets alone (`WorkoutParts.planned(by:)`).
     @ViewBuilder
     func rowSheet(_ opened: RowSheet) -> some View {
         if let opening = opened.set {
-            setSheet(opening, of: opened.id)
-        } else {
-            exerciseSheet(opened)
+            setSheet(opening)
+        } else if let row = session.planned(by: opened.id) {
+            exerciseSheet(opened, of: row)
+        } else if let item = listed.exercises.first(where: { $0.id == opened.id }) {
+            FittingSheet(title: item.exercise.name) { sheetSets(of: item) }
         }
+    }
+
+    /// `side` of the set `opening` holds for its sheet to step, at its own numbers. Each read and
+    /// change finds the set where it is shown then.
+    private func editable(
+        _ side: Side?,
+        of opening: SetOpening,
+        in item: WorkoutExercise,
+    ) -> SetSheet.Editable {
+        let place = {
+            let set = session.set(of: opening)
+            return PlannedSet(row: set.row, round: set.round, side: side)
+        }
+        let set = place()
+        return SetSheet.Editable(
+            id: set,
+            item: Binding {
+                live?.sheetRow(of: place()) ?? item
+            } set: { changed in
+                let numbers = changed.plannedNumbers(round: place().round)
+                session.change(opening, side: side, to: numbers)
+            },
+            parts: live?.sheetParts(of: set) ?? [],
+            isLogged: live?.workoutSession.loggedSets(doing: set).isEmpty == false,
+        )
     }
 
     /// A set's own sheet: its reps or time and its weight, at the set's own numbers, or each of
     /// its sides', each change sent for that set or side alone, the row's plan untouched.
     @ViewBuilder
-    func setSheet(_ opening: SetOpening, of id: WorkoutExercise.ID) -> some View {
-        if let item = workout.exercises.first(where: { $0.id == id }) {
+    func setSheet(_ opening: SetOpening) -> some View {
+        let set = session.set(of: opening)
+        if let item = listed.exercises.first(where: { $0.id == set.row }) {
             let place = item.place(
-                set: opening.set.round,
-                inRounds: workout.goesInRounds(item.id),
+                set: set.round,
+                inRounds: listed.goesInRounds(item.id),
                 locale: locale,
             )
             SetSheet(
                 title: place.text,
-                sets: (live?.setsToStep(in: opening.set) ?? []).map { set in
-                    SetSheet.Editable(
-                        id: set,
-                        item: Binding {
-                            live?.sheetRow(of: set) ?? item
-                        } set: { changed in
-                            session.change(set, to: changed.plannedNumbers(round: set.round))
-                        },
-                        parts: live?.sheetParts(of: set) ?? [],
-                        isLogged: live?.workoutSession.loggedSets(doing: set).isEmpty == false,
-                    )
+                sets: (live?.setsToStep(in: set) ?? []).map {
+                    editable($0.side, of: opening, in: item)
                 },
-                plan: item.plannedNumbers(round: opening.set.round).planText(locale: locale),
-                opensOn: (opening.set, opening.part),
-                unlogOffer: live?.unlogOffer(for: opening.set),
+                plan: session.planned(by: item.id) == nil ? nil
+                    : item.plannedNumbers(round: set.round).planText(locale: locale),
+                opensOn: (set, opening.part),
+                unlogOffer: live?.unlogOffer(for: set),
                 onUnlog: unlog,
             )
         }

@@ -89,4 +89,39 @@ struct FinishedItemTests {
         #expect(finished.workoutSession.items(in: .builtIn, of: nil)
             .map(\.joinsNext) == [false, false, false])
     }
+
+    @Test("A member swapped partway is in the superset with the one it took over from, after it")
+    func swappedMember() throws {
+        let row = { try JumpFixture.row($0, sets: 3) }
+        var workout = try Workout(exercises: [row("Push-up"), row("Pull-up"), row("Plank")])
+        workout.join(workout.exercises[0].id, .below)
+        // Two rounds done, the first member swapped, and then both in the third round.
+        let first = try JumpFixture.live(workout).logged(4)
+            .swapped(0, for: "Incline push-up", at: 500)
+        let done = first.logged(at: 510).logged(at: 520)
+        let items = done.workoutSession.items(in: .builtIn, of: done.workout)
+        #expect(items.map(\.name) == ["Push-up", "Incline push-up", "Pull-up"])
+        #expect(items.map(\.joinsNext) == [true, true, false])
+        #expect(items.map(\.logged.rounds.count) == [2, 1, 3])
+        #expect(Set(items.map(\.id)).count == 3)
+
+        // The other member swapped too, and an exercise after the superset.
+        let both = try first.swapped(1, for: "Dead hang", at: 505)
+        let all = both.logged(at: 510).logged(at: 520).logged(at: 530)
+        let four = all.workoutSession.items(in: .builtIn, of: all.workout)
+        #expect(four.map(\.name)
+            == ["Push-up", "Incline push-up", "Pull-up", "Dead hang", "Plank"])
+        #expect(four.map(\.joinsNext) == [true, true, true, false, false])
+    }
+
+    @Test("A plain row swapped partway is two exercises, in no superset")
+    func swappedPlainRow() throws {
+        let live = try JumpFixture.live(Workout(exercises: [
+            JumpFixture.row("Push-up", sets: 3), JumpFixture.row("Pull-up"),
+        ])).logged(2).swapped(0, for: "Incline push-up", at: 300)
+        let done = live.logged(at: 310).logged(at: 320)
+        let items = done.workoutSession.items(in: .builtIn, of: done.workout)
+        #expect(items.map(\.name) == ["Push-up", "Incline push-up", "Pull-up"])
+        #expect(items.map(\.joinsNext) == [false, false, false])
+    }
 }

@@ -24,12 +24,12 @@ extension EndedRestTests {
             at: live.workoutSession.date(ofClock: 50),
         ))
         #expect(kept.workoutSession.sets.last?.restSkippedAt != nil, "Marked")
-        #expect(!phase.isSkipped(rest, stored: kept))
+        #expect(!phase.isSkipped(rest, shown: kept, stored: kept))
 
         let skipped = try #require(live.handling(
             .did(.skipRest),
             at: live.workoutSession.date(ofClock: 20),
         ))
-        #expect(phase.isSkipped(rest, stored: skipped))
+        #expect(phase.isSkipped(rest, shown: skipped, stored: skipped))
     }
 }

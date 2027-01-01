@@ -24,6 +24,7 @@ extension WorkoutScreen {
     /// does nothing then: the session starts nothing on a workout with no exercises.
     func pressStart() {
         guard phase == .idle, session.canStart(on: workout.id) else { return }
+        swapHold = nil
         // The list's end lies under the first row until it grows, so a short workout may have
         // nowhere to scroll it to: room under the end, out of sight, lets it go. It goes in
         // ahead of the grow's scroll: a scroll in the same transaction stops at the old end.

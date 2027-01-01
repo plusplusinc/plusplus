@@ -1,0 +1,82 @@
+import DesignSystem
+import SwiftUI
+import WorkoutStore
+
+/// The two views of Swap exercise's list, for an exercise with a progression.
+enum SwapView: Hashable {
+    /// The exercises that work up to the one swapped and on from it (`ProgressionList`).
+    case progression
+    /// The list as Add exercise's, narrowed by filters.
+    case all
+}
+
+/// What Swap exercise adds to the list it shares with Add exercise (`ExerciseListView`): the
+/// exercise being swapped marked where it is listed (`ExerciseListRow`), and for one with a
+/// progression, a control of the two views over the list.
+///
+/// Typing searches every exercise from either view, so while something is typed the control and
+/// the list are All exercises'; with the search cleared or closed, both are back as they were.
+struct Swapping {
+    let current: Exercise
+    /// The exercise the check is on: `current`, then the one picked; none once one is created.
+    let checked: Exercise.ID?
+    /// Easiest first (`ExerciseList.progression(with:)`); empty for an exercise with none, whose
+    /// list has one view and no control.
+    let progression: [Exercise]
+    /// The view picked.
+    @Binding var view: SwapView
+    /// Whether the filters are as the list opened with them: until one is changed, `current` is
+    /// always listed, and a search looks past them (`ExerciseFilter.inForce`).
+    let isFilterAsOpened: Bool
+
+    func check(on exercise: Exercise.ID) -> ExerciseListRow.Check {
+        exercise == checked ? .on : .off
+    }
+
+    /// The view showing, given whether something is typed.
+    func shown(isSearching: Bool) -> SwapView {
+        isSearching || progression.isEmpty ? .all : view
+    }
+}
+
+/// The control of Swap exercise's two views, over its list.
+struct SwapViewChoice: View {
+    /// What the control shows, All exercises through a search.
+    @Binding var selection: SwapView
+    /// The view picked, which only a tap changes, for the tap's haptic.
+    let picked: SwapView
+
+    var body: some View {
+        StackingChoice(
+            label: "Exercises",
+            choices: [(.progression, "Progression"), (.all, "All exercises")],
+            selection: $selection,
+            isInRow: false,
+        )
+        .padding(.horizontal, Spacing.md)
+        .padding(.bottom, Spacing.sm)
+        .sensoryFeedback(.picked, trigger: picked)
+    }
+}
+
+/// A progression, easiest first: its exercises' rows, and nothing else of the full list's.
+struct ProgressionList: View {
+    let swapping: Swapping
+    let equipment: EquipmentList
+    let onTap: (Exercise) -> Void
+
+    var body: some View {
+        List(swapping.progression) { exercise in
+            ExerciseListRow(
+                exercise: exercise,
+                equipment: equipment,
+                check: swapping.check(on: exercise.id),
+                onTap: { onTap(exercise) },
+            )
+            .listRowSeparator(
+                exercise.id == swapping.progression.first?.id ? .hidden : .automatic,
+                edges: .top,
+            )
+        }
+    }
+}

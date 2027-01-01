@@ -9,8 +9,10 @@ import WorkoutStore
 /// A row's stepper opens one at a time. Changes apply as they're made, a ruler's drag at the
 /// lift and as it comes to rest, not on every tick. The More menu
 /// holds Jump to here, in a workout with somewhere to go (`onJump`); New section, outside one,
-/// where a section can start (`onNewSection`); Customize…, which pushes the
-/// exercise's Customize form inside the sheet (its back
+/// where a section can start (`onNewSection`); Swap exercise…, while a set
+/// is left to do, which pushes the list to pick another from inside the sheet at full height
+/// (`SwapScreen`), back coming to the sheet at its old height and a pick closing it;
+/// Customize…, which pushes the exercise's Customize form inside the sheet (its back
 /// chevron returns to the sheet, the change showing), and Remove. Each opening starts afresh,
 /// on the row's values, even one asked for as the last sheet goes down; after Create, the new
 /// row's sheet opens with that form already pushed.
@@ -35,6 +37,9 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
     var onJump: (() -> Void)?
     /// Starts a section at this exercise, the sheet gone; nil where none can start.
     var onNewSection: (() -> Void)?
+    /// Makes what Swap exercise… lists, as it's tapped; nil where the row can't be swapped, its
+    /// sets all logged.
+    var swap: (() -> ExerciseSwap)?
     /// Its sets, some logged, in a workout (`SheetSets`); nothing otherwise.
     @ViewBuilder let sets: () -> Sets
     /// Told as a ruler starts moving, as the finger lifts, and as it comes to rest, once the
@@ -51,6 +56,9 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
     @State var hold = RulerHold<WorkoutExercise>()
     @State var roundRestHold = RulerHold<Int>()
     @State private var isCustomizing = false
+    /// What the swap list offers, while it is pushed.
+    @State private var swapping: ExerciseSwap?
+    @State private var rise = SheetRise()
     /// The height the sheet left for the page pushed at full height.
     @State private var heightBeforePage: PresentationDetent?
     /// `detent` once changed; nil reads as it opened, so the first layout is already final: set
@@ -111,6 +119,9 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
             .navigationDestination(isPresented: $isCustomizing) {
                 customize()
             }
+            .navigationDestination(item: Binding { swapping } set: { if $0 == nil { endSwap() } }) {
+                SwapScreen(swap: $0) { dismiss() } onRefused: { endSwap() }
+            }
             .toolbar {
                 // A long name wraps to a second line, its two lines about the same length,
                 // rather than cutting off after a few words. The bar caps its size, as it does
@@ -154,6 +165,7 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
             }
         }
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { sheetHeight = $0 }
+        .rises(by: rise)
         .presentationDetents(detents, selection: Binding { detent } set: { detent = $0 })
         .presentationDragIndicator(.visible)
         .sheetGround()
@@ -217,51 +229,6 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
         case .restAfterRound:
             roundRestRow(part, isOpen: open == part, onToggle: onToggle)
         }
-    }
-
-    private func roundRestRow(
-        _ part: SheetPart,
-        isOpen: Bool,
-        onToggle: @escaping () -> Void,
-    ) -> some View {
-        let auto = isAuto(part)
-        return ValueRow(
-            label: "Rest",
-            note: note(on: part),
-            // While its ruler shows, both its units, as `PlanValueRow` says.
-            value: rounds.map { _ in
-                RowValue(WorkoutExercise.restParts(
-                    Int(number(of: part)),
-                    dialed: isOpen,
-                    locale: locale,
-                ))
-            } ?? "",
-            number: number(of: part),
-            tag: auto == nil ? nil : "Auto",
-            showsTag: auto?.wrappedValue == true,
-            spokenValue: rounds?.spoken() ?? "",
-            isOpen: isOpen,
-            canDecrease: rounds?.canStep(.down) ?? false,
-            canIncrease: rounds?.canStep(.up) ?? false,
-            onToggle: onToggle,
-            onStep: stepRoundRest,
-            ruler: rounds.map { rounds in
-                ValueRuler.time(
-                    Int(number(of: part)),
-                    range: WorkoutExercise.restRange,
-                    locale: locale,
-                    set: { seconds in
-                        let stored = Int(rounds.seconds())
-                        if let seconds = roundRestHold.change(seconds, stored: stored) {
-                            rounds.set(seconds)
-                        }
-                    },
-                )
-                .onMotionChange(rulerMoved)
-            },
-            accessory: auto.map(autoSwitch),
-            footer: auto.map { restFooter(isAuto: $0.wrappedValue, of: part) },
-        )
     }
 
     /// Opens or closes a part's stepper. Once one has opened, the sheet scrolls only as far as
@@ -341,6 +308,14 @@ extension ExerciseSheet {
                     onNewSection()
                 }
             }
+            if let swap {
+                Button("Swap exercise…", systemImage: "arrow.left.arrow.right") {
+                    // Both before the push (`SheetRise`).
+                    rise()
+                    fill()
+                    swapping = swap()
+                }
+            }
             Button("Customize…", systemImage: "slider.horizontal.3") {
                 isCustomizing = true
             }
@@ -350,6 +325,13 @@ extension ExerciseSheet {
             }
         }
         .accessibilityIdentifier("exerciseSheet.more")
+    }
+
+    /// Once for each swap list: again, with no height kept, would take a sheet left large down.
+    private func endSwap() {
+        guard swapping != nil else { return }
+        swapping = nil
+        unfill()
     }
 
     /// To full height for a page about to be pushed.

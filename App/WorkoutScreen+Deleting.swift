@@ -70,6 +70,11 @@ extension WorkoutScreen {
         leavingExercise = nil
     }
 
+    /// What Add exercise and Swap exercise list: every exercise but one going.
+    var offeredExercises: ExerciseList {
+        leavingExercise.map(session.exercises.removing) ?? session.exercises
+    }
+
     /// Takes `id`'s row out of Add exercise's list, and returns when that motion and the rest
     /// after it have ended. With Reduce Motion, at once: the system's list slides its rows on
     /// any animation, and a list rebuilt to crossfade would lose its scroll.

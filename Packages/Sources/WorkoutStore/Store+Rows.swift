@@ -6,17 +6,18 @@ extension Store {
     /// read, never in `rows` since loading leaves it out, is kept rather than taken for one gone,
     /// as logged sets are (`writeSets`). It stays after the row it followed, or the nearest
     /// earlier one still kept, past the end of that row's superset so it never splits one; first,
-    /// with none. A new row whose exercise is not in the store is left out. Returns how many
-    /// rows the workout has stored.
+    /// with none. A new row whose exercise is not in the store is left out, and a row swapped to
+    /// one (`Workout.swap(_:for:in:)`) stays as stored. Returns how many rows the workout has
+    /// stored.
     func writeRows(_ rows: [WorkoutExercise], of workout: StoredWorkout) throws -> Int {
         let old = (workout.exercises ?? []).sorted { $0.position < $1.position }
         let kept = Set(rows.map(\.id))
         // Row ids are unique in the app's own writes; keyed leniently against a store that isn't.
         let byID = Dictionary(old.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        // Looked up only when a stored row is missing from `rows` or one of `rows` is new, as
-        // most saves have neither.
+        // Looked up only when a stored row is missing from `rows`, or one of `rows` is new or
+        // swapped, as most saves have none.
         let isUnchanged = old.allSatisfy { kept.contains($0.id) }
-            && rows.allSatisfy { byID[$0.id] != nil }
+            && rows.allSatisfy { byID[$0.id]?.exerciseID == $0.exercise.id }
         let list = isUnchanged ? nil : try exercises()
         // Each unreadable row under the id of the kept row it follows, nil for none.
         var unreadable: [UUID?: [StoredWorkoutExercise]] = [:]
@@ -44,17 +45,15 @@ extension Store {
                 ordered += pending
                 pending = []
             }
-            let row = byID[item.id] ?? {
-                let new = StoredWorkoutExercise(
-                    id: item.id,
-                    exerciseID: item.exercise.id,
-                    position: 0,
-                )
-                modelContext.insert(new)
-                new.workout = workout
-                return new
-            }()
-            row.write(item.plan, for: item.exercise)
+            let row = byID[item.id] ?? insertRow(of: item, in: workout)
+            if row.exerciseID != item.exercise.id,
+               list?.exercise(id: item.exercise.id) != nil
+            {
+                row.swap(to: item.exercise.id)
+            }
+            if row.exerciseID == item.exercise.id {
+                row.write(item.plan, for: item.exercise)
+            }
             row.update(\.sectionID, to: item.sectionID)
             if item.supersetID != nil || !pairedUnread.contains(item.id) {
                 row.write(roundRest: item.roundRest)
@@ -69,6 +68,17 @@ extension Store {
             row.update(\.position, to: position)
         }
         return ordered.count
+    }
+
+    /// A new stored row for `item`, its values and place yet to be written.
+    private func insertRow(
+        of item: WorkoutExercise,
+        in workout: StoredWorkout,
+    ) -> StoredWorkoutExercise {
+        let row = StoredWorkoutExercise(id: item.id, exerciseID: item.exercise.id, position: 0)
+        modelContext.insert(row)
+        row.workout = workout
+        return row
     }
 
     /// The rows whose superset has no other row this build can read. Each loads as a plain row,
