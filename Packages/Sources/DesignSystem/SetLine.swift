@@ -47,7 +47,7 @@ extension SetMark {
 /// The current exercise's sets as a labeled line: its bars (`SetSegments`) and, under each, its
 /// label, the set's numbers in SF Mono, where they stay whatever the set's state. Only the
 /// color says the state: a logged set's numbers, as done, in `done` purple; any other, the set
-/// it is on included, in `textTertiary`, since its bar's green already says it is up and the
+/// it is on included, in `textSecondary`, since its bar's green already says it is up and the
 /// large numbers beside say them in full (decided 2026-12-15). A change of state changes the
 /// label's color in place, on the transaction that turns its bar, as the bar's fill does; a
 /// set logged at other numbers than shown changes its text in the same `Text`. Every label
@@ -107,7 +107,7 @@ struct SetLine: View {
     static func color(of state: SetMark.State) -> ColorToken {
         switch state {
         case .logged: .done
-        case .current, .toCome: .textTertiary
+        case .current, .toCome: .textSecondary
         }
     }
 

@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// One of the app's two looks, light or dark, which Settings holds it to or leaves to the phone
-/// (`AppearanceChoice`). PlusPlus's own colors are the asset catalog's colorsets; with Void on,
-/// dark draws `Palette.void` instead.
+/// (`AppearanceChoice`). With Void on, dark draws Void's grays (`GrayScale`) and white text.
 public nonisolated enum Appearance: String, CaseIterable, Sendable {
     case light
     case dark
@@ -63,7 +62,7 @@ private struct SheetGround: ViewModifier {
             // a step apart from the color's. The system draws it outside the sheet's content
             // and its environment, so Void's sheet ground is named here.
             lifted.presentationBackground(
-                isVoid ? Color(Palette.voidSheet[.background]) : Color.pp(.background),
+                isVoid ? Color(Palette.voidSheetGround) : Color.pp(.background),
             )
         } else {
             lifted

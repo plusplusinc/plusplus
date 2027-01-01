@@ -18,32 +18,31 @@ nonisolated struct IncreaseContrastTests {
 
     /// Each color of words, and the grounds under it.
     private static let words: [(ColorToken, on: [ColorToken])] = [
-        (.textPrimary, [.background, .surface, .surfaceRaised, .well, .pill, .pillOnSurface]),
-        (.textSecondary, [.background, .surface, .surfaceRaised, .well, .pill, .selectionFill]),
-        (.textQuiet, [.background, .surface, .well]),
-        (.textTertiary, [.background, .surface, .well]),
-        (.accentThin, [.background, .surface, .well, .pill]),
-        (.done, [.background, .well, .pill]),
+        (.textPrimary, [.background, .surface, .surfaceRaised, .pill, .pillOnSurface]),
+        (.textSecondary, [.background, .surface, .surfaceRaised, .pill, .selectionFill]),
+        (.textQuiet, [.background, .surface]),
+        (.textTertiary, [.background, .surface]),
+        (.accentThin, [.background, .surface, .pill]),
+        (.done, [.background, .surface, .pill]),
         (.onPrimaryKey, [.primaryKey, .done]),
         (.onAccent, [.accent]),
         (.background, [.textPrimary, .done]),
     ]
 
-    /// Each mark, and what it has to stand off: the title's `_`, the picked part of a choice, the
-    /// outline of the drawer's place, and a bar's fill on its track. The rail's own marks are
-    /// `RailContrastTests`'.
-    @MainActor private static func marks(in look: Look) -> [(ColorToken, on: [ColorToken])] {
-        [
-            (.borderStrong, [.background]),
-            (.pillOnSurface, [.background]),
-            (.rail, [.background]),
-            (.done, [.toDo, .faintBar(in: look.scheme)]),
-        ]
-    }
+    /// Each mark, and what it has to stand off: the title's `_`, a pill on a card, the outlines of
+    /// today's square, of the drawer's place, and of a choice's picked part on its track, and a
+    /// bar's fill on its track. The rail's own marks are `RailContrastTests`'.
+    private static let marks: [(ColorToken, on: [ColorToken])] = [
+        (.borderStrong, [.background]),
+        (.pillOnSurface, [.background]),
+        (.textTertiary, [.background, .selectionFill, .pill]),
+        (.rail, [.background]),
+        (.done, [.toDo, .borderStrong]),
+    ]
 
     @Test("Words read at 4.5:1 on every ground, and marks at 3:1", arguments: looks)
-    @MainActor func ratiosHold(look: Look) {
-        for (pairs, least) in [(Self.words, 4.5), (Self.marks(in: look), 3)] {
+    func ratiosHold(look: Look) {
+        for (pairs, least) in [(Self.words, 4.5), (Self.marks, 3)] {
             for (drawn, grounds) in pairs {
                 for ground in grounds {
                     let ratio = wcagContrast(look.color(drawn), look.color(ground))

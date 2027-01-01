@@ -8,16 +8,16 @@ Leaf views take plain values and closures so they preview and snapshot without a
 
 - No raw colors, spacing, font sizes, or corner radii at call sites. Use `Color.pp(.token)`,
   `Font.pp*` or a `.pp*Font()` modifier, `Spacing`, and `Radius` from `DesignSystem`. If a
-  token is missing, add a `ColorToken` case, its colorset, and its `Palette` value.
-  Green (`accent`) is what's
-  active: data, and the controls that make something
+  token is missing, add a `ColorToken` case and its colorset.
+  A gray is one of `GrayScale`'s seven steps; an eighth is the maintainer's call.
+  Green (`accent`) is active: data, and controls that make something
   (`makesSomething()`). Purple (`done`) is done: a finished exercise's node, the bars of
-  the sets logged, their numbers in a sheet, and a timed set's key filling (`KeyFill`). Sets to do are `toDo` gray, the current row's `rail`. A resting row shows its
+  the sets logged, their numbers in a sheet, and a timed set's key filling (`KeyFill`). Sets to do are `toDo`, the rail's gray. A resting row shows its
   bars only once started and until finished, at its detail line's trailing end.
   Blue (`railJoin`) marks something arriving: a row joining a rail, a superset a node's drag
   just made, and a generated name typing into the title, for the moment it arrives; nothing
   rests in it. Whatever the rail draws keeps at least 3:1 on
-  `background` and on `well`, where a held superset shows. With Increase Contrast on, words keep
+  `background` and on `surface`, where a held superset shows. With Increase Contrast on, words keep
   4.5:1 and marks 3:1 (`IncreaseContrastTests`); with Differentiate Without Color on, what color
   says has a shape (`SolidOrOutline`). Off, neither changes a pixel.
 - Numbers on a row's detail line and in a sheet's values are SF Mono, set with
@@ -83,8 +83,8 @@ of the types that draw it, with its timings in named constants. Change them with
   `WorkoutsScreen`, `WorkoutRow`, `LengthSheet`, `NeedsHeader`. The drawer's mark and its trip: `drawerMarks()`, `DrawerTripMotion`,
   `AppSession.show(_:after:throughDrawer:markWait:)`. Routine: `RoutineScreen`, `SubroutineCard`, `DayToggles`, `SubroutineRow`, `RowArrival`, `CardArrival`, `OrderTurn`, `WorkoutNext`; `SubroutineAlerts`, `TimeSheet` (`FittingSheet`), `TimeCard`, `ClockWheel`.
 - Log: `LogScreen`, `+Calendar`, `+List`, `LoggedWorkoutScreen`, `DayCalendar`, `DayGrid`, `LogRow`,
-  `PillButtonStyle`, `WorkoutLog`, `LogWeeks`, `PromptRow`, `CutAway`. Add exercise, Customize: `ExercisePicker`, `ExerciseListView`, `CustomizeScreen`,
-  `ExerciseForm`, `EquipmentChecklist`, `EquipmentEditor`, `BarSearchField` (`BarSearchPhase`), `FilterBar`, `ChipSheet`, `FilterButtonRow`, `CreateLabel`. Swap exercise: `SwapScreen`, `ProgressionList`, `ExerciseListRow`.
+  `PillButtonStyle`, `WorkoutLog`, `LogWeeks`, `PromptRow`, `CutAway`. Add, Swap exercise, Customize: `ExercisePicker`, `SwapScreen`, `ProgressionList`, `ExerciseListView`, `CustomizeScreen`,
+  `ExerciseForm`, `EquipmentChecklist`, `EquipmentEditor`, `BarSearchField` (`BarSearchPhase`), `FilterBar`, `ChipSheet`, `FilterButtonRow`, `CreateLabel`.
 - The title, the day in the bar (`WorkoutDay`, `BarDay`, `BarEnd`), its small copy (`BarTitle`), and a generated name typing in: `TitleTextView`, `EditableTitle+Typing.swift`,
   `SuggestionTiming`. The exercise sheet: `ValueRow`, `ValueRuler` (`RulerScale`), `TimePiece`,
   `PlanValueRow`, each set's `SetSteps`, `SegmentedChoice`, `SideChoice`, `PiecedValue`, `ExerciseSheet.swift`, its words `ExerciseWords` (`SheetRise`): cues `CuesCard`, `CuesPage`, comments `CommentsCard`, `CommentsPage` (`ListOnKeyboard`), sets `SheetSets`; a set's, `SetSheet`. The current exercise's
@@ -124,7 +124,7 @@ The code at each named spot works around it.
 - Never clear state that must hold for a motion from `withAnimation`'s completion: SwiftUI
   sometimes runs it before the first frame. Change a count on the motion's own animation
   and read the animated value against its target (`listResizes(_:)`).
-- Compare recordings from the second run after an install: the first runs late.
+- Compare recordings from an install's second run: the first runs late.
 - A `keyframeAnimator` whose initial value follows its trigger runs from the new value to the
   new value, and the view snaps. Animate a state that flips with its trigger with
   `.animation(_:body:)` on the view that draws it. A keyframe timeline ending on a

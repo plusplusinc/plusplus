@@ -126,6 +126,6 @@ public struct DayTimes: View {
     }
     .padding(Spacing.md)
     .frame(maxHeight: .infinity)
-    .background(Color.pp(.well))
+    .background(Color.pp(.surface))
 }
 #endif

@@ -1,9 +1,9 @@
 import SwiftUI
 
-// A superset's well: the area its rows sit in, sunk into the screen, flat, with no shadow. It
-// shows only while a row or a node is held, for the superset the hold changes, where the thumb
-// covers the loop: the rail draws it under its strokes (`Rail.drawnWells`, `Rail.spanField`). At
-// rest a superset shows its loop alone.
+// A superset's well: the area its rows sit in, flat in a card's gray, with no shadow, a step under
+// the held row's. It shows only while a row or a node is held, for the superset the hold changes,
+// where the thumb covers the loop: the rail draws it under its strokes (`Rail.drawnWells`,
+// `Rail.spanField`). At rest a superset shows its loop alone.
 
 /// How far in from its first row's top and its last row's bottom a well is drawn, so two
 /// supersets next to each other read as two wells.
@@ -161,7 +161,7 @@ struct HeldWellFill: View {
 
     var body: some View {
         WellShape(outline: outline)
-            .fill(.pp(.well))
+            .fill(.pp(.surface))
             // From the rail's top, where the outline's ys start, so it lies where they put it.
             .frame(width: width, height: max(outline.bottom, 0), alignment: .topLeading)
             .opacity(isShown && !isReleased ? 1 : 0)

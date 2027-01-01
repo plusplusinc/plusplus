@@ -14,14 +14,12 @@ struct SegmentedBar: View {
     /// The narrowest a segment draws, so every segment can be told apart.
     nonisolated static let minSegment: CGFloat = 12
 
-    @Environment(\.colorScheme) private var scheme
-
     var body: some View {
         // Placed by a layout, so a change of `fill` moves the segments under the change's
         // animation.
         Segments(shares: shares, fill: fill) {
             ForEach(shares.indices, id: \.self) { index in
-                Capsule().fill(Self.color(at: index, in: scheme))
+                Capsule().fill(Self.color(at: index))
             }
         }
         .frame(height: Self.height)
@@ -60,12 +58,12 @@ struct SegmentedBar: View {
     }
 
     /// The segment's gray, stepping down from the first, the largest.
-    static func color(at index: Int, in scheme: ColorScheme) -> Color {
+    private static func color(at index: Int) -> Color {
         switch index {
         case 0: .pp(.textPrimary)
         case 1: .pp(.textSecondary)
         case 2: .pp(.textTertiary)
-        default: .pp(.faintBar(in: scheme))
+        default: .pp(.borderStrong)
         }
     }
 
@@ -146,14 +144,5 @@ struct SegmentWords: Layout {
                 proposal: .unspecified,
             )
         }
-    }
-}
-
-extension ColorToken {
-    /// The gray of a bar that is the ground of another, or the last step of a scale: fainter than
-    /// a set to do in light, where `toDo` is as dark as the scale's third gray and closer to
-    /// `done` in lightness.
-    static func faintBar(in scheme: ColorScheme) -> ColorToken {
-        scheme == .light ? .borderStrong : .toDo
     }
 }
