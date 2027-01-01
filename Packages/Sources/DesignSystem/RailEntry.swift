@@ -61,7 +61,7 @@ enum RailEntry {
         reduceMotion ? nil : step(at: shot - crossing)
     }
 
-    private static let crossing: TimeInterval = 0.05
+    private static let crossing: TimeInterval = 0.03
 
     /// How much of `railJoin` a group a node's drag made shows: none while the field fades, then
     /// all of it at once, through the pop and the hold, as a new node does, then none.
