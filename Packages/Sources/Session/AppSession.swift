@@ -87,16 +87,27 @@ public final class AppSession {
     /// The read of the log under way, which a call to `refreshLog()` meanwhile waits for.
     @ObservationIgnored var logRead: Task<Void, Never>?
     /// The workout session in progress on the open workout, from Start until Finish or Discard.
+    /// Stored before its observers hear of it, as `current` is.
     public private(set) var workoutSession: WorkoutSession? {
-        didSet {
-            isInProgress = workoutSession != nil
-            if oldValue?.id != workoutSession?.id {
+        get {
+            access(keyPath: \.workoutSession)
+            return storedSession
+        }
+        set {
+            let old = storedSession
+            storedSession = newValue
+            isInProgress = newValue != nil
+            if old?.id != newValue?.id {
                 logInPlace = nil
                 heartRates = []
                 heartRate = nil
             }
+            withMutation(keyPath: \.workoutSession) { }
         }
     }
+
+    /// `workoutSession`, unobserved.
+    @ObservationIgnored private var storedSession: WorkoutSession?
 
     /// End's dialog, waiting for its answer (`askToEnd(at:)`).
     @ObservationIgnored var endAsk: EndAsk?
@@ -222,8 +233,8 @@ public final class AppSession {
         self.calendar = calendar
         stored = workout
         leftOpenMemory = LeftOpenMemory(defaults: defaults)
-        self.workoutSession = workoutSession.map(leftOpenMemory.restoring)
-        isInProgress = workoutSession != nil // `didSet` doesn't run in an initializer.
+        storedSession = workoutSession.map(leftOpenMemory.restoring)
+        isInProgress = workoutSession != nil
         self.exercises = exercises
         self.store = store
         writes = StoreWrites(store: store, ends: UnsavedEnds(defaults: defaults))
