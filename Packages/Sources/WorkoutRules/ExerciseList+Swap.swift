@@ -8,23 +8,11 @@ extension ExerciseList {
         return ExerciseFilter(muscleGroups: groups, kind: exercise.kind)
     }
 
-    /// The progression `exercise` is in, easiest first, itself among them; empty where there is
-    /// none. A created one is in that of the built-in its name holds, right after it: Push-up,
-    /// Depth pushup, Decline push-up. A built-in's is by its id, so a customized one keeps its own.
-    ///
-    /// Level is its one filter, and leaves it in its own order.
-    public func progression(
-        with exercise: Exercise,
-        by filter: ExerciseFilter = ExerciseFilter(),
-    ) -> [Exercise] {
-        wholeProgression(with: exercise).filter { passesLevel($0, in: filter) }
-    }
-
     /// What the list shows with `query` typed once its filters change
     /// (`ExerciseFilter.keeping(_:from:)`). In place of `current`, with `view` the view picked
-    /// until then: its progression, if that is what shows and Level alone changed, since any other
-    /// filter takes the list to All exercises. Else the filters' matches. `current` is nil in Add
-    /// exercise, and `opened` is it while the filters are those the list opened with.
+    /// until then: its progressions' rows, if they are what shows and Level alone changed, since
+    /// any other filter takes the list to All exercises. Else the filters' matches. `current` is
+    /// nil in Add exercise, and `opened` is it while the filters are those the list opened with.
     public func listed(
         after change: (filter: ExerciseFilter, isLevelAlone: Bool),
         matching query: String,
@@ -32,10 +20,8 @@ extension ExerciseList {
         in view: SwapView,
         openedFor opened: Exercise.ID?,
     ) -> [Exercise] {
-        if let current, change.isLevelAlone, view.shown(matching: query) == .progression,
-           hasProgression(current)
-        {
-            return progression(with: current, by: change.filter)
+        if let current, change.isLevelAlone, view.shown(matching: query) == .progression {
+            return progressions(with: current.id).flatMap { shown(of: $0, by: change.filter) }
         }
         return filtered(
             by: change.filter,
@@ -43,33 +29,6 @@ extension ExerciseList {
             openedFor: change.isLevelAlone ? opened : nil,
         ).matches
     }
-
-    /// Whether `exercise` is in a progression.
-    public func hasProgression(_ exercise: Exercise) -> Bool {
-        !wholeProgression(with: exercise).isEmpty
-    }
-
-    private func wholeProgression(with exercise: Exercise) -> [Exercise] {
-        if let own = Self.progression(of: exercise.id) {
-            return own.compactMap(self.exercise(id:))
-        }
-        guard let namesake = namesake(of: exercise), let its = Self.progression(of: namesake.id)
-        else { return [] }
-        return its.compactMap(self.exercise(id:))
-            .flatMap { $0.id == namesake.id ? [$0, exercise] : [$0] }
-    }
-
-    private static func progression(of id: Exercise.ID) -> [Exercise.ID]? {
-        progressions.first { $0.contains(id) }
-    }
-
-    /// Built-ins that work up to one another, each from the easiest to the hardest, by id.
-    static let progressions: [[Exercise.ID]] = [
-        ["incline-push-up", "push-up", "decline-push-up", "ring-push-up"],
-        ["inverted-row", "chin-up", "pull-up"],
-        ["bodyweight-squat", "goblet-squat", "barbell-back-squat"],
-        ["reverse-lunge", "walking-lunge-alternating", "bulgarian-split-squat"],
-    ]
 
     /// The exercise with muscles known, of the same kind, that the name of one with none holds,
     /// the longest such name winning: Incline push-up over Push-up. Not a name of a letter or
@@ -98,7 +57,7 @@ extension ExerciseList {
 /// The two views of Swap exercise's list, for an exercise with a progression.
 public enum SwapView: Hashable, Sendable {
     /// The exercises that work up to the one swapped and on from it
-    /// (`ExerciseList.progression(with:by:)`).
+    /// (`ExerciseList.progressions(with:)`).
     case progression
     /// The list as Add exercise's, narrowed by filters.
     case all

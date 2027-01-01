@@ -18,6 +18,8 @@ public struct ExerciseList: Equatable, Sendable {
     /// leaves out a piece it isn't in (one deleted on another device, or a built-in from a newer
     /// version); a customization of equipment none of which it has reads as shipped.
     public let equipment: EquipmentList
+    /// Every progression, A to Z by name, its exercises as this list has them.
+    public private(set) var progressions: [Progression] = []
 
     /// With a customization for a slug no built-in has, or an empty one, read as none, and a
     /// note likewise.
@@ -84,6 +86,7 @@ public struct ExerciseList: Equatable, Sendable {
         }
         // Ids are unique in the app's own writes; keyed leniently against a store that isn't.
         byID = Dictionary(unsorted.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        progressions = readProgressions()
     }
 
     /// The built-ins alone, as before anything is created or read.

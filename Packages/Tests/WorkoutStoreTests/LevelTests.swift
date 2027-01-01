@@ -149,7 +149,8 @@ struct LevelTests {
             level: 2 ... 3,
             equipment: [.piece(.rings)],
         )
-        #expect(try list.progression(with: exercise("Depth pushup"), by: filter).map(\.name)
+        let pushUps = try #require(list.progressions(with: exercise("Depth pushup").id).first)
+        #expect(list.shown(of: pushUps, by: filter).map(\.name)
             == ["Push-up", "Depth pushup", "Decline push-up"])
     }
 

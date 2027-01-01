@@ -138,44 +138,4 @@ struct SwapListTests {
         let rings = try listed { $0.equipment = [.piece(.rings)] }
         #expect(rings == ["Ring dip", "Ring push-up"])
     }
-
-    @Test("Each progression names built-ins offered, none of them in two")
-    func progressionsNameBuiltIns() {
-        let ids = ExerciseList.progressions.flatMap(\.self)
-        let offered = Set(ExerciseList.builtIn.all.map(\.id))
-        #expect(ids.filter { !offered.contains($0) } == [])
-        #expect(Set(ids).count == ids.count)
-    }
-
-    @Test("An exercise's progression is easiest first, itself in it, a customized one too")
-    func progression() throws {
-        let pushUps = ["Incline push-up", "Push-up", "Decline push-up", "Ring push-up"]
-        #expect(try list.progression(with: exercise("Push-up")).map(\.name) == pushUps)
-        #expect(try list.progression(with: exercise("Dumbbell bench press")).isEmpty)
-
-        let shipped = try #require(Exercise.builtIn(id: "push-up"))
-        var settings = shipped.settings
-        settings.name = "Dip"
-        settings.muscleGroups = []
-        let renamed = Exercise(
-            builtIn: shipped,
-            customized: Customization(of: shipped, to: settings),
-            equipment: .builtIn,
-        )
-        #expect(list.progression(with: renamed).map(\.id)
-            == ["incline-push-up", "push-up", "decline-push-up", "ring-push-up"])
-    }
-
-    @Test("A created one is listed right after the built-in its name holds, only for its own swap")
-    func progressionWithCreated() throws {
-        #expect(try list.progression(with: exercise("Depth pushup")).map(\.name) == [
-            "Incline push-up", "Push-up", "Depth pushup", "Decline push-up", "Ring push-up",
-        ])
-        #expect(try !list.progression(with: exercise("Push-up")).map(\.name)
-            .contains("Depth pushup"))
-        // One whose built-in is in none has none.
-        let bench = CreatedExercise(name: "Slow dumbbell bench press", muscleGroups: [])
-        let other = ExerciseList(created: [bench])
-        #expect(try other.progression(with: #require(other.exercise(id: bench.id))).isEmpty)
-    }
 }

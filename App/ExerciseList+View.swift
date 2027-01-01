@@ -108,9 +108,9 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         ZStack {
             if let swapping, shown == .progression {
                 ProgressionList(
-                    exercises: exercises.progression(with: swapping.current, by: filter),
+                    list: exercises,
+                    filter: filter,
                     swapping: swapping,
-                    equipment: exercises.equipment,
                     onTap: onTap,
                 )
                 .id(filter)

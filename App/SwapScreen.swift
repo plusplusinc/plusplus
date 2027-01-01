@@ -97,7 +97,7 @@ struct SwapScreen: View {
             swapping: Swapping(
                 current: swap.current,
                 checked: checked,
-                hasProgression: swap.exercises.hasProgression(swap.current),
+                hasProgression: !swap.exercises.progressions(with: swap.current.id).isEmpty,
                 view: $view,
                 isFilterAsOpened: $isFilterAsOpened,
             ),

@@ -63,13 +63,15 @@ struct SwapViewChoice: View {
 /// none of the levels chosen, it says "No exercises", having no Create row to be left with.
 /// It says so where the first row was: centered, as an empty workout's, Level's sheet hid it.
 struct ProgressionList: View {
-    /// As narrowed by Level (`ExerciseList.progression(with:by:)`).
-    let exercises: [Exercise]
+    let list: ExerciseList
+    /// Only its Level narrows it (`ExerciseList.shown(of:by:)`).
+    let filter: ExerciseFilter
     let swapping: Swapping
-    let equipment: EquipmentList
     let onTap: (Exercise) -> Void
 
     var body: some View {
+        let exercises = list.progressions(with: swapping.current.id)
+            .flatMap { list.shown(of: $0, by: filter) }
         List {
             if exercises.isEmpty {
                 Text("No exercises")
@@ -81,7 +83,7 @@ struct ProgressionList: View {
             ForEach(exercises) { exercise in
                 ExerciseListRow(
                     exercise: exercise,
-                    equipment: equipment,
+                    equipment: list.equipment,
                     check: swapping.check(on: exercise.id),
                     onTap: { onTap(exercise) },
                 )
