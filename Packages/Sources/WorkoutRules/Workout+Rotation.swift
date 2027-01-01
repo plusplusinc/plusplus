@@ -179,7 +179,22 @@ extension Workout {
     /// once every one is logged. One rule for a relaunch, a jump, a row added or deleted
     /// mid-workout, and a sets count lowered under what is logged.
     public func nextSet(after logged: [LoggedSet], jump: PlannedSet? = nil) -> PlannedSet? {
-        nextSet(notIn: Set(logged.map(\.planned)), jump: jump)
+        nextSet(notIn: done(logged), jump: jump)
+    }
+
+    /// The sets `logged` does, for `PlannedSet.isDone(in:)`: each one logged, and the whole of one
+    /// with a side done as an exercise its row no longer is, as the Watch sends a side it logged
+    /// before it heard of a swap. That exercise had the round, so the new one doesn't do it over.
+    func done(_ logged: [LoggedSet]) -> Set<PlannedSet> {
+        var done = Set(logged.map(\.planned))
+        for set in logged where set.side != nil {
+            if let row = exercises.first(where: { $0.id == set.row }),
+               row.exercise.id != set.exerciseID
+            {
+                done.insert(set.planned.wholeSet)
+            }
+        }
+        return done
     }
 
     func nextSet(notIn done: Set<PlannedSet>, jump: PlannedSet? = nil) -> PlannedSet? {
@@ -190,8 +205,11 @@ extension Workout {
     /// last planned set, "Log left" or "Log right" on a side, and otherwise "Log set". Never the
     /// next exercise's name, which shows below.
     public func logText(for set: PlannedSet, after logged: [LoggedSet]) -> String {
-        let done = Set(logged.map(\.planned)).union([set])
-        guard nextSet(notIn: done) != nil else {
+        logText(for: set, done: done(logged))
+    }
+
+    func logText(for set: PlannedSet, done: Set<PlannedSet>) -> String {
+        guard nextSet(notIn: done.union([set])) != nil else {
             return String(localized: "Log last set")
         }
         return switch set.side {
@@ -209,8 +227,11 @@ extension Workout {
         of row: WorkoutExercise.ID,
         logged: [LoggedSet],
     ) -> RowProgress {
+        progress(of: row, done: done(logged))
+    }
+
+    func progress(of row: WorkoutExercise.ID, done: Set<PlannedSet>) -> RowProgress {
         guard let item = exercises.first(where: { $0.id == row }) else { return RowProgress() }
-        let done = Set(logged.map(\.planned))
         let sidesIn = stride(from: 1, through: item.plan.sets, by: 1).map { round in
             item.sides.count { PlannedSet(row: row, round: round, side: $0).isDone(in: done) }
         }

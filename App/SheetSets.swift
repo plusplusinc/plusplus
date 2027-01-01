@@ -27,9 +27,7 @@ extension WorkoutScreen {
     func sheetSets(of item: WorkoutExercise) -> some View {
         if let live, live.listsSets(of: item.id) {
             SheetSets(
-                progress: setProgress(
-                    live.workout.progress(of: item.id, logged: live.workoutSession.sets),
-                ),
+                progress: setProgress(live.progress(of: item.id)),
                 marks: setMarks(
                     of: item,
                     in: live,

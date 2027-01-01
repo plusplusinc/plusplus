@@ -132,7 +132,7 @@ extension WorkoutScreen {
         let markedRow = markedSet?.row
         return shown.workout.exercises.reduce(into: [:]) { bars, item in
             let progress = item.id == markedRow
-                ? live.map { $0.workout.progress(of: item.id, logged: $0.workoutSession.sets) }
+                ? live?.progress(of: item.id)
                 : shown.bars(of: item.id)
             guard let progress,
                   // Resting, the next exercise is a row like any other until it grows.

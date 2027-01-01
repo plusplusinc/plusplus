@@ -332,11 +332,11 @@ extension LiveWorkout {
     /// The row's bars: each set's sides purple once logged, `current` green, the rest gray.
     func bars(of id: WorkoutExercise.ID, upTo current: PlannedSet?) -> [[WatchFace.Bar]] {
         guard let item = workout.exercises.first(where: { $0.id == id }) else { return [] }
-        let logged = Set(workoutSession.sets.map(\.planned))
+        let done = done
         return item.rounds.map { round in
             item.sides.map { side in
                 let set = PlannedSet(row: id, round: round, side: side)
-                if set.isDone(in: logged) {
+                if set.isDone(in: done) {
                     return .done
                 }
                 return set == current ? .current : .toDo
@@ -349,9 +349,8 @@ extension LiveWorkout {
     /// earlier's; down otherwise, and with no set there.
     private func way(from set: PlannedSet, by step: Int) -> WatchFace.Way {
         let ids = workout.exercises.map(\.id)
-        let logged = workoutSession.sets.map(\.planned)
-        let order = logged.filter { ids.contains($0.row) }
-            + setsLeft(notIn: Set(logged))
+        let order = workoutSession.sets.map(\.planned).filter { ids.contains($0.row) }
+            + setsLeft(notIn: done)
         guard let at = order.firstIndex(of: set), order.indices.contains(at + step),
               let here = ids.firstIndex(of: set.row),
               let there = ids.firstIndex(of: order[at + step].row)

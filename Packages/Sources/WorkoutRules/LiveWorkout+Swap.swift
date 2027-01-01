@@ -25,7 +25,7 @@ extension LiveWorkout {
     /// and, of an exercise shown in parts, by the one its plan's edits go to.
     public func offersSwap(of row: WorkoutExercise.ID) -> Bool {
         !finishedRows.contains(row) && parts.isOpen(row)
-            && workout.progress(of: row, logged: workoutSession.sets).halfSets.isEmpty
+            && progress(of: row).halfSets.isEmpty
     }
 
     /// The workout session with the rest running at `now` as long as it was, where `edited` gives
