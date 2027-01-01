@@ -77,7 +77,7 @@ struct SubroutineCardSnapshotTests {
 
     @Test("Add subroutine, a card of its own")
     func addSubroutine() {
-        assertThemedSnapshots(of: AddSubroutineButton { }.onSnapshotScreen(), width: 390)
+        assertThemedSnapshots(of: AddPill("Add subroutine") { }.onSnapshotScreen(), width: 390)
     }
 
     @Test("On Void, the card rises a step off the black, the strip inside today's ring with it")
