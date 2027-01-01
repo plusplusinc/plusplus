@@ -113,7 +113,7 @@ struct ProgressionTests {
     }
 
     @Test("One added goes before the first of a higher Level, else last, once")
-    func adds() {
+    func adds() throws {
         func added(_ id: Exercise.ID) -> [Exercise.ID] {
             order(in: ExerciseList.builtIn.making(.add(id, to: "push-ups")))
         }
@@ -125,6 +125,9 @@ struct ProgressionTests {
         #expect(added("push-up") == Self.pushUps)
         // One with no Level goes last.
         #expect(order(in: list.making(.add(Self.sled.id, to: "push-ups"))).last == Self.sled.id)
+        // One with no Level put first, which then goes by the harder one after it, stays first.
+        let (placed, id) = try own([Self.sled.id, "ring-dip", "push-up"], in: list)
+        #expect(order(id, in: placed) == [Self.sled.id, "push-up", "ring-dip"])
         // One taken out comes back.
         #expect(ExerciseList.builtIn.making(.remove("push-up", from: "push-ups"))
             .making(.add("push-up", to: "push-ups")) == .builtIn)

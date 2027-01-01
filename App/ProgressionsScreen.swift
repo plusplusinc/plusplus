@@ -20,8 +20,10 @@ struct ProgressionsScreen: View {
     let exercise: Exercise
     let editing: ProgressionEditing
 
-    /// The exercises as this screen's last change left them. Its own, as what a pushed screen
-    /// is given again by the one under it arrives with no animation.
+    /// The exercises as they are now, as the form under this one gives them.
+    private let given: ExerciseList
+    /// The exercises as this screen's last change left them, or as last `given`. Its own, as what
+    /// a pushed screen is given again by the one under it arrives with no animation.
     @State private var list: ExerciseList
     @State private var drag = ReorderDrag<Progression.ID, Exercise.ID>()
     @State private var question = ProgressionQuestion()
@@ -37,6 +39,7 @@ struct ProgressionsScreen: View {
     init(of exercise: Exercise, in list: ExerciseList, editing: ProgressionEditing) {
         self.exercise = exercise
         self.editing = editing
+        given = list
         _list = State(initialValue: list)
         _isFirstPick = State(initialValue: list.progressions(with: exercise.id).isEmpty)
     }
@@ -74,6 +77,14 @@ struct ProgressionsScreen: View {
             },
         )
         .onAppear(perform: expandSheet.expand)
+        // The name being typed as the row was tapped is saved once this has opened, and can put
+        // the exercise in one of the app's.
+        .onChange(of: given) {
+            list = given
+            if !given.progressions(with: exercise.id).isEmpty {
+                isFirstPick = false
+            }
+        }
     }
 
     private func change(_ edit: ProgressionEdit) {

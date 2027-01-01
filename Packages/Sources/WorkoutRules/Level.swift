@@ -96,7 +96,12 @@ extension ExerciseList {
 
     private func level(of exercise: Exercise, among namesakes: [Namesake]?) -> Int? {
         exercise.level ?? placedLevel(of: exercise.id)
-            ?? namesake(of: exercise, among: namesakes)?.level
+            ?? ratedLevel(of: exercise, among: namesakes)
+    }
+
+    /// `exercise`'s level wherever it is put: its own, or that of the built-in its name holds.
+    func ratedLevel(of exercise: Exercise, among namesakes: [Namesake]?) -> Int? {
+        exercise.level ?? namesake(of: exercise, among: namesakes)?.level
     }
 
     /// The level a created exercise has from where it is put: the nearest built-in's before it,

@@ -94,7 +94,10 @@ extension ExerciseList {
     private func starting(_ one: Exercise.ID, with other: Exercise.ID, at now: Date) -> Self {
         guard one != other, let first = exercise(id: one), let second = exercise(id: other)
         else { return self }
-        let order = place(of: second, among: [first]) == 0 ? [other, one] : [one, other]
+        var order = [one, other]
+        if let level = level(of: first), let easier = self.level(of: second), easier < level {
+            order = [other, one]
+        }
         let id = Progression.idPrefix + UUID().uuidString.lowercased()
         let started = ProgressionChange(id: id, order: order, createdAt: now)
         return with(progressionChanges: progressionChanges.merging([id: started]) { $1 })
@@ -117,10 +120,15 @@ extension ExerciseList {
             && !isName(typed, among: progressions.filter { $0.id != id }.map(\.name))
     }
 
-    /// Where `exercise` joins `exercises`: before the first of a higher Level, else last.
+    /// Where `exercise` joins a progression's `exercises`: before the first of a higher Level, else
+    /// last. Theirs are a built-in's own or by name (`ratedLevel(of:among:)`), never the one a
+    /// created exercise has from its place here: one put first, ahead of a Ring dip, stays ahead of
+    /// an easier exercise added.
     private func place(of exercise: Exercise, among exercises: [Exercise]) -> Int {
-        level(of: exercise).flatMap { level in
-            exercises.firstIndex { self.level(of: $0).map { $0 > level } ?? false }
+        guard let level = level(of: exercise) else { return exercises.endIndex }
+        let namesakes = namesakes
+        return exercises.firstIndex { other in
+            ratedLevel(of: other, among: namesakes).map { $0 > level } ?? false
         } ?? exercises.endIndex
     }
 
