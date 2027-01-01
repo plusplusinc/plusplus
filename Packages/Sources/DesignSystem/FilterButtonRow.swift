@@ -80,12 +80,12 @@ extension Animation {
 #Preview {
     VStack(spacing: Spacing.md) {
         FilterButtonRow(isOn: false, shows: 0) { } buttons: {
-            FilterLabel("Muscle", isOn: false)
-            FilterLabel("Equipment", isOn: false)
+            FilterLabel("Muscle")
+            FilterLabel("Equipment")
         }
         FilterButtonRow(isOn: true, shows: 1) { } buttons: {
-            FilterLabel("Back", isOn: true)
-            FilterLabel("Equipment", isOn: false)
+            FilterLabel("Muscle", choice: "Back")
+            FilterLabel("Equipment")
         }
     }
     .background(Color.pp(.background))

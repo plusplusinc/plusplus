@@ -170,7 +170,7 @@ struct ExerciseListSnapshotTests {
     private func filterRow(_ labels: [(String, Bool)]) -> some View {
         let isOn = labels.contains { $0.1 }
         return FilterButtonRow(isOn: isOn, shows: isOn) { } buttons: {
-            ForEach(labels, id: \.0) { FilterLabel($0.0, isOn: $0.1) }
+            ForEach(labels, id: \.0) { FilterLabel($0.0, choice: $0.1 ? $0.0 : nil) }
         }
     }
 

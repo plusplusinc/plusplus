@@ -53,15 +53,12 @@ public struct LengthSheet: View {
     public var body: some View {
         FilterSheetFrame(title: "Length", onDone: onDone) {
             VStack(alignment: .leading, spacing: Spacing.sm) {
-                LengthPresets(
+                PresetChips(
                     presets: presets,
                     spoken: spokenPresets,
                     lit: lit,
                     onPreset: onPreset,
                 )
-                // Touching, as `ChipSheet`'s chips: the negative inset takes back the half gap
-                // each chip carries, so the capsules line up with the title.
-                .padding(-Spacing.xs)
                 RangeWheels(
                     lower: lower,
                     upper: upper,
@@ -79,10 +76,10 @@ public struct LengthSheet: View {
     }
 }
 
-/// The Length sheet's presets as chips, each a third of one row that never wraps, its words
+/// The Length and Level sheets' presets as chips, sharing one row that never wraps, its words
 /// shrinking a little before they would; at the accessibility sizes, one per line. VoiceOver
 /// reads each in words (`spoken`), "20 minutes or less", not the "≤" it shows.
-struct LengthPresets: View {
+struct PresetChips: View {
     let presets: [String]
     let spoken: [String]
     let lit: Int?
@@ -90,11 +87,16 @@ struct LengthPresets: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        if typeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 0) { chips }
-        } else {
-            HStack(spacing: 0) { chips }
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 0) { chips }
+            } else {
+                HStack(spacing: 0) { chips }
+            }
         }
+        // Touching, as `ChipSheet`'s chips: the negative inset takes back the half gap each chip
+        // carries, so the capsules line up with the title.
+        .padding(-Spacing.xs)
     }
 
     private var chips: some View {

@@ -26,7 +26,7 @@ extension WorkoutScreen {
     func setFocus(of item: WorkoutExercise, on set: PlannedSet, resting: Bool) -> RowFocus {
         // Read once: each read builds the workout as drawn.
         let shown = shown
-        let inRounds = shown?.workout.goesInRounds(item.id) ?? false
+        let inRounds = shown?.goesInRounds(item.id) ?? false
         var focus = item.at(set, in: shown).focus(on: set, inRounds: inRounds, locale: locale)
         // Each figure opens the part its sheet steps, in the same order; a timed set's number is
         // its count, nothing to tap.
@@ -167,7 +167,7 @@ extension WorkoutScreen {
         if let item = listed.exercises.first(where: { $0.id == set.row }) {
             let place = item.place(
                 set: set.round,
-                inRounds: listed.goesInRounds(item.id),
+                inRounds: goesInRounds(item.id),
                 locale: locale,
             )
             SetSheet(

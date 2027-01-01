@@ -53,6 +53,32 @@ struct WorkoutPartsElsewhereTests {
             .state.next?.text == "Pull-up")
     }
 
+    @Test("One round of a superset that goes on past a swap is a round; planned for one, a set")
+    func lastRound() throws {
+        // What the phone reads of each row, then the Watch of the current one, its list and page.
+        let words = { (live: LiveWorkout) in
+            let shown = live.parts.shown
+            let current = live.watchList(locale: Self.locale).first { $0.dot == .current }
+            let face = live.watchFace(at: JumpFixture.at(900), locale: Self.locale)
+            return (
+                shown.workout.exercises.map { shown.goesInRounds($0.id) },
+                [current?.spokenDetail, face?.captionRuns.first?.text],
+            )
+        }
+        // Push-up with Pull-up, Incline push-up with it, and Push-up with it again, then Plank.
+        let split = try words(PartsFixture.swappedBackInSuperset.live())
+        #expect(split.0 == [true, true, true, true, true, true, false])
+        #expect(split.1 == ["Round 1 of 1", "Round "])
+
+        var planned = try Workout(exercises: [
+            JumpFixture.row("Push-up", sets: 1), JumpFixture.row("Pull-up", sets: 1),
+        ])
+        planned.join(planned.exercises[0].id, .below)
+        let once = words(JumpFixture.live(planned))
+        #expect(once.0 == [false, false])
+        #expect(once.1 == ["Set 1 of 1", "Set "])
+    }
+
     @Test("Back from time away, VoiceOver hears the shown set that is up")
     func upNow() throws {
         let shown = try PartsFixture.alone.live().parts.shown

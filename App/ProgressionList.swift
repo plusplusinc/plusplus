@@ -2,40 +2,40 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-/// The two views of Swap exercise's list, for an exercise with a progression.
-enum SwapView: Hashable {
-    /// The exercises that work up to the one swapped and on from it (`ProgressionList`).
-    case progression
-    /// The list as Add exercise's, narrowed by filters.
-    case all
-}
-
 /// What Swap exercise adds to the list it shares with Add exercise (`ExerciseListView`): the
 /// exercise being swapped marked where it is listed (`ExerciseListRow`), and for one with a
 /// progression, a control of the two views over the list.
 ///
 /// Typing searches every exercise from either view, so while something is typed the control and
-/// the list are All exercises'; with the search cleared or closed, both are back as they were.
+/// the list are All exercises'; with the search cleared or closed, both are back as they were,
+/// but for Level, off each time the view changes.
 struct Swapping {
     let current: Exercise
     /// The exercise the check is on: `current`, then the one picked; none once one is created.
     let checked: Exercise.ID?
-    /// Easiest first (`ExerciseList.progression(with:)`); empty for an exercise with none, whose
-    /// list has one view and no control.
-    let progression: [Exercise]
+    /// Not for an exercise with none, whose list has one view and no control.
+    let hasProgression: Bool
     /// The view picked.
     @Binding var view: SwapView
-    /// Whether the filters are as the list opened with them: until one is changed, `current` is
-    /// always listed, and a search looks past them (`ExerciseFilter.inForce`).
-    let isFilterAsOpened: Bool
+    /// Whether the filters are as the list opened with them, whatever Level is: until one is
+    /// changed, `current` is always listed, and a search looks past them
+    /// (`ExerciseFilter.inForce`).
+    @Binding var isFilterAsOpened: Bool
 
     func check(on exercise: Exercise.ID) -> ExerciseListRow.Check {
         exercise == checked ? .on : .off
     }
 
-    /// The view showing, given whether something is typed.
-    func shown(isSearching: Bool) -> SwapView {
-        isSearching || progression.isEmpty ? .all : view
+    /// The view showing with `query` typed.
+    func shown(matching query: String) -> SwapView {
+        hasProgression ? view.shown(matching: query) : .all
+    }
+
+    /// Once someone changes a filter, Level aside, which a search from Progression can: those are
+    /// All exercises', so the list stays there, no longer as it opened.
+    func filterChosen() {
+        isFilterAsOpened = false
+        view = .all
     }
 }
 
@@ -59,24 +59,37 @@ struct SwapViewChoice: View {
     }
 }
 
-/// A progression, easiest first: its exercises' rows, and nothing else of the full list's.
+/// A progression, easiest first: its exercises' rows, and nothing else of the full list's. With
+/// none of the levels chosen, it says "No exercises", having no Create row to be left with.
+/// It says so where the first row was: centered, as an empty workout's, Level's sheet hid it.
 struct ProgressionList: View {
+    /// As narrowed by Level (`ExerciseList.progression(with:by:)`).
+    let exercises: [Exercise]
     let swapping: Swapping
     let equipment: EquipmentList
     let onTap: (Exercise) -> Void
 
     var body: some View {
-        List(swapping.progression) { exercise in
-            ExerciseListRow(
-                exercise: exercise,
-                equipment: equipment,
-                check: swapping.check(on: exercise.id),
-                onTap: { onTap(exercise) },
-            )
-            .listRowSeparator(
-                exercise.id == swapping.progression.first?.id ? .hidden : .automatic,
-                edges: .top,
-            )
+        List {
+            if exercises.isEmpty {
+                Text("No exercises")
+                    .font(.ppRowTitle)
+                    .foregroundStyle(.pp(.textSecondary))
+                    .listRowBackground(Color.pp(.background))
+                    .listRowSeparator(.hidden)
+            }
+            ForEach(exercises) { exercise in
+                ExerciseListRow(
+                    exercise: exercise,
+                    equipment: equipment,
+                    check: swapping.check(on: exercise.id),
+                    onTap: { onTap(exercise) },
+                )
+                .listRowSeparator(
+                    exercise.id == exercises.first?.id ? .hidden : .automatic,
+                    edges: .top,
+                )
+            }
         }
     }
 }

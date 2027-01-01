@@ -39,29 +39,44 @@ struct FilterFill: ViewModifier {
 /// What a filter's button shows: a capsule with its words and a small chevron. Off, it reads
 /// the filter's name in `FilterFill`'s gray; on, it reads what is chosen in the primary key's fill.
 /// Every filter's trigger draws this one view, whether it opens a sheet or a menu, so they look
-/// alike. VoiceOver reads the words alone, without the chevron.
+/// alike. VoiceOver reads the filter's name, then the choice, in `spoken` words where given, and
+/// selected while on, without the chevron.
 ///
 /// New words replace the old at once and fade in over the second half of the capsule's easing
 /// to their width (`WordsFade`), while the fill crossfades: crossfaded, the two showed
 /// overlapped mid-way. The words are one `Text` whose string changes, so they ride the capsule
 /// as it moves (a new `Text` showed at its end place while the capsule was still on its way),
 /// cut at the capsule's easing width, so a longer word never runs under the chevron. Words that
-/// stay as only the weight changes don't fade.
+/// stay as only the weight changes don't fade. Nor, with `changesInPlace`, does one choice's
+/// change to another, "Level 3–5" to "Level 4–5", or a finger dragging a range blinked the whole
+/// button at every number; turned on or off, those fade too, their color changing with the fill.
 public struct FilterLabel: View {
-    let text: String
-    let isOn: Bool
-    public init(_ text: String, isOn: Bool) {
-        self.text = text
-        self.isOn = isOn
+    let name: String
+    let choice: String?
+    let spoken: String?
+    let changesInPlace: Bool
+
+    public init(
+        _ name: String,
+        choice: String? = nil,
+        spoken: String? = nil,
+        changesInPlace: Bool = false,
+    ) {
+        self.name = name
+        self.choice = choice
+        self.spoken = spoken
+        self.changesInPlace = changesInPlace
     }
 
     public var body: some View {
+        let isOn = choice != nil
+        let text = choice ?? name
         HStack(spacing: Spacing.xs) {
             Text(text)
                 .fontWeight(isOn ? .semibold : .medium)
                 .fixedSize()
                 .contentTransition(.identity)
-                .modifier(WordsFade(text))
+                .modifier(WordsFade(changesInPlace ? String(isOn) : text))
                 // Laid out at full width at once; drawn only as far as the frame has eased.
                 .clipped()
             Image(systemName: "chevron.down")
@@ -75,6 +90,9 @@ public struct FilterLabel: View {
         // scaled minimum stood the row 127 pt tall around a 74 pt capsule.
         .frame(minHeight: Touch.minimum)
         .contentShape(.rect)
+        .accessibilityLabel(name)
+        .accessibilityValue(spoken ?? choice ?? "")
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -199,77 +217,6 @@ public struct ChipSheet<Item: Hashable>: View {
     }
 }
 
-/// What every filter's sheet is, `ChipSheet`'s and `LengthSheet`'s: a header with the title, read
-/// as a heading, and a round glass × (`GlassCloseButton`, Add exercise's own Close, read "Done"
-/// since nothing it closes is undone), fixed at the top; under it the content, from the top.
-///
-/// The sheet opens at half height (decided 2026-11-23), empty room under the content, so
-/// nothing sits near the bottom of the screen. Content that fits stays still under a drag.
-/// Where it doesn't fit in half height, as at the largest text sizes, the sheet also offers
-/// full height, and the content scrolls under the header, which stays put. Where the title and
-/// the × won't fit side by side, the × goes under the title (`LineOrStack`), which beside it
-/// broke mid-word.
-///
-/// The sheet is the screen's own color (`background`), as the exercise sheet and Add exercise
-/// are: in light an unchosen chip's `pill` stands 1.29:1 from it, and 1.17:1 from `surface`. In
-/// Void `sheetGround()` lifts it to a gray over the black screen.
-struct FilterSheetFrame<Content: View>: View {
-    let title: String
-    let onDone: () -> Void
-    let content: Content
-
-    @State private var detent = PresentationDetent.medium
-    @State private var overflow = SheetOverflow()
-
-    init(title: String, onDone: @escaping () -> Void, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.onDone = onDone
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            header
-                .padding([.horizontal, .top], Spacing.md)
-            ScrollView {
-                content
-                    .padding([.horizontal, .bottom], Spacing.md)
-                    .padding(.top, Spacing.sm)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .onScrollGeometryChange(for: SheetOverflow.Reading.self) { geometry in
-                SheetOverflow.Reading(
-                    content: geometry.contentSize.height,
-                    room: geometry.containerSize.height,
-                )
-            } action: { _, reading in
-                overflow.read(reading, atMedium: detent == .medium)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .fadesUnderHeader()
-        }
-        .presentationDetents(
-            overflow.offersLarge ? [.medium, .large] : [.medium],
-            selection: $detent,
-        )
-        .presentationDragIndicator(.visible)
-        .sheetGround()
-    }
-
-    private var header: some View {
-        LineOrStack(spacing: 0) {
-            Text(title)
-                .font(.ppBarTitle)
-                .foregroundStyle(Color.pp(.textPrimary))
-                .accessibilityAddTraits(.isHeader)
-            GlassCloseButton("Done", action: onDone)
-                // The size Add exercise's Close reaches, which the bar stops growing; uncapped,
-                // at the largest sizes it stood 120 pt and pushed under the title.
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        }
-    }
-}
-
 /// A line's own small button, an offer's "+ Back" and "+ Bench": its capsule (`SmallCapsuleLabel`)
 /// laid out
 /// at the capsule's size, so the line stands as tall as its words, while the button, its touch
@@ -338,15 +285,15 @@ struct SmallCapsuleLabel: View {
 #Preview("Labels") {
     VStack(alignment: .leading, spacing: Spacing.md) {
         FlowLayout(spacing: Spacing.sm) {
-            FilterLabel("Muscle", isOn: false)
-            FilterLabel("Kind", isOn: false)
-            FilterLabel("Equipment", isOn: false)
+            FilterLabel("Muscle")
+            FilterLabel("Kind")
+            FilterLabel("Equipment")
         }
         FlowLayout(spacing: Spacing.sm) {
             ClearFiltersLabel()
-            FilterLabel("Chest, Back", isOn: true)
-            FilterLabel("Mobility", isOn: true)
-            FilterLabel("Dumbbells, Bench", isOn: true)
+            FilterLabel("Muscle", choice: "Chest, Back")
+            FilterLabel("Kind", choice: "Mobility")
+            FilterLabel("Equipment", choice: "Dumbbells, Bench")
         }
     }
     .padding()

@@ -308,6 +308,13 @@ extension LiveWorkout {
         }
         return workout.doneOnce.subtracting(going.map(\.id))
     }
+
+    /// Whether `id`'s place reads as a round, as its superset's loop is drawn (`doneOnce`): a part
+    /// of one round of a superset that goes on past a swap is "Round 1 of 1", where a superset
+    /// planned for one is "Set 1 of 1" (`Workout.goesInRounds(_:)`).
+    public func goesInRounds(_ id: WorkoutExercise.ID) -> Bool {
+        workout.isInSuperset(id) && !doneOnce.contains(id)
+    }
 }
 
 extension LiveWorkoutAction {
