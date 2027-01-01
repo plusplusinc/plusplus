@@ -55,8 +55,8 @@ Leaf views take plain values and closures so they preview and snapshot without a
 
 ## Where each feature is described
 
-How each part of the screen looks, moves, sounds, and reads to VoiceOver is in the doc comments
-of the types that draw it, with its timings in named constants. Change them with the feature.
+How each part looks, moves, sounds, and reads to VoiceOver is in the doc comments of the types
+that draw it, its timings in named constants. Change them with the feature.
 
 - Start, End, and the current exercise: `WorkoutScreen+LiveWorkout.swift`, `CurrentExercise.swift`,
   `RowLabel.swift` (`RowFocus`, `SetLine`, `CaptionLine`), `GrowingName`, `RailStack`, `RailEntry` (joining a rail).
@@ -72,8 +72,9 @@ of the types that draw it, with its timings in named constants. Change them with
 - Heart rate: `HeartRateButton`, `HeartMark`, `HeartRateCard`; a ride's target, `HeartRateBar`, `HeartRateTargetRow`.
 - Rests: `WorkoutScreen+Resting.swift`, `+RestDrawn.swift`, `RestBlock`, `SlotCount`, `LiveWorkoutRest`. "Start in"
   and a timed set's count: `WorkoutScreen+Timing.swift`, `TimedSet`; keys, `CountKeys`.
-- Dragging a row, and supersets: `RailDrag`, `RailLiftGesture`, `RailAutoscroll`, `LoopPen`
+- Dragging rows, supersets: `RailDrag`, `RailLiftGesture`, `RailAutoscroll`, `LoopPen`
   (`LoopHeads.swift`), `RailPairing`, `RailWell.swift`, `RailRegroup`, `RailStrokes.swift`.
+- Sections: `WorkoutScreen+Sections.swift`, `+Naming.swift`, `SectionHead`, `Rail+Cards.swift`.
 - The Watch: `SetPage`, `AroundPages.swift`, `WatchKey`, `WatchMotion`, `WatchFace`.
 - The Lock Screen card, the island, and the Watch's Smart Stack card: `LockScreenCard`,
   `ActivityParts.swift` (`NextText`, `rolls(on:reduceMotion:)`), `WorkoutActivityWidget`, in

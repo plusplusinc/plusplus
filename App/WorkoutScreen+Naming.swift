@@ -149,7 +149,10 @@ struct NamingSections: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(
                 for: UIResponder.keyboardDidHideNotification,
             )) { _ in
-                showsChips = false
+                // It also hides for a hardware keyboard, with the name still being typed.
+                if screen.namedSection == nil {
+                    showsChips = false
+                }
             }
             // On a view of no size: it counts itself among the places a touch is inside.
             .background {

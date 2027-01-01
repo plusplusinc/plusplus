@@ -76,6 +76,8 @@ public struct SectionHead: View {
         .padding(.bottom, Spacing.sm + Spacing.xs)
         .frame(height: isShown ? nil : Spacing.sm, alignment: .top)
         .background { heading }
+        // On its own, so the heading comes before its own menu, not before every row.
+        .accessibilityElement(children: .contain)
     }
 
     private func pace(_ isComing: Bool) -> Animation {
@@ -128,6 +130,8 @@ public struct SectionHead: View {
                     focus?.wrappedValue = id
                 }
             }
+            // Before the menu, which it is drawn behind.
+            .accessibilitySortPriority(1)
             .accessibilityIdentifier("section.heading")
             .accessibilityShown(isShown && !isEditing)
     }

@@ -41,7 +41,9 @@ import SwiftUI
 /// Given `cards`, every row is in one of them, in the rows' order, each on a ground of its own
 /// under its head, and the line runs on through them and the gaps between. `cardViews` is what a
 /// card holds beside its rows. A row drags from card to card: the end of one and the start of the
-/// next are two places. Without cards, the rows are on the screen itself.
+/// next are two places. Without cards, the rows are on the screen itself. A card made or removed
+/// in a transaction marked `isCardChange` fades as the rows move (`RailCardFade`), and the line
+/// stays whole through it only while `isMoving`.
 public struct Rail<
     Data: RandomAccessCollection, Row: View, End: View, Head: View, Empty: View,
 >: View
@@ -65,8 +67,9 @@ public struct Rail<
     /// The row whose rest the workout's dot waits at, beside the word "Rest", for the rest's
     /// length: the current node's size and steady green, on bare rail.
     let restDot: RowID?
-    /// Whether a workout is moving on from one row to another: the rows change height on the
-    /// move's animation, so the rail draws every stroke once, as while a row is held.
+    /// Whether a workout is moving on from one row to another, or a card is being made or removed:
+    /// the rows change height or place on the move's animation, so the rail draws every stroke
+    /// once, as while a row is held.
     private let isMoving: Bool
     let onMove: ((RowID, RailSlot<RowID>) -> Void)?
     let links: Set<RowID>
