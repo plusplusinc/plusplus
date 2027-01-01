@@ -2,7 +2,7 @@
 import SwiftUI
 
 /// A subroutine, in one card (`RowCard`): its name; its menu, with, given it, Shuffle, the
-/// system's checkmark beside it while it is on, then, apart, Rename, and, given it, Delete; its
+/// system's checkmark beside it while it is on, then, apart, Rename…, and, given it, Delete; its
 /// days (`DayToggles`, on the card's ground) with their times close under them (`DayTimes`), a
 /// button that sets them; its workouts, the `rows` given (`SubroutineRow`); and "Add workout".
 /// With no time to show, the times take no room: it opens as the first day is chosen and closes as
@@ -74,7 +74,7 @@ public struct SubroutineCard<Rows: View>: View {
             Toggle("Shuffle", systemImage: "shuffle", isOn: shuffle)
             Divider()
         }
-        Button("Rename", systemImage: "pencil", action: rename)
+        Button("Rename…", systemImage: "pencil", action: rename)
         delete.map {
             Button("Delete", systemImage: "trash", role: .destructive, action: $0)
         }

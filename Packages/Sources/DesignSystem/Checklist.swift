@@ -85,15 +85,9 @@ public struct Checklist<Item: Hashable>: View {
 
     private func createRow(_ create: ChecklistCreate) -> some View {
         Button(action: create.action) {
-            HStack(spacing: Spacing.md) {
-                GreenPlus()
-                Text(create.title)
-                    .foregroundStyle(Color.pp(.textPrimary))
-            }
+            NewItemLabel(create.title)
         }
-        // The line above it starts at the row's edge, not at its words past the +, as Add
-        // exercise's Create row's does; none under it, which would close the list.
-        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+        // None under it, which would close the list.
         .listRowBackground(Color.pp(.background))
         .listRowSeparator(.hidden, edges: items.isEmpty ? .all : .bottom)
         .accessibilityIdentifier("checklist.create")

@@ -10,6 +10,12 @@ extension ExerciseList {
         )
     }
 
+    /// The view Swap exercise opens on for `exercise`: its progressions, or all exercises for one
+    /// in none, whose progressions' view has nothing to swap to.
+    public func swapView(openingFor exercise: Exercise) -> SwapView {
+        progressions(with: exercise.id).isEmpty ? .all : .progression
+    }
+
     /// `exercise`'s muscle groups; one with none set has those of the built-in its name holds.
     func groups(of exercise: Exercise) -> Set<MuscleGroup> {
         exercise.muscleGroups.isEmpty
@@ -62,10 +68,9 @@ extension ExerciseList {
     }
 }
 
-/// The two views of Swap exercise's list, for an exercise with a progression.
+/// The two views of Swap exercise's list.
 public enum SwapView: Hashable, Sendable {
-    /// The exercises that work up to the one swapped and on from it
-    /// (`ExerciseList.progressions(with:)`).
+    /// The progressions the one swapped is in (`ExerciseList.progressions(with:)`).
     case progression
     /// The list as Add exercise's, narrowed by filters.
     case all

@@ -131,7 +131,7 @@ private struct AddToCardRow: View {
         addTitle: "Add exercise",
         addID: "add",
         add: { },
-        menu: { Button("Rename", systemImage: "pencil") { } },
+        menu: { Button("Rename…", systemImage: "pencil") { } },
         middle: { },
         rows: {
             SubroutineRow("Incline push-up", place: 1)

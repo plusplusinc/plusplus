@@ -2,11 +2,9 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-/// An exercise in the list Add and Swap exercise share (`ExerciseListView`) and in a progression
-/// (`ProgressionList`): its name over its equipment, a tap on it `onTap`. In a swap's list the
-/// row's exercise is marked with a checked circle, selected to VoiceOver, and takes no tap; the
-/// rest get no empty circle, since a tap on one swaps at once, but keep the circle's room, so no
-/// name rewraps as a pick moves it.
+/// An exercise in the list Add and Swap exercise share (`ExerciseListView`): its name over its
+/// equipment, a tap on it `onTap`. In a list that marks some, as a swap's marks the row's
+/// exercise, those have a checked circle (`RowCheck`) and take no tap.
 struct ExerciseListRow: View {
     let exercise: Exercise
     let equipment: EquipmentList
@@ -39,19 +37,23 @@ struct ExerciseListRow: View {
             HStack {
                 RowLabel(title: exercise.name, detail: equipment.line(of: exercise.equipment))
                 if check != .none {
-                    Image(systemName: "checkmark.circle.fill")
-                        .checkOnAccent()
-                        .font(.ppCheckMark)
-                        .opacity(isChecked ? 1 : 0)
-                        .accessibilityHidden(true)
+                    RowCheck(isChecked: isChecked)
                 }
             }
         }
-        .allowsHitTesting(!isChecked)
-        .accessibilityAddTraits(isChecked ? .isSelected : [])
-        .accessibilityRemoveTraits(isChecked ? .isButton : [])
+        .inertWhileChecked(isChecked)
         .listRowBackground(Color.pp(.background))
         .accessibilityIdentifier("exercises.row")
+    }
+}
+
+extension View {
+    /// A row's button while the row is checked: selected to VoiceOver, and not a button, as it
+    /// takes no tap.
+    func inertWhileChecked(_ isChecked: Bool) -> some View {
+        allowsHitTesting(!isChecked)
+            .accessibilityAddTraits(isChecked ? .isSelected : [])
+            .accessibilityRemoveTraits(isChecked ? .isButton : [])
     }
 }
 

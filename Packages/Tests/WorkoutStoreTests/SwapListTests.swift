@@ -146,6 +146,12 @@ struct SwapListTests {
         ).map(\.name)
     }
 
+    @Test("It opens on Progression for an exercise in one, a created one's namesake's among them")
+    func opensOnView() throws {
+        #expect(try list.swapView(openingFor: exercise("Depth pushup")) == .progression)
+        #expect(try list.swapView(openingFor: exercise("Dumbbell bench press")) == .all)
+    }
+
     @Test("A filter turned on from Progression leaves it for the matches; Level narrows it there")
     func listedOnceChanged() throws {
         #expect(try listed { $0.level = 3 ... 5 } == ["Decline push-up", "Ring push-up"])

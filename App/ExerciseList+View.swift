@@ -120,8 +120,8 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                 ProgressionList(
                     list: exercises,
                     filter: filter,
-                    current: views.current,
-                    marked: marked,
+                    views: views,
+                    marked: marked ?? [],
                     onTap: onTap,
                 )
                 .id(filter)
@@ -142,10 +142,13 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         .headerGround()
         .safeAreaBar(edge: .top) {
             VStack(spacing: 0) {
-                if let views, views.hasProgression {
+                if let views {
                     SwapViewChoice(selection: choice(of: views), picked: views.picked)
                 }
-                filterBar(isOverProgression: shown == .progression)
+                if shown == .all || views?.hasProgression == true {
+                    filterBar(isOverProgression: shown == .progression)
+                        .transition(.opacity)
+                }
             }
         }
         .sheet(item: $choosing) { sheet in

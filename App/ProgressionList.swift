@@ -3,7 +3,8 @@ import SwiftUI
 import WorkoutStore
 
 /// The two views Swap exercise gives the list it shares with Add exercise (`ExerciseListView`),
-/// for an exercise with a progression, and the control of them over it.
+/// and the control of them over it: the progressions the exercise is in (`ProgressionList`), and
+/// all exercises.
 ///
 /// Typing searches every exercise from either view, so while something is typed the control and
 /// the list are All exercises'; with the search cleared or closed, both are back as they were,
@@ -11,13 +12,19 @@ import WorkoutStore
 struct SwapViews {
     /// The exercise being swapped, whose progressions show.
     let current: Exercise
-    /// Not for an exercise with none, whose list has one view and no control.
+    /// Whether it is in one: in none, Level has nothing to narrow, so it isn't there.
     let hasProgression: Bool
     @Binding var picked: SwapView
+    /// Makes a change a card's menu asked for.
+    let change: (ProgressionEdit) -> Void
+    /// Opens the list to add an exercise to that progression.
+    let addExercise: (Progression.ID) -> Void
+    /// Opens the progressions to put the exercise in another.
+    let addToProgression: () -> Void
 
     /// The view showing with `query` typed.
     func shown(matching query: String) -> SwapView {
-        hasProgression ? picked.shown(matching: query) : .all
+        picked.shown(matching: query)
     }
 }
 
@@ -41,40 +48,84 @@ struct SwapViewChoice: View {
     }
 }
 
-/// A progression, easiest first: its exercises' rows, and nothing else of the full list's. With
-/// none of the levels chosen, it says "No exercises", having no Create row to be left with.
-/// It says so where the first row was: centered, as an empty workout's, Level's sheet hid it.
+/// Swap exercise's Progression: a card (`ProgressionCard`) for each progression the exercise is
+/// in, A to Z by name, each narrowed by the filter's Level, its one filter; and under them, as
+/// Routine has Add subroutine, "Add to another progression". In none, a card of the exercise's
+/// own row, checked, a line that says what a progression would do for it, and "Add to
+/// progression". A card's menu leaves the changes that take one away to `.snappy`, its room
+/// closing as Routine's does.
 struct ProgressionList: View {
     let list: ExerciseList
-    /// Only its Level narrows it (`ExerciseList.shown(of:by:)`).
     let filter: ExerciseFilter
-    let current: Exercise
-    let marked: Set<Exercise.ID>?
+    let views: SwapViews
+    let marked: Set<Exercise.ID>
     let onTap: (Exercise) -> Void
 
+    @State private var question = ProgressionQuestion()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let inNone: LocalizedStringKey = """
+    This exercise isn’t in a progression yet. Add it to one to swap between easier and harder \
+    versions.
+    """
+
     var body: some View {
-        let exercises = list.progressions(with: current.id)
-            .flatMap { list.shown(of: $0, by: filter) }
-        List {
-            if exercises.isEmpty {
-                Text("No exercises")
-                    .font(.ppRowTitle)
-                    .foregroundStyle(.pp(.textSecondary))
-                    .listRowBackground(Color.pp(.background))
-                    .listRowSeparator(.hidden)
-            }
-            ForEach(exercises) { exercise in
-                ExerciseListRow(
-                    exercise: exercise,
-                    equipment: list.equipment,
-                    check: .init(on: exercise.id, among: marked),
-                    onTap: { onTap(exercise) },
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(list.progressions(with: views.current.id)) { progression in
+                    ProgressionCard(
+                        progression: progression,
+                        list: list,
+                        filter: filter,
+                        marked: marked,
+                        onTap: onTap,
+                        addExercise: { views.addExercise(progression.id) },
+                        question: $question,
+                    )
+                    .padding(.bottom, Spacing.sm + Spacing.xs)
+                    .transition(.asymmetric(
+                        insertion: .identity,
+                        removal: reduceMotion ? .fade : AnyTransition(.cutAway),
+                    ))
+                }
+                if !views.hasProgression {
+                    alone.transition(.opacity)
+                }
+                AddPill(
+                    views.hasProgression ? "Add to another progression" : "Add to progression",
+                    add: views.addToProgression,
                 )
-                .listRowSeparator(
-                    exercise.id == exercises.first?.id ? .hidden : .automatic,
-                    edges: .top,
-                )
+                // Its words change as the last card goes: without this the new ones were placed
+                // where the pill would land, and waited there outside it.
+                .geometryGroup()
+                .accessibilityIdentifier("progression.addTo")
             }
+            .padding(.horizontal, Spacing.md)
+            .padding(.top, Spacing.sm)
+            .padding(.bottom, Spacing.xl)
         }
+        .modifier(ProgressionAlerts(question: $question, list: list) { edit in
+            withAnimation(reduceMotion ? .afterCardCrossfade : .snappy) { views.change(edit) }
+        })
+    }
+
+    /// The exercise, in no progression.
+    private var alone: some View {
+        VStack(alignment: .leading, spacing: Spacing.md) {
+            Card {
+                ProgressionExerciseRow(
+                    exercise: views.current,
+                    equipment: list.equipment,
+                    isMarked: marked.contains(views.current.id),
+                    isLast: true,
+                    onTap: { },
+                )
+            }
+            Text(Self.inNone)
+                .font(.ppRowDetail)
+                .foregroundStyle(.pp(.textSecondary))
+                .padding(.horizontal, Spacing.md)
+        }
+        .padding(.bottom, Spacing.lg)
     }
 }
