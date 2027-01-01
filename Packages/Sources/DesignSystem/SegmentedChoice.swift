@@ -1,9 +1,13 @@
 import SwiftUI
 
 /// Two or more choices side by side with one picked, in the app's own colors, where the system's
-/// segmented control is a cooler gray than the fill it sits on here. It is a capsule, and so is its
-/// picked part, as the app's other pills are; stacked, where a capsule's ends would cut into its
-/// lines, its corners are a key's, and the picked part's concentric with them.
+/// segmented control is a cooler gray than the fill it sits on here. The picked part is lighter
+/// than its track in both appearances, as the system's is: in light a white part on a pill's gray,
+/// outlined with Increase Contrast on; in dark a lighter gray on the screen's color or a pill's.
+///
+/// It is a capsule, and so is its picked part, as the app's other pills are; stacked, where a
+/// capsule's ends would cut into its lines, its corners are a key's, and the picked part's
+/// concentric with them.
 ///
 /// The pill slides from one part to another in the change's own animation. With `selection` nil
 /// none is picked: the pill fades out where it was, and fades in where one is picked next.
@@ -12,8 +16,7 @@ struct SegmentedChoice<Value: Hashable, Part: View>: View {
     let label: String
     let values: [Value]
     let selection: Value?
-    /// Whether it is in a row's fill, its track the screen's color, or on the screen itself, its
-    /// track the gray of the pills beside it.
+    /// Whether it is in a row's fill, or on the screen itself; in dark its track differs.
     var isInRow = true
     /// One over another, for parts too wide at the accessibility sizes.
     var isStacked = false
@@ -21,17 +24,41 @@ struct SegmentedChoice<Value: Hashable, Part: View>: View {
     @ViewBuilder let part: (_ value: Value, _ isPicked: Bool) -> Part
 
     @Namespace private var parts
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
     @ScaledMetric(relativeTo: .subheadline) private var height: CGFloat = 32
 
     private static var inset: CGFloat {
         Spacing.xxs
     }
 
-    /// The track's shape, or, `inset` in from it, the picked part's.
-    private func shape(inset: CGFloat = 0) -> AnyShape {
-        isStacked
-            ? AnyShape(RoundedRectangle(cornerRadius: Radius.key - inset))
-            : AnyShape(Capsule())
+    /// The gray of the pills beside it on the screen, and, in light, in a row's fill too, where
+    /// the picked part is the white one.
+    @ViewBuilder private var track: some View {
+        let color = Color.pp(colorScheme == .dark && isInRow ? .background : .pill)
+        if isStacked {
+            RoundedRectangle(cornerRadius: Radius.key).fill(color)
+        } else {
+            Capsule().fill(color)
+        }
+    }
+
+    @ViewBuilder private var pill: some View {
+        if isStacked {
+            pill(in: RoundedRectangle(cornerRadius: Radius.key - Self.inset))
+        } else {
+            pill(in: Capsule())
+        }
+    }
+
+    private func pill(in shape: some InsettableShape) -> some View {
+        shape
+            .fill(.pp(colorScheme == .light ? .background : .pillOnSurface))
+            .overlay {
+                if colorScheme == .light, contrast == .increased {
+                    shape.strokeBorder(.pp(.borderStrong), lineWidth: 1)
+                }
+            }
     }
 
     var body: some View {
@@ -57,8 +84,7 @@ struct SegmentedChoice<Value: Hashable, Part: View>: View {
         .background {
             ZStack {
                 if let selection {
-                    shape(inset: Self.inset)
-                        .fill(.pp(.pillOnSurface))
+                    pill
                         .matchedGeometryEffect(id: selection, in: parts, isSource: false)
                         .transition(.opacity)
                 }
@@ -66,7 +92,7 @@ struct SegmentedChoice<Value: Hashable, Part: View>: View {
             .animation(.fade, value: selection == nil)
         }
         .padding(Self.inset)
-        .background(Color.pp(isInRow ? .background : .pill), in: shape())
+        .background { track }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
     }
