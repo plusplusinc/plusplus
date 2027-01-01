@@ -167,9 +167,10 @@ custom_rules:
     severity: error
   literal_color:
     name: "Literal color"
-    included: "(App|PlusPlusWatch Watch App)/.*"
-    regex: 'Color\((red|hue|white|uiColor|\.sRGB|#)'
-    message: "Use Color.pp(.token) from DesignSystem"
+    included: "(App|PlusPlusWatch Watch App|Packages/Sources/DesignSystem)/.*"
+    regex: 'Color\(\s*(red|hue|white|uiColor|\.sRGB|\.displayP3|#)'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Use Color.pp(.token); if none fits, add a ColorToken case: a gray picks a step in GrayScale.swift, a color gets a colorset"
     severity: error
   literal_motion:
     name: "Literal motion"
