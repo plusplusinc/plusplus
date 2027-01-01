@@ -17,10 +17,11 @@ import SwiftUI
 /// that starts where the rows' words do, at the +, not past it. Given `menu`, holding an item that
 /// has one opens the system's context
 /// menu: Edit… and, where it can go, in red, Delete. Muscle groups have neither, and draw as
-/// before. Given a
-/// `revealed` item, the list scrolls it to the middle, or as near as its ends allow, once it is in
-/// the list: an item just created, which would otherwise sit below the fold as search closes and
-/// the list fills back in from its top.
+/// before. An item `choice` gives one shows it as a menu before its circle while it does, or
+/// under its name where the two don't fit on a line (`ChecklistChoice`); a tap on it opens it, and
+/// one anywhere else on the row toggles the item. Given a `revealed` item, the list scrolls it to
+/// the middle, or as near as its ends allow, once it is in the list: an item just created, which
+/// would otherwise sit below the fold as search closes and the list fills back in from its top.
 public struct Checklist<Item: Hashable>: View {
     let title: String
     let items: [Item]
@@ -28,7 +29,12 @@ public struct Checklist<Item: Hashable>: View {
     let name: (Item) -> String
     let create: ChecklistCreate?
     let menu: ((Item) -> ChecklistMenu?)?
+    let choice: ((Item) -> ChecklistChoice?)?
     let revealed: Item?
+
+    /// A line of a row's words, about: what the choice's menu takes of the row's height, its touch
+    /// reaching past it, so the row is as tall with it as without.
+    @ScaledMetric(relativeTo: .body) private var lineHeight: CGFloat = 20
 
     public init(
         title: String,
@@ -36,6 +42,7 @@ public struct Checklist<Item: Hashable>: View {
         checked: Binding<Set<Item>>,
         create: ChecklistCreate? = nil,
         menu: ((Item) -> ChecklistMenu?)? = nil,
+        choice: ((Item) -> ChecklistChoice?)? = nil,
         revealed: Item? = nil,
         name: @escaping (Item) -> String,
     ) {
@@ -44,6 +51,7 @@ public struct Checklist<Item: Hashable>: View {
         _checked = checked
         self.create = create
         self.menu = menu
+        self.choice = choice
         self.revealed = revealed
         self.name = name
     }
@@ -93,33 +101,63 @@ public struct Checklist<Item: Hashable>: View {
 
     private func row(_ item: Item) -> some View {
         let isChecked = checked.contains(item)
-        return Button {
-            withAnimation(.tapChange) {
-                if isChecked {
-                    checked.remove(item)
-                } else {
-                    checked.insert(item)
+        let choice = choice?(item)
+        return HStack {
+            LineOrStack(spacing: choice == nil ? 0 : Spacing.sm) {
+                // The list gives it the whole row's taps but the menu's. The menu is beside it,
+                // not in its label, which would make the row a pop-up button to VoiceOver.
+                Button {
+                    if isChecked {
+                        checked.remove(item)
+                    } else {
+                        checked.insert(item)
+                    }
+                } label: {
+                    Text(name(item))
+                        .foregroundStyle(Color.pp(.textPrimary))
                 }
-            }
-        } label: {
-            HStack {
-                Text(name(item))
-                    .foregroundStyle(Color.pp(.textPrimary))
-                Spacer()
+                // Beside a menu, VoiceOver's target would be no more than the words.
+                .contentShape(.accessibility, .rect.inset(by: -Spacing.md))
+                .accessibilityAddTraits(isChecked ? .isSelected : [])
+                // Always there: `LineOrStack` draws two views or none.
                 ZStack {
-                    Image(systemName: "circle")
-                        .foregroundStyle(Color.pp(.textSecondary))
-                        .opacity(isChecked ? 0 : 1)
-                    Image(systemName: "checkmark.circle.fill")
-                        .checkOnAccent()
-                        .opacity(isChecked ? 1 : 0)
+                    if let choice {
+                        ChoiceMenu(choice: choice)
+                            .frame(height: lineHeight)
+                    }
                 }
-                .font(.ppCheckMark)
-                .accessibilityHidden(true)
             }
+            ZStack {
+                Image(systemName: "circle")
+                    .foregroundStyle(Color.pp(.textSecondary))
+                    .opacity(isChecked ? 0 : 1)
+                Image(systemName: "checkmark.circle.fill")
+                    .checkOnAccent()
+                    .opacity(isChecked ? 1 : 0)
+            }
+            .font(.ppCheckMark)
+            // Set where it is drawn: a tap's own animation is lost on the way back to a pushed
+            // list whose `checked` is the state of the screen under it, and so is one set on the
+            // whole row.
+            .animation(.tapChange, value: isChecked)
+            .accessibilityHidden(true)
         }
         .listRowBackground(Color.pp(.background))
-        .accessibilityAddTraits(isChecked ? .isSelected : [])
+    }
+}
+
+/// A choice a checked item of a `Checklist` has: how many dumbbells, One or Two.
+public struct ChecklistChoice {
+    /// What is chosen, "How many dumbbells", which only VoiceOver reads.
+    let title: LocalizedStringKey
+    let options: [String]
+    /// The place in `options` of the one picked.
+    let picked: Binding<Int>
+
+    public init(_ title: LocalizedStringKey, options: [String], picked: Binding<Int>) {
+        self.title = title
+        self.options = options
+        self.picked = picked
     }
 }
 
@@ -193,16 +231,25 @@ private struct ChecklistHold: ViewModifier {
 }
 
 #Preview("Equipment of your own") {
-    @Previewable @State var checked: Set = ["Dowel"]
+    @Previewable @State var checked: Set = ["Dowel", "Dumbbells"]
+    @Previewable @State var picked = 1
     NavigationStack {
         Checklist(
             title: "Equipment",
-            items: ["Balance board", "Blocks", "Dowel", "Pull-up bar", "Rings"],
+            items: ["Balance board", "Blocks", "Dowel", "Dumbbells", "Pull-up bar", "Rings"],
             checked: $checked,
             create: ChecklistCreate(title: "Create equipment") { },
             menu: { item in
                 ["Blocks", "Dowel"].contains(item)
                     ? ChecklistMenu(onEdit: { }, onDelete: { }) : nil
+            },
+            choice: { item in
+                item == "Dumbbells" && checked.contains(item)
+                    ? ChecklistChoice(
+                        "How many dumbbells",
+                        options: ["One", "Two"],
+                        picked: $picked,
+                    ) : nil
             },
             name: { $0 },
         )
