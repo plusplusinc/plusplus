@@ -194,10 +194,16 @@ extension Rail {
                 }
                 .allowsHitTesting(edge.showsEmpty)
                 .accessibilityShown(edge.showsEmpty)
+                // It still moves with its card as it goes: at once, as the room closes, it was
+                // over the card's name for a frame.
+                .transaction(value: edge.showsEmpty) {
+                    $0.animation = $0.aroundFoot ?? $0.animation
+                }
         }
         // Closing as an added row's own place opens; else at once, a held row's gap having traded
         // places with it.
         .transaction(value: edge.showsEmpty) {
+            $0.aroundFoot = $0.isRailEntry ? nil : $0.animation
             $0.animation = $0.isRailEntry ? RailEntry.space(reduceMotion: reduceMotion) : nil
         }
         .anchorPreference(key: CardEdges.self, value: .bounds) {

@@ -7,6 +7,9 @@ extension Transaction {
     /// nothing else on the rail changes, so its cards come and go with the rows they hold.
     /// Otherwise they wait for the rows to pass, as at a workout's Start and End.
     @Entry public var isCardChange = false
+
+    /// The motion of what is around a card's foot, whose own room opens or closes at once.
+    @Entry var aroundFoot: Animation?
 }
 
 /// A card's head or foot going, as an empty card's do at Start, or coming. What goes fades at
