@@ -51,11 +51,12 @@ struct LevelTests {
         #expect(try level(depth, in: hard) == 4)
         let both = hard.making(.add(sled, to: "push-ups"))
         #expect(try level(sled, in: both) == 4)
-        // The highest across its progressions, here past an easier one's row.
+        // The highest across its progressions: after Inverted row in one, Ring push-up in the
+        // other.
         let rows = ["inverted-row", sled, "chin-up", "pull-up"]
         let pulls = list.making(.add(sled, to: "pull-ups")).making(.reorder("pull-ups", to: rows))
         #expect(try level(sled, in: pulls) == level("inverted-row", in: list))
-        let two = pulls.making(.add(sled, to: "push-ups"))
+        let two = both.making(.add(sled, to: "pull-ups")).making(.reorder("pull-ups", to: rows))
         #expect(try level(sled, in: two) == 4)
         // With none before it, the lowest after.
         let first = list.making(.start(sled, with: "ring-dip"))
