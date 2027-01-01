@@ -71,7 +71,7 @@ extension WorkoutScreen {
         {
             focus.place = left.place(
                 set: move.set.round,
-                inRounds: listed.goesInRounds(left.id),
+                inRounds: shown?.goesInRounds(left.id) ?? listed.goesInRounds(left.id),
                 locale: locale,
             )
         }

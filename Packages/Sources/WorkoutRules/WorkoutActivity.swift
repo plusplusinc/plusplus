@@ -224,7 +224,7 @@ extension LiveWorkout {
             } ?? [],
             bars: bars(of: set.row, upTo: set),
             place: total > 1 ? .init(
-                word: WorkoutExercise.progressWord(inRounds: workout.goesInRounds(set.row)),
+                word: WorkoutExercise.progressWord(inRounds: goesInRounds(set.row)),
                 number: set.round,
                 total: total,
             ) : nil,
