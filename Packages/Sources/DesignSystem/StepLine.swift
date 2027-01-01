@@ -76,6 +76,31 @@ struct StepLine: View, Equatable {
     }
 }
 
+/// The − and + under a row's value, where one pair stands alone. A key that can't step is
+/// disabled.
+struct StepKeys: View {
+    let canDecrease: Bool
+    let canIncrease: Bool
+    let onStep: (StepKey) -> Void
+
+    var body: some View {
+        HStack(spacing: Spacing.sm) {
+            key(.decrease)
+                .disabled(!canDecrease)
+            key(.increase)
+                .disabled(!canIncrease)
+        }
+    }
+
+    private func key(_ key: StepKey) -> some View {
+        StepKeyButton(
+            key: key,
+            height: ValueRowFill.keyHeight,
+            cornerRadius: Radius.key,
+        ) { onStep(key) }
+    }
+}
+
 /// A − or + key in a `ValueRow`: the whole key is the button, not just its glyph, and it repeats
 /// while held.
 struct StepKeyButton: View {

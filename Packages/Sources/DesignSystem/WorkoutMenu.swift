@@ -8,13 +8,16 @@ public enum PlaceSymbol: String {
     case log = "book.closed"
 }
 
-/// A workout's menu, the same rows wherever it opens (Dave, 2026-12-29), on the
-/// workout's day and a finished one's (`BarDay`): Add to routine, for a workout the routine
-/// doesn't have, or, with several subroutines, a submenu of those that don't, by name, left out
-/// once all do; then, apart, the places it has: the workout, saying when it is up next,
-/// Routine, and Logs, a submenu of the times it was done, the newest first, left out while there
-/// are none. The place `showing` has the system's checkmark, and a tap on it only closes the
-/// menu. A place is its name alone, no verb and no arrow, since the system marks only a row that
+/// A workout's menu, on the workout's day and a finished one's (`BarDay`). Its heading is what it
+/// opens on (Dave, 2026-12-31): "Next", with when that is and how long the workout takes, or "Not
+/// scheduled" with how long; or "Log", the day, and how long it took. It is a row that only closes
+/// the menu: the system draws a section's title gray whatever color it is
+/// given, and a disabled row dimmed. Its rows are what it can do from there: Add to routine, for a
+/// workout in no subroutine, or, with several subroutines, a submenu of them by name; then, apart,
+/// the other places it has: from a log, the workout, with when it is up next; Routine, with the
+/// names of the subroutines it is in; and Logs, a submenu of the other times it was done, the
+/// newest first, left out while there are none. A place is its name alone, no verb and no arrow,
+/// since the system marks only a row that
 /// opens a submenu.
 public struct WorkoutMenu: View {
     /// A time through the workout: its day, "Mon, Dec 28", and under it its length, "42 min".
@@ -49,14 +52,16 @@ public struct WorkoutMenu: View {
         case toOne(of: [Subroutine], (Subroutine.ID) -> Void)
     }
 
-    /// The screen it opens on.
-    public enum Showing: Equatable {
-        case workout
-        case log(Log.ID)
+    /// The screen it opens on, with what the heading says of it.
+    public enum Showing {
+        /// The workout, and how long it takes, "45 min"; nil with no exercises.
+        case workout(length: String?)
+        case log(Log)
     }
 
     private let showing: Showing
     private let next: WorkoutRow.Next
+    private let subroutines: [String]
     private let logs: [Log]
     private let adding: Adding?
     private let openWorkout: () -> Void
@@ -64,8 +69,9 @@ public struct WorkoutMenu: View {
     private let openLog: (Log.ID) -> Void
 
     public init(
-        showing: Showing = .workout,
+        showing: Showing = .workout(length: nil),
         next: WorkoutRow.Next,
+        subroutines: [String] = [],
         logs: [Log] = [],
         adding: Adding? = nil,
         openWorkout: @escaping () -> Void = { },
@@ -74,6 +80,7 @@ public struct WorkoutMenu: View {
     ) {
         self.showing = showing
         self.next = next
+        self.subroutines = subroutines
         self.logs = logs
         self.adding = adding
         self.openWorkout = openWorkout
@@ -83,42 +90,74 @@ public struct WorkoutMenu: View {
 
     private static let addSymbol = "calendar.badge.plus"
 
-    /// When the workout is up next, under "Workout": "Next: Thursday, 6:00 PM". A colon, since
-    /// "Next Thursday" is a week further on, and none before a day that already says next.
-    static func line(for next: WorkoutRow.Next) -> String {
-        switch next {
-        case let .up(words), let .coming(words):
-            words.hasPrefix("Next ") ? words : "Next: \(words)"
-        case .notScheduled, .doneToday: next.words
+    /// What it opens on, and on a second line what goes with it, set apart by space.
+    var heading: (title: String, detail: String?) {
+        switch showing {
+        case let .workout(length):
+            switch next {
+            // A day that says next itself, "Next Wednesday, 6 PM", is the title.
+            case let .coming(day) where day.hasPrefix("Next "): (day, Self.detail([length]))
+            case .up, .coming: ("Next", Self.detail([next.words, length]))
+            case .notScheduled, .doneToday: (next.words, Self.detail([length]))
+            }
+        case let .log(log):
+            ("Log", Self.detail([log.day, log.length]))
         }
     }
 
+    private static func detail(_ parts: [String?]) -> String? {
+        SpacedParts.text(parts.compactMap(\.self), stacked: false)
+    }
+
     public var body: some View {
-        if let adding {
-            switch adding {
-            case let .toRoutine(add):
-                Button("Add to routine", systemImage: Self.addSymbol, action: add)
-            case let .toOne(subroutines, add):
-                Menu("Add to routine", systemImage: Self.addSymbol) {
-                    ForEach(subroutines) { subroutine in
-                        Button(subroutine.name) { add(subroutine.id) }
-                    }
+        // The system draws the line between two sections.
+        Section {
+            let heading = heading
+            Button { } label: {
+                Text(heading.title)
+                if let detail = heading.detail {
+                    Text(detail)
                 }
             }
-            Divider()
         }
-        PlaceButton(isShowing: showing == .workout, action: openWorkout) {
-            Text("Workout")
-            Text(Self.line(for: next))
-            Image(systemName: PlaceSymbol.workout.rawValue)
+        if let adding {
+            Section { addRow(adding) }
         }
-        Button("Routine", systemImage: PlaceSymbol.routine.rawValue, action: openRoutine)
+        Section { places }
+    }
+
+    @ViewBuilder private func addRow(_ adding: Adding) -> some View {
+        switch adding {
+        case let .toRoutine(add):
+            Button("Add to routine", systemImage: Self.addSymbol, action: add)
+        case let .toOne(subroutines, add):
+            Menu("Add to routine", systemImage: Self.addSymbol) {
+                ForEach(subroutines) { subroutine in
+                    Button(subroutine.name) { add(subroutine.id) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var places: some View {
+        if case .log = showing {
+            Button(action: openWorkout) {
+                Text("Workout")
+                Text(next.words)
+                Image(systemName: PlaceSymbol.workout.rawValue)
+            }
+        }
+        Button(action: openRoutine) {
+            Text("Routine")
+            if !subroutines.isEmpty {
+                Text(subroutines.joined(separator: ", "))
+            }
+            Image(systemName: PlaceSymbol.routine.rawValue)
+        }
         if !logs.isEmpty {
             Menu("Logs", systemImage: PlaceSymbol.log.rawValue) {
                 ForEach(logs) { log in
-                    PlaceButton(isShowing: showing == .log(log.id)) {
-                        openLog(log.id)
-                    } label: {
+                    Button { openLog(log.id) } label: {
                         Text(log.day)
                         Text(log.length)
                     }
@@ -128,28 +167,17 @@ public struct WorkoutMenu: View {
     }
 }
 
-/// A menu's row that goes to a place, or, for the one showing, has the system's checkmark, which
-/// a menu draws for a `Toggle`.
-private struct PlaceButton<Label: View>: View {
-    let isShowing: Bool
-    let action: () -> Void
-    @ViewBuilder let label: Label
-
-    var body: some View {
-        if isShowing {
-            Toggle(isOn: .constant(true)) { label }
-        } else {
-            Button(action: action) { label }
-        }
-    }
-}
-
 #Preview {
     Menu("Open") {
-        WorkoutMenu(next: .coming("Thursday"), logs: [
-            .init(id: UUID(), day: "Mon, Dec 28", length: "42 min"),
-            .init(id: UUID(), day: "Mon, Dec 21", length: "45 min"),
-        ])
+        WorkoutMenu(
+            showing: .workout(length: "45 min"),
+            next: .coming("Thursday"),
+            subroutines: ["Main"],
+            logs: [
+                .init(id: UUID(), day: "Mon, Dec 28", length: "42 min"),
+                .init(id: UUID(), day: "Mon, Dec 21", length: "45 min"),
+            ],
+        )
     }
 }
 #endif

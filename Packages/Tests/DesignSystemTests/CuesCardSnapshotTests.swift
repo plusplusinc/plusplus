@@ -5,8 +5,8 @@ import SwiftUI
 import Testing
 @testable import DesignSystem
 
-/// An exercise's cues at the top of its sheet, on the value rows' fill. The sheet they are written
-/// in (`CuesSheet`) is stock chrome around a `TextEditor`, which a snapshot draws blank, so the
+/// An exercise's cues at the top of its sheet, on the value rows' fill. The page they are written
+/// in (`CuesPage`) is stock chrome around a `TextEditor`, which a snapshot draws blank, so the
 /// UI test (`aNoteKeepsItsLines`) holds it.
 @Suite("Cues")
 struct CuesCardSnapshotTests {

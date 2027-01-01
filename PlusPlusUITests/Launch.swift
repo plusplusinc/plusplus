@@ -8,13 +8,16 @@ extension XCUIApplication {
         textViews["Workout name"]
     }
 
-    /// Goes to the workout from a finished one's `day`, by the one item in its menu.
+    /// The row of a finished one's menu that goes to the workout, by its words, "Workout, Thursday,
+    /// 6 PM": the system drops a menu row's identifier under a divider.
+    var workoutMenuRow: XCUIElement {
+        buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Workout, ")).firstMatch
+    }
+
+    /// Goes to the workout from a finished one's `day`, by its menu.
     func viewWorkout(from day: XCUIElement) {
         day.tap()
-        // "Workout, Next: Thursday": the system drops a menu row's identifier under a divider.
-        let item = buttons
-            .matching(NSPredicate(format: "label BEGINSWITH %@", "Workout, "))
-            .firstMatch
+        let item = workoutMenuRow
         XCTAssertTrue(item.appears(), "The day opened no menu to the workout")
         XCTAssertTrue(item.settles(), "The menu kept moving")
         item.tap()
@@ -119,9 +122,9 @@ extension XCUIApplication {
     }
 
     /// A swipe in from the screen's left edge, which opens the drawer or pops a pushed screen.
-    func edgeSwipe() {
-        let edge = coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
-            .withOffset(CGVector(dx: 2, dy: 0))
+    func edgeSwipe(at y: CGFloat? = nil) {
+        let edge = coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: 2, dy: y ?? frame.height / 2))
         edge.press(
             forDuration: 0.05,
             thenDragTo: edge.withOffset(CGVector(dx: 300, dy: 0)),
@@ -159,9 +162,9 @@ extension XCUIApplication {
     }
 
     /// How long a set's key can take to come up: through Start's grow or a move, then the set's
-    /// "Start in" and its hold at 0:00, which show no key (`LiveWorkout.startIn`, 5 s, and
-    /// `startInHold`, 1 s), with room for a slow runner.
-    static let startInWait: TimeInterval = 10
+    /// "Start in" and its hold at 0:00, which show no key (`LiveWorkout.startIn`, 10 s,
+    /// and `startInHold`, 1 s), with room for a slow runner.
+    static let startInWait: TimeInterval = 15
 
     /// Taps the workout's key once it is up, reads `label`, and has stopped moving: a key rises,
     /// or swaps for another, after a role change, and a tap mid-swap does nothing.

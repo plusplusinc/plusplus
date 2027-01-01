@@ -11,7 +11,6 @@ struct FinishedExerciseSheet: View {
     let finished: WorkoutSession.ID
     let session: AppSession
 
-    @State private var isShowingComments = false
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -21,10 +20,9 @@ struct FinishedExerciseSheet: View {
                 name: item.name,
                 set: sets[0],
                 correct: correct,
-                showsPage: isShowingComments,
             ) { words }
         } else {
-            FittingSheet(title: item.name, showsPage: isShowingComments) {
+            FittingSheet(title: item.name) {
                 VStack(alignment: .leading, spacing: Spacing.sm) {
                     DoneSets(item: item, correct: correct)
                         .padding(.vertical, Spacing.sm)
@@ -36,42 +34,12 @@ struct FinishedExerciseSheet: View {
 
     @ViewBuilder private var words: some View {
         if let exercise = item.logged.exercise {
-            FinishedCues(exercise: exercise, session: session)
-            ExerciseComments(id: exercise.id, session: session, finished: finished) {
-                isShowingComments = $0
-            }
+            ExerciseWords(of: exercise, session: session, finished: finished)
         }
     }
 
     private func correct(_ set: PlannedSet, to numbers: SetNumbers) {
         session.correct(set, to: numbers, in: finished)
-    }
-}
-
-/// An exercise's cues under its sets in a finished workout, opened for writing as in its own sheet
-/// (`ExerciseSheet`).
-private struct FinishedCues: View {
-    let exercise: Exercise
-    let session: AppSession
-
-    @State private var isWriting = false
-    /// As last saved here, shown while the save lands.
-    @State private var saved: String?
-    @Environment(\.weightUnit) private var weightUnit
-
-    var body: some View {
-        let cues = saved ?? exercise.note
-        CuesCard(text: cues) { isWriting = true }
-            .sheet(isPresented: $isWriting) {
-                CuesSheet(text: cues) { draft in
-                    let trimmed = draft.trimmedNote
-                    guard trimmed != cues else { return }
-                    saved = trimmed
-                    Task {
-                        await session.setNote(trimmed, of: exercise.id, weightUnit: weightUnit)
-                    }
-                }
-            }
     }
 }
 
@@ -84,8 +52,6 @@ struct FinishedSetSheet<Under: View>: View {
     let name: String
     let set: ReviewedSet
     let correct: (PlannedSet, SetNumbers) -> Void
-    /// Whether `under` shows a page of its own.
-    var showsPage = false
     @ViewBuilder let under: Under
 
     /// The set, or each side of it, as changed here.
@@ -113,7 +79,6 @@ struct FinishedSetSheet<Under: View>: View {
                     correct(edit.id, edit.numbers)
                 }
             },
-            showsPage: showsPage,
         ) {
             VStack(alignment: .leading, spacing: Spacing.sm) {
                 if let shown = set.editable.first(where: { $0.id == picked }) ?? set.editable

@@ -6,14 +6,37 @@ struct SheetFit: Equatable {
     /// Inside the sheet's safe area, as a `.height` detent measures; nil until measured, and the
     /// sheet at the system's medium.
     private(set) var height: CGFloat?
-    private(set) var left: CGFloat?
+    /// At full height for a page pushed in it, whatever its content's, until the page is gone.
+    private(set) var isFull = false
+    private(set) var left: PresentationDetent?
+    /// How many times it has moved, which an animated move runs up to.
+    private(set) var moves: CGFloat = 0
 
     /// Goes to `height`, unless it is there already, within the fraction of a point a scroll view
     /// rests on.
     mutating func move(to height: CGFloat) {
         if let current = self.height, abs(current - height) <= 1 { return }
-        left = self.height
+        let left = self.height == nil ? nil : detent
         self.height = height
+        guard !isFull else { return }
+        moved(from: left)
+    }
+
+    /// Goes to full height, or back to its content's.
+    mutating func fill(_ isFull: Bool) {
+        guard isFull != self.isFull else { return }
+        let left = detent
+        self.isFull = isFull
+        moved(from: left)
+    }
+
+    private mutating func moved(from left: PresentationDetent?) {
+        self.left = left
+        moves += 1
+    }
+
+    var detent: PresentationDetent {
+        isFull ? .large : height.map { .height($0) } ?? .medium
     }
 }
 
@@ -36,25 +59,18 @@ private nonisolated struct SheetRoom: Equatable {
 
 /// A sheet as tall as what it holds, with an inline title, a long one on two lines, the system's
 /// Close, and the drag indicator. It grows and shrinks with its content, in the motion of the row
-/// that opens or closes in it, and scrolls only where the screen is too short for it:
-/// to its end as `needsEnd` turns true, when something to act on has come in there.
+/// that opens or closes in it, and scrolls only where the screen is too short for it. It is at full
+/// height while a page its content pushes is up (`SheetFill`).
 ///
 /// One whose changes wait to be confirmed (`confirming`) has the app's checkmark at the top right,
 /// which keeps them and closes, and is disabled while nothing differs from what the sheet opened
 /// with. Close drops them. A drag down doesn't close the sheet while there are any: where changes
 /// are kept as they are made, it means done.
-///
-/// While its content shows a page of its own, pushed over it (`showsPage`), the sheet goes to
-/// large with the keyboard or a drag, as the exercise's own sheet does, and grows to the system's
-/// medium once the page calls `fitPage`, as its push ends: grown with the push, the page's foot
-/// rode up with the sheet, then dropped. Back from it, it fits its content again.
 struct FittingSheet<Content: View>: View {
     let title: String
     /// Smaller, under the title.
     var subtitle: String?
-    var needsEnd = false
     var confirming: Confirming?
-    var showsPage = false
     @ViewBuilder let content: Content
 
     struct Confirming {
@@ -63,17 +79,8 @@ struct FittingSheet<Content: View>: View {
     }
 
     @State private var fitted = SheetFit()
-    /// The height that fits its content, whether or not a page is over it.
-    @State private var contentHeight: CGFloat?
-    /// The system's medium, inside the safe area: the sheet's height before it is first fitted.
-    @State private var medium: CGFloat?
-    /// Dragged to large, with a page over its content.
-    @State private var isLarge = false
-    @State private var position = ScrollPosition()
+    @State private var rise = SheetRise()
     @State private var room = SheetRoom()
-    /// `needsEnd` has turned true, and the sheet hasn't come to its new height: scrolled to before
-    /// then, the end is where it was.
-    @State private var owesEnd = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -84,20 +91,9 @@ struct FittingSheet<Content: View>: View {
                     .padding([.horizontal, .top], Spacing.md)
                     .padding(.bottom, room.isAboveIndicator ? 0 : Spacing.md)
             }
-            .scrollPosition($position)
-            .onChange(of: needsEnd) { owesEnd = needsEnd }
             .scrollBounceBehavior(.basedOnSize)
             .onScrollGeometryChange(for: CGFloat?.self, of: fittingHeight) { _, height in
-                contentHeight = height ?? contentHeight
-                if !showsPage {
-                    fit(height)
-                }
-            }
-            .onChange(of: showsPage) {
-                isLarge = false
-                if !showsPage {
-                    fit(contentHeight)
-                }
+                fit(height)
             }
             .headerGround()
             .background(Color.pp(.background))
@@ -138,17 +134,16 @@ struct FittingSheet<Content: View>: View {
                 }
             }
         }
-        .environment(\.fitPage, SheetExpansion {
-            fit([contentHeight, medium].compactMap(\.self).max())
-        })
         .interactiveDismissDisabled(confirming?.isChanged == true)
         .onGeometryChange(for: SheetRoom.self, of: SheetRoom.init) { room = $0 }
-        .onGeometryChange(for: CGFloat.self, of: \.size.height) { medium = medium ?? $0 }
-        .modifier(FittedSheet(
-            shown: fitted.height ?? 0,
-            fit: fitted,
-            isLarge: showsPage ? $isLarge : nil,
-        ))
+        .environment(\.fillSheet, SheetFill { isFull in
+            if isFull {
+                rise()
+            }
+            withAnimation(motion) { fitted.fill(isFull) }
+        })
+        .rises(by: rise)
+        .modifier(FittedSheet(moved: fitted.moves, fit: fitted))
         .presentationDragIndicator(.visible)
         .sheetGround()
     }
@@ -162,64 +157,41 @@ struct FittingSheet<Content: View>: View {
         return geometry.contentSize.height + geometry.contentInsets.top
     }
 
-    /// Takes the sheet to `height`: at once the first time, before it has risen far, and with
-    /// Reduce Motion, as its rows open; else in the motion of the row that opened or closed. The
-    /// content's size is the open row's from the first frame of its animation, so the sheet moves
-    /// with it.
+    /// Takes the sheet to `height`. The content's size is the open row's from the first frame of
+    /// its animation, so the sheet moves with it.
     private func fit(_ height: CGFloat?) {
         guard let height else { return }
-        withAnimation(fitted.height == nil || reduceMotion ? nil : .tapChange) {
+        withAnimation(motion) {
             fitted.move(to: height)
-        } completion: {
-            guard owesEnd else { return }
-            owesEnd = false
-            withAnimation(reduceMotion ? nil : .tapChange) {
-                position.scrollTo(edge: .bottom)
-            }
         }
+    }
+
+    /// Nothing the first time, before the sheet has risen far, nor with Reduce Motion, as its rows
+    /// open; else the motion of the row that opened or closed.
+    private var motion: Animation? {
+        fitted.height == nil || reduceMotion ? nil : .tapChange
     }
 }
 
-extension EnvironmentValues {
-    /// Grows a `FittingSheet` for the page pushed over its content; nil in a sheet that needn't.
-    @Entry var fitPage: SheetExpansion?
-}
-
-/// The height as drawn, which the animation runs from the old one to the new one. Until it is
-/// there the old one is a detent too: at no detent as it set off, the sheet jumped to its new
+/// The move as drawn, which the animation runs to its end. Until it is there the old height is a
+/// detent too: at no detent as it set off, the sheet jumped to its new
 /// height in one frame, ahead of its rows. Then the new one is alone, so a drag has one height
-/// to rest at, and large besides where it may go there (`isLarge`).
+/// to rest at.
 private struct FittedSheet: ViewModifier, Animatable {
-    var shown: CGFloat
+    var moved: CGFloat
     let fit: SheetFit
-    /// Whether it is at large; nil where it can't be.
-    let isLarge: Binding<Bool>?
 
     var animatableData: CGFloat {
-        get { shown }
-        set { shown = newValue }
+        get { moved }
+        set { moved = newValue }
     }
 
     func body(content: Content) -> some View {
-        content.presentationDetents(detents, selection: Binding {
-            isLarge?.wrappedValue == true ? .large : detent(fit.height)
-        } set: {
-            isLarge?.wrappedValue = $0 == .large
-        })
+        content.presentationDetents(detents, selection: .constant(fit.detent))
     }
 
     private var detents: Set<PresentationDetent> {
-        var detents: Set = [detent(fit.height)]
-        if let left = fit.left, shown != fit.height {
-            detents.insert(detent(left))
-        }
-        if isLarge != nil {
-            detents.insert(.large)
-        }
-        return detents
-    }
-
-    private func detent(_ height: CGFloat?) -> PresentationDetent {
-        height.map { .height($0) } ?? .medium
+        guard let left = fit.left, moved != fit.moves else { return [fit.detent] }
+        return [left, fit.detent]
     }
 }

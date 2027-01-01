@@ -34,7 +34,7 @@ struct CommentWords: View {
 
 /// An exercise's comments in its sheet, under its cues: with none, the cues' own row, "Comments"
 /// and "Add"; with some, how many, where "Add" was, and the newest whole under the label. A tap
-/// anywhere on it opens them all (`CommentLog`), which the exercise's sheet pushes.
+/// anywhere on it opens them all, in a page of their own (`CommentsPage`).
 public struct CommentsCard: View {
     private let comments: [WrittenComment]?
     private let onTap: () -> Void

@@ -5,8 +5,8 @@ import SwiftUI
 import Testing
 @testable import DesignSystem
 
-/// An exercise's Comments card in its sheet, and the comments in the screen it opens. That
-/// screen's field is a text field on the keyboard, which a snapshot can't show: the UI test
+/// An exercise's Comments card in its sheet, and the comments in the page it opens. That
+/// page's field is a text field on the keyboard, which a snapshot can't show: the UI test
 /// (`aCommentIsSent`) holds it, and `ListOnKeyboardTests` where the list rests.
 @Suite("Comments")
 struct CommentsSnapshotTests {
@@ -56,6 +56,19 @@ struct CommentsSnapshotTests {
         assertThemedSnapshots(
             of: CommentList(comments: Self.written) { _ in }
                 .background(Color.pp(.background)),
+            width: Self.width,
+            includingLight: true,
+        )
+    }
+
+    @Test("Send: gray with nothing to send, the primary key's colors with words")
+    func send() {
+        assertThemedSnapshots(
+            of: HStack(spacing: 0) {
+                SendButton(hasWords: false) { }
+                SendButton(hasWords: true) { }
+            }
+            .background(Color.pp(.surface)),
             width: Self.width,
             includingLight: true,
         )

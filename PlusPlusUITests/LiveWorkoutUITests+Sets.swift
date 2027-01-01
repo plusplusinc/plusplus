@@ -104,18 +104,16 @@ extension LiveWorkoutUITests {
                 )
                 let reps = app.buttons["Reps"]
                 XCTAssertEqual(reps.value as? String, "6 reps", "The set's change reached the plan")
-                // The note, written in its own sheet on the real keyboard; Return starts a new
-                // line and keeps writing, and the checkmark saves it with the line it left trimmed.
+                // The note, written in its own page on the real keyboard; Return starts a new
+                // line and keeps writing, and Back keeps it, the line it left trimmed.
                 let note = app.textViews["Cues"]
                 app.buttons["Cues"].tap()
                 XCTAssertTrue(app.keyboards.element.appears(), "A tap on the note wrote nothing")
-                let save = app.buttons["cuesSheet.save"]
-                XCTAssertFalse(save.isEnabled, "The checkmark was on with nothing written")
                 note.typeText("Seat on 4\n")
                 XCTAssertEqual(note.value(becoming: "Seat on 4\n"), "Seat on 4\n")
                 XCTAssertTrue(app.keyboards.element.exists, "Return ended the writing")
-                app.buttons["cuesSheet.save"].tap()
-                XCTAssertTrue(note.disappears(), "The checkmark left the note's sheet up")
+                app.navigationBars["Cues"].buttons["BackButton"].tap()
+                XCTAssertTrue(note.disappears(), "Back left the note's page up")
                 app.buttons["Close"].tap()
                 XCTAssertTrue(reps.disappears(), "Close left the exercise's sheet up")
                 XCTAssertTrue(
@@ -125,13 +123,13 @@ extension LiveWorkoutUITests {
             }
     }
 
-    /// On Pull-up, its note "Seat on 4" under its name: a paragraph added in the note's sheet,
-    /// after an empty line, is kept, its lines with it, by the checkmark; a change after it is
-    /// thrown away by the × once "Discard Changes" confirms it. What only the running app shows:
-    /// the real keyboard's Return makes a line, and the dialog comes up over the sheet.
+    /// On Pull-up, its note "Seat on 4" under its name: a paragraph added in the note's page,
+    /// after an empty line, is kept, its lines with it, by a swipe back, and a change after it by
+    /// the whole sheet dragged down from the page. What only the running app shows: the real
+    /// keyboard's Return makes a line, and each way out stores what was typed.
     func aNoteKeepsItsLines(in app: XCUIApplication) {
         XCTContext
-            .runActivity(named: "A note keeps its lines by the checkmark; × asks first") { _ in
+            .runActivity(named: "A note keeps its lines, swiped or closed away") { _ in
                 let note = app.textViews["Cues"]
                 let keyboard = app.keyboards.element
                 app.buttons["Cues, Seat on 4"].tap()
@@ -139,34 +137,28 @@ extension LiveWorkoutUITests {
                 // An empty line, then a second paragraph.
                 note.typeText("\n\nlow")
                 XCTAssertEqual(note.value(becoming: "Seat on 4\n\nlow"), "Seat on 4\n\nlow")
-                app.buttons["cuesSheet.save"].tap()
-                XCTAssertTrue(note.disappears(), "The checkmark left the note's sheet up")
+                app.edgeSwipe()
+                XCTAssertTrue(note.disappears(), "The swipe left the note's page up")
                 let card = app.buttons["Cues"]
                 XCTAssertEqual(card.value(becoming: "Seat on 4\n\nlow"), "Seat on 4\n\nlow")
 
+                aCommentIsSent(in: app)
                 card.tap()
                 XCTAssertTrue(keyboard.appears(), "A tap on the note wrote nothing")
                 note.typeText("er")
                 XCTAssertEqual(note.value(becoming: "Seat on 4\n\nlower"), "Seat on 4\n\nlower")
-                app.buttons["cuesSheet.discard"].tap()
-                let discard = app.buttons["Discard Changes"]
-                XCTAssertTrue(discard.appears(), "The × closed a changed note without asking")
-                discard.tap()
-                XCTAssertTrue(note.disappears(), "Discard Changes left the note's sheet up")
-                XCTAssertEqual(card.value as? String, "Seat on 4\n\nlow", "The × kept the change")
-                aCommentIsSent(in: app)
-                app.buttons["Close"].tap()
-                XCTAssertTrue(card.disappears(), "Close left the exercise's sheet up")
+                app.swipeSheetDown(titled: "Cues")
+                XCTAssertTrue(note.disappears(), "The drag left the sheet up")
                 XCTAssertTrue(
-                    app.buttons["Cues, Seat on 4\n\nlow"].appears(),
-                    "The saved note is not under the name, its lines kept",
+                    app.buttons["Cues, Seat on 4\n\nlower"].appears(),
+                    "What was typed is not under the name, its lines kept",
                 )
             }
     }
 
     /// In Pull-up's sheet, its first comment: the keyboard comes up by itself, the arrow sends
     /// what it wrote, the field empties with the keyboard still up, and the card shows it. What
-    /// only the running app shows: the real keyboard with the field on it, inside the sheet.
+    /// only the running app shows: the real keyboard with the field on it, in a sheet.
     private func aCommentIsSent(in app: XCUIApplication) {
         XCTContext.runActivity(named: "A comment written and sent shows on its card") { _ in
             let card = app.buttons["Comments"]
@@ -175,19 +167,24 @@ extension LiveWorkoutUITests {
             let field = app.descendants(matching: .any)["comments.field"]
             let keyboard = app.keyboards.element
             XCTAssertTrue(keyboard.appears(), "With no comments, the keyboard stayed down")
-            field.typeText("Felt easy")
             let send = app.buttons["comments.send"]
-            XCTAssertTrue(send.appears(), "Words in the field brought no arrow")
+            XCTAssertTrue(send.appears(), "The empty field shows no arrow")
+            XCTAssertFalse(send.isEnabled, "The arrow is on with nothing to send")
+            field.typeText("Felt easy")
+            XCTAssertTrue(send.isEnabled, "Words in the field left the arrow off")
             XCTAssertLessThanOrEqual(
                 field.frame.maxY,
                 keyboard.frame.minY,
                 "The keyboard covers the field",
             )
             send.tap()
-            XCTAssertTrue(app.staticTexts["Now, Felt easy"].appears(), "It isn't in the list")
-            XCTAssertTrue(send.disappears(), "The field kept what it sent")
+            let comment = app.staticTexts["Now, Felt easy"]
+            XCTAssertTrue(comment.appears(), "It isn't in the list")
+            XCTAssertFalse(send.isEnabled, "The field kept what it sent")
             XCTAssertTrue(keyboard.exists, "Sending put the keyboard away")
-            app.tapBack()
+            // Over the comment, whose own swipe is not to take it.
+            app.edgeSwipe(at: comment.frame.midY)
+            XCTAssertTrue(field.disappears(), "A swipe back over a comment left its page up")
             XCTAssertEqual(card.value(becoming: "1, Now, Felt easy"), "1, Now, Felt easy")
         }
     }

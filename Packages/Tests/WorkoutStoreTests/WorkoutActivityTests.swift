@@ -41,13 +41,24 @@ struct WorkoutActivityTests {
         #expect(!state.isFinishing)
     }
 
-    @Test("Before a reps set, \"Start in\" shows nothing: the set is up, its numbers large")
+    /// A locked phone showed a set's other side, and the superset's next, as up at once.
+    @Test("\"Start in\" runs before a set of reps: its other side, and a superset's next")
     func countingInToReps() throws {
-        let state = try Self.state(.startIn)
-        #expect(state.count == nil)
-        #expect(state.startInEnd == nil)
-        #expect(Self.figures(state) == ["5|reps", "45|lb"])
-        #expect(state.bars == [[.current], [.toDo], [.toDo]])
+        let squat = try WorkoutExercise.builtIn("Bulgarian split squat") { $0.sets = 2 }
+        var workout = try Workout(exercises: [squat, .builtIn("Push-up") { $0.sets = 2 }])
+        workout.join(squat.id, .below)
+        // Left logged, the right side is up; both logged, the push-up is.
+        for (logged, seconds) in [(1, LiveWorkout.startInSides), (2, LiveWorkout.startIn)] {
+            var (live, now) = WatchFixture.run(workout, sets: logged, then: 0)
+            live.workoutSession = live.beginningCount(at: now)
+            let state = try Self.state(live, at: now)
+            #expect(state.count == nil)
+            #expect(Self.figures(state).first == "10|reps")
+            let end = try #require(state.startInEnd, "After \(logged) logged")
+            #expect(abs(end.timeIntervalSince(now) - Double(seconds)) <= 0.5)
+            #expect(live.activityChange(after: now) == end + LiveWorkout.startInHold)
+            #expect(state.drawn(isStale: true).startInEnd == nil, "Gone as the set begins")
+        }
     }
 
     @Test("Resting names the next set already, with the rest running to its real end")
@@ -139,11 +150,11 @@ struct WorkoutActivityTests {
 
     @Test("In a superset's round, what's next names the member that follows, then the round's rest")
     func supersetRound() throws {
-        let first = try Self.state(WatchFixture.supersetWorkout, sets: 0, then: 6)
+        let first = try Self.state(WatchFixture.supersetWorkout, sets: 0, then: WatchFixture.lead)
         #expect(first.line == "Push-up")
         #expect(first.place == .init(word: "Round", number: 1, total: 3))
         #expect(first.next?.whole == "next Pull-up")
-        let second = try Self.state(WatchFixture.supersetWorkout, sets: 1, then: 6)
+        let second = try Self.state(WatchFixture.supersetWorkout, sets: 1, then: WatchFixture.lead)
         #expect(second.line == "Pull-up")
         #expect(second.place == .init(word: "Round", number: 1, total: 3))
         #expect(second.next?.whole == "next rest 0:30")
@@ -162,7 +173,7 @@ struct WorkoutActivityTests {
             ),
         ])
         workout.join(workout.exercises[0].id, .below)
-        let state = try Self.state(workout, sets: 0, then: 6)
+        let state = try Self.state(workout, sets: 0, then: WatchFixture.lead)
         #expect(state.line == "Dumbbell row")
         #expect(state.side == "Left")
         #expect(state.next?.whole == "next Pull-up")
@@ -194,7 +205,11 @@ struct WorkoutActivityTests {
 
     @Test("An exercise of one set has no place, since \"Set 1 of 1\" says nothing")
     func oneSet() throws {
-        let state = try Self.state(WatchFixture.benchThenSingleArmWorkout, sets: 0, then: 6)
+        let state = try Self.state(
+            WatchFixture.benchThenSingleArmWorkout,
+            sets: 0,
+            then: WatchFixture.lead,
+        )
         #expect(state.line == "Barbell bench press")
         #expect(state.place == nil)
         #expect(state.bars == [[.current]])

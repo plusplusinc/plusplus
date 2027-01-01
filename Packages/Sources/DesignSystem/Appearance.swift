@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// One of the app's two looks, light or dark, as Settings' two pictures choose it (`Look`).
-/// PlusPlus's own colors are the asset catalog's colorsets; with Void on, dark draws
-/// `Palette.void` instead.
+/// One of the app's two looks, light or dark, which Settings holds it to or leaves to the phone
+/// (`AppearanceChoice`). PlusPlus's own colors are the asset catalog's colorsets; with Void on,
+/// dark draws `Palette.void` instead.
 public nonisolated enum Appearance: String, CaseIterable, Sendable {
     case light
     case dark
@@ -11,17 +11,6 @@ public nonisolated enum Appearance: String, CaseIterable, Sendable {
     /// phone, counts as until the phone's own look is read: dark, as the app was before the
     /// choice existed.
     public static let initial = Self.dark
-
-    public init(_ scheme: ColorScheme) {
-        self = scheme == .light ? .light : .dark
-    }
-
-    public var name: String {
-        switch self {
-        case .light: String(localized: "Light")
-        case .dark: String(localized: "Dark")
-        }
-    }
 
     public var colorScheme: ColorScheme {
         switch self {

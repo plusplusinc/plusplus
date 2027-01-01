@@ -228,15 +228,14 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
                     "Balance board hold", "Barbell back squat", "Calf raise", "Step-up",
                     "Inverted row", "Chin-up", "Biceps curl", "Push-up",
                 ])
-                // The note came back, and a tap on it opens its sheet, writing it.
+                // The note came back, and a tap on it opens its page, writing it.
                 app.buttons["Cues, Seat on 4"].tap()
                 let note = app.textViews["Cues"]
                 XCTAssertTrue(app.keyboards.element.appears(), "A tap on the note wrote nothing")
                 XCTAssertTrue(note.value(forKey: "hasKeyboardFocus") as? Bool == true)
                 XCTAssertEqual(note.value as? String, "Seat on 4")
-                // Unchanged, the × closes it without asking.
-                app.buttons["cuesSheet.discard"].tap()
-                XCTAssertTrue(note.disappears(), "The × left the note's sheet up")
+                app.navigationBars["Cues"].buttons["BackButton"].tap()
+                XCTAssertTrue(note.disappears(), "Back left the note's page up")
                 app.buttons["Close"].tap()
                 XCTAssertTrue(
                     app.buttons["Reps"].disappears(),

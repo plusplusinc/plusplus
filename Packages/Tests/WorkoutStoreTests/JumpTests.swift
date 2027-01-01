@@ -204,21 +204,22 @@ struct JumpClockTests {
         #expect(landed.workoutSession.count?.set == landed.planned(1, 1))
         // The workout's time still starts as the set does.
         #expect(landed.workoutSession.elapsed(at: JumpFixture.at(8)) == .zero)
-        #expect(landed.workoutSession.clock(at: JumpFixture.at(9)) == 0)
+        let lead = WatchFixture.lead
+        #expect(landed.workoutSession.clock(at: JumpFixture.at(3 + lead)) == 0)
         let back = landed.jumped(0, at: 5).handling(.startLanded, at: JumpFixture.at(5))
-        #expect(back?.workoutSession.clock(at: JumpFixture.at(11)) == 0)
+        #expect(back?.workoutSession.clock(at: JumpFixture.at(5 + lead)) == 0)
     }
 
     @Test("A running count goes with the set left, unlogged, and starts whole when it is back")
     func duringCount() throws {
         let plank = try JumpFixture.plain().jumped(2, at: 5)
         let landed = try #require(plank.handling(.arrived, at: JumpFixture.at(5)))
-        #expect(landed.timedSet?.startClock == 11)
+        #expect(landed.timedSet?.startClock == 5 + WatchFixture.lead)
         let left = landed.jumped(0, at: 20)
         #expect(left.workoutSession.sets.isEmpty)
         #expect(left.timedSet == nil)
         let back = left.jumped(2, at: 25).handling(.arrived, at: JumpFixture.at(25))
-        #expect(back?.timedSet?.startClock == 31)
+        #expect(back?.timedSet?.startClock == 25 + WatchFixture.lead)
         #expect(back?.timedSet?.length == 30)
     }
 

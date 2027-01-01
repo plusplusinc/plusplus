@@ -70,8 +70,7 @@ struct FinishedView: View {
         .sheet(item: $opened) { sheet($0, of: items) }
     }
 
-    /// The workout's name as its own screen has it, and under it, where that has when it is next
-    /// and how long it takes, when it was and how long it took.
+    /// The workout's name as its own screen has it, and what is under it (`FinishedHead`).
     private func title(
         _ workoutSession: WorkoutSession,
         workout: Workout.ID?,

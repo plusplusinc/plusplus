@@ -32,6 +32,38 @@ struct RoundRestTests {
         #expect(legs.restAfterRound(of: legs.exercises[1].id) == 180)
     }
 
+    @Test("Chest work and shoulder work rest in full, since a press of the chest loads both")
+    func chestLoadsShoulders() throws {
+        let press = try Self.joined("Overhead press", "Push-up")
+        #expect(press.restAfterRound(of: press.exercises[0].id) == 90)
+        // Someone's own, known only by their groups: a halo and a push-up, 60 s the longer.
+        let halo = Self.made(.shoulders)
+        #expect(Self.roundRest(halo, Self.made(.chest)) == 60)
+        #expect(try Self.roundRest(halo, .builtIn("Push-up")) == 60)
+    }
+
+    @Test("Chest work rests less beside a pull for the back of the shoulders, or a stretch")
+    func chestSparesRearShoulders() throws {
+        for pushup in try [.builtIn("Push-up"), Self.made(.chest)] {
+            for other in ["Face pull", "Arm circles forward"] {
+                #expect(try Self.roundRest(pushup, .builtIn(other)) == 30, "\(other)")
+            }
+        }
+    }
+
+    /// One someone created, known only by its muscle group.
+    private static func made(_ group: MuscleGroup) -> WorkoutExercise {
+        let created = CreatedExercise(name: "Mine", muscleGroups: [group])
+        return WorkoutExercise(exercise: Exercise(created: created), weightUnit: .pounds)
+    }
+
+    /// The rest after a round of the two joined.
+    private static func roundRest(_ first: WorkoutExercise, _ second: WorkoutExercise) -> Int? {
+        var workout = Workout(exercises: [first, second])
+        workout.join(first.id, .below)
+        return workout.restAfterRound(of: first.id)
+    }
+
     @Test("A plain row has no superset rest")
     func plain() throws {
         let workout = try Self.joined("Push-up", "Plank", "Dumbbell row")

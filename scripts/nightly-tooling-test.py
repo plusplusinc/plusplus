@@ -866,6 +866,11 @@ func testG() {}
 """
         self.assertEqual(nightly.count_tests(source), 3)
 
+    def test_an_unclosed_multiline_string_is_read_at_once(self):
+        start = time.monotonic()
+        nightly.count_tests('"""' + "\n" * 26)  # seconds when a newline can match two ways
+        self.assertLess(time.monotonic() - start, 0.5)
+
 
 WORKTREE = nightly.ROOT / ".claude/worktrees/night-card"
 NIGHT_DIR = nightly.ROOT / ".build/retro/2026-10-28"

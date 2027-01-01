@@ -9,14 +9,14 @@ import SwiftUI
 /// under it as they grow. They are plain body text in the secondary gray, their line breaks and
 /// empty lines as written. With none, the card is one row, "Add" where a row's value goes; at the
 /// accessibility sizes "Add" goes under the label, as a value does. A tap anywhere on it opens the
-/// cues for writing in a sheet of their own (`CuesSheet`), which the exercise's sheet presents.
+/// cues for writing in a page of their own (`CuesPage`), pushed in the exercise's sheet.
 public struct CuesCard: View {
     private let text: String
     private let onTap: () -> Void
 
     static let label = "Cues"
     static let add = "Add"
-    /// The cues and their "Add", and the placeholder in `CuesSheet`, in the regular gray: the
+    /// The cues and their "Add", and the placeholder in `CuesPage`, in the regular gray: the
     /// tertiary gray read at 3.0:1 in Light (2026-12-23).
     static let ink = ColorToken.textSecondary
 

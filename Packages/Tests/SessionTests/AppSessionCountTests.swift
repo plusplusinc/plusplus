@@ -65,10 +65,11 @@ struct AppSessionCountTests: StoreFixture {
         let planned = PlannedSet(row: row.id, round: 1, side: nil)
         let session = AppSession(workout: workout, store: relaunch(), namer: .muscleGroupsOnly)
         session.save(workout)
-        // The set begins after its "Start in" and its 0:00 hold, 6 s after the landing.
+        // The set begins at 12, after its "Start in" and its 0:00 hold.
+        let landing = 12 - Self.lead
         let steps: [(name: String, change: () -> Void)] = [
-            ("start", { session.start(on: workout.id, at: Self.at(6)) }),
-            ("landed", { session.beginCount(at: Self.at(6)) }),
+            ("start", { session.start(on: workout.id, at: Self.at(landing)) }),
+            ("landed", { session.beginCount(at: Self.at(landing)) }),
             ("+15 s", { session.extendCount(by: 15, at: Self.at(20)) }),
             ("log", { session.log(planned, at: Self.at(30)) }),
         ]
@@ -162,9 +163,10 @@ struct AppSessionCountTests: StoreFixture {
         second.catchUp(at: Self.at(300))
         #expect(writes == 1, "The log and the next count are stored as one change")
         #expect(second.workoutSession?.sets.map(\.numbers.target) == [.time(seconds: 30)])
-        let lead = Self.lead
-        #expect(second.workoutSession?.sets.first?.clockWhenLogged == lead + 30)
-        #expect(second.workoutSession?.count?.startClock == 300 + lead)
+        #expect(second.workoutSession?.sets.first?.clockWhenLogged == Self.lead + 30)
+        // The same exercise, opened after time away.
+        let again = Double(LiveWorkout.startInSides) + LiveWorkout.startInHold
+        #expect(second.workoutSession?.count?.startClock == 300 + again)
     }
 
     @Test("""

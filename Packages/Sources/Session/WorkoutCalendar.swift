@@ -16,8 +16,8 @@ public enum CalendarStatus: Sendable {
 /// How the last write of the workouts coming went, as the screen shows it.
 public enum CalendarSave: Equatable, Sendable {
     /// They were all found in the calendar after it: its name and its color as they are in
-    /// Calendar, and when the next of them starts.
-    case saved(name: String, color: CalendarColor, next: Date)
+    /// Calendar.
+    case saved(name: String, color: CalendarColor)
     case failed
 }
 
@@ -42,6 +42,10 @@ public final class WorkoutCalendar {
     /// How the last write went; nil before the first since it was turned on, and with no workout
     /// coming.
     private var lastSave: CalendarSave?
+    /// The calendar's name and color as last read from Calendar, kept once it is off; until read,
+    /// what one is made with.
+    public private(set) var name = WorkoutCalendarWriter.title
+    public private(set) var color = CalendarColor.made
     /// How many choices to turn it on are waiting on iOS's prompt.
     private var asking = 0
 
@@ -49,7 +53,7 @@ public final class WorkoutCalendar {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let now: () -> Date
     /// Nil until the session knows it, and the calendar stays as it is until then.
-    @ObservationIgnored private var plan: CalendarPlan?
+    private var plan: CalendarPlan?
     /// Counts the choices, so one made during a write isn't undone by what the write found.
     @ObservationIgnored private var choices = 0
     /// Whether it was turned on since the calendar was last found, so another may be made.
@@ -97,6 +101,11 @@ public final class WorkoutCalendar {
     /// once isn't shown as failed.
     public var save: CalendarSave? {
         status == .on ? lastSave : nil
+    }
+
+    /// The next workout coming as its event, whether or not it is in the calendar (`save`).
+    public var next: CalendarEvent? {
+        plan?.upcoming.first.map(CalendarEvent.init)
     }
 
     /// Turns it on or off. The one place iOS is asked for permission: turned on without it, its
@@ -214,6 +223,9 @@ public final class WorkoutCalendar {
         // Something changed meanwhile, so the write that follows at once has the answer.
         if !isStale, save != lastSave {
             lastSave = save
+            if case let .saved(name, color) = save {
+                (self.name, self.color) = (name, color)
+            }
         }
     }
 
@@ -248,11 +260,11 @@ public final class WorkoutCalendar {
             .write(plan, in: found, written: written, now: now()) { @MainActor [weak self] in
                 self?.written = $0
             }
-        guard let next = plan.upcoming.first else { return nil }
+        guard !plan.upcoming.isEmpty else { return nil }
         guard let saved = await writer.saved(plan, in: found, written: written, now: now()) else {
             Logger.session.error("The calendar was written, but not every workout is in it")
             return .failed
         }
-        return .saved(name: saved.title, color: saved.color, next: next.startsAt)
+        return .saved(name: saved.title, color: saved.color)
     }
 }

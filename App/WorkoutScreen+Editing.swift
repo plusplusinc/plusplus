@@ -109,19 +109,7 @@ extension WorkoutScreen {
                     }
                 },
                 opensCustomizing: opened.opensCustomizing,
-                // Shown as it is stored (`ShownScreen.show`); a note moves no row, so the foot
-                // is left to settle as whatever else is under way has it, a Remove's included.
-                onNote: { note in
-                    let exercise = item.wrappedValue.exercise.id
-                    Task {
-                        await session.setNote(
-                            note,
-                            of: exercise,
-                            weightUnit: weightUnit,
-                        )
-                    }
-                },
-                opensEditingNote: opened.editsNote,
+                opensOnCues: opened.editsNote,
             )
             .task {
                 if item.wrappedValue.plan.heartRateTarget != nil {

@@ -1,0 +1,168 @@
+import DesignSystem
+import Session
+import SwiftUI
+import WorkoutStore
+
+/// An exercise's words in its sheet, in a workout, a plan, and Log: its cues (`CuesCard`), stored
+/// as its note, over its comments (`CommentsCard`). A tap on either pushes its page in the sheet
+/// (`CuesPage`, `CommentsPage`), the sheet at full height while one is up (`SheetFill`).
+///
+/// The cues are kept as they are typed: the card has them as Back or a swipe shows it again, and
+/// they are stored, trimmed, as the page goes, the whole sheet closed from it included, and as the
+/// app is left.
+struct ExerciseWords: View {
+    enum Page {
+        case cues
+        case comments
+    }
+
+    private let exercise: Exercise
+    private let session: AppSession
+    /// The finished workout it is looked back at in, which a comment written here is then of.
+    private let finished: WorkoutSession.ID?
+    /// Runs with the tap that opens a page.
+    private let onOpen: () -> Void
+
+    @State private var page: Page?
+    /// The cues as typed here, shown until the sheet goes, so the stored ones never flash back
+    /// while a save lands; nil until the first change.
+    @State private var draft: String?
+    /// The cues as last stored from here.
+    @State private var saved: String?
+    @Environment(\.fillSheet) private var fillSheet
+    @Environment(\.weightUnit) private var weightUnit
+
+    /// `page` is the one it opens on, in a sheet then at full height already.
+    init(
+        of exercise: Exercise,
+        session: AppSession,
+        finished: WorkoutSession.ID? = nil,
+        page: Page? = nil,
+        onOpen: @escaping () -> Void = { },
+    ) {
+        self.exercise = exercise
+        self.session = session
+        self.finished = finished
+        self.onOpen = onOpen
+        _page = State(initialValue: page)
+    }
+
+    var body: some View {
+        // As far apart as the sheet's other cards.
+        VStack(spacing: Spacing.sm) {
+            CuesCard(text: cues.trimmedNote) { open(.cues) }
+            WrittenComments(comments: session.comments[exercise.id]) { comments in
+                CommentsCard(comments) { open(.comments) }
+            }
+        }
+        .navigationDestination(item: Binding { page } set: { if $0 == nil { close() } }) { page in
+            switch page {
+            case .cues:
+                CuesPage(text: Binding { cues } set: { draft = $0 })
+                    .onDisappear(perform: save)
+                    .onReceive(
+                        NotificationCenter.default
+                            .publisher(for: UIApplication.willResignActiveNotification),
+                    ) { _ in save() }
+            case .comments:
+                ExerciseComments(id: exercise.id, session: session, finished: finished)
+            }
+        }
+    }
+
+    private var cues: String {
+        draft ?? exercise.note
+    }
+
+    private func open(_ page: Page) {
+        onOpen()
+        // Before the push (`SheetRise`).
+        fillSheet(true)
+        self.page = page
+    }
+
+    private func close() {
+        page = nil
+        fillSheet(false)
+    }
+
+    private func save() {
+        guard let words = draft?.trimmedNote, words != saved ?? exercise.note else { return }
+        saved = words
+        Task { [session, id = exercise.id, weightUnit] in
+            await session.setNote(words, of: id, weightUnit: weightUnit)
+        }
+    }
+}
+
+/// An exercise's comments, wired to the session, which it reads itself, so a comment redraws
+/// neither the exercise's sheet nor what is behind it.
+private struct ExerciseComments: View {
+    let id: Exercise.ID
+    let session: AppSession
+    let finished: WorkoutSession.ID?
+
+    var body: some View {
+        WrittenComments(comments: session.comments[id]) { comments in
+            CommentsPage(comments, draft: draft) {
+                session.comment(draft.wrappedValue, on: id, in: finished)
+            } onDelete: { comment in
+                session.deleteComment(comment, on: id)
+            }
+        }
+    }
+
+    /// Kept by the session, so words left unsent are there when the comments are next opened.
+    private var draft: Binding<String> {
+        Binding { session.commentDrafts[id] ?? "" } set: { session.commentDrafts[id] = $0 }
+    }
+}
+
+/// Comments as they are drawn, each with when it was written as that reads now: on the newest
+/// one's own minutes, so its "Now" goes as its first minute ends.
+private struct WrittenComments<Content: View>: View {
+    let comments: [ExerciseComment]?
+    @ViewBuilder let content: ([WrittenComment]?) -> Content
+
+    @State private var openedAt = Date.now
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let newest = comments?.last
+        TimelineView(.periodic(
+            from: newest?.writtenAt ?? openedAt,
+            by: ExerciseComment.nowLength,
+        )) { context in
+            content(comments?.map { comment in
+                WrittenComment(
+                    id: comment.id,
+                    when: comment.whenText(
+                        at: context.date,
+                        isNewest: comment.id == newest?.id,
+                        locale: locale,
+                    ),
+                    words: comment.text,
+                )
+            })
+        }
+    }
+}
+
+/// Takes the sheet a page is pushed in to full height, and, the page gone, back to the height it
+/// had.
+struct SheetFill: Equatable {
+    let fill: (Bool) -> Void
+
+    func callAsFunction(_ isFull: Bool) {
+        fill(isFull)
+    }
+
+    /// Always equal, as `SheetExpansion` is and for its reasons.
+    static func == (_: Self, _: Self) -> Bool {
+        true
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var fillSheet = SheetFill { _ in }
+}
