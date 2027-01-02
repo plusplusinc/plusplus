@@ -57,13 +57,17 @@ device() {
     xcrun simctl spawn "$SIMULATOR_UDID" "$@" 2> >(grep -v getpwuid_r >&2)
 }
 
-# A shared iPhone boots with keyboard minimization off (see common.sh); `reset`
-# reboots a booted one only when it finds it on: a hardware key event since (`axe type`, the
-# rename UI test's key presses) or a boot outside the scripts turns it on.
+# A shared iPhone boots with keyboard minimization off (see common.sh). A hardware key event since
+# (`axe type`, the rename UI test's key presses) or a boot outside the scripts turns it on. `reset`
+# turns it off through the simulator's own `defaults`, not in its file: the next app launched has
+# the whole keyboard, and later key events in that boot left it so (iOS 27.3, 2026-12-25). It
+# reboots only when the setting still reads on.
 reset_keyboard() {
     boot_simulator
+    keyboard_minimization_is_off && return
+    device defaults write "$KEYBOARD_PREFERENCES" "$KEYBOARD_MINIMIZATION" -bool NO || true
     if ! keyboard_minimization_is_off; then
-        echo "keyboard minimization is on; rebooting $SIMULATOR_NAME with it off" >&2
+        echo "keyboard minimization stays on; rebooting $SIMULATOR_NAME with it off" >&2
         reboot_simulator
     fi
 }
