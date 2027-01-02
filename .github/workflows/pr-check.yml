@@ -1,9 +1,9 @@
 # The one required check on every pull request to main, "PR check" (docs/pr-check.md). A PR whose
 # changed files all match the base branch's .github/no-code-paths gets scripts/lint.sh on those
 # files and passes; any other waits for Xcode Cloud's result on the same commit and passes or
-# fails with it. Either way, it first fails a PR whose scripts fail their own tests, whose diff
-# undoes a recent commit on main, or whose body lacks the Card, Verified, and Friction lines the
-# nightly retro reads.
+# fails with it. Either way, it first fails a PR whose scripts fail their own tests, that copies
+# code (scripts/dup.sh), whose diff undoes a recent commit on main, or whose body lacks the Card,
+# Verified, and Friction lines the nightly retro reads.
 # The main ruleset (.github/rulesets/main.json) names only "PR check"; renaming it means updating
 # the ruleset.
 name: PR check
@@ -78,6 +78,9 @@ jobs:
           scripts/test.sh scripts
         env:
           PR_CHECK_BASE: origin/main
+      # Here, beside the token that only reads, since it runs an npm package.
+      - name: Copied code
+        run: scripts/dup.sh
 
   pr-check:
     name: PR check
@@ -103,7 +106,7 @@ jobs:
       - name: Script tests
         run: |
           if [ "$SCRIPTS" != success ]; then
-            echo "::error title=PR check::Script tests: $SCRIPTS; that job's log says why"
+            echo "::error title=PR check::Script tests and copied code: $SCRIPTS; that job's log says why"
             exit 1
           fi
 

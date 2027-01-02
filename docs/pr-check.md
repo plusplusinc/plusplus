@@ -48,6 +48,10 @@ line that links a card has to say `finishes` or `part of` before the link, which
 PRs (`.github/dependabot.yml`) pass it: the workflow hands the script the PR's author, and
 `dependabot[bot]`'s body is the bot's own, with no session behind it.
 
+The "Script tests" job also runs `scripts/dup.sh`, which fails when the app or the tests hold more
+lines of copied Swift than the numbers in that script, naming the copies `main` doesn't have. It
+isn't in `scripts/lint.sh` because its tool, jscpd, needs Node, which Xcode Cloud lacks.
+
 A first job, "Route", reads which of the two a PR is, beside "Script tests"; "PR check" then
 lints or waits. All three run on `ubuntu-24.04`, free on a public repository, and when either of
 the first two fails, "PR check" fails too, pointing to its log. The docs-only lint needs no Swift tools: `scripts/lint.sh` given paths
