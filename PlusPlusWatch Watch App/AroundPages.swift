@@ -115,8 +115,9 @@ struct EndChoicePage: View {
 /// workout's name over them, too) are whole only in the band clear of the clock and the page dots,
 /// and shrink and fade as they leave it. The band
 /// starts `WatchPage.topInset` down, and under the clock's line where the clock comes down to it
-/// (`WatchPage.underClock`), so a long name never runs under the clock; it ends
-/// `WatchPage.listFoot` from the bottom. With Reduce Motion, the rows only fade.
+/// (`WatchPage.underClock`), so a long name never runs under the clock, at rest or
+/// scrolling past; it ends `WatchPage.listFoot` from the bottom. With Reduce Motion, the rows only
+/// fade.
 struct ListPage: View {
     let name: String
     let rows: [WatchListRow]
@@ -179,11 +180,24 @@ private struct ListRows: View {
             .scrollClipDisabled()
             .padding(.top, WatchPage.firstLineTop(clockRoom: clockRoom))
             .padding(.bottom, WatchPage.listFoot)
+            .mask { belowClock }
             .onAppear {
                 if let current = rows.first(where: { $0.dot == .current }) {
                     proxy.scrollTo(current.id, anchor: .center)
                 }
             }
+        }
+    }
+
+    /// The page below the clock's digits, fading in just above the band: a tall row, still partly
+    /// there as its first line passes the clock, would run under them.
+    private var belowClock: some View {
+        let fade: CGFloat = 6
+        return VStack(spacing: 0) {
+            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                .frame(height: fade)
+                .padding(.top, WatchPage.firstLineTop(clockRoom: clockRoom) - fade)
+            Color.black
         }
     }
 
@@ -221,8 +235,8 @@ private struct SectionStart: View {
 }
 
 /// A list row, or the list's title, shrinking toward its leading edge and fading as it leaves
-/// the list's clear band, as on a wheel: gone by the time a third of it is out, so none of it
-/// reads beside the clock or over the page dots; only fading with Reduce Motion.
+/// the list's clear band, as on a wheel: gone by the time a third of it is out; only fading with
+/// Reduce Motion.
 private struct LeavesTheBand: ViewModifier {
     let fadesOnly: Bool
 
