@@ -135,8 +135,8 @@ extension LogScreen {
     }
 
     /// Lazy, since Log lists every finished workout there is. A row swiped left shows the
-    /// system's red Delete, which asks first in a centered alert, "Delete from Log?" over the
-    /// name and day (`LogScreen.delete(_:)`).
+    /// system's red Delete, which asks first in a centered alert, Delete workout “Push” from Log?
+    /// over its day (`LogScreen.delete(_:)`).
     private func workoutSessionRows(_ log: WorkoutLog) -> some View {
         let shown = log.workoutSessions.filter { !leaving.contains($0.id) }
         return LazyVStack(alignment: .leading, spacing: 0) { ForEach(shown) { workoutSession in

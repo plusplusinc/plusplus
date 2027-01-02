@@ -104,7 +104,7 @@ extension WorkoutAutosaveUITests {
             let delete = app.buttons["Delete exercise"]
             XCTAssertTrue(delete.settles(), "Delete exercise kept moving")
             delete.tap()
-            let message = app.answerAlert("Delete Zq?", with: "Delete exercise")
+            let message = app.answerAlert("Delete exercise \u{201C}Zq\u{201D}?", with: "Delete")
             XCTAssertTrue(
                 message.hasPrefix("It will be removed from this workout."),
                 "The question doesn't name the open workout: \(message)",

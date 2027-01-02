@@ -87,7 +87,7 @@ struct EquipmentChecklist: View {
         ))
         .navigationDestination(item: $editor, destination: editorScreen)
         .alert(
-            "Delete \(deleting.flatMap(list.name(of:)) ?? "")?",
+            "Delete equipment \u{201C}\(deleting.flatMap(list.name(of:)) ?? "")\u{201D}?",
             isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } },
         ) {
             Button("Cancel", role: .cancel) { }

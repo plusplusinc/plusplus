@@ -193,7 +193,7 @@ extension WorkoutDrawerUITests {
             XCTAssertTrue(delete.appears(), "The form has no Delete exercise")
             XCTAssertTrue(delete.settles(), "Delete exercise kept moving")
             delete.tap()
-            app.answerAlert("Delete Zq?", with: "Delete exercise")
+            app.answerAlert("Delete exercise \u{201C}Zq\u{201D}?", with: "Delete")
             XCTAssertTrue(name.disappears(), "Delete left the form up")
             XCTAssertTrue(search.exists, "Delete closed Add exercise with the form")
             // The row leaves a rest after the list is back.

@@ -26,7 +26,7 @@ struct LogScreen: View {
     /// The finishes of a workout pushed onto one here, whose impacts play above this screen.
     @Binding var finishBeats: FinishBeats
 
-    /// The workout session Delete last asked about, kept as the alert goes, so its line keeps the
+    /// The workout session Delete last asked about, kept as the alert goes, so the alert keeps its
     /// name and day.
     @State var deleting: WorkoutSession?
     @State var isAskingToDelete = false
@@ -110,18 +110,17 @@ struct LogScreen: View {
             }
         }
         // Outside the stack, as Workouts': centered, with the system's colors.
-        // "Delete <name>?", Workouts' words, read here as deleting the workout itself: the title
-        // names Log, and the line under it the one time through.
+        // Workouts' Delete workout “Push”? would read here as deleting the workout itself: the
+        // title names Log too, and the line under it the day of the one time through.
         .alert(
-            "Delete from Log?",
+            "Delete workout \u{201C}\(deleting?.listedName ?? "")\u{201D} from Log?",
             isPresented: $isAskingToDelete,
             presenting: deleting,
         ) { workoutSession in
             Button("Cancel", role: .cancel) { }
             Button("Delete", role: .destructive) { delete(workoutSession.id) }
         } message: { workoutSession in
-            let day = workoutSession.dayText(locale: locale, calendar: calendar)
-            Text("\(workoutSession.listedName), \(day)")
+            Text(workoutSession.dayText(locale: locale, calendar: calendar))
         }
         .endWorkoutDialog(choosing: $pushedEnd, session: session)
         .task { await bringIn() }

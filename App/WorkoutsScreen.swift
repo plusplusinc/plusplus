@@ -33,9 +33,9 @@ import WorkoutStore
 ///
 /// A row swiped left shows the system's red Delete, and a row held opens the system's context
 /// menu with Delete, red with a trash, the held row lifted on a rounded platter in the screen's
-/// color, as a row in Add exercise is. Either asks first in a centered alert, "Delete <name>?",
-/// the name as the row shows it; confirmed, the row leaves and the rows below close the gap,
-/// and the screen stays on Workouts (`AppSession.delete(_:)`).
+/// color, as a row in Add exercise is. Either asks first in a centered alert, Delete workout
+/// “Push”?, the name as the row shows it; confirmed, the row leaves and the rows below close the
+/// gap, and the screen stays on Workouts (`AppSession.delete(_:)`).
 struct WorkoutsScreen: View {
     @Bindable var session: AppSession
     let namer: WorkoutNamer
@@ -213,7 +213,7 @@ struct WorkoutsScreen: View {
         }
         // Outside the stack, as the picker's: centered, with the system's colors.
         .alert(
-            "Delete \(deleting.map(namer.listedName(of:)) ?? "")?",
+            "Delete workout \u{201C}\(deleting.map(namer.listedName(of:)) ?? "")\u{201D}?",
             isPresented: $isAskingToDelete,
             presenting: deleting,
         ) { workout in
