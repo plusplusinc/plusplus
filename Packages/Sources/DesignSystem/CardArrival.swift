@@ -1,8 +1,8 @@
 import SwiftUI
 
 extension View {
-    /// A card a tap adds among others in a stack, as Routine's Add subroutine does, on its way in
-    /// (`RowArrival`): while `isArriving` it takes no room and draws nothing; let go, its room
+    /// A card a tap adds among others in a stack, as Routine's Create subroutine does, on its way
+    /// in (`RowArrival`): while `isArriving` it takes no room and draws nothing; let go, its room
     /// opens, pushing what is below down as far on every frame, as it fades in, both on the
     /// change's own animation. With Reduce Motion its room is there at once and it fades in on
     /// `.fade`. In place, it isn't clipped: a row swiped open runs past its edges.

@@ -81,10 +81,10 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
             XCTAssertTrue(app.drawerTitle.disappears(), "A tap on the sliver left it open")
             // One +, floating at the bottom, none left in the bar.
-            let new = app.buttons.matching(NSPredicate(format: "label == 'New workout'"))
-            XCTAssertEqual(new.count, 1, "Workouts shows other than one New workout")
+            let new = app.buttons.matching(NSPredicate(format: "label == 'Create workout'"))
+            XCTAssertEqual(new.count, 1, "Workouts shows other than one Create workout")
             XCTAssertGreaterThan(new.firstMatch.frame.midY, app.frame.midY, "The + isn't low")
-            app.buttons["New workout"].tap()
+            app.buttons["Create workout"].tap()
             XCTAssertEqual(title.value(becoming: "New workout"), "New workout")
             newWorkoutDimsDelete(in: app)
             app.tapBack()

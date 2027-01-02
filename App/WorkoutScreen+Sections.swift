@@ -5,10 +5,10 @@ import WorkoutStore
 /// The workout's sections as cards on the rail, and making, removing, and filling them. Naming one
 /// is `WorkoutScreen+Naming.swift`'s.
 ///
-/// "New section", in an exercise's sheet and in the menu a hold on it opens, puts that exercise,
-/// and all below it in its section, in a card of their own, and "Add section", under the cards, an
-/// empty one at the bottom; either way its name is then ready to type. None of it is offered during
-/// a workout, where a card shows its name and no menu.
+/// "Create section", in an exercise's sheet and in the menu a hold on it opens, puts that exercise,
+/// and all below it in its section, in a card of their own; under the cards, it makes an empty one
+/// at the bottom. Either way its name is then ready to type. None of it is offered during a
+/// workout, where a card shows its name and no menu.
 extension WorkoutScreen {
     /// One for each section of `drawn`, the workout as the list draws it, none for one that has
     /// none. An exercise swapped partway has both its rows in its section.
@@ -65,7 +65,7 @@ extension WorkoutScreen {
         }
     }
 
-    /// "New section" for `id`; nil where none can start: in a workout, and on the exercise,
+    /// "Create section" for `id`; nil where none can start: in a workout, and on the exercise,
     /// or superset, already first in its section.
     func newSection(at id: WorkoutExercise.ID) -> (() -> Void)? {
         guard live == nil, workout.canStartSection(at: id) else { return nil }

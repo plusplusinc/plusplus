@@ -145,7 +145,9 @@ struct ExerciseListSnapshotTests {
         .frame(height: 400)
     }
 
-    @Test("New equipment's Properties: Weight with its switch on, then Weight unit, as the app's")
+    @Test(
+        "Create equipment's Properties: Weight with its switch on, then Weight unit, as the app's",
+    )
     func equipmentProperties() {
         assertThemedSnapshots(
             of: Self.properties(hasWeight: .constant(true), unit: nil),

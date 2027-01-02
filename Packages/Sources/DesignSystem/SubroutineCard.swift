@@ -99,7 +99,7 @@ public struct SubroutineCard<Rows: View>: View {
     }
 }
 
-/// A subroutine's card over "Add subroutine", its days and Shuffle working.
+/// A subroutine's card over "Create subroutine", its days and Shuffle working.
 private struct PreviewPage: View {
     let name: String
     @State var chosen: Set<Int>
@@ -140,7 +140,7 @@ private struct PreviewPage: View {
                     }
                 },
             )
-            AddPill("Add subroutine") { }
+            AddPill("Create subroutine") { }
         }
         .padding(Spacing.md)
         .frame(maxHeight: .infinity, alignment: .top)

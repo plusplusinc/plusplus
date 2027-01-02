@@ -17,7 +17,7 @@ extension RailMenuItem {
                 RailMenuItem("Jump to here", systemImage: "arrow.right.circle", action: $0)
             },
             newSection.map {
-                RailMenuItem("New section", systemImage: "rectangle", action: $0)
+                RailMenuItem("Create section", systemImage: "rectangle", action: $0)
             },
             swap.map {
                 RailMenuItem("Swap exercise…", systemImage: "arrow.left.arrow.right", action: $0)

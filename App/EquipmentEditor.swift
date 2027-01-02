@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-/// New equipment, pushed in Customize's sheet from Equipment's + Create equipment (or a search's
+/// Create equipment, pushed in Customize's sheet from Equipment's row of that name (or a search's
 /// Create "Sandbag", the name filled in), and the same screen from a piece's Edit…, titled with
 /// its name. Drawn as Customize's form: a Name row (`ExerciseNameRow`), then Properties
 /// (`EquipmentProperties`). The system back button leads and leaves it unsaved; the ✓ trails, the
@@ -136,10 +136,10 @@ struct EquipmentEditor: View {
     }
 }
 
-#Preview("New") {
+#Preview("Create") {
     NavigationStack {
         EquipmentEditor(
-            title: "New equipment",
+            title: "Create equipment",
             name: "Sandbag",
             original: nil,
             canName: { EquipmentList.builtIn.canName($0) },

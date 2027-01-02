@@ -19,7 +19,7 @@ extension TitleWrappingUITests {
             // The drawer opens, its mark moves, and it closes over the list: about a second.
             XCTAssertTrue(app.drawerTitle.appears(), "Go to Workouts opened no drawer")
             XCTAssertTrue(app.drawerTitle.disappears(within: 3), "The drawer stayed open")
-            XCTAssertTrue(app.buttons["New workout"].appears(), "Go to Workouts left Log")
+            XCTAssertTrue(app.buttons["Create workout"].appears(), "Go to Workouts left Log")
             XCTAssertTrue(app.buttons["Menu"].exists, "Workouts came with no ++, as if pushed")
         }
         XCTContext.runActivity(named: "A slow press on ++ beside the search opens it") { _ in

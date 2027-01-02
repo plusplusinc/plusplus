@@ -8,7 +8,7 @@ import WorkoutStore
 /// each opening in a page pushed in the sheet (`ExerciseWords`).
 /// A row's stepper opens one at a time. Changes apply as they're made, a ruler's drag at the
 /// lift and as it comes to rest, not on every tick. The More menu
-/// holds Jump to here, in a workout with somewhere to go (`onJump`); New section, outside one,
+/// holds Jump to here, in a workout with somewhere to go (`onJump`); Create section, outside one,
 /// where a section can start (`onNewSection`); Swap exercise…, while a set
 /// is left to do, which pushes the list to pick another from inside the sheet at full height
 /// (`SwapScreen`), back coming to the sheet at its old height and a pick closing it;

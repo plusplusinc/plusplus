@@ -50,7 +50,7 @@ final nonisolated class SectionsUITests: XCTestCase {
         XCTContext.runActivity(named: "A hold in a card opens the row's menu") { _ in
             rows.element(boundBy: 1).center.press(forDuration: 1)
             XCTAssertTrue(app.buttons["Customize…"].appears(), "The hold opened no menu")
-            XCTAssertTrue(app.buttons["New section"].exists, "The menu has no New section")
+            XCTAssertTrue(app.buttons["Create section"].exists, "The menu has no Create section")
             attach(named: "sections-menu")
             app.point(x: 20, y: app.frame.maxY - 20).tap()
             XCTAssertTrue(app.buttons["Customize…"].disappears(), "The menu stayed up")
@@ -113,12 +113,12 @@ final nonisolated class SectionsUITests: XCTestCase {
     @MainActor
     private func newSectionIsNamedFromAChip(in app: XCUIApplication) {
         XCTContext
-            .runActivity(named: "New section's name has the keyboard, and a chip fills it") { _ in
+            .runActivity(named: "Create section brings the keyboard, and a chip names it") { _ in
                 app.exerciseRows.element(boundBy: 3).tap()
                 let more = app.buttons["exerciseSheet.more"]
                 XCTAssertTrue(more.appears(), "Tapping a row opened no sheet")
                 more.tap()
-                app.buttons["New section"].tap()
+                app.buttons["Create section"].tap()
                 nameIsBeingTyped(in: app)
                 // Which the keyboard corrects to "The" as the field lets go.
                 for key in ["T", "e", "h"] {
@@ -149,7 +149,7 @@ final nonisolated class SectionsUITests: XCTestCase {
     @MainActor
     private func addSectionIsFilledFromItsOwnRow(in app: XCUIApplication) {
         XCTContext
-            .runActivity(named: "Add section's card is named, and its own row fills it") { _ in
+            .runActivity(named: "The pill's card is named, and its own row fills it") { _ in
                 app.buttons["workout.addSection"].tap()
                 nameIsBeingTyped(in: app)
                 app.typeText("Later\n")

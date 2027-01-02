@@ -1,7 +1,7 @@
 import DesignSystem
 import SwiftUI
 
-/// Customize's Name row (`ExerciseForm`), and New equipment's (`EquipmentEditor`): the label
+/// Customize's Name row (`ExerciseForm`), and Create equipment's (`EquipmentEditor`): the label
 /// and the name on one line, the name trailing, while the name fits beside it. A longer name, or
 /// any at the accessibility sizes, goes under the label, leading, and wraps, measured from a
 /// hidden copy of the name. One field either way, so typing across the line keeps the keyboard

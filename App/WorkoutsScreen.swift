@@ -186,7 +186,7 @@ struct WorkoutsScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             // Where the workout screen's + sits on an empty workout.
             .floatingButton(
-                Button("New workout", systemImage: "plus") {
+                Button("Create workout", systemImage: "plus") {
                     UIApplication.shared.dropKeyboard()
                     Task { await session.startNew() }
                 },

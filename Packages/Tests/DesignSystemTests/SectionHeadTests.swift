@@ -11,12 +11,12 @@ import UIKit
 @MainActor
 @Suite("Section controls")
 struct SectionHeadTests {
-    @Test("The names over the keyboard run off the edge where they don't fit; Add section wraps")
+    @Test("The names over the keyboard run off the edge where they don't fit; Create section wraps")
     func controls() {
         assertThemedSnapshots(
             of: VStack(spacing: Spacing.lg) {
                 SectionNameChips { _ in }
-                AddPill("Add section") { }
+                AddPill("Create section") { }
             }
             .onSnapshotScreen(),
             width: 390,
