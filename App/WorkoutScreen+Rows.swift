@@ -19,16 +19,17 @@ extension WorkoutScreen {
             .environment(\.restSkips, restSkips)
             .environment(\.openSet, setOpener(for: item.id, current: currentID))
             .id(item.id)
-            .topSpace(item.id == currentID ? Self.currentTopSpace : 0)
+            .topSpace(topSpace(of: item.id, current: currentID))
             // Only while it is read: as the list scrolls, every change redraws the screen. And
             // not from a list fading out as another comes in: each landed the scroll on its own
             // row, which moved the other's, without end.
             .reportingPlace(item.id == tracking.placing) { place in
                 if tracking.list == listChanges {
-                    placeCurrent(place)
+                    placeRow(item.id, at: place)
                 }
             }
-            .landingMark(item.id == tracking.placing)
+            // First in a section, its card's head has the mark.
+            .landingMark(item.id == tracking.placing && tracking.section == nil)
             // Until an added row has entered it takes no taps, and its frame is where it will be
             // rather than where it is drawn, so VoiceOver and the UI tests find it once it has.
             .accessibilityEntering(item.id == entering)
@@ -39,7 +40,7 @@ extension WorkoutScreen {
                 rowFrames.restingPitch[item.id] = $0
             }
             // The whole row, its insets included, as the rail stacks it.
-            .reportingFrame(tracking.isOn) { rowFrames.tops[item.id] = $0.minY }
+            .reportingFrame(tracking.isOn) { rowFrames.rows[item.id] = $0 }
             .reportingFrame(item.id == tracking.swapped) { rowFrames.swapped = $0 }
             .contentShape(.rect)
             .onTapGesture {
@@ -53,6 +54,15 @@ extension WorkoutScreen {
             .swipeToDelete(item.id, isOn: tracking.swipes(item.id, current: currentID)) {
                 delete($0)
             }
+    }
+
+    /// Row `id`'s own space above its label. None first in a section: the card's edge lands under
+    /// the bar, and the section's name is its room.
+    private func topSpace(
+        of id: WorkoutExercise.ID,
+        current: WorkoutExercise.ID?,
+    ) -> CGFloat {
+        id == current && landingSection(of: id) == nil ? Self.currentTopSpace : 0
     }
 
     /// The row about to become current: from the mark of the set before it, or from the end of the
@@ -110,10 +120,10 @@ extension WorkoutScreen {
             // current exercise either: the key logs.
             .accessibilityActions {
                 if canReorder {
-                    if let up = workout.slotMovingUp(id) {
+                    if let up = workout.slotMovingUp(id, skippingEmpty: live != nil) {
                         Button("Move up") { step(id, to: up, wentUp: true) }
                     }
-                    if let down = workout.slotMovingDown(id) {
+                    if let down = workout.slotMovingDown(id, skippingEmpty: live != nil) {
                         Button("Move down") { step(id, to: down, wentUp: false) }
                     }
                     supersetActions(id)
@@ -232,6 +242,8 @@ struct RowTracking {
     let isOn: Bool
     /// The row that reports its place (`WorkoutScreen.growingID(in:current:)`), while `isOn`.
     let placing: WorkoutExercise.ID?
+    /// The section whose card that row lands by (`WorkoutScreen.landingSection(of:)`).
+    let section: WorkoutSection.ID?
     /// The row about to become current (`WorkoutScreen.comingUp`).
     let comingUp: WorkoutExercise.ID?
     /// The row swapped and not yet drawn so, whose frame the scroll to it reads (`SwapHold`).
@@ -243,6 +255,7 @@ struct RowTracking {
         list: Int,
         isOn: Bool,
         growing: WorkoutExercise.ID?,
+        in section: WorkoutSection.ID?,
         comingUp: WorkoutExercise.ID?,
         swapped: WorkoutExercise.ID?,
         parts: WorkoutParts?,
@@ -250,6 +263,7 @@ struct RowTracking {
         self.list = list
         self.isOn = isOn
         placing = isOn ? growing : nil
+        self.section = isOn ? section : nil
         self.comingUp = comingUp
         self.swapped = swapped
         self.parts = parts

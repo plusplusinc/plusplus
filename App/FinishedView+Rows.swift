@@ -17,6 +17,12 @@ extension FinishedView {
         let done = FinishedRows(
             items.map { Row(id: $0.id, done: $0, plan: plans[$0.id]) },
             links: Set(items.filter(\.joinsNext).map(\.id)),
+            cards: items.sections.map { section in
+                RailCard(
+                    id: section.id,
+                    rows: items.filter { $0.section?.id == section.id }.map(\.id),
+                )
+            },
         )
         let plan = workout.map { workout in
             FinishedRows(
@@ -28,9 +34,32 @@ extension FinishedView {
                 links: Set(workout.joinedToNext.compactMap { keys[$0] }),
                 doneOnce: Set(workout.doneOnce.compactMap { keys[$0] }),
                 done: [],
+                cards: workout.sections.map { section in
+                    RailCard(
+                        id: section.id,
+                        rows: workout.rows(in: section.id).compactMap { keys[$0.id] },
+                    )
+                },
             )
         }
         return (done, plan)
+    }
+
+    /// Each section's name, as it was that day, or as the workout has it now: a card of the
+    /// workout's own shows what it does there, for the page to turn into.
+    func cardViews(
+        _ items: [FinishedItem],
+        over workout: Workout?,
+        isDone: Bool,
+    ) -> RailCardViews<SectionHead, AddExerciseRow> {
+        let names = Dictionary(
+            (isDone ? items.sections : workout?.sections ?? []).map { ($0.id, $0.name) },
+        ) { one, _ in one }
+        return RailCardViews(hidesEmpty: isDone) { id in
+            SectionHead(id, name: names[id] ?? "", isEditable: !isDone)
+        } empty: { _ in
+            AddExerciseRow { }
+        }
     }
 
     func row(_ row: Row, isDone: Bool) -> some View {

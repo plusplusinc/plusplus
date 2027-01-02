@@ -24,6 +24,20 @@ public struct AddPill: View {
     }
 }
 
+/// "Add section", under a workout's sections' cards, as far from them as they are from each other.
+public struct AddSectionButton: View {
+    private let add: () -> Void
+
+    public init(add: @escaping () -> Void) {
+        self.add = add
+    }
+
+    public var body: some View {
+        AddPill("Add section", add: add)
+            .padding(.top, Spacing.sm + Spacing.xxs)
+    }
+}
+
 #Preview {
     AddPill("Add subroutine") { }
         .padding(Spacing.md)

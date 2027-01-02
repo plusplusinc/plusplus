@@ -176,6 +176,7 @@ public struct WorkoutParts: Equatable, Sendable {
             plan: row.plan.picking(rounds),
             supersetID: row.supersetID,
             roundRest: row.roundRest,
+            sectionID: row.sectionID,
         )
         let elsewhere = row.plan.sets - rounds.count
         let most = part.isOpen && endsAsAnother(row) ? 0 : PlanLimits.sets.upperBound - elsewhere

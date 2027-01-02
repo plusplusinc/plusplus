@@ -37,12 +37,24 @@ import SwiftUI
 /// staying put: the rows from the held one to the one under the finger sit in one well, and the
 /// loops show what a drop would make, all in their own colors. A drop commits it, and the new
 /// group's loop flashes in `railJoin`, as a new node does.
-public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
+///
+/// Given `cards`, every row is in one of them, in the rows' order, each on a ground of its own
+/// under its head, and the line runs on through them and the gaps between. `cardViews` is what a
+/// card holds beside its rows. A row drags from card to card: the end of one and the start of the
+/// next are two places. Without cards, the rows are on the screen itself. A card made or removed
+/// in a transaction marked `isCardChange` opens or closes with the rows (`RailGround`), and the
+/// line
+/// stays whole through it only while `isMoving`.
+public struct Rail<
+    Data: RandomAccessCollection, Row: View, End: View, Head: View, Empty: View,
+>: View
     where Data.Element: Identifiable
 {
     typealias RowID = Data.Element.ID
 
     let data: Data
+    let cards: [RailCard<RowID>]
+    let cardViews: RailCardViews<Head, Empty>
     let arriving: RowID?
     /// The row a workout is on, whose node shows it in green, pulsing.
     private let current: RowID?
@@ -52,12 +64,13 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
     /// small and gray until it is (`SetBeat`).
     private let isSetHeld: Bool
     /// A pulse from one row's node to another's, as a workout moves on (`RailPulse`).
-    private let pulse: RailPulse<RowID>?
+    let pulse: RailPulse<RowID>?
     /// The row whose rest the workout's dot waits at, beside the word "Rest", for the rest's
     /// length: the current node's size and steady green, on bare rail.
-    private let restDot: RowID?
-    /// Whether a workout is moving on from one row to another: the rows change height on the
-    /// move's animation, so the rail draws every stroke once, as while a row is held.
+    let restDot: RowID?
+    /// Whether a workout is moving on from one row to another, or a card is being made or removed:
+    /// the rows change height or place on the move's animation, so the rail draws every stroke
+    /// once, as while a row is held.
     private let isMoving: Bool
     let onMove: ((RowID, RailSlot<RowID>) -> Void)?
     let links: Set<RowID>
@@ -82,6 +95,8 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
     @State var drag: RailDragState<RowID>?
     /// The row whose node is held, drawing a group, if any.
     @State var regrouping: RailRegroupState<RowID>?
+    /// The cards left out when a row was let go, until it has settled (`hiddenCards`).
+    @State var hiddenAtDrop: Set<UUID>?
     /// Counts each row's group made by a node's drop, which flashes its loop in `railJoin`.
     @State var flashes: [RowID: Int] = [:]
     /// How far down each row its node is, at rest.
@@ -139,6 +154,8 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
         pulse: RailPulse<Data.Element.ID>? = nil,
         restDot: Data.Element.ID? = nil,
         isMoving: Bool = false,
+        cards: [RailCard<Data.Element.ID>] = [],
+        cardViews: RailCardViews<Head, Empty> = .none,
         onMove: ((Data.Element.ID, RailSlot<Data.Element.ID>) -> Void)? = nil,
         regroup: RailRegroup<Data.Element.ID>? = nil,
         menu: ((Data.Element.ID) -> [RailMenuItem])? = nil,
@@ -156,6 +173,8 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
             pulse: pulse,
             restDot: restDot,
             isMoving: isMoving,
+            cards: cards,
+            cardViews: cardViews,
             onMove: onMove,
             regroup: regroup,
             menu: menu,
@@ -177,6 +196,8 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
         pulse: RailPulse<RowID>? = nil,
         restDot: RowID? = nil,
         isMoving: Bool = false,
+        cards: [RailCard<RowID>] = [],
+        cardViews: RailCardViews<Head, Empty> = .none,
         onMove: ((RowID, RailSlot<RowID>) -> Void)? = nil,
         regroup: RailRegroup<RowID>? = nil,
         menu: ((RowID) -> [RailMenuItem])? = nil,
@@ -187,6 +208,8 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
         @ViewBuilder end: () -> End,
     ) {
         self.data = data
+        self.cards = cards
+        self.cardViews = cardViews
         self.links = links
         self.doneOnce = doneOnce
         self.arriving = arriving
@@ -226,69 +249,83 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
             (id, (node: nodeInsets[next], ends: shownLinks[next] == .last))
         })
         let hiddenLoops = loopsHidden(ids)
-        let shifts = pairShifts(ids)
+        let pieces = pieces(shown)
+        let shifts = pairShifts(pieces)
         let room = drag.map(roomAbove) ?? 0
         // Held, the rail draws every stroke once, under the rows, rather than each row its own;
         // and while a workout moves on, as a row's own stretch of loop is drawn from its height
         // at the move's end at once, inside a row still drawn at its height before.
         let isHeld = drag != nil || regrouping != nil
-        let drawsOnce = isHeld || isMoving
+        // So does a list resizing with an empty card in it, which Start takes out and End puts
+        // back: the stretches through that card fade with it, and left a hole in the line.
+        let drawsOnce = isHeld || isMoving || (isResizing && cards.contains(where: isEmpty))
         RailStack {
             // Each row learns its place from the rail. Rows taken as a view's subviews could
             // not: a subview resolves in its container's environment, not one set on it.
-            ForEach(shown) { item in
-                let isArriving = item.id == arriving
-                let place = RailPlace(
-                    isFirst: item.id == first,
-                    isLast: isArriving || item.id == lastOnLine,
-                    isArriving: isArriving,
-                    isGap: item.id == drag?.lifted,
-                    drawsOwnLine: !drawsOnce,
-                    easesHeads: isResizing && !drawsOnce,
-                    link: shownLinks[item.id] ?? .solo,
-                    repeats: !once.contains(item.id),
-                    flashes: flashes[item.id] ?? 0,
-                    isLoopHidden: hiddenLoops.contains(item.id),
-                    look: RailNodeLook(
-                        isCurrent: item.id == current,
-                        isSetHeld: isSetHeld,
-                        isDone: done.contains(item.id),
-                    ),
-                    nodeBelow: below[item.id]?.node,
-                    groupEndsBelow: below[item.id]?.ends ?? false,
-                )
-                // An arriving row's place opens with its entry's shot, so the end view is pushed
-                // down as far as the line has grown, on every frame.
-                OpeningSpace(progress: isArriving ? 0 : 1) {
-                    row(item)
-                        .environment(\.railPlace, place)
-                        .onPreferenceChange(RailRowSwiped.self) { noteSwipe(item.id, $0) }
-                }
-                .entry(RailEntry.space(reduceMotion: reduceMotion), value: isArriving)
-                .offset(y: shifts.rows[item.id] ?? 0)
-                .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
-                    heights.byID[item.id] = height
-                    if isHeld {
-                        remeasured += 1
+            ForEach(pieces) { piece in
+                let shift = shifts.pieces[piece.id] ?? 0
+                switch piece {
+                case let .row(item):
+                    let isArriving = item.id == arriving
+                    let place = RailPlace(
+                        isFirst: item.id == first,
+                        isLast: isArriving || item.id == lastOnLine,
+                        isArriving: isArriving,
+                        isGap: item.id == drag?.lifted,
+                        drawsOwnLine: !drawsOnce,
+                        easesHeads: isResizing && !drawsOnce,
+                        link: shownLinks[item.id] ?? .solo,
+                        repeats: !once.contains(item.id),
+                        flashes: flashes[item.id] ?? 0,
+                        isLoopHidden: hiddenLoops.contains(item.id),
+                        look: RailNodeLook(
+                            isCurrent: item.id == current,
+                            isSetHeld: isSetHeld,
+                            isDone: done.contains(item.id),
+                        ),
+                        nodeBelow: below[item.id]?.node,
+                        groupEndsBelow: below[item.id]?.ends ?? false,
+                        inset: rowInset,
+                    )
+                    // An arriving row's place opens with its entry's shot, so the end view is
+                    // pushed down as far as the line has grown, on every frame.
+                    OpeningSpace(progress: isArriving ? 0 : 1) {
+                        row(item)
+                            .environment(\.railPlace, place)
+                            // Inside the card's padding, which would read as a swipe.
+                            .coordinateSpace(.named(SwipeReport.space))
+                            .onPreferenceChange(RailRowSwiped.self) { noteSwipe(item.id, $0) }
+                            .modifier(inCard(item.id))
                     }
+                    .entry(RailEntry.space(reduceMotion: reduceMotion), value: isArriving)
+                    .offset(y: shift)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
+                        heights.byID[item.id] = height
+                        noteRemeasured()
+                    }
+                    .reportingFrame { heights.frames[item.id] = $0 }
+                    .liftable(
+                        isEnabled: (onMove != nil || regroup != nil) && arriving == nil,
+                        columnWidth: rowInset + columnWidth,
+                        allowsColumn: regroup != nil,
+                        allowsContent: !offersMenu,
+                        onPhase: { dragged(item.id, $0, at: $1) },
+                    )
+                    .reportingNode(of: item.id)
+                    .reportingRestStop(of: item.id)
+                    // Last: the modifiers above drop it. A row's swipe closes when its action
+                    // runs, so a deleted row fades as it slides back, while the rows below close
+                    // the gap. An arriving row draws nothing until its entry, so its fade shows
+                    // nothing.
+                    .transition(isTurning ? AnyTransition(RowTurn()) : .opacity)
+                case let .head(edge):
+                    cardHead(edge, drawsLine: !drawsOnce, shift: shift)
+                case let .foot(edge):
+                    cardFoot(edge, drawsLine: !drawsOnce, shift: shift)
                 }
-                .reportingFrame { heights.frames[item.id] = $0 }
-                .liftable(
-                    isEnabled: (onMove != nil || regroup != nil) && arriving == nil,
-                    columnWidth: columnWidth,
-                    allowsColumn: regroup != nil,
-                    allowsContent: !offersMenu,
-                    onPhase: { dragged(item.id, $0, at: $1) },
-                )
-                .reportingNode(of: item.id)
-                .reportingRestStop(of: item.id)
-                // Last: the modifiers above drop it. A row's swipe closes when its action runs,
-                // so a deleted row fades as it slides back, while the rows below close the gap.
-                // An arriving row draws nothing until its entry, so its fade shows nothing.
-                .transition(isTurning ? AnyTransition(RowTurn()) : .opacity)
             }
             // Between the last row and the end view, as the design has it.
-            end.padding(.top, data.isEmpty ? 0 : Spacing.xxs)
+            end.padding(.top, data.isEmpty && cards.isEmpty ? 0 : Spacing.xxs)
                 .offset(y: shifts.end)
                 .reportingFrame { heights.end = $0 }
         }
@@ -305,38 +342,19 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
         }
         .background { spanField() }
         .background { drawnWells(held: well) }
+        .backgroundPreferenceValue(CardEdges.self) { edges in
+            GeometryReader { grounds(edges, in: $0) }
+        }
         .modifier(holdMenu)
         .coordinateSpace(.named(RailDrag.space))
         // The pulse, over the rows' strokes and nodes, from the nodes as they are on each frame.
         .overlayPreferenceValue(RowNodes.self) { nodes in
-            GeometryReader { proxy in
-                RailPulseRun(
-                    route: pulse.flatMap { route($0.from, $0.to, nodes, in: proxy) },
-                    way: pulse?.way ?? .down,
-                    run: pulse?.run ?? 0,
-                    leavesNode: pulse?.from.isNode ?? true,
-                    joinsNode: pulse?.to.isNode ?? true,
-                )
-                if let restDot, let center = point(of: .rest(in: restDot), nodes, in: proxy) {
-                    // Comes and goes with the moves' pulses, never faded on their animations: lit
-                    // under the plop as one lands, gone as the next sets off over it.
-                    RestDot(center: center).transition(.identity)
-                }
-            }
+            GeometryReader { pulseRun(nodes, in: $0) }
         }
         // The card, over the rows it passes and the rail's end. It is placed in the rail's space,
         // where the finger is, not in the row's place, which moves as the gap does.
         .overlayPreferenceValue(RowNodes.self) { nodes in
-            if let drag, let cardY {
-                GeometryReader { proxy in
-                    card(
-                        drag,
-                        at: cardY,
-                        strokes: heldDrawing(drag, nodes, in: proxy, cardY: cardY),
-                    )
-                }
-                .allowsHitTesting(false)
-            }
+            heldCard(nodes, at: cardY)
         }
         .onPreferenceChange(HeldCardInset.self) { heldCardInset = $0 }
         // Room above the rows for what a held row's superset shows past the rail's top, which
@@ -370,17 +388,4 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
         .sensoryFeedback(.slotPassed, trigger: ticks)
         .sensoryFeedback(.made, trigger: pairs)
     }
-
-    /// Where the card's top is: under the finger, or, for a moment drawn, placed from its gap.
-    private func cardY(_ drag: RailDragState<RowID>) -> CGFloat {
-        momentOffset.map { gapTop(of: drag) + $0 } ?? cardTop
-    }
-}
-
-/// Rows' heights by id, in a box, so writing one doesn't redraw the rail.
-final nonisolated class RowHeights<ID: Hashable> {
-    var byID: [ID: CGFloat] = [:]
-    /// Each row's frame, and the end view's, in the rail's space.
-    var frames: [ID: CGRect] = [:]
-    var end: CGRect = .zero
 }

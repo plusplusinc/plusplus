@@ -7,6 +7,7 @@ extension RailMenuItem {
     /// nil, which can't be done to it now.
     static func rowActions(
         jump: (() -> Void)?,
+        newSection: (() -> Void)?,
         swap: (() -> Void)?,
         customize: (() -> Void)?,
         remove: (() -> Void)?,
@@ -14,6 +15,9 @@ extension RailMenuItem {
         [
             jump.map {
                 RailMenuItem("Jump to here", systemImage: "arrow.right.circle", action: $0)
+            },
+            newSection.map {
+                RailMenuItem("New section", systemImage: "rectangle", action: $0)
             },
             swap.map {
                 RailMenuItem("Swap exercise…", systemImage: "arrow.left.arrow.right", action: $0)

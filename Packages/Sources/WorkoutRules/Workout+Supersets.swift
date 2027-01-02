@@ -91,14 +91,15 @@ extension Workout {
     ///
     /// Rows in the span leave whatever superset they were in. What remains of a superset the span
     /// cut through stays one where two or more rows remain next to each other, and a lone row goes
-    /// plain, as does a span of one row. Nil when either row is missing or they are the same row: a
-    /// drop there changes nothing.
+    /// plain, as does a span of one row. Nil when either row is missing, they are the same row, or
+    /// they are in different sections, which no superset spans: a drop there changes nothing.
     public func regrouped(
         holding held: WorkoutExercise.ID,
         reaching reach: WorkoutExercise.ID,
     ) -> Regrouping? {
         guard let from = exercises.firstIndex(where: { $0.id == held }),
-              let to = exercises.firstIndex(where: { $0.id == reach }), from != to
+              let to = exercises.firstIndex(where: { $0.id == reach }), from != to,
+              exercises[from].sectionID == exercises[to].sectionID
         else { return nil }
         var rows = exercises
         let (anchor, moved) = anchor(holding: from)
@@ -112,9 +113,9 @@ extension Workout {
             // Its own id, so it never runs on into a superset its ends were cut from.
             rows.formSuperset(UUID(), at: span, like: from)
         }
-        rows.normalizeSupersets()
         var workout = self
         workout.exercises = rows
+        workout.normalizeSections()
         let members = span.map { exercises[$0].id }
         return Regrouping(workout: workout, span: members)
     }
@@ -146,10 +147,11 @@ extension Workout {
         return true
     }
 
-    /// Removes the row `id`; a superset left with one row leaves it plain.
+    /// Removes the row `id`; a superset left with one row leaves it plain, and a section left with
+    /// none stays.
     public mutating func remove(_ id: WorkoutExercise.ID) {
         exercises.removeAll { $0.id == id }
-        exercises.normalizeSupersets()
+        normalizeSections()
     }
 
     /// Writes `row`'s plan back over the row with its id, its superset and that superset's rest
@@ -171,7 +173,7 @@ extension Workout {
         neighborIndices(of: id, side).map { !isJoined($0.index, $0.other) } ?? false
     }
 
-    /// The row next to `id` on `side`, if there is one.
+    /// The row next to `id` on `side` in its section, if there is one.
     public func neighbor(of id: WorkoutExercise.ID, _ side: WorkoutNeighbor) -> WorkoutExercise? {
         neighborIndices(of: id, side).map { exercises[$0.other] }
     }
@@ -198,9 +200,9 @@ extension Workout {
         else { return }
         if index == run.lowerBound || index == run.upperBound {
             exercises[index].supersetID = nil
-            exercises.normalizeSupersets()
+            normalizeSections()
         } else {
-            move(id, to: slot(after: run.upperBound))
+            move(id, to: slot(after: run.upperBound, in: exercises[index].sectionID))
         }
     }
 
@@ -233,7 +235,10 @@ extension Workout {
     ) -> (index: Int, other: Int)? {
         guard let index = exercises.firstIndex(where: { $0.id == id }) else { return nil }
         let other = side == .above ? index - 1 : index + 1
-        return exercises.indices.contains(other) ? (index, other) : nil
+        guard exercises.indices.contains(other),
+              exercises[other].sectionID == exercises[index].sectionID
+        else { return nil }
+        return (index, other)
     }
 }
 

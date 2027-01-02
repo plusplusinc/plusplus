@@ -8,7 +8,8 @@ import WorkoutStore
 /// each opening in a page pushed in the sheet (`ExerciseWords`).
 /// A row's stepper opens one at a time. Changes apply as they're made, a ruler's drag at the
 /// lift and as it comes to rest, not on every tick. The More menu
-/// holds Jump to here, in a workout with somewhere to go (`onJump`); Swap exercise…, while a set
+/// holds Jump to here, in a workout with somewhere to go (`onJump`); New section, outside one,
+/// where a section can start (`onNewSection`); Swap exercise…, while a set
 /// is left to do, which pushes the list to pick another from inside the sheet at full height
 /// (`SwapScreen`), back coming to the sheet at its old height and a pick closing it;
 /// Customize…, which pushes the exercise's Customize form inside the sheet (its back
@@ -34,6 +35,8 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
     /// Makes this exercise the current one, the sheet gone; nil where that does nothing: with no
     /// workout running, on the current exercise, or with its sets all logged.
     var onJump: (() -> Void)?
+    /// Starts a section at this exercise, the sheet gone; nil where none can start.
+    var onNewSection: (() -> Void)?
     /// Makes what Swap exercise… lists, as it's tapped; nil where the row can't be swapped, its
     /// sets all logged.
     var swap: (() -> ExerciseSwap)?
@@ -313,6 +316,12 @@ extension ExerciseSheet {
                 {
                     dismiss()
                     jump()
+                }
+            },
+            newSection: onNewSection.map { newSection in
+                {
+                    dismiss()
+                    newSection()
                 }
             },
             swap: swap.map { swap in

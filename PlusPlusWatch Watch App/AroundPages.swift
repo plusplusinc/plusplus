@@ -111,8 +111,9 @@ struct EndChoicePage: View {
 /// The right page: the whole workout, scrolled with the crown, opening on the current row in the
 /// middle. Each row's detail is its plan as its values read
 /// (`WorkoutExercise.value(of:locale:)`), on a second line where one is too narrow, as the list
-/// scrolls. Like a wheel, the rows (the workout's name over them, too) are whole only in the
-/// band clear of the clock and the page dots, and shrink and fade as they leave it. The band
+/// scrolls. A line sets each section apart, its name under it. Like a wheel, the rows (the
+/// workout's name over them, too) are whole only in the band clear of the clock and the page dots,
+/// and shrink and fade as they leave it. The band
 /// starts `WatchPage.topInset` down, and under the clock's line where the clock comes down to it
 /// (`WatchPage.underClock`), so a long name never runs under the clock; it ends
 /// `WatchPage.listFoot` from the bottom. With Reduce Motion, the rows only fade.
@@ -144,6 +145,10 @@ private struct ListRows: View {
                         .lineLimit(1)
                         .modifier(LeavesTheBand(fadesOnly: reduceMotion))
                     ForEach(rows) { row in
+                        if let section = row.opens {
+                            SectionStart(name: section, hasLine: row.id != rows.first?.id)
+                                .modifier(LeavesTheBand(fadesOnly: reduceMotion))
+                        }
                         HStack(alignment: .firstTextBaseline, spacing: 7) {
                             Circle()
                                 .fill(color(of: row.dot))
@@ -187,6 +192,30 @@ private struct ListRows: View {
         case .done: .pp(.done)
         case .current: .pp(.accent)
         case .toDo: .pp(.toDo)
+        }
+    }
+}
+
+/// Where a section starts in the list: a line across, but over the first, and its name, whole,
+/// where it has one.
+private struct SectionStart: View {
+    let name: String
+    let hasLine: Bool
+
+    var body: some View {
+        if hasLine || !name.isEmpty {
+            VStack(alignment: .leading, spacing: 9) {
+                if hasLine {
+                    Color.pp(.rail).frame(height: 1)
+                }
+                if !name.isEmpty {
+                    Text(name)
+                        .ppWatchFont(.rowDetail)
+                        .foregroundStyle(Color.pp(.textSecondary))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                }
+            }
         }
     }
 }

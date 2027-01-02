@@ -150,6 +150,7 @@ extension WorkoutPart {
             plan: plan,
             supersetID: supersetID,
             roundRest: supersetID == nil ? .neverSet : .byHand(seconds: round ?? 0),
+            sectionID: row.sectionID,
         )
     }
 

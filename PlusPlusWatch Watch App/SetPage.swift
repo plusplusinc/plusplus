@@ -18,7 +18,9 @@ enum SetPageTap: Equatable {
 /// the phone's current exercise does (`WatchMotion`): at the log of an exercise's last set, so a
 /// rest between two exercises is on the next one: "next" over its name, its dot gray, its place
 /// and plan under its bars on one line, or its place alone where both don't fit. As that rest
-/// ends, "next" fades and the dot turns green, the name staying where it is.
+/// ends, "next" fades and the dot turns green, the name staying where it is. As a section starts,
+/// its name shows alone over the middle for `WatchFace.openingLength`, or until a key is tapped
+/// (`SectionName`), the middle and the keys as they are; then the exercise's words fade in.
 struct SetPage: View {
     let face: WatchFace
     /// The heart rate at the trailing inset (`captionLine`, `CaptionHeartRate`).
@@ -36,8 +38,11 @@ struct SetPage: View {
     @State private var countLabeled = false
     /// Whether the ride's bar has room, and so shows.
     @State private var barShown = false
+    /// The sections whose names have shown, each once in a time through the workout.
+    @State private var opened: Set<WatchFace.Opening.Start> = []
 
     var body: some View {
+        let opening = face.opening.flatMap { opened.contains($0.id) ? nil : $0 }
         WatchScreen(clipsUnderClock: true, topGap: WatchPage.captionGap, keyGap: keyGap) {
             VStack(alignment: .leading, spacing: 0) {
                 header
@@ -56,6 +61,7 @@ struct SetPage: View {
                 }
                 .watchPart(.progress)
             }
+            .modifier(GivesWay(isAway: opening != nil))
         } middle: {
             MiddleOverBar(hold: hold) { countScale in
                 WatchMiddle(
@@ -80,14 +86,41 @@ struct SetPage: View {
         } keys: {
             SetPageKeys(key: face.key) {
                 turning.letGo()
+                endOpening()
                 tap($0)
             }
             .watchPart(.keys)
         } besideClock: {
             next
+                .modifier(GivesWay(isAway: opening != nil))
+        } overTop: {
+            // Kept, and faded, so it is not a view coming and going in the page's own move.
+            if let name = face.opening?.name {
+                SectionName(name: name)
+                    .modifier(GivesWay(isAway: opening == nil))
+                    .allowsHitTesting(false)
+                    .watchFadeIn(.progress)
+            }
         }
         .watchMove(on: face.exercise, alignment: .topLeading)
+        .task(id: face.opening?.id) { await showsOpening() }
         .modifier(CrownPage(face: face, turning: turning))
+    }
+
+    /// Tells VoiceOver the section's name as it comes up, and takes it away once it has shown.
+    private func showsOpening() async {
+        guard let opening = face.opening, !opened.contains(opening.id) else { return }
+        AccessibilityNotification.Announcement(opening.name).post()
+        try? await Task.sleep(for: .seconds(WatchFace.openingLength), tolerance: .zero)
+        if !Task.isCancelled {
+            endOpening()
+        }
+    }
+
+    private func endOpening() {
+        if let opening = face.opening {
+            opened.insert(opening.id)
+        }
     }
 
     /// The number the crown has.
@@ -298,58 +331,6 @@ struct SetPage: View {
         case .done: .pp(.done)
         case .quiet: .pp(.toDo)
         }
-    }
-}
-
-/// The exercise's dot and name. Where the clock comes down to the first line's row (the 42, 46,
-/// and 49 mm), the name starts under the clock, full width. On a screen tall enough for a second
-/// line (`WatchPage.nameLines(height:)`, the 46 and 49 mm), it takes one line where it fits at
-/// full size and two where it does not, cut short only past two; elsewhere it keeps one line,
-/// shrinking and then cut short, as it does where the clock sits above it (the 40 mm SE). Either
-/// way the dot centers on the name's first line, the name takes its height whatever the page
-/// offers, and the header's height holds through an exercise, its name being one.
-private struct ExerciseHeader: View {
-    let name: String
-    let dotColor: Color
-    @Environment(\.watchClockRoom) private var clockRoom
-    @Environment(\.watchNameLines) private var nameLines
-
-    var body: some View {
-        if nameLines > 1 {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                dot
-                title.lineLimit(nameLines).fixedSize(horizontal: false, vertical: true)
-            }
-            .underClock()
-        } else {
-            HStack(spacing: 6) {
-                dot
-                title.lineLimit(1).minimumScaleFactor(0.7)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .underClock()
-        }
-    }
-
-    private var title: some View {
-        Text(name)
-            .ppWatchFont(.title)
-            .foregroundStyle(Color.pp(.textPrimary))
-    }
-
-    /// A line of the title's height, holding the dot at its center, so the dot sits on the
-    /// name's first line at any text size.
-    private var dot: some View {
-        Text(verbatim: " ")
-            .ppWatchFont(.title)
-            .hidden()
-            .frame(width: 7)
-            .overlay {
-                Circle()
-                    .fill(dotColor)
-                    .frame(width: 7, height: 7)
-            }
-            .accessibilityHidden(true)
     }
 }
 

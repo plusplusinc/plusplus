@@ -125,6 +125,11 @@ extension View {
         modifier(MovePart(part: part))
     }
 
+    /// What shows in `part`'s place alone for a moment, fading in with it in a move, unmoving.
+    func watchFadeIn(_ part: WatchMotion.Part) -> some View {
+        modifier(MovePart(part: part, moves: false))
+    }
+
     /// The name in a move: shifting up out of its place as the next comes up into it, the
     /// other way up a superset's loop.
     func watchShift(cameBy: WatchFace.Way, leavesBy: WatchFace.Way) -> some View {
@@ -215,13 +220,14 @@ private struct MoveTransition: Transition {
 
 private struct MovePart: ViewModifier {
     let part: WatchMotion.Part
+    var moves = true
     @Environment(\.movePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
             .opacity(phase.isIdentity ? 1 : 0)
-            .offset(y: reduceMotion ? 0 : offset)
+            .offset(y: reduceMotion || !moves ? 0 : offset)
             .animation(animation, value: phase)
     }
 
@@ -239,6 +245,22 @@ private struct MovePart: ViewModifier {
         } else {
             .easeOut(duration: SetMotion.arriveFade).delay(WatchMotion.arriveDelay(part))
         }
+    }
+}
+
+/// One of two that take turns in a place, a section's name and the exercise's words: the one
+/// going fades out first, then the other in, so they never cross.
+struct GivesWay: ViewModifier {
+    let isAway: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isAway ? 0 : 1)
+            .watchAnimation(
+                isAway ? .easeIn(duration: SetMotion.leaveFade)
+                    : .easeOut(duration: SetMotion.arriveFade).delay(SetMotion.leaveFade),
+                value: isAway,
+            )
     }
 }
 

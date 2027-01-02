@@ -325,7 +325,7 @@ extension Rail {
             isEnabled: offersMenu && arriving == nil,
             drags: onMove != nil,
             row: { point in
-                guard point.x > columnWidth else { return nil }
+                guard point.x > rowInset + columnWidth else { return nil }
                 return data.lazy.compactMap { item in
                     heights.frames[item.id].map { (id: item.id, frame: $0) }
                 }.first { $0.frame.contains(point) }
