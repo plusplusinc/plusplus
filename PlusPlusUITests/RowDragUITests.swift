@@ -81,10 +81,7 @@ final nonisolated class RowDragUITests: XCTestCase {
                 "A created one's hold menu offers no Customize…",
             )
             delete.tap()
-            let message = app.answerAlert(
-                "Delete exercise \u{201C}Zq\u{201D}?",
-                with: "Delete exercise",
-            )
+            let message = app.answerAlert("Delete exercise \u{201C}Zq\u{201D}?", with: "Delete")
             XCTAssertTrue(
                 message.hasPrefix("It will be removed from this workout."),
                 "The question doesn't name the workout behind the sheet: \(message)",

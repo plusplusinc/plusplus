@@ -81,7 +81,7 @@ struct ExercisePicker<Customize: View>: View {
             presenting: deleting,
         ) { deleting in
             Button("Cancel", role: .cancel) { }
-            Button("Delete exercise", role: .destructive) {
+            Button("Delete", role: .destructive) {
                 Task { await onDelete(deleting.exercise.id) }
             }
         } message: { deleting in

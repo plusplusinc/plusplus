@@ -316,7 +316,7 @@ struct ExerciseForm: View {
                 isPresented: $isAskingToDelete,
             ) {
                 Button("Cancel", role: .cancel) { }
-                Button("Delete exercise", role: .destructive) {
+                Button("Delete", role: .destructive) {
                     isDeleting = true
                     afterLastSave { await onDelete() }
                 }

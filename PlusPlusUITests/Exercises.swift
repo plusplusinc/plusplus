@@ -289,8 +289,8 @@ extension XCUIApplication {
 @MainActor
 extension XCUIApplication {
     /// Waits for the system alert titled `title`, checks it is centered on the screen rather
-    /// than anchored to the button that asked, and taps its `answer`, the destructive one whose
-    /// title matches the button that asked. Returns the alert's message.
+    /// than anchored to the button that asked, and taps its `answer`, looked for in the alert
+    /// alone. Returns the alert's message.
     @discardableResult
     func answerAlert(
         _ title: String,
