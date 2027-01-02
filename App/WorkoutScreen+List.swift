@@ -13,10 +13,12 @@ extension WorkoutScreen {
         let shown = shown
         let drawn = shown?.workout ?? drawnWorkout
         let rows = rowParts(of: drawn, in: shown, current: currentID)
+        let growing = growingID(in: shown, current: currentID)
         let tracking = RowTracking(
             list: listChanges,
             isOn: shown != nil || isStarting,
-            growing: growingID(in: shown, current: currentID),
+            growing: growing,
+            in: landingSection(of: growing),
             comingUp: comingUp,
             swapped: swapHold?.row.id,
             parts: session.parts,
@@ -42,7 +44,9 @@ extension WorkoutScreen {
                         isSetHeld: heldSet != nil,
                         pulse: railPulse,
                         restDot: restDotRow,
-                        isMoving: isMovingOn || swapHold != nil,
+                        isMoving: isMovingOn || cardChange != nil || swapHold != nil,
+                        cards: sectionCards(of: drawn),
+                        cardViews: sectionViews(isWorkingOut: shown != nil, tracking: tracking),
                         onMove: onMove,
                         regroup: onMove == nil ? nil : regroup,
                         menu: rowMenu,
@@ -55,10 +59,13 @@ extension WorkoutScreen {
                             tracking: tracking,
                         )
                     } end: {
-                        FloatingButtonRoom()
-                            .onGeometryChange(for: CGFloat.self) {
-                                $0.frame(in: .global).minY
-                            } action: { listEnd.top = $0 }
+                        VStack(spacing: 0) {
+                            addSectionButton(isWorkingOut: shown != nil)
+                            FloatingButtonRoom()
+                                .onGeometryChange(for: CGFloat.self) {
+                                    $0.frame(in: .global).minY
+                                } action: { listEnd.top = $0 }
+                        }
                     }
                 }
                 .background(alignment: .top) { setsLineRoom }
@@ -69,7 +76,7 @@ extension WorkoutScreen {
                 // In the content, not a margin, so the visible height the row is sized from
                 // stays.
                 .roomToLand(top: landingRoomTop, fromMark: landsOnMark)
-                .roomBelow(isMakingRoom)
+                .roomBelow(isMakingRoom || hasNamingRoom)
                 // Outside the rail and the room under the list, which both read it.
                 .listResizes(resizes)
                 // When the keyboard rises, UIKit scrolls the focused field to sit at least 5pt
@@ -114,6 +121,7 @@ extension WorkoutScreen {
         .onScrollGeometryChange(for: ScrollExtent.self, of: ScrollExtent.init) { old, new in
             listScroll.y = new.scrolledY
             rowFrames.extent = new
+            namingScrolled()
             scrollBeat.listMoved(to: new, asked: scrollPosition)
             // Back from past the top, where the key's role was held.
             if old.scrolledY < 0, new.scrolledY >= 0 {
@@ -122,8 +130,11 @@ extension WorkoutScreen {
         }
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { listHeight = $0 }
         .onGeometryChange(for: CGFloat.self, of: ListEnd.barTop(of:)) { listEnd.barTop = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: {
+            naming.listBottom = $0
+        }
         .headerGround()
-        .emptyNote("No exercises", isEmpty: workout.exercises.isEmpty)
+        .emptyNote("No exercises", isEmpty: isBlank)
         // Alongside the taps of what is in the list, which never reach below its end.
         .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
             tappedList(at: tap.location)

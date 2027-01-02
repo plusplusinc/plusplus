@@ -3,7 +3,7 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// Editing the rows: the sheet's binding, moves, deletes, and adds.
+/// Editing the rows: the sheet's binding, deletes, and adds.
 extension WorkoutScreen {
     /// The row whose values are open in a sheet, kept by the session, which keeps it and the
     /// drawer apart.
@@ -31,29 +31,15 @@ extension WorkoutScreen {
         )
     }
 
-    /// Moves a row dropped on the rail, in the rail's transaction, so the order changes as the
-    /// card settles into its gap; it saves once, as any change does.
-    func move(_ id: WorkoutExercise.ID, to slot: RailSlot<WorkoutExercise.ID>) {
-        workout.move(id, to: WorkoutSlot(slot))
-    }
-
-    /// Moves a row one place with VoiceOver's Move up or Move down, and says which row it
-    /// passed.
-    func step(_ id: WorkoutExercise.ID, to slot: WorkoutSlot, wentUp: Bool) {
-        closeHeartRate()
-        withAnimation(.railChange) {
-            _ = workout.move(id, to: slot)
-        }
-        if let announcement = workout.moveAnnouncement(for: id, wentUp: wentUp) {
-            AccessibilityNotification.Announcement(announcement).post()
-        }
-    }
-
     /// Removes a row. The last one takes Start down and the + with it after `footDelay`: at once
     /// from a swipe, and from the exercise sheet's Remove once the sheet has gone.
     func delete(_ id: WorkoutExercise.ID, footDelay: Duration = .zero) {
         closeHeartRate()
         withAnimation(.railChange) {
+            // Its card left empty, the line's end moves to another card.
+            if let section = workout.section(of: id), workout.rows(in: section.id).count == 1 {
+                drawLineOnce()
+            }
             workout.remove(id)
         }
         settleFoot(after: footDelay)
@@ -89,6 +75,7 @@ extension WorkoutScreen {
                 },
                 onDelete: { delete(id, footDelay: Self.exerciseSheetGone) },
                 onJump: live?.offersJump(to: opened.id) == true ? { jump(to: opened.id) } : nil,
+                onNewSection: newSection(at: id),
                 swap: exerciseSwap(of: id),
                 sets: {
                     if let tapped = listed.exercises.first(where: { $0.id == opened.id }) {
@@ -137,7 +124,11 @@ extension WorkoutScreen {
                 if session.addExercise?.id == opening.id {
                     session.closeAddExercise()
                 }
-                add(exercise, created: .init(wasIdle: wasIdle, needsName: needsName))
+                add(
+                    exercise,
+                    to: opening.section,
+                    created: .init(wasIdle: wasIdle, needsName: needsName),
+                )
             },
             deleteMessage: { id in
                 await session.readComments(on: id)
@@ -175,9 +166,9 @@ extension WorkoutScreen {
     /// keeps the first. One whose delete is confirmed, still listed until its row's beat, adds
     /// nothing.
     func addPicked(_ exercise: Exercise) {
-        guard session.addExercise != nil, !session.isDeleting(exercise.id) else { return }
+        guard let opening = session.addExercise, !session.isDeleting(exercise.id) else { return }
         session.closeAddExercise()
-        add(exercise)
+        add(exercise, to: opening.section)
     }
 
     /// Adds a picked or created exercise. Its row takes its place at the rail's end as the sheet
@@ -191,18 +182,27 @@ extension WorkoutScreen {
     /// under the list, out of sight, and a scroll to it took the list off the screen just as
     /// Start went to land on the first exercise. Each beat moves the session's `AddArrival` on
     /// a step; after a Create (`created`), the landed row is held for its sheet (`showCreated()`).
-    func add(_ exercise: Exercise, created: AddArrival.Created? = nil) {
+    ///
+    /// Added `to` an empty section from its card's own row, it enters there, where that was tapped,
+    /// its place opening as the card's "Add exercise" closes, and the list doesn't scroll.
+    func add(
+        _ exercise: Exercise,
+        to section: WorkoutSection.ID? = nil,
+        created: AddArrival.Created? = nil,
+    ) {
         let added = ContinuousClock.now
         let row = session.newRow(of: exercise, weightUnit: weightUnit)
         let arrival = session.beginAdd(of: row.id, created: created)
         arriving = row.id
         entering = row.id
         // Under Start's room or a move's, the row enters where it is (`keepEndInView`).
-        endFollow = session.entersWhereItIs(arrival, isMakingRoom: isMakingRoom) ? nil : .waiting
+        let entersWhereItIs = section != nil
+            || session.entersWhereItIs(arrival, isMakingRoom: isMakingRoom)
+        endFollow = entersWhereItIs ? nil : .waiting
         // The row goes in with no space yet, so nothing moves; its fade, of a row that draws
         // nothing yet, starts the wait for the list's end a moment into the sheet's slide.
         withAnimation(.linear(duration: RailArrival.appendFade)) {
-            workout.exercises.append(row)
+            workout.add(row, to: section)
         }
         settleFoot(after: Self.pickerGone)
         // Beats on deadlines, not this animation's completion, which once never came, and the
@@ -212,7 +212,9 @@ extension WorkoutScreen {
             await RailArrival.play(pausing: Self.addPause) {
                 session.isArriving(arrival)
             } reachEnd: {
-                await reachEnd(added: added, arrival: arrival)
+                if section == nil {
+                    await reachEnd(added: added, arrival: arrival)
+                }
                 session.arrive(arrival, at: .resting)
             } enter: {
                 session.arrive(arrival, at: .entering)

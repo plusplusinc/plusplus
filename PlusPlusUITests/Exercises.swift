@@ -3,7 +3,7 @@ import XCTest
 /// The workout's exercise rows and the picker's, found by the identifiers the app sets.
 @MainActor
 extension XCUIApplication {
-    private static let exerciseRowID = "workout.exercise"
+    static let exerciseRowID = "workout.exercise"
 
     /// How far under the bar the current exercise's label rests once the list lands on its row:
     /// the room above the current exercise (`WorkoutScreen.currentTopSpace`) and the row's inset.

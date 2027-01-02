@@ -33,6 +33,11 @@ public struct LoggedSet: Identifiable, Equatable, Sendable {
     public var restSkippedAt: Double?
     /// The +15 s taps on this set's own count, a timed set's, in seconds.
     public var timeAdded = 0
+    /// The section its row was in, by the name it had: as of the log, then of the Finish while
+    /// the row is still there (`WorkoutSession.keepingSections(of:)`), and kept so whatever
+    /// happens to the workout's sections after. Nil in a workout without sections, and for a set
+    /// logged before V36.
+    public internal(set) var section: WorkoutSection?
 
     public init(
         id: UUID = UUID(),
@@ -44,6 +49,7 @@ public struct LoggedSet: Identifiable, Equatable, Sendable {
         numbers: SetNumbers,
         plannedNumbers: SetNumbers,
         loggedAt: Date,
+        section: WorkoutSection? = nil,
     ) {
         self.id = id
         self.row = row
@@ -54,6 +60,7 @@ public struct LoggedSet: Identifiable, Equatable, Sendable {
         self.numbers = numbers
         self.plannedNumbers = plannedNumbers
         self.loggedAt = loggedAt
+        self.section = section
     }
 
     /// The set of the workout it was.
@@ -82,6 +89,7 @@ public struct LoggedSet: Identifiable, Equatable, Sendable {
             numbers: other.numbers,
             plannedNumbers: other.plannedNumbers,
             loggedAt: loggedAt,
+            section: section,
         )
         set.clockWhenLogged = clockWhenLogged
         set.restAdjustment = restAdjustment

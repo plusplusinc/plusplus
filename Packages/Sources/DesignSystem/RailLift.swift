@@ -89,6 +89,8 @@ struct CardLook: ViewModifier {
     /// The rail's drawing, and the card's top in the rail's space, which places it.
     let strokes: HeldRailDrawing?
     let top: CGFloat
+    /// How far in from the rail's leading edge the card's is.
+    let leading: CGFloat
     /// Where the rail under the card shows no strokes, in the rail's space (`Rail.cutouts`).
     let holes: [CGRect]
     @State private var hasRisen: Bool
@@ -105,19 +107,22 @@ struct CardLook: ViewModifier {
         hasRisen: Bool = false,
         strokes: HeldRailDrawing? = nil,
         top: CGFloat = 0,
+        leading: CGFloat = 0,
         holes: [CGRect] = [],
     ) {
         self.isReleased = isReleased
         self.strokes = strokes
         self.top = top
+        self.leading = leading
         self.holes = holes
         _hasRisen = State(initialValue: hasRisen)
     }
 
     func body(content: Content) -> some View {
         let isRaised = hasRisen && !isReleased
+        let place = RailPlace(drawsOwnLine: false, isRaised: isRaised, inset: leading)
         content
-            .environment(\.railPlace, RailPlace(drawsOwnLine: false, isRaised: isRaised))
+            .environment(\.railPlace, place)
             .onPreferenceChange(CardMarks.self) { marks = $0 }
             .backgroundPreferenceValue(RailNodes.self) { nodes in
                 // Not drawn until a plain row's node is measured: from the row's own node, the
@@ -130,6 +135,7 @@ struct CardLook: ViewModifier {
                         lifted: isRaised ? 1 : 0,
                         strokes: strokes,
                         top: top,
+                        leading: leading,
                         rest: isReleased ? top : nil,
                         holes: holes,
                     )
@@ -193,6 +199,8 @@ struct LiftedCard: View, Animatable {
     /// The card's top in the rail's space. The drawing is moved up by it rather than drawn from
     /// moved nodes, so the finger moving the card leaves the drawing's own animation running.
     var top: CGFloat = 0
+    /// How far in from the rail's leading edge the card's is, by which the drawing is moved back.
+    var leading: CGFloat = 0
     /// Where the card's top settles, once let go.
     var rest: CGFloat?
     /// Where the rail shows no strokes, in the rail's space.
@@ -216,7 +224,7 @@ struct LiftedCard: View, Animatable {
             // Drawn once, over the fill uncut, since the rail's cutouts don't reach a card held
             // over them, and over the shadow as the rail under it draws them.
             strokes?
-                .offset(y: -top)
+                .offset(x: -leading, y: -top)
                 .mask {
                     ZStack(alignment: .topLeading) {
                         CardFill(nodeX: at.x, plainNodeY: plainNodeY, top: inset, size: proxy.size)
@@ -358,39 +366,5 @@ nonisolated struct CardShadowReach: Shape {
         var path = Path(around.insetBy(dx: -reach, dy: -reach))
         path.addPath(card.path(in: rect.insetBy(dx: 1, dy: 1)))
         return path
-    }
-}
-
-/// Each row's node's center on a rail, by the row's id.
-struct RowNodes: PreferenceKey {
-    static let defaultValue: [AnyHashable: Anchor<CGPoint>] = [:]
-
-    static func reduce(
-        value: inout [AnyHashable: Anchor<CGPoint>],
-        nextValue: () -> [AnyHashable: Anchor<CGPoint>],
-    ) {
-        value.merge(nextValue()) { first, _ in first }
-    }
-}
-
-/// Where each row's node is from the row's top leading corner, by the row's id.
-struct RowNodeInsets: PreferenceKey {
-    static let defaultValue: [AnyHashable: CGPoint] = [:]
-
-    static func reduce(
-        value: inout [AnyHashable: CGPoint],
-        nextValue: () -> [AnyHashable: CGPoint],
-    ) {
-        value.merge(nextValue()) { first, _ in first }
-    }
-}
-
-/// Every node's center in a view, in order: on a rail, the rows', which place the regroup field,
-/// and each row's own, read by id (`RowNodes`); on a card, its own.
-struct RailNodes: PreferenceKey {
-    static let defaultValue: [Anchor<CGPoint>] = []
-
-    static func reduce(value: inout [Anchor<CGPoint>], nextValue: () -> [Anchor<CGPoint>]) {
-        value += nextValue()
     }
 }

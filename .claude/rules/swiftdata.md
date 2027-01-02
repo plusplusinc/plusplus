@@ -18,7 +18,7 @@ time. Every `@Model` follows these from the start:
   `Set.stored(over:)`, `PlanNumbers.reads`).
 
 `Store` is the one `@ModelActor`, opened by `Store.open` with its own schema, versioned: each
-stored shape a phone may hold is a `VersionedSchema` (`StoreSchemaV32` to `V35`; older ones are
+stored shape a phone may hold is a `VersionedSchema` (`StoreSchemaV32` to `V36`; older ones are
 gone, but rows first stored under them remain, so their nils still have to read), with a
 lightweight stage between in `StoreMigrationPlan`; a renamed model needs its rows moved:
 a plain rename drops them silently. Staged migration refuses a store whose shape matches none of the plan's versions, so a shipped version
@@ -36,25 +36,25 @@ saved weight keeps its own unit, however it shows (`Weight+Shown.swift`). Since 
 user last set, nil if never, and `isRestAuto`, true while rest follows the target, which
 keeps `rest` for when Auto goes off; and its superset's `roundRest` and `isRoundRestAuto`, the
 same on every member, nil and true on a plain row. A rest out of range reads as never set.
-Since V26 it also holds each set's own numbers, each with a flag for whether
-they count (`SetValues`). Every save stores every row's plan. A row's `supersetID`, optional,
-joins it to adjacent rows sharing it; a workout is normalized as it loads
-(`normalizeSupersets()`). Writes save through `saveOrRollback(_:)`, which undoes a failed
-one; an actor's context never autosaves. An empty workout is deleted; a save
-marks it edited (`editedAt`). Opening one (`openWorkout`) marks it opened (`openedAt`).
+Since V26 it also holds each set's own numbers, flagged for whether
+they count (`SetValues`). Every save stores every row's plan. A row's `supersetID`
+joins it to adjacent rows sharing it, and its `sectionID` (V36) is one of its workout's
+`sectionIDs`, all nil without sections. A workout is normalized as it loads
+(`normalizeSections()`). Writes save through `saveOrRollback(_:)`, which undoes a failed
+one; an actor's context never autosaves. A workout without name, rows, or sections is deleted; a save
+marks it edited (`editedAt`). Opening one marks it (`openedAt`).
 
 `WorkoutSession`, stored as `StoredWorkoutSession`, holds its workout's id, not a relationship, and
 the workout's name as it was, so renaming or deleting the workout leaves it. It has no status:
 its start, the moment it was paused, the seconds paused before, and its end make it running,
-paused, or finished, and its time follows from them. Since V14 it
-keeps each pause's times (`pauseTimes`), its Health type from Finish, and Health's id. Its sets (`LoggedSet`, stored as `StoredLoggedSet`, a cascade relationship) each
+paused, or finished, and its time follows. Since V14 it
+keeps each pause's times (`pauseTimes`), its Health type from Finish, and Health's id. Its sets (`LoggedSet`, stored as `StoredLoggedSet`, cascading) each
 keep their row's id, exercise id and, since V9, name, round, side (`Side`'s raw string, unknown reading as
 nil), and numbers as done beside those planned, each measure and weight apart as a row's
 are, with a `position` for the order logged, (V11) its rest's start and change, (V12) the
-seconds +15 s added (`timeAdded`), and (V13) its rest's skip (`restSkippedAt`); `save(_ workoutSession:)` diffs them by id, as a workout's rows.
+seconds +15 s added (`timeAdded`), (V13) its rest's skip (`restSkippedAt`), and (V36) its section's id and name that day; `save(_ workoutSession:)` diffs them by id, as rows.
 It keeps the count under way (`SetCount`, V12), the current set's own numbers (V21), a jump (V32), and the subroutine it counts for (V33).
-Discard and Log's Delete delete it and its sets. Launch's order is `Store.launch`'s doc
-comment. Each `StoredWeekPlan` is a subroutine: days, order, ordering, draw, (V27) the pass carried, (V31) times, and (V33) name and `position`;
+Each `StoredWeekPlan` is a subroutine: days, order, ordering, draw, (V27) the pass carried, (V31) times, and (V33) name and `position`;
 `Routine` works out what is up.
 
 A row's `exerciseID`, which a swap changes, resolves through `ExerciseList`, the customized built-ins (V10) and the `StoredExercise`s, each

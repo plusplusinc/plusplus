@@ -56,7 +56,10 @@ enum LaunchOptions {
     /// rows but doesn't check adding them starts with them, rather than spending seconds an add
     /// in the picker.
     /// `-seedSuperset` joins the seeded rows from one index to another, from 0, into a
-    /// superset ("1,2"), for a workout to step through one.
+    /// superset ("1,2"), for a workout to step through one; "1,2|3,4" joins two.
+    /// `-seedSections` splits them into sections, each a count of rows and a name, in order
+    /// ("2:Warm-up|3:|0:Finisher": a named one, an unnamed one, and an empty one); rows left
+    /// over go in the last.
     /// `-seedSets` gives every seeded row that many sets, for a test that needs fewer logs to
     /// reach a workout's end. `-seedLiveWorkout <n>` also starts the seeded workout, with its
     /// first `n` sets logged as taps would, so the app opens mid-workout through the relaunch
@@ -64,12 +67,22 @@ enum LaunchOptions {
     static var seededWorkout: SeededWorkout? {
         let defaults = UserDefaults.standard
         guard let ids = defaults.string(forKey: "seedExercises") else { return nil }
-        let ends = defaults.string(forKey: "seedSuperset")?
-            .split(separator: ",").compactMap { Int($0) } ?? []
         return SeededWorkout(
             name: defaults.string(forKey: "seedName") ?? "",
             exercises: ids.split(separator: ",").compactMap { Exercise.builtIn(id: String($0)) },
-            superset: ends.count == 2 && ends[0] < ends[1] ? ends[0] ... ends[1] : nil,
+            supersets: defaults.string(forKey: "seedSuperset")?.split(separator: "|")
+                .compactMap { entry in
+                    let ends = entry.split(separator: ",").compactMap { Int($0) }
+                    return ends.count == 2 && ends[0] < ends[1] ? ends[0] ... ends[1] : nil
+                } ?? [],
+            sections: defaults.string(forKey: "seedSections")?.split(separator: "|").map { entry in
+                let parts = entry.split(
+                    separator: ":",
+                    maxSplits: 1,
+                    omittingEmptySubsequences: false,
+                )
+                return (Int(parts[0]) ?? 0, parts.count > 1 ? String(parts[1]) : "")
+            } ?? [],
             // At least a set per row, and no fewer than none logged.
             sets: defaults.string(forKey: "seedSets").flatMap { Int($0) }.map { max($0, 1) },
             loggedSets: defaults.string(forKey: "seedLiveWorkout").flatMap { Int($0) }
@@ -134,8 +147,10 @@ enum LaunchOptions {
 struct SeededWorkout {
     let name: String
     let exercises: [Exercise]
-    /// The rows joined into a superset, by index from 0.
-    let superset: ClosedRange<Int>?
+    /// The rows joined into each superset, by index from 0.
+    let supersets: [ClosedRange<Int>]
+    /// How many of the rows each section takes, in order, and its name.
+    let sections: [(count: Int, name: String)]
     /// Every row's sets, in place of its exercise's default.
     let sets: Int?
     /// With a workout in progress, how many of its sets are logged.
@@ -178,12 +193,30 @@ struct SeededWorkout {
                 return varies ? Self.varied(row) : row
             },
         )
-        if let superset {
+        // First: a superset's rows added to a section one by one would come apart.
+        split(&workout)
+        for superset in supersets {
             for index in superset.dropLast() where workout.exercises.indices.contains(index + 1) {
                 workout.join(workout.exercises[index].id, .below)
             }
         }
         return workout
+    }
+
+    /// Takes each section's rows off the front and adds them to it, the rest to the last.
+    private func split(_ workout: inout Workout) {
+        guard !sections.isEmpty else { return }
+        var rows = workout.exercises[...]
+        workout.exercises = []
+        for (index, section) in sections.enumerated() {
+            let made = WorkoutSection(name: section.name)
+            workout.sections.append(made)
+            let count = index == sections.count - 1 ? rows.count : max(section.count, 0)
+            for row in rows.prefix(count) {
+                workout.add(row, to: made.id)
+            }
+            rows = rows.dropFirst(count)
+        }
     }
 }
 #endif

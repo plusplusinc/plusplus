@@ -70,6 +70,18 @@ struct AppSessionSwitchTests: StoreFixture {
         #expect(try await relaunch().launch(weightUnit: .pounds).workout?.id == lower.id)
     }
 
+    @Test("A workout split into sections has them when switched back to")
+    func sectionsKeptThroughSwitch() async {
+        let session = await session()
+        var split = upper
+        split.startSection(at: upper.exercises[0].id)
+        split.addSection()
+        session.save(split)
+        await session.open(lower.id, weightUnit: .pounds)
+        await session.open(upper.id, weightUnit: .pounds)
+        #expect(session.current == split)
+    }
+
     @Test("An edit made while a switch lands the edit before it is saved too")
     func editWhileSwitchLands() async throws {
         let session = await session()

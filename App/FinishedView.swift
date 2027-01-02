@@ -62,11 +62,10 @@ struct FinishedView: View {
             scrolled: comesBackFrom ?? scrolled,
             scroll: scroll,
             toTop: toTop,
-        ) { isDone in
-            title(workoutSession, workout: workout?.id, isDone: isDone)
-        } row: { item, isDone in
-            row(item, isDone: isDone)
-        }
+            cardViews: { cardViews(items, over: workout, isDone: $0) },
+            title: { title(workoutSession, workout: workout?.id, isDone: $0) },
+            row: { row($0, isDone: $1) },
+        )
         .sheet(item: $opened) { sheet($0, of: items) }
     }
 

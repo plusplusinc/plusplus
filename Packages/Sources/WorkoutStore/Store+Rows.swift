@@ -45,16 +45,7 @@ extension Store {
                 ordered += pending
                 pending = []
             }
-            let row = byID[item.id] ?? {
-                let new = StoredWorkoutExercise(
-                    id: item.id,
-                    exerciseID: item.exercise.id,
-                    position: 0,
-                )
-                modelContext.insert(new)
-                new.workout = workout
-                return new
-            }()
+            let row = byID[item.id] ?? insertRow(of: item, in: workout)
             if row.exerciseID != item.exercise.id,
                list?.exercise(id: item.exercise.id) != nil
             {
@@ -63,6 +54,7 @@ extension Store {
             if row.exerciseID == item.exercise.id {
                 row.write(item.plan, for: item.exercise)
             }
+            row.update(\.sectionID, to: item.sectionID)
             if item.supersetID != nil || !pairedUnread.contains(item.id) {
                 row.write(roundRest: item.roundRest)
                 row.update(\.supersetID, to: item.supersetID)
@@ -76,6 +68,17 @@ extension Store {
             row.update(\.position, to: position)
         }
         return ordered.count
+    }
+
+    /// A new stored row for `item`, its values and place yet to be written.
+    private func insertRow(
+        of item: WorkoutExercise,
+        in workout: StoredWorkout,
+    ) -> StoredWorkoutExercise {
+        let row = StoredWorkoutExercise(id: item.id, exerciseID: item.exercise.id, position: 0)
+        modelContext.insert(row)
+        row.workout = workout
+        return row
     }
 
     /// The rows whose superset has no other row this build can read. Each loads as a plain row,

@@ -109,8 +109,10 @@ extension LiveWorkout {
             }
         }
         // Not by the rule for one left open, which its Finish already went by.
-        return leftOpen == nil
-            ? open.loggingCount(at: end).finishing(at: end) : open.finishing(at: end)
+        let joined = leftOpen == nil
+            ? open.loggingCount(at: end).finishing(at: end)
+            : open.finishingInSectionsLogged(at: end)
+        return joined.keepingSections(from: workoutSession, hearing: late)
     }
 }
 
@@ -124,6 +126,7 @@ extension LiveWorkout {
         else { return workoutSession }
         var kept = workoutSession.startingClock(at: set.loggedAt)
         var set = set
+        set.section = set.section ?? workoutSession.section(ofRow: set.row)
         set.clockWhenLogged = kept.tick(before: set.loggedAt)
         var index = kept.sets.lastIndex { $0.loggedAt <= set.loggedAt }.map { $0 + 1 } ?? 0
         if let last = kept.sets.last, workout.exercises.contains(where: { $0.id == last.row }) {

@@ -35,6 +35,8 @@ struct RailPlace {
     /// to that one.
     var nodeBelow: CGFloat?
     var groupEndsBelow = false
+    /// How far in from the rail's leading edge the row rests, in a card on it.
+    var inset: CGFloat = 0
 }
 
 /// How a row's node shows where a workout is: one of four looks, so a done row that is also
@@ -189,12 +191,11 @@ private struct NodeCenter: PreferenceKey {
 
 private struct RailRow: ViewModifier {
     @ScaledMetric(relativeTo: .body) private var lineWidth = railLineWidth
-    @ScaledMetric(relativeTo: .body) private var nodeSize = railNodeSize
     @Environment(\.railPlace) private var place
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        RailRowLayout(nodeSize: nodeSize) {
+        RailColumns {
             RailNode()
             content
                 .modifier(RailRowContentFrame())
@@ -279,21 +280,25 @@ private struct RailRow: ViewModifier {
     }
 }
 
-/// Tells the rail whether the row is swiped open: its swipe slides it sideways, off the rail's
-/// leading edge.
-private struct SwipeReport: ViewModifier {
+/// Tells the rail whether the row is swiped open: its swipe slides it sideways, off where it rests.
+/// Measured in the row's own place (`space`), which moves with it: against the rail's edge, every
+/// row read as swiped while it moved into a card, hiding every loop until it got there.
+struct SwipeReport: ViewModifier {
+    /// Where the row rests, around its swipe.
+    static let space = "railRow"
+
     @State private var isSwiped = false
 
     func body(content: Content) -> some View {
         content
             .onGeometryChange(for: Bool.self) { proxy in
-                abs(proxy.frame(in: .named(RailDrag.space)).minX) > 0.5
+                abs(proxy.frame(in: .named(Self.space)).minX) > 0.5
             } action: { isSwiped = $0 }
             .preference(key: RailRowSwiped.self, value: isSwiped)
     }
 }
 
-/// Whether a row is swiped open, slid sideways off the rail's leading edge.
+/// Whether a row is swiped open, slid sideways off where it rests.
 struct RailRowSwiped: PreferenceKey {
     static let defaultValue = false
 

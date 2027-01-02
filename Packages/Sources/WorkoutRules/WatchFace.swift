@@ -103,6 +103,8 @@ public struct WatchFace: Equatable, Sendable {
     /// Through a rest before another exercise, the page is that exercise's, ahead of it: "next"
     /// over its name, its dot gray.
     public var isNext = false
+    /// The section the page's exercise starts, while its name may show over the exercise's.
+    public var opening: Opening?
     /// A set's figures in words, one for each, as the phone's current exercise reads them, for
     /// VoiceOver: "10 reps per side", "50 pounds". Empty with no figures in the middle.
     public var spokenFigures: [String] = []
@@ -154,6 +156,7 @@ extension LiveWorkout {
         let parts = parts
         guard var face = parts.shown.unpausedFace(at: now, locale: locale) else { return nil }
         face.set = face.set.map(parts.planned)
+        face.opening = parts.shown.opening(on: face.exercise, at: now)
         if workoutSession.isPaused {
             // No "Paused" in the caption: the gray dot, the quiet middle, and Continue say it,
             // and on a two-line name the longer caption pushed the count onto the key.

@@ -54,6 +54,8 @@ struct WorkoutScreen: View {
     /// Where the touch down last came, which tells a tap on the list what to do, and the
     /// keyboard a picker waits on (`tappedList(at:)`).
     @State var titleTap = TapPastTitle()
+    /// The section the last of those taps adds to (`tappedToAdd(in:)`).
+    @State var tappedSection: WorkoutSection.ID?
     /// Whether the screen's foot shows the workout as empty: no Start, and the + low. It follows
     /// the exercises, but the first add and the last Remove change it only once their sheet has
     /// gone, so Start and the + are seen rising or going down (`settleFoot(after:)`).
@@ -147,6 +149,13 @@ struct WorkoutScreen: View {
     @State var sequence = SequenceTask()
     /// What VoiceOver has been told (`announce(_:due:)`).
     @State var cues = SpokenCues()
+    /// The last change to the sections' cards, until the rows have settled (`changeSections(_:)`).
+    @State var cardChange: UUID?
+    /// The section whose name is being typed (`WorkoutScreen+Naming.swift`), where that is, and the
+    /// room under the list, out of sight, to scroll it over the keyboard.
+    @FocusState var namedSection: WorkoutSection.ID?
+    @State var naming = SectionNaming()
+    @State var hasNamingRoom = false
     @State var rowFrames = RowFrames()
     @State var keptNextLine = KeptNextLine()
     /// The workout session whose heart rate graph is open: it goes as that one ends, and the
@@ -226,7 +235,7 @@ struct WorkoutScreen: View {
             onTitle: { titleTap.touchDown(.onTitle) },
             perform: { touchedDownOutsideTitle() },
         )
-        .onKeyboardDown(for: $titleTap) { openPicker() }
+        .onKeyboardDown(for: $titleTap) { openPicker(in: tappedSection) }
         .finishing(self)
         .sensoryFeedback(.reached, trigger: landings)
         .sensoryFeedback(.made, trigger: setLogs)
@@ -287,6 +296,7 @@ struct WorkoutScreen: View {
         .task(id: swapHold?.tapped) { await showSwap() }
         .task(id: restWatch) { await watchRest() }
         .timedSets(self)
+        .modifier(NamingSections(screen: self))
         .announcesReturn(self)
         // One row open at a time, closed by a scroll or a tap anywhere else, Start included,
         // so the container holds Start's bar as well as the scroll view.

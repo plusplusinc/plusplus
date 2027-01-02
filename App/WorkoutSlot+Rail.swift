@@ -13,6 +13,6 @@ extension WorkoutSlot {
         case .below: .below
         case nil: nil
         }
-        self.init(place, joining: joining)
+        self.init(place, joining: joining, section: slot.card)
     }
 }

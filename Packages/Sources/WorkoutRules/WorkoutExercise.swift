@@ -16,6 +16,9 @@ public struct WorkoutExercise: Identifiable, Equatable, Sendable {
     /// The superset's own rest after each round, the same on every member, while Auto derived
     /// from the members; Auto, never set, on a plain row.
     public var roundRest: Rest
+    /// The section the row is in; nil in a workout without sections
+    /// (`Workout.normalizeSections()`).
+    public var sectionID: WorkoutSection.ID?
     /// How few and how many sets it steps between: fewer where this is a part of a row to edit
     /// (`WorkoutParts.editable(_:)`).
     var setRange = PlanLimits.sets
@@ -26,12 +29,14 @@ public struct WorkoutExercise: Identifiable, Equatable, Sendable {
         plan: ExercisePlan,
         supersetID: UUID? = nil,
         roundRest: Rest = .neverSet,
+        sectionID: WorkoutSection.ID? = nil,
     ) {
         self.id = id
         self.exercise = exercise
         self.plan = plan
         self.supersetID = supersetID
         self.roundRest = roundRest
+        self.sectionID = sectionID
     }
 
     /// A row at its exercise's defaults, as one never used starts, a weight in the exercise's unit
