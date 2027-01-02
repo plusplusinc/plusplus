@@ -15,7 +15,11 @@ struct ExerciseFormProgressionsRow: View {
                 ProgressionsScreen(of: exercise, in: exercises, editing: editing)
             }
         } label: {
-            FormValueRow("Progressions", exercises.progressionLine(of: id) ?? "None")
+            FormValueRow(
+                "Progressions",
+                exercises.progressionLine(of: id) ?? "None",
+                isLongWord: true,
+            )
         }
     }
 }
