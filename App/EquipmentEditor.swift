@@ -8,7 +8,7 @@ import WorkoutStore
 /// (`EquipmentProperties`). The system back button leads and leaves it unsaved; the ✓ trails, the
 /// app's green, dim until there is something to save: a name no other piece has (by the
 /// exercises' folding), and, editing, a change. A name another piece has shows "Already on the
-/// list" under the Name row, its room always laid out. New from the plain row opens with the
+/// list" under the Name row, its room always laid out. From the plain row it opens with the
 /// keyboard up on the empty name; from search, its name filled in, and Edit…, with it down. ✓, or
 /// Return with something to save, hands the name, as Create names it, the property, and the unit
 /// to `onSave`, which returns to the list. A built-in's has no Name row, only the unit.

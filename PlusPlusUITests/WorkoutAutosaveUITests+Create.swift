@@ -228,7 +228,7 @@ extension WorkoutAutosaveUITests {
         create.tap()
         // Create equipment, the name brought from search, with the keyboard down for ✓.
         let name = app.textFields["equipment.name"]
-        XCTAssertTrue(name.appears(), "Create pushed no screen")
+        XCTAssertTrue(name.appears(), "Create pushed no Create equipment screen")
         XCTAssertEqual(name.value as? String, created)
         XCTAssertTrue(app.keyboards.firstMatch.disappears(), "The screen kept the keyboard up")
         app.buttons["equipment.save"].tap()

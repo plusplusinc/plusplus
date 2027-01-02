@@ -50,7 +50,7 @@ final nonisolated class SectionsUITests: XCTestCase {
         XCTContext.runActivity(named: "A hold in a card opens the row's menu") { _ in
             rows.element(boundBy: 1).center.press(forDuration: 1)
             XCTAssertTrue(app.buttons["Customize…"].appears(), "The hold opened no menu")
-            XCTAssertTrue(app.buttons["Create section"].exists, "The menu has no Create section")
+            XCTAssertTrue(createSectionItem(in: app).exists, "The menu has no Create section")
             attach(named: "sections-menu")
             app.point(x: 20, y: app.frame.maxY - 20).tap()
             XCTAssertTrue(app.buttons["Customize…"].disappears(), "The menu stayed up")
@@ -109,6 +109,14 @@ final nonisolated class SectionsUITests: XCTestCase {
         unnamed, "Biceps curl",
     ]
 
+    /// A row's menu's Create section, and not the button under the cards, which reads the same.
+    @MainActor
+    private func createSectionItem(in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(
+            format: "label == 'Create section' AND identifier != 'workout.addSection'",
+        )).element
+    }
+
     /// Through the sheet's menu, the sheet going, and the keyboard coming with the names on it.
     @MainActor
     private func newSectionIsNamedFromAChip(in app: XCUIApplication) {
@@ -118,7 +126,7 @@ final nonisolated class SectionsUITests: XCTestCase {
                 let more = app.buttons["exerciseSheet.more"]
                 XCTAssertTrue(more.appears(), "Tapping a row opened no sheet")
                 more.tap()
-                app.buttons["Create section"].tap()
+                createSectionItem(in: app).tap()
                 nameIsBeingTyped(in: app)
                 // Which the keyboard corrects to "The" as the field lets go.
                 for key in ["T", "e", "h"] {
@@ -149,7 +157,7 @@ final nonisolated class SectionsUITests: XCTestCase {
     @MainActor
     private func addSectionIsFilledFromItsOwnRow(in app: XCUIApplication) {
         XCTContext
-            .runActivity(named: "The pill's card is named, and its own row fills it") { _ in
+            .runActivity(named: "An empty section is named, and its own row fills it") { _ in
                 app.buttons["workout.addSection"].tap()
                 nameIsBeingTyped(in: app)
                 app.typeText("Later\n")
