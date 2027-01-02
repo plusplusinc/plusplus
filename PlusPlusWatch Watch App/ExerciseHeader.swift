@@ -1,6 +1,5 @@
 import DesignSystem
 import SwiftUI
-import WorkoutStore
 
 /// The exercise's dot and name. Where the clock comes down to the first line's row (the 42, 46,
 /// and 49 mm), the name starts under the clock, full width. On a screen tall enough for a second

@@ -50,13 +50,12 @@ struct CaptionFitTests {
         #expect(Self.fit(width: 160, alone: 32, roomy: 48).place == .below)
     }
 
-    @Test("The whole caption fits its line up to the line's width, and not past it")
-    func wholeFits() {
-        var fit = Self.fit(width: 60)
-        fit.whole = 147
-        #expect(fit.wholeFits)
-        fit.whole = 147.5
-        #expect(!fit.wholeFits)
+    @Test("A caption fits its line up to the line's width, not past it, nor unmeasured")
+    func fits() {
+        let fit = Self.fit(width: 60)
+        #expect(fit.fits(147))
+        #expect(!fit.fits(147.5))
+        #expect(!fit.fits(nil))
     }
 
     @Test("A caption filling its one line sends it under")
