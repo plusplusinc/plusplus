@@ -13,7 +13,7 @@ struct StoredNamesCoverageTests {
         let opened = StoreMigrationPlan.schemas.map { $0.versionIdentifier }
         #expect(
             opened == (32 ... 36).map { Schema.Version($0, 0, 0) },
-            "Pin the new version's names in StoredNamesTests, then add it here",
+            "Pin the new version's shape in StoredNamesTests, then add it here",
         )
     }
 }
