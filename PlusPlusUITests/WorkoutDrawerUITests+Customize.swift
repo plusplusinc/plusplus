@@ -226,8 +226,9 @@ extension WorkoutDrawerUITests {
         }
     }
 
-    /// From Add exercise's list, Create "Zq" on a workout of `count` rows: the sheet closes, the
-    /// row goes in, and its own sheet opens on Customize; a swipe down closes it, the row kept.
+    /// From Add exercise's list, Create exercise “Zq” on a workout of `count` rows: the sheet
+    /// closes, the row goes in, and its own sheet opens on Customize; a swipe down closes it, the
+    /// row kept.
     private func createdSheetSwipesDown(in app: XCUIApplication, from count: Int) {
         XCTContext.runActivity(named: "Create's sheet swipes down, leaving its row") { _ in
             app.search(for: "zq")

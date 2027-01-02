@@ -137,7 +137,7 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
         app.search(for: "back")
         XCTAssertEqual(reading(app.workoutRowLabels, becoming: [], within: 2), [])
         let create = app.buttons["workouts.create"]
-        XCTAssertEqual(create.label, "Create \u{201C}Back\u{201D}")
+        XCTAssertEqual(create.label, "Create workout \u{201C}Back\u{201D}")
         create.tap()
         let close = app.buttons["Close"]
         XCTAssertTrue(close.appears(), "Add exercise didn't rise on the new workout")

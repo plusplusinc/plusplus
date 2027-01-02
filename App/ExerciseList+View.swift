@@ -33,7 +33,7 @@ import WorkoutStore
 /// keyboard down, the whole list is in reach of a thumb and a pick is one tap.
 ///
 /// Create follows the typing (`ExerciseList.offersCreate(for:)`): with something typed and no
-/// exercise of exactly that name, Create “…” is the list's last row, green as what makes
+/// exercise of exactly that name, Create exercise “…” is the list's last row, green as what makes
 /// something is; with no matches it is the only row, so the list narrows down to it and there
 /// is no separate no-results view. Under a filter it is the matches' last row even with
 /// nothing typed, "Create exercise", with a line of what it carries (`createRow(isFirst:)`).
@@ -345,7 +345,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         .modifier(rowActions(exercise))
     }
 
-    /// Create: with something typed, Create "…" makes an exercise of that name; with nothing
+    /// Create: with something typed, Create exercise “…” makes one of that name; with nothing
     /// typed, under a filter, "Create exercise" makes one named
     /// `ExerciseList.unnamedExerciseName`, whose Customize opens with the name to type over.
     /// Either way it starts with the lit filters' groups, equipment, and kind
@@ -364,7 +364,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
             }
         } label: {
             CreateLabel(
-                title: needsName ? "Create exercise" : "Create \u{201C}\(typed)\u{201D}",
+                title: "Create exercise" + (needsName ? "" : " \u{201C}\(typed)\u{201D}"),
                 detail: filterInForce.carriedLine(exercises.equipment),
             )
             // A list draws the separator from the row's first text, past the +; this one

@@ -9,9 +9,9 @@ import WorkoutStore
 ///
 /// The list ends in "Create equipment", which pushes a screen titled the same (`EquipmentEditor`);
 /// with a name typed in search that no piece has (by the exercises' folding), it reads Create
-/// "Blocks", and it or the keyboard's Return pushes that screen with the name filled in. Its ✓
-/// makes the piece, back on this list, checked, search cleared and closed, the list scrolling it
-/// into view.
+/// equipment “Blocks”, and it or the keyboard's Return pushes that screen with the name filled in.
+/// Its ✓ makes the piece, back on this list, checked, search cleared and closed, the list
+/// scrolling it into view.
 /// Holding a piece of the person's own offers Edit…, the same screen titled with its name, and
 /// Delete, which asks first, with how many exercises use it, when any does. Holding a built-in
 /// that holds a weight, as Kettlebell, offers Edit… alone, for the unit it weighs in.
@@ -48,7 +48,8 @@ struct EquipmentChecklist: View {
             items: list.matching(query),
             checked: $checked,
             create: namesTaken ? nil : ChecklistCreate(
-                title: typed.map { "Create \u{201C}\($0)\u{201D}" } ?? "Create equipment",
+                title: typed.map { "Create equipment \u{201C}\($0)\u{201D}" }
+                    ?? "Create equipment",
             ) { createNew(named: typed ?? "") },
             menu: { piece in
                 guard piece.isCreated || list.holdsWeight(piece) else { return nil }

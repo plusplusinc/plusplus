@@ -122,11 +122,12 @@ struct ExerciseListSnapshotTests {
         )
     }
 
-    @Test("The checklist narrowed to a name no piece has: Create \u{201C}Foam roller\u{201D} alone")
+    @Test("The checklist narrowed to a name no piece has: its Create row alone, with the name")
     func checklistCreateTyped() {
         assertThemedSnapshots(
-            of: equipment([], checked: [], create: "Create \u{201C}Foam roller\u{201D}")
-                .frame(height: 240),
+            of: equipment([], checked: [], create: "Create equipment \u{201C}Foam roller\u{201D}")
+                // Room for the whole row at AX5 too.
+                .frame(height: 360),
             width: Self.screenWidth,
         )
     }

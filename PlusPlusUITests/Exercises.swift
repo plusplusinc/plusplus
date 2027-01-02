@@ -169,7 +169,8 @@ extension XCUIApplication {
         typeIntoSearch("z")
         // Create capitalizes the first letter, and only that.
         let name = query.prefix(1).uppercased() + query.dropFirst() + "z"
-        XCTAssertTrue(buttons["Create \u{201C}\(name)\u{201D}"].appears(), "No Create for \(name)")
+        let create = buttons["Create exercise \u{201C}\(name)\u{201D}"]
+        XCTAssertTrue(create.appears(), "No Create for \(name)")
         XCTAssertEqual(pickerRows.count, 0, "Rows other than Create match \(name)")
         return name
     }

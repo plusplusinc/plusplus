@@ -2,7 +2,7 @@
 /// "Also needs" heading.
 public enum WorkoutsItem: Identifiable, Sendable {
     case workout(Workout)
-    /// Create workout, or with a name typed in search, Create “…”; `name` is empty with none.
+    /// Create workout “…” with the `name` typed in search, or Create workout when it is empty.
     case create(name: String)
     case needs(Equipment)
 
@@ -30,7 +30,7 @@ public enum WorkoutsItem: Identifiable, Sendable {
 
     /// What the Create row reads, as Add exercise's.
     public static func createTitle(named name: String) -> String {
-        name.isEmpty ? "Create workout" : "Create \u{201C}\(name)\u{201D}"
+        name.isEmpty ? "Create workout" : "Create workout \u{201C}\(name)\u{201D}"
     }
 
     /// The matches, the Create row for the name
