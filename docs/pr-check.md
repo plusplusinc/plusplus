@@ -25,7 +25,8 @@ It then fails a PR whose diff undoes a recent commit on `main`
 (`scripts/pr-check.sh reverts <base> <head>`): for each of the merge base's last 30 commits, it
 looks at the files the PR's diff also changes, and fails when, in one of them, every line that
 commit changed is undone (a line it added gone, a line it removed back) or a binary file is back
-to its copy before it. It names each commit and file. A squash onto a newer `main`,
+to its copy before it. Lines are compared without their indentation, so one moved into a deeper
+block is still there. It names each commit and file. A squash onto a newer `main`,
 `git reset --soft origin/main`, does that: the commit keeps the branch's stale copies of what
 `main` changed meanwhile, which is how #136 undid #134 with every other check green, its
 snapshots reverted along with the code. A file the PR moves is judged at its new path (git's
