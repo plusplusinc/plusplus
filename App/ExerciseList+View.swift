@@ -129,18 +129,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                 list(exercises.filtered(by: filter, matching: query, opened: opened))
             }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        // Behind the whole screen, not the list's frame: the list gives the keyboard its room
-        // and takes it back more slowly than the keyboard leaves, and the window's black
-        // showed in between.
-        .containerBackground(Color.pp(.background), for: .navigation)
-        .onScrollGeometryChange(for: Bool.self) {
-            // Past a pixel's rounding.
-            $0.contentOffset.y + $0.contentInsets.top > 1
-        } action: { top.isScrolled = $1 }
-        .headerGround()
-        .safeAreaBar(edge: .top) {
+        .listUnderBar(top: top) {
             VStack(spacing: 0) {
                 if let views {
                     SwapViewChoice(selection: choice(of: views), picked: views.picked)

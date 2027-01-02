@@ -49,15 +49,7 @@ struct AddToProgressionScreen: View {
         // In a container of its own, as the exercise list is, so a new filter's list replaces the
         // list alone, and not the bar.
         ZStack { list }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .containerBackground(Color.pp(.background), for: .navigation)
-            .onScrollGeometryChange(for: Bool.self) {
-                // Past a pixel's rounding.
-                $0.contentOffset.y + $0.contentInsets.top > 1
-            } action: { top.isScrolled = $1 }
-            .headerGround()
-            .safeAreaBar(edge: .top) { filterBar }
+            .listUnderBar(top: top) { filterBar }
             .sheet(isPresented: $isChoosing) {
                 ExerciseFilterSheet(
                     sheet: .muscle,

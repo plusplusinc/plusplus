@@ -28,6 +28,24 @@ extension View {
             isUp.wrappedValue = false
         }
     }
+
+    /// The ground and the top bar of a list someone searches and filters, Add exercise's and Add
+    /// to progression's, telling `top` whether it is scrolled. On the container the list is
+    /// replaced in, not on the list, or the bar is replaced with it.
+    func listUnderBar(top: ListTop, @ViewBuilder bar: () -> some View) -> some View {
+        listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            // Behind the whole screen, not the list's frame: the list gives the keyboard its room
+            // and takes it back more slowly than the keyboard leaves, and the window's black
+            // showed in between.
+            .containerBackground(Color.pp(.background), for: .navigation)
+            .onScrollGeometryChange(for: Bool.self) {
+                // Past a pixel's rounding.
+                $0.contentOffset.y + $0.contentInsets.top > 1
+            } action: { top.isScrolled = $1 }
+            .headerGround()
+            .safeAreaBar(edge: .top, content: bar)
+    }
 }
 
 /// Whether the list is scrolled from its top, and how many searches have put it back there. Not
