@@ -92,6 +92,8 @@ struct ProgressionList: View {
                     progressions.isEmpty ? "Add to progression" : "Add to another progression",
                     add: views.addToProgression,
                 )
+                // Without it the new words were placed where the pill would land, and waited there.
+                .geometryGroup()
                 .accessibilityIdentifier("progression.addTo")
             }
             .padding(.horizontal, Spacing.md)

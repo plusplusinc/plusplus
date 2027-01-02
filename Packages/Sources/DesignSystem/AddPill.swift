@@ -2,7 +2,9 @@ import SwiftUI
 
 /// What adds to a page of cards, under them, such as Routine's "Add subroutine": a capsule as wide
 /// as they are and in their fill, a green + and its words centered. Given other words in an
-/// animation, the old are gone before the new come, both inside the pill wherever it is moving.
+/// animation, the old are gone before the new come. One that moves as its words change is a
+/// `geometryGroup()` where it is used: there, not here, as the group rounds the words' place by
+/// itself, which moved them a pixel on every pill at the largest text size.
 public struct AddPill: View {
     private let title: LocalizedStringResource
     private let add: () -> Void
@@ -26,8 +28,6 @@ public struct AddPill: View {
             .font(.ppWorkoutName)
         }
         .buttonStyle(.cardPill)
-        // Without it the new words were placed where the pill would land, and waited there.
-        .geometryGroup()
     }
 }
 
