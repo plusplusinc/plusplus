@@ -84,8 +84,8 @@ that draw it, its timings in named constants. Change them with the feature.
   `WorkoutsScreen`, `WorkoutRow`, `LengthSheet`, `NeedsHeader`. The drawer's mark and its trip: `drawerMarks()`, `DrawerTripMotion`,
   `AppSession.show(_:after:throughDrawer:markWait:)`. Routine: `RoutineScreen`, `SubroutineCard`, `DayToggles`, `SubroutineRow`, `RowArrival`, `CardArrival`, `OrderTurn`, `WorkoutNext`; `NameAlerts`, `TimeSheet` (`FittingSheet`), `TimeCard`, `ClockWheel`.
 - Log: `LogScreen`, `+Calendar`, `+List`, `LoggedWorkoutScreen`, `DayCalendar`, `DayGrid`, `LogRow`,
-  `PillButtonStyle`, `WorkoutLog`, `LogWeeks`, `PromptRow`, `CutAway`. Add, Swap exercise, Customize: `ExercisePicker`, `SwapScreen`, `ProgressionList`, `ExerciseListView`, `CustomizeScreen`,
-  `ExerciseForm`, `EquipmentChecklist`, `EquipmentEditor`, `BarSearchField` (`BarSearchPhase`), `FilterBar`, `ChipSheet`, `LevelSheet` (`RangeSlider`), `FilterButtonRow`, `CreateLabel`.
+  `PillButtonStyle`, `WorkoutLog`, `LogWeeks`, `PromptRow`, `CutAway`. Add, Swap exercise, Customize: `ExercisePicker`, `SwapScreen`, `ProgressionList`, `ProgressionCard`, `ProgressionPicking`, `AddToProgressionScreen`, `ExerciseListView`, `CustomizeScreen`,
+  `ExerciseForm`, `ProgressionsScreen`, `EquipmentChecklist`, `EquipmentEditor`, `BarSearchField` (`BarSearchPhase`), `FilterBar`, `ChipSheet`, `LevelSheet` (`RangeSlider`), `FilterButtonRow`, `CreateLabel`.
 - The title, the day in the bar (`WorkoutDay`, `BarDay`, `BarEnd`), its small copy (`BarTitle`), and a generated name typing in: `TitleTextView`, `EditableTitle+Typing.swift`,
   `SuggestionTiming`. The exercise sheet: `ValueRow`, `ValueRuler` (`RulerScale`), `TimePiece`,
   `PlanValueRow`, each set's `SetSteps`, `SegmentedChoice`, `SideChoice`, `PiecedValue`, `ExerciseSheet.swift`, its words `ExerciseWords` (`SheetRise`): cues `CuesCard`, `CuesPage`, comments `CommentsCard`, `CommentsPage` (`ListOnKeyboard`), sets `SheetSets`; a set's, `SetSheet`. The current exercise's
@@ -111,7 +111,7 @@ The code at each named spot works around it.
 - Stack views whose heights animate in a custom `Layout` (`RailStack`), not a `VStack`, which
   places the views below from stale heights and then jumps.
 - Time a beat from the animation's start with `Task.sleep(for:tolerance: .zero)`, not from
-  `withAnimation`'s completion, which fires a few frames after the motion stops. A logged set's
+  `withAnimation`'s completion, which fires frames after the motion stops. A logged set's
   beats sleep to deadlines from the sequence's start (`beat(until:)`).
 - Enter a logged set's `LiveWorkoutPhase` in the tap's own transaction, never with animations
   disabled: disabled, the last set's room went at once and the list jumped to its top
@@ -149,7 +149,7 @@ The code at each named spot works around it.
   `phase`). A
   `TimelineView` in a navigation bar item looped layout with a count,
   stalling it: the time key ticks from a task (`LiveWorkoutTimeKey`).
-- iOS 27 draws every `confirmationDialog` as a popover, its arrow at its view, without
+- iOS 27 draws every `confirmationDialog` as a popover at its view, without
   its cancel button; a centered question is an `alert`.
 - A horizontal scroll view's offset set before the room around its content is laid out stays on
   the content it showed as the room arrives: the ruler's line sat half its width past the value.
