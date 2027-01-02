@@ -44,6 +44,7 @@ public struct SectionHead: View {
     }
 
     @Environment(\.isRailTurning) private var isTurning
+    @Environment(\.dynamicTypeSize) private var textSize
     /// The name as it is being typed: `name` can lack a space just typed at its end, which is the
     /// start of the next word, and, between two keys before the next drawing, the first's letter.
     @State private var draft: String?
@@ -119,6 +120,8 @@ public struct SectionHead: View {
         .tint(.pp(.textPrimary))
         .submitLabel(.done)
         .modifier(Focused(binding: focus, id: id))
+        // Made smaller, its text left the field as tall as it was, and a gap under the name.
+        .id(textSize)
         .onChange(of: isEditing) { draft = nil }
         .touchRegion(touches)
         .allowsHitTesting(isEditable)

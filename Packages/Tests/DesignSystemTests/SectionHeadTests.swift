@@ -53,6 +53,25 @@ struct SectionHeadTests {
         #expect(!field.isFirstResponder)
     }
 
+    @Test("With the text made smaller, a name is as tall as one first drawn there")
+    func smallerText() throws {
+        func height(from first: UIContentSizeCategory) throws -> CGFloat {
+            let name = "Shoulders and hips before the heavy lifting starts today"
+            let head = SectionHead(UUID(), name: name, isEditable: true)
+            let window = UIWindow.sceneless(
+                hosting: UIHostingController(rootView: ScrollView { head }), at: first,
+            )
+            defer { window.isHidden = true }
+            window.settle()
+            window.traitOverrides.preferredContentSizeCategory = .large
+            window.settle()
+            return try #require(window.views(of: UITextView.self).first).bounds.height
+        }
+        let fresh = try height(from: .large)
+        let smaller = try height(from: .accessibilityExtraExtraExtraLarge)
+        #expect(smaller == fresh)
+    }
+
     private struct TypedSection: View {
         let renamed: (String) -> Void
         @State private var name = ""
