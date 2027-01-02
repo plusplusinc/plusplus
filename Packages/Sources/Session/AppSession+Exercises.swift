@@ -246,7 +246,7 @@ extension AppSession {
     }
 
     /// The workouts with a row of `id`, in alphabetical order.
-    public func workouts(using id: Exercise.ID) -> [Workout] {
+    func workouts(using id: Exercise.ID) -> [Workout] {
         listed.filter { workout in workout.exercises.contains { $0.exercise.id == id } }
     }
 

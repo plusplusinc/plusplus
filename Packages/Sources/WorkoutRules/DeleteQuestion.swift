@@ -1,7 +1,7 @@
 import Foundation
 
 /// What Delete asks before a created exercise goes, in its Customize form and in Add exercise's
-/// hold menu: the workouts it will be removed from, by count, not by name (Used in has those),
+/// hold menu: the workouts it will be removed from, by count,
 /// that its comments go too, when it has some, then that workout history stays.
 public enum DeleteQuestion {
     /// When the open workout, the one behind the sheet, uses the exercise, it is named first, as
