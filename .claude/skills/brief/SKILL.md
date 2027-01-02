@@ -25,8 +25,9 @@ card is in In Progress.
 `scripts/board.sh find <words>` for an existing card on the same thing; `git log` and `gh pr list` for
 prior work; the code for what exists; the memory for product context. A default drawn from
 research is set by each variable the research ties it to, not only by the kinds the code
-already has. A brief that ignores a
-card already in Definitely is a duplicate, not a brief.
+already has. For a new flow, find the nearest thing the app already does (how a section or a
+subroutine is made) and match it, or say why not. When the maintainer finds a step odd, ask whether
+it should exist before rewording it.
 
 ## 3. Write the card
 
@@ -58,8 +59,7 @@ every heading present even when its answer is one line:
   `.claude/` and `docs/`.
 - **Tense** follows CLAUDE.md: a card is read before the work, during it, and after it, and
   every sentence has to be true whenever it is read.
-  - Problem describes today in the present tense: "Today a workout is a list of names." Any
-    other present-tense sentence has to be just as true today.
+  - Problem describes today in the present tense: "Today a workout is a list of names."
   - Plan is instructions: "Save a workout once anything in it changes."
   - Anything else the card will change says "will".
   - Acceptance criteria and Success are checks to run once the work is done, written as
@@ -67,15 +67,14 @@ every heading present even when its answer is one line:
     anything: nothing is saved."
   - Decisions say they were decided: "Decided: time will be a measure alongside reps."
 
-Pass the body on stdin, as a quoted heredoc: `scripts/board.sh add "<title>" <<'CARD'`. The card
-is the only copy; there is no draft file. If it belongs to a feature in the board README,
-`scripts/board.sh feature <id> "<name>"`; anything else (tooling, a bug, process) stays a
-standalone task. Draft items are private; the repo is not. A bug any user of a shipped build could
-hit is published at once (`scripts/board.sh publish`); everything else stays a draft until a PR is
-about to implement it, so the PR can close it and the reasoning ships with the code. Before
-publishing, delete from the body what must not be public: strategy and why-now reasoning, personal
-or health data, unreleased design work, anything about other apps. If that leaves nothing useful,
-the card stays private and the PR names it by title.
+Pass the body on stdin, as a quoted heredoc: `scripts/board.sh add "<title>" <<'CARD'`. If it
+belongs to a feature in the board README, `scripts/board.sh feature <id> "<name>"`; anything else
+(tooling, a bug, process) stays a standalone task. Draft items are private; the repo is not. A bug
+any user of a shipped build could hit is published at once (`scripts/board.sh publish`); everything
+else stays a draft until a PR is about to implement it, so the PR can close it and the reasoning
+ships with the code. Before publishing, delete from the body what must not be public: strategy and
+why-now reasoning, personal or health data, unreleased design work, anything about other apps. If
+that leaves nothing useful, the card stays private and the PR names it by title.
 
 ## 4. Align
 
@@ -120,9 +119,9 @@ maintainer drags them into. A new card lands at the bottom; place it with
 Reply with the card id, the classification, where it landed in the queue and why, the open
 points still waiting on an answer with your recommendation for each, and the one thing in the
 brief the maintainer is most likely to disagree with. The maintainer approves by
-leaving it there and vetoes by reordering or parking it; do not move it to In Progress
-yourself. A card that changes nothing they see in the app (tooling, CI, tests, process), or a
-bug with a clear fix (its right behavior already settled, so it asks no product question), needs
-no approval: file it standalone with its `Nightly:` line, say in a line that it exists and where
-it sits, and the night runs it, or a session of its own when it can't wait; they hear of it in a line once it merges. A bug
-whose fix needs a choice of look, wording, or behavior waits for their approval.
+leaving it there and vetoes by reordering or parking it. A card that changes nothing they see in
+the app (tooling, CI, tests, process), or a bug with a clear fix (its right behavior already
+settled, so it asks no product question), needs no approval: file it standalone with its `Nightly:`
+line, say in a line that it exists and where it sits, and the night runs it, or a session of its own
+when it can't wait; they hear of it in a line once it merges. A bug whose fix needs a choice of
+look, wording, or behavior waits for their approval.
