@@ -79,10 +79,45 @@ struct ProgressionTests {
         #expect(order(in: moved.making(.clear("push-ups"))) == order(in: all))
     }
 
+    @Test("""
+    A created one put where its name puts it already stays once renamed, and reads as no change \
+    until then; one there by name alone follows its name
+    """)
+    func keepsCreated() throws {
+        let clap = CreatedExercise(name: "Clap push-up", muscleGroups: [])
+        func renamed(in list: ExerciseList) throws -> ExerciseList {
+            var settings = try #require(list.exercise(id: clap.id)).settings
+            settings.name = "Plyo press"
+            return list.customizing(clap.id, to: settings)
+        }
+        let named = ExerciseList.builtIn.adding(clap)
+        #expect(try order(in: renamed(in: named)) == Self.pushUps)
+
+        let added = named.making(.add(clap.id, to: "push-ups"))
+        #expect(added.progression(id: "push-ups") == named.progression(id: "push-ups"))
+        #expect(added.progression(id: "push-ups")?.isChanged == false)
+        let kept = try renamed(in: added)
+        #expect(order(in: kept) == order(in: named))
+        #expect(kept.progression(id: "push-ups")?.isChanged == true)
+        #expect(order(in: kept.making(.clear("push-ups"))) == Self.pushUps)
+
+        // An edit that changes nothing there puts nothing there, nor does one elsewhere.
+        for edit in [
+            ProgressionEdit.reorder("push-ups", to: order(in: named)),
+            .add("push-up", to: "push-ups"),
+            .add(clap.id, to: "squats"),
+        ] {
+            #expect(try order(in: renamed(in: named.making(edit))) == Self.pushUps)
+        }
+        // Deleted, it leaves nothing recorded of it.
+        #expect(added.removing(clap.id) == .builtIn)
+    }
+
     @Test("A drop keeps the order dropped, and one put back as it ships changes nothing")
     func reorders() {
+        let list = ExerciseList.builtIn.making(.add("ring-dip", to: "squats"))
         let shipped = order(in: list)
-        #expect(shipped.count == 5)
+        #expect(shipped.count == 4)
         for from in shipped.indices {
             for to in shipped.indices where to != from {
                 var dropped = shipped

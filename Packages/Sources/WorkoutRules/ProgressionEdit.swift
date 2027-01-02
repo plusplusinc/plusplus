@@ -105,7 +105,10 @@ extension ExerciseList {
 
     private func adding(_ added: Exercise.ID, to id: Progression.ID, at now: Date) -> Self {
         guard let exercise = exercise(id: added) else { return self }
-        return changing(id, at: now) { change, exercises in
+        // One its name alone put there is there for good from now on, whatever its name.
+        let isPinned = created(id: added) != nil
+            && progressionChanges[id]?.order.contains(added) != true
+        return changing(id, at: now, keeping: isPinned) { change, exercises in
             guard !change.order.contains(added) else { return }
             change.order.insert(added, at: place(of: exercise, among: exercises))
             change.removed.remove(added)
@@ -132,17 +135,21 @@ extension ExerciseList {
         } ?? exercises.endIndex
     }
 
-    /// The list with the progression `id` changed by `edit`, from its exercises as they show. A
+    /// The list with the progression `id` changed by `edit`, from its exercises as they show; as it
+    /// is where that changes nothing, unless it `keepsOrder`, which records those it shows. A
     /// change that comes to nothing isn't kept (`settling(_:)`).
     private func changing(
         _ id: Progression.ID,
         at now: Date,
+        keeping keepsOrder: Bool = false,
         _ edit: (inout ProgressionChange, [Exercise]) -> Void,
     ) -> Self {
         guard let progression = progression(id: id) else { return self }
         var change = progressionChanges[id] ?? ProgressionChange(id: id, order: [], createdAt: now)
         change.order = progression.exercises.map(\.id)
+        let shown = change
         edit(&change, progression.exercises)
+        guard keepsOrder || change != shown else { return self }
         var changes = progressionChanges
         changes[id] = change
         return with(progressionChanges: changes).settling([id])
@@ -165,12 +172,15 @@ extension ExerciseList {
 
     /// The list without the changes to `ids` that come to nothing: someone's own with no exercise
     /// left, and one of the app's that reads as it comes, which a later version can then change
-    /// whole.
+    /// whole. One holding an exercise someone created is kept even so: its name puts it there
+    /// today, and it stays once renamed.
     private func settling(_ ids: some Sequence<Progression.ID>) -> Self {
         let nothing = ids.filter { id in
             guard let change = progressionChanges[id] else { return false }
             return change.isBuiltIn
-                ? progression(id: id)?.isChanged == false : change.order.isEmpty
+                ? progression(id: id)?.isChanged == false
+                && !change.order.contains { created(id: $0) != nil }
+                : change.order.isEmpty
         }
         guard !nothing.isEmpty else { return self }
         return with(progressionChanges: progressionChanges.filter { !nothing.contains($0.key) })
