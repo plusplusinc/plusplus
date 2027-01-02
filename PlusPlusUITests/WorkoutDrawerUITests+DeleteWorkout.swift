@@ -38,7 +38,7 @@ extension WorkoutDrawerUITests {
             XCTAssertTrue(delete.appears(), "Holding a row opened no menu with Delete")
             attach(named: "workout-held")
             delete.tap()
-            app.answerAlert("Delete Back?", with: "Cancel")
+            app.answerAlert("Delete workout \u{201C}Back\u{201D}?", with: "Cancel")
             XCTAssertEqual(app.workoutRowLabels, listed, "Cancel changed the list")
         }
         XCTContext.runActivity(named: "A row's swipe asks first, and Delete takes it out") { _ in
@@ -46,7 +46,7 @@ extension WorkoutDrawerUITests {
             XCTAssertTrue(delete.appears(), "A swipe did not open the row")
             attach(named: "workout-swiped")
             delete.tap()
-            app.answerAlert("Delete Back?", with: "Delete")
+            app.answerAlert("Delete workout \u{201C}Back\u{201D}?", with: "Delete")
             let left = ["Chest day"]
             XCTAssertEqual(reading(app.workoutRowLabels, becoming: left, within: 2), left)
         }
@@ -63,7 +63,7 @@ extension WorkoutDrawerUITests {
             more.tap()
             XCTAssertTrue(delete.appears(), "••• opened no menu with Delete")
             delete.tap()
-            app.answerAlert("Delete Chest day?", with: "Delete")
+            app.answerAlert("Delete workout \u{201C}Chest day\u{201D}?", with: "Delete")
             XCTAssertTrue(title.disappears(), "Deleting the workout left it showing")
             XCTAssertTrue(app.buttons["Menu"].appears(), "Workouts did not show")
             XCTAssertEqual(reading(app.workoutRowLabels, becoming: [], within: 2), [])

@@ -86,7 +86,7 @@ extension RoutineUITests {
                 let delete = app.buttons["Delete"]
                 XCTAssertTrue(delete.appears(), "Holding Push opened no menu with Delete")
                 delete.tap()
-                app.answerAlert("Delete Push?", with: "Delete")
+                app.answerAlert("Delete workout \u{201C}Push\u{201D}?", with: "Delete")
                 XCTAssertTrue(push.disappears(), "Push stayed in Add workout")
                 app.buttons["Close"].tap()
                 XCTAssertTrue(app.buttons["Close"].disappears(), "The sheet stayed up")

@@ -41,7 +41,7 @@ extension RoutineUITests {
             XCTAssertTrue(delete.appears(), "The menu has no Delete")
             XCTAssertTrue(delete.settles(), "The menu kept moving")
             delete.tap()
-            app.answerAlert("Delete Main?", with: "Delete")
+            app.answerAlert("Delete subroutine \u{201C}Main\u{201D}?", with: "Delete")
             let left = ["New subroutine", "Lunch break"]
             XCTAssertEqual(reading(cards(in: app), becoming: left, within: 3), left)
         }

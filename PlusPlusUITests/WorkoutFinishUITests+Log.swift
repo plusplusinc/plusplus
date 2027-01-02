@@ -241,8 +241,10 @@ extension WorkoutFinishUITests {
                 let delete = app.buttons["Delete"]
                 XCTAssertTrue(delete.appears(), "A swipe did not open the row")
                 delete.tap()
-                let message = app.answerAlert("Delete from Log?", with: "Delete")
-                XCTAssertTrue(message.hasPrefix("\(name), "), "The alert's line reads \(message)")
+                app.answerAlert(
+                    "Delete workout \u{201C}\(name)\u{201D} from Log?",
+                    with: "Delete",
+                )
                 XCTAssertTrue(logged.disappears(), "Delete left the row in Log")
                 XCTAssertTrue(
                     app.buttons["log.goToWorkouts"].appears(),
