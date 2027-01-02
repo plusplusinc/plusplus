@@ -89,7 +89,7 @@ extension XCUIApplication {
 
     /// Pushes a new, empty workout with the + of the Workouts screen showing.
     func pushNewWorkout() {
-        let new = buttons["New workout"]
+        let new = buttons["Create workout"]
         XCTAssertTrue(new.appears(), "Workouts showed no +")
         new.tap()
         XCTAssertEqual(workoutTitle.value(becoming: "New workout"), "New workout")

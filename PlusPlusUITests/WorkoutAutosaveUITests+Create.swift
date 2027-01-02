@@ -170,7 +170,7 @@ extension WorkoutAutosaveUITests {
 
     /// Opens the row labeled `row`, checks `item` there, and one dumbbell, then creates a piece of
     /// equipment named `created`: typed in the bar's search, lowercase, Create reads it
-    /// capitalized and pushes New equipment with it filled in and the keyboard down, and ✓ makes
+    /// capitalized and pushes Create equipment with it filled in and the keyboard down, and ✓ makes
     /// the piece, back on the list, checked. Then comes back to the form. It runs the push from
     /// the open search, where XCTest once lost track of UIKit's animations
     /// (`LaunchOptions.turnsOffUIKitAnimations`). The list's rules and the session's writes are
@@ -226,16 +226,16 @@ extension WorkoutAutosaveUITests {
         XCTAssertTrue(app.keyboards.firstMatch.disappears(), "A drag left the keyboard up")
         XCTAssertEqual(app.searchField.value as? String, created.lowercased())
         create.tap()
-        // New equipment, the name brought from search, with the keyboard down for ✓.
+        // Create equipment, the name brought from search, with the keyboard down for ✓.
         let name = app.textFields["equipment.name"]
-        XCTAssertTrue(name.appears(), "Create pushed no New equipment")
+        XCTAssertTrue(name.appears(), "Create pushed no Create equipment screen")
         XCTAssertEqual(name.value as? String, created)
-        XCTAssertTrue(app.keyboards.firstMatch.disappears(), "New equipment kept the keyboard up")
+        XCTAssertTrue(app.keyboards.firstMatch.disappears(), "The screen kept the keyboard up")
         app.buttons["equipment.save"].tap()
         // ✓ made it and went back to the list, the piece checked there; the form's Equipment
         // row reads it back (`ringEquipment`).
         let piece = app.buttons[created]
-        XCTAssertTrue(piece.appears(), "✓ left New equipment up")
+        XCTAssertTrue(piece.appears(), "✓ left Create equipment up")
         XCTAssertTrue(
             reading(piece.isSelected, becoming: true, within: 2),
             "\(created) is not checked",

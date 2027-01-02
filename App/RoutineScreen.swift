@@ -9,7 +9,7 @@ import WorkoutStore
 /// tall as its rows, and the title goes small into the bar, as on Workouts.
 ///
 /// The cards stay in the order they were made, whatever their times. A card's times open theirs to
-/// set (`TimeSheet`). "Add subroutine", under them, puts in a card with no days and no workouts
+/// set (`TimeSheet`). "Create subroutine", under them, puts in a card with no days and no workouts
 /// (`addSubroutine()`). A card's menu renames it or, while there is another, deletes it, each
 /// asking first (`NameAlerts`, `deleteSubroutine(_:)`). A workout drags
 /// from one card into another, so the page holds the drag and draws the held row over them all
@@ -177,7 +177,7 @@ struct RoutineScreen: View {
         }
     }
 
-    /// The title over a card for each subroutine, and Add subroutine under them.
+    /// The title over a card for each subroutine, and Create subroutine under them.
     private var cards: some View {
         let workouts = Dictionary(
             session.listed(heldWhilePushed: held).map { ($0.id, $0) },
@@ -194,7 +194,7 @@ struct RoutineScreen: View {
             ForEach(session.routine.subroutines) { subroutine in
                 card(of: subroutine, workouts: workouts)
             }
-            AddPill("Add subroutine", add: addSubroutine)
+            AddPill("Create subroutine", add: addSubroutine)
                 .accessibilityIdentifier("routine.addSubroutine")
         }
     }

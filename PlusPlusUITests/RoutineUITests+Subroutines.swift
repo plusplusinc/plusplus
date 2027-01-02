@@ -73,7 +73,7 @@ extension RoutineUITests {
 
     /// Adds a subroutine, which goes last, and names it Lunch break.
     private func addAndName(in app: XCUIApplication) {
-        XCTContext.runActivity(named: "Add subroutine's card goes last") { _ in
+        XCTContext.runActivity(named: "Create subroutine's card goes last") { _ in
             let add = app.buttons["routine.addSubroutine"]
             app.swipeUp()
             XCTAssertTrue(add.settles(), "The page kept moving")

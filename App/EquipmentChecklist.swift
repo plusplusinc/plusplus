@@ -7,10 +7,11 @@ import WorkoutStore
 /// system's back button, with search in the bar's trailing edge (`BarSearch`). The back button
 /// stays the system's so the back swipe keeps working; the field opens over the title.
 ///
-/// The list ends in "Create equipment", which pushes New equipment (`EquipmentEditor`); with a
-/// name typed in search that no piece has (by the exercises' folding), it reads Create "Blocks",
-/// and it or the keyboard's Return pushes New equipment with that name. Its ✓ makes the piece,
-/// back on this list, checked, search cleared and closed, the list scrolling it into view.
+/// The list ends in "Create equipment", which pushes a screen titled the same (`EquipmentEditor`);
+/// with a name typed in search that no piece has (by the exercises' folding), it reads Create
+/// "Blocks", and it or the keyboard's Return pushes that screen with the name filled in. Its ✓
+/// makes the piece, back on this list, checked, search cleared and closed, the list scrolling it
+/// into view.
 /// Holding a piece of the person's own offers Edit…, the same screen titled with its name, and
 /// Delete, which asks first, with how many exercises use it, when any does. Holding a built-in
 /// that holds a weight, as Kettlebell, offers Edit… alone, for the unit it weighs in.
@@ -29,7 +30,7 @@ struct EquipmentChecklist: View {
     @State private var searchPhase = BarSearchPhase.closed
     /// The piece last created, scrolled into view as search closes and the list fills back in.
     @State private var revealed: Equipment?
-    /// New equipment or Edit…, pushed.
+    /// Create equipment or Edit…, pushed.
     @State private var editor: EquipmentEditor.Target?
     @State private var deleting: Equipment?
     @Environment(\.expandSheet) private var expandSheet
@@ -120,18 +121,18 @@ struct EquipmentChecklist: View {
         }
     }
 
-    /// Pushes New equipment, the sheet at full height for the keyboard it opens with.
+    /// Pushes Create equipment, the sheet at full height for the keyboard it opens with.
     private func createNew(named name: String) {
         expandSheet.expand()
         editor = EquipmentEditor.Target(piece: nil, name: name)
     }
 
-    /// New equipment, or Edit… for the piece `target` names. Its ✓ goes back to the list at
+    /// Create equipment, or Edit… for the piece `target` names. Its ✓ goes back to the list at
     /// once: a new piece is checked as it lands, search cleared and closed, and scrolled to.
     private func editorScreen(_ target: EquipmentEditor.Target) -> some View {
         let original = target.piece.map { EquipmentSettings(of: $0, in: list) }
         return EquipmentEditor(
-            title: original?.name ?? String(localized: "New equipment"),
+            title: original?.name ?? String(localized: "Create equipment"),
             name: target.name,
             original: original,
             isBuiltIn: target.piece?.isCreated == false,

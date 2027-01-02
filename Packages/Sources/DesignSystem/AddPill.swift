@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What adds to a page of cards, under them, such as Routine's "Add subroutine": a capsule as wide
-/// as they are and in their fill, a green + and its words centered.
+/// What adds to a page of cards, under them, such as Routine's "Create subroutine": a capsule as
+/// wide as they are and in their fill, a green + and its words centered.
 public struct AddPill: View {
     private let title: LocalizedStringKey
     private let add: () -> Void
@@ -24,7 +24,8 @@ public struct AddPill: View {
     }
 }
 
-/// "Add section", under a workout's sections' cards, as far from them as they are from each other.
+/// "Create section", under a workout's sections' cards, as far from them as they are from each
+/// other.
 public struct AddSectionButton: View {
     private let add: () -> Void
 
@@ -33,13 +34,13 @@ public struct AddSectionButton: View {
     }
 
     public var body: some View {
-        AddPill("Add section", add: add)
+        AddPill("Create section", add: add)
             .padding(.top, Spacing.sm + Spacing.xxs)
     }
 }
 
 #Preview {
-    AddPill("Add subroutine") { }
+    AddPill("Create subroutine") { }
         .padding(Spacing.md)
         .background(Color.pp(.background))
 }

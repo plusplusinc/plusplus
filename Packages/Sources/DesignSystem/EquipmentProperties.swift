@@ -1,8 +1,8 @@
 #if os(iOS)
 import SwiftUI
 
-/// New equipment's Properties section, in a `Form`: Weight, with the system switch, tinted as the
-/// app's other switches (Per side, Settings') are, and, while it is on, Weight unit, a menu as
+/// Create equipment's Properties section, in a `Form`: Weight, with the system switch, tinted as
+/// the app's other switches (Per side, Settings') are, and, while it is on, Weight unit, a menu as
 /// Customize's Kind is: the app's unit, named, as "App default (Pounds)", or one of its own. No
 /// line under either. A built-in's holds Weight unit alone, as what a barbell holds is no choice.
 /// Its own view so another way of choosing a property swaps in without touching the screen
