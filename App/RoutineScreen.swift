@@ -241,7 +241,7 @@ struct RoutineScreen: View {
         .arrivesAsCard(isArriving: isArriving)
         .transition(.asymmetric(
             insertion: .identity,
-            removal: reduceMotion ? .fade : AnyTransition(.cutAway),
+            removal: .cardLeaving(reduceMotion: reduceMotion),
         ))
     }
 }

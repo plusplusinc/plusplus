@@ -117,7 +117,7 @@ struct ProgressionsScreen: View {
         .navigationTitle("Progressions")
         .navigationBarTitleDisplayMode(.inline)
         .modifier(ProgressionAlerts(question: $question, list: list) { edit in
-            withAnimation(cardGoing(reduceMotion)) { change(edit) }
+            withAnimation(.cardLeaving(reduceMotion: reduceMotion)) { change(edit) }
         })
         .modifier(ProgressionPicking(
             pick: $pick,
@@ -150,7 +150,7 @@ struct ProgressionsScreen: View {
         .padding(.bottom, Spacing.sm + Spacing.xs)
         .transition(.asymmetric(
             insertion: .identity,
-            removal: reduceMotion ? .fade : AnyTransition(.cutAway),
+            removal: .cardLeaving(reduceMotion: reduceMotion),
         ))
     }
 
@@ -181,7 +181,7 @@ struct ProgressionsScreen: View {
             }
         }
         .cardRowRemove(Removal(exercise: exercise.id, reduceMotion: reduceMotion)) { removal in
-            withAnimation(cardGoing(removal.reduceMotion)) {
+            withAnimation(.cardLeaving(reduceMotion: removal.reduceMotion)) {
                 change(.remove(removal.exercise, from: progression.id))
             }
         }
@@ -191,11 +191,6 @@ struct ProgressionsScreen: View {
     private struct Removal: Equatable {
         let exercise: Exercise.ID
         let reduceMotion: Bool
-    }
-
-    /// The room of a card, or a row, closing as it goes.
-    private func cardGoing(_ reduceMotion: Bool) -> Animation {
-        reduceMotion ? .afterCardCrossfade : .snappy
     }
 
     /// The held row, as its card shows it. Its own card alone takes it, so it is always there.
