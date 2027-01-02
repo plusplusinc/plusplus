@@ -11,20 +11,29 @@ import WorkoutStore
 /// ends the typing, and the list goes back as far as its end, if it was past it.
 extension WorkoutScreen {
     /// Puts the caret in `section`'s name at `time`, once its card is there, unless Start was
-    /// pressed or a sheet opened meanwhile.
+    /// pressed, a sheet or the drawer opened, or the title was tapped meanwhile.
     func nameSection(_ section: WorkoutSection.ID, at time: ContinuousClock.Instant) {
+        let wasInTitle = titleEdit.isEditing
         Task {
             try? await Task.sleep(until: time, tolerance: .zero, clock: .continuous)
             try? await laterTurn()
             guard live == nil, phase == .idle, editing == nil, session.addExercise == nil,
+                  !session.isDrawerOpen, !session.isDrawerHeld,
+                  wasInTitle || !titleEdit.isEditing,
                   workout.sections.contains(where: { $0.id == section })
             else { return }
             namedSection = section
         }
     }
 
+    func typedName(_ name: String, of section: WorkoutSection.ID) {
+        guard section != naming.picked else { return }
+        workout.renameSection(section, to: name)
+    }
+
     func pickedName(_ name: String) {
         guard let section = namedSection else { return }
+        naming.picked = section
         workout.renameSection(section, to: name)
         namedSection = nil
     }
@@ -35,6 +44,7 @@ extension WorkoutScreen {
         if new == nil {
             leaveNamingRoom()
         } else {
+            naming.picked = nil
             withTransaction(\.disablesAnimations, true) { hasNamingRoom = true }
         }
     }
@@ -110,6 +120,9 @@ final class SectionNaming {
     var keyboardTop: CGFloat?
     /// The bottom of the list between the bars, in the window.
     var listBottom: CGFloat = 0
+    /// The section whose name was picked, until one is typed in again: as its field lets go, the
+    /// keyboard can still correct what was typed there, in place of the pick.
+    var picked: WorkoutSection.ID?
     /// Whether the name waits for the room under the list to be scrolled into view.
     var isWaiting = false
 }

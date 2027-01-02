@@ -120,6 +120,10 @@ final nonisolated class SectionsUITests: XCTestCase {
                 more.tap()
                 app.buttons["New section"].tap()
                 nameIsBeingTyped(in: app)
+                // Which the keyboard corrects to "The" as the field lets go.
+                for key in ["T", "e", "h"] {
+                    app.keys[key].tap()
+                }
                 app.buttons["Finisher"].tap()
                 XCTAssertTrue(app.keyboards.element.disappears(), "A chip left the keyboard up")
                 expect([

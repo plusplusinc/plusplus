@@ -8,6 +8,15 @@ public struct FinishedItem: Identifiable, Equatable, Sendable {
     public struct Key: Hashable, Sendable {
         public let row: WorkoutExercise.ID
         public let exercise: Exercise.ID
+        /// The section of one that would share another's row and exercise: one done in two
+        /// sections, its row then taken out of the workout.
+        public let section: WorkoutSection.ID?
+
+        init(row: WorkoutExercise.ID, exercise: Exercise.ID, section: WorkoutSection.ID? = nil) {
+            self.row = row
+            self.exercise = exercise
+            self.section = section
+        }
     }
 
     public let id: Key
@@ -30,13 +39,18 @@ extension WorkoutSession {
             sets.filter { set in rows.contains { $0.id == set.row } }
                 .map { FinishedItem.Key(row: $0.row, exercise: $0.exerciseID) },
         )
+        var given: Set<FinishedItem.Key> = []
         return inSections.flatMap { part in
             let logged = part.session.loggedExercises(in: list)
             let groups = workout?.supersets(in: logged) ?? logged.map { [$0] }
             return groups.flatMap { group in
                 group.enumerated().map { index, exercise in
-                    FinishedItem(
-                        id: exercise.key(among: rows, taken: &taken),
+                    let key = exercise.key(among: rows, taken: &taken)
+                    let isNew = given.insert(key).inserted
+                    return FinishedItem(
+                        id: isNew ? key : FinishedItem.Key(
+                            row: key.row, exercise: key.exercise, section: part.section?.id,
+                        ),
                         name: exercise.name,
                         logged: exercise,
                         joinsNext: index + 1 < group.count,

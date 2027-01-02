@@ -37,7 +37,7 @@ extension WorkoutScreen {
                 isEditable: !isWorkingOut,
                 focus: $namedSection,
                 touches: naming.touches,
-                rename: { workout.renameSection(id, to: $0) },
+                rename: { typedName($0, of: id) },
                 remove: { removeSection(id) },
             )
             .landingMark(id == tracking.section, upTo: Self.tallestHead)
@@ -46,7 +46,12 @@ extension WorkoutScreen {
                 placeName(of: id, at: $0)
             }
         } empty: { id in
-            AddExerciseRow { tappedToAdd(in: id) }
+            AddExerciseRow {
+                // VoiceOver presses it with no touch to end an edit, or to come down outside one.
+                touchedDownOutsideTitle()
+                namedSection = nil
+                tappedToAdd(in: id)
+            }
         }
     }
 

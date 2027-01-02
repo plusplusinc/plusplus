@@ -80,6 +80,23 @@ struct LoggedSectionTests: StoreFixture {
         #expect(Set(items.map(\.id)).count == 3)
     }
 
+    @Test("One done in two sections, then taken out, is listed in each as a row of its own")
+    func takenOutOfTwoSections() throws {
+        var live = try live(workout, [set(0)])
+        live.workout.exercises[0].sectionID = workout.sections[1].id
+        let row = live.workout.exercises[0]
+        live.workoutSession = live.logging(set(0, 2), of: row, at: Self.start + 300)
+        live.workout.exercises.removeFirst()
+        let items = live.finishing(at: Self.start + 600).items(in: .builtIn, of: live.workout)
+        #expect(items.map(\.name) == ["Push-up", "Push-up"])
+        #expect(items.map(\.section?.name) == [Self.early, ""])
+        #expect(Set(items.map(\.id)).count == 2)
+        // With no other Push-up in the workout to stand in for either.
+        live.workout.exercises.removeAll { $0.exercise.name == "Push-up" }
+        let alone = live.finishing(at: Self.start + 600).items(in: .builtIn, of: live.workout)
+        #expect(Set(alone.map(\.id)).count == 2)
+    }
+
     @Test("A set heard from the Watch after Finish is in its exercise's section that day")
     func lateSet() throws {
         var finished = try live(workout, [set(0), set(1)])
