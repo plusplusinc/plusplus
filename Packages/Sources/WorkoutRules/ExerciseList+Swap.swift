@@ -1,75 +1,48 @@
 extension ExerciseList {
-    /// The filters Swap exercise's list opens with, which show the exercises like `exercise`: its
-    /// muscle groups and its kind. One with no groups set has those of the built-in its name
-    /// holds; with none there either, its kind alone.
-    public func swapFilter(for exercise: Exercise) -> ExerciseFilter {
-        let groups = exercise.muscleGroups.isEmpty
-            ? namesake(of: exercise)?.muscleGroups ?? [] : exercise.muscleGroups
-        return ExerciseFilter(muscleGroups: groups, kind: exercise.kind)
+    /// The filters a list opens with to show the exercises like `exercises`, the one a swap
+    /// replaces or those in a progression: their muscle groups (`groups(of:)`) and the kind most
+    /// of them are; with no groups, the kind alone, and with no exercises, none.
+    public func filter(openingFor exercises: [Exercise]) -> ExerciseFilter {
+        guard !exercises.isEmpty else { return ExerciseFilter() }
+        return ExerciseFilter(
+            muscleGroups: exercises.reduce(into: []) { $0.formUnion(groups(of: $1)) },
+            kind: exercises.kind,
+        )
     }
 
-    /// The progression `exercise` is in, easiest first, itself among them; empty where there is
-    /// none. A created one is in that of the built-in its name holds, right after it: Push-up,
-    /// Depth pushup, Decline push-up. A built-in's is by its id, so a customized one keeps its own.
-    ///
-    /// Level is its one filter, and leaves it in its own order.
-    public func progression(
-        with exercise: Exercise,
-        by filter: ExerciseFilter = ExerciseFilter(),
-    ) -> [Exercise] {
-        wholeProgression(with: exercise).filter { passesLevel($0, in: filter) }
+    /// The view Swap exercise opens on for `exercise`: its progressions, or all exercises for one
+    /// in none, whose progressions' view has nothing to swap to.
+    public func swapView(openingFor exercise: Exercise) -> SwapView {
+        progressions(with: exercise.id).isEmpty ? .all : .progression
+    }
+
+    /// `exercise`'s muscle groups; one with none set has those of the built-in its name holds.
+    func groups(of exercise: Exercise) -> Set<MuscleGroup> {
+        exercise.muscleGroups.isEmpty
+            ? namesake(of: exercise)?.muscleGroups ?? [] : exercise.muscleGroups
     }
 
     /// What the list shows with `query` typed once its filters change
     /// (`ExerciseFilter.keeping(_:from:)`). In place of `current`, with `view` the view picked
-    /// until then: its progression, if that is what shows and Level alone changed, since any other
-    /// filter takes the list to All exercises. Else the filters' matches. `current` is nil in Add
-    /// exercise, and `opened` is it while the filters are those the list opened with.
+    /// until then: its progressions' rows, if they are what shows and Level alone changed, since
+    /// any other filter takes the list to All exercises. Else the filters' matches. `current` is
+    /// nil but in a swap, and `opened` is as `filtered(by:matching:opened:)` has it.
     public func listed(
         after change: (filter: ExerciseFilter, isLevelAlone: Bool),
         matching query: String,
         swapping current: Exercise?,
         in view: SwapView,
-        openedFor opened: Exercise.ID?,
+        opened: Set<Exercise.ID>?,
     ) -> [Exercise] {
-        if let current, change.isLevelAlone, view.shown(matching: query) == .progression,
-           hasProgression(current)
-        {
-            return progression(with: current, by: change.filter)
+        if let current, change.isLevelAlone, view.shown(matching: query) == .progression {
+            return progressions(with: current.id).flatMap { shown(of: $0, by: change.filter) }
         }
         return filtered(
             by: change.filter,
             matching: query,
-            openedFor: change.isLevelAlone ? opened : nil,
+            opened: change.isLevelAlone ? opened : nil,
         ).matches
     }
-
-    /// Whether `exercise` is in a progression.
-    public func hasProgression(_ exercise: Exercise) -> Bool {
-        !wholeProgression(with: exercise).isEmpty
-    }
-
-    private func wholeProgression(with exercise: Exercise) -> [Exercise] {
-        if let own = Self.progression(of: exercise.id) {
-            return own.compactMap(self.exercise(id:))
-        }
-        guard let namesake = namesake(of: exercise), let its = Self.progression(of: namesake.id)
-        else { return [] }
-        return its.compactMap(self.exercise(id:))
-            .flatMap { $0.id == namesake.id ? [$0, exercise] : [$0] }
-    }
-
-    private static func progression(of id: Exercise.ID) -> [Exercise.ID]? {
-        progressions.first { $0.contains(id) }
-    }
-
-    /// Built-ins that work up to one another, each from the easiest to the hardest, by id.
-    static let progressions: [[Exercise.ID]] = [
-        ["incline-push-up", "push-up", "decline-push-up", "ring-push-up"],
-        ["inverted-row", "chin-up", "pull-up"],
-        ["bodyweight-squat", "goblet-squat", "barbell-back-squat"],
-        ["reverse-lunge", "walking-lunge-alternating", "bulgarian-split-squat"],
-    ]
 
     /// The exercise with muscles known, of the same kind, that the name of one with none holds,
     /// the longest such name winning: Incline push-up over Push-up. Not a name of a letter or
@@ -95,10 +68,9 @@ extension ExerciseList {
     }
 }
 
-/// The two views of Swap exercise's list, for an exercise with a progression.
+/// The two views of Swap exercise's list.
 public enum SwapView: Hashable, Sendable {
-    /// The exercises that work up to the one swapped and on from it
-    /// (`ExerciseList.progression(with:by:)`).
+    /// The progressions the one swapped is in (`ExerciseList.progressions(with:)`).
     case progression
     /// The list as Add exercise's, narrowed by filters.
     case all
@@ -122,13 +94,13 @@ extension ExerciseFilter {
         return moved
     }
 
-    /// The filter as it narrows the list. Swap exercise's opens with filters nobody chose
-    /// (`ExerciseList.swapFilter(for:)`), and until someone changes them, while they are still
-    /// those opened for `current`, a search looks past them: an exercise outside them would look
-    /// missing, with no Create for a name one has. Nil in Add exercise, and once changed.
-    /// Level, which someone did choose, holds through it.
-    public func inForce(openedFor current: Exercise.ID?, matching query: String) -> Self {
-        current != nil && !ExerciseList.createdName(from: query).isEmpty
+    /// The filter as it narrows the list. A list can open with filters nobody chose, as Swap
+    /// exercise's does (`ExerciseList.filter(openingFor:)`), and while it `isAsOpened`, until
+    /// someone changes them, a search looks past them: an exercise outside them would look
+    /// missing, with no Create for a name one has. Level, which someone did choose, holds
+    /// through it.
+    public func inForce(isAsOpened: Bool, matching query: String) -> Self {
+        isAsOpened && !ExerciseList.createdName(from: query).isEmpty
             ? Self(level: level) : self
     }
 

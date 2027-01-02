@@ -54,6 +54,17 @@ extension Animation {
     /// `AnyTransition.fade`), then is where it goes in one step, so nothing slides and nothing
     /// shows through the card. Its own end, not a timer, so the step lands with the fade's.
     public static let afterCardCrossfade = Animation(HoldThenStep(duration: Motion.fade))
+
+    /// As `afterCardCrossfade`, where something else can take the card's place
+    /// (`AnyTransition.fadeThrough`): what goes does so on `.fadeOut`, and the step lands between
+    /// the two, with neither showing.
+    public static let afterFadeOut = Animation(HoldThenStep(duration: Motion.fade / 2))
+
+    /// A card's room, or a row's, closing as it leaves for good, by
+    /// `AnyTransition.cardLeaving(reduceMotion:)`.
+    public static func cardLeaving(reduceMotion: Bool) -> Animation {
+        reduceMotion ? .afterCardCrossfade : .snappy
+    }
 }
 
 extension AnyTransition {
@@ -61,6 +72,13 @@ extension AnyTransition {
     /// in place of its `.snappy` move, as Void's row in Settings and Log's Apple Health card do.
     public static var fade: AnyTransition {
         .opacity.animation(.fade)
+    }
+
+    /// A card, or a row, leaving for good: cut off by what rises into its room (`CutAway`), or
+    /// with Reduce Motion fading where it is. Its room closes on
+    /// `Animation.cardLeaving(reduceMotion:)`.
+    public static func cardLeaving(reduceMotion: Bool) -> AnyTransition {
+        reduceMotion ? .fade : AnyTransition(.cutAway)
     }
 
     /// Words, or a number, turning into others in their place: the old are nearly gone as the new

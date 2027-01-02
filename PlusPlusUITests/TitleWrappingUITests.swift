@@ -20,17 +20,15 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
     private static let spill: CGFloat = 80
 
     /// A seeded workout started and relaunched, with the drawer and Workouts audited on the way
-    /// to it and Log on the way back, then Add exercise's filters on a new workout pushed from
-    /// Workouts.
+    /// to it and Log on the way back, then Add exercise's filters, and an exercise's progressions
+    /// from it, on a new workout pushed from Workouts.
     @MainActor
     func testWorkoutAndFiltersAtLargestTextSize() throws {
         let app = XCUIApplication()
         try liveWorkoutAtAX5(in: app)
         try logAtAX5(in: app)
         app.pushNewWorkout()
-        _ = app.openPicker()
-        try filterAtAX5(in: app)
-        try offersAtAX5(in: app)
+        try pickerAtAX5(in: app)
     }
 
     @MainActor
@@ -207,9 +205,7 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
             // full. Opened first, the row grows the sheet, and a tap on the grabber after it
             // races the growth, or takes the grown sheet back to half.
             attach(named: "sheet-ax5")
-            let grabber = app.buttons["Sheet Grabber"]
-            grabber.tap()
-            XCTAssertEqual(grabber.value(becoming: "Expanded"), "Expanded")
+            app.expandSheet()
             time.tap()
             XCTAssertTrue(app.buttons["Increase"].appears(), "Tapping Time opened no stepper")
             app.buttons["Variable"].tap()
@@ -247,6 +243,9 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
         let name = app.descendants(matching: .any)["customize.name"]
         XCTAssertTrue(app.createdSheetOpens(), "The created row's sheet isn't on Customize")
         XCTAssertEqual(name.value as? String, created, "Create's name isn't the search capitalized")
+        // At half height, a size the audit steps through has the sheet's edge across the
+        // Progressions row, which it reports as clipped.
+        app.expandSheet()
         attach(named: "customize-form-ax5")
         try auditBelowTheBar(in: app)
         // The sheet's: the workout, pushed from Workouts, has a back button of its own.

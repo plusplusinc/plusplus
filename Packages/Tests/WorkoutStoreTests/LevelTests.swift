@@ -19,12 +19,12 @@ struct LevelTests {
     /// Swap exercise's list for `name` as it opened, then by the shortcut of that name.
     private func swapped(_ name: String, by shortcut: String) throws -> [Exercise] {
         let current = try exercise(name)
-        var filter = list.swapFilter(for: current)
+        var filter = list.filter(openingFor: [current])
         filter.level = try #require(
             Level.shortcuts(around: list.level(of: current))
                 .first { $0.name == shortcut },
         ).range
-        return list.filtered(by: filter, matching: "", openedFor: current.id).matches
+        return list.filtered(by: filter, matching: "", opened: [current.id]).matches
     }
 
     @Test("Every built-in's level is on the scale, one no longer offered's too")
@@ -34,10 +34,35 @@ struct LevelTests {
         }
     }
 
-    @Test("A created one has the level of the built-in its name holds, else none")
+    @Test("A created one has the level of its place, else the built-in's its name holds, else none")
     func created() throws {
-        #expect(try list.level(of: exercise("Depth pushup")) == 2)
-        #expect(try list.level(of: exercise("Sled drag")) == nil)
+        let depth = Self.depth.id
+        let sled = Self.sled.id
+        func level(_ id: Exercise.ID, in list: ExerciseList) throws -> Int? {
+            try list.level(of: #require(list.exercise(id: id)))
+        }
+        // In none, by its name alone.
+        let out = list.making(.remove(depth, from: "push-ups"))
+        #expect(try level(depth, in: out) == 2)
+        #expect(try level(sled, in: list) == nil)
+        // The nearest built-in's before it, past one that is created itself.
+        let ring = ["incline-push-up", "push-up", "decline-push-up", "ring-push-up", depth]
+        let hard = list.making(.reorder("push-ups", to: ring))
+        #expect(try level(depth, in: hard) == 4)
+        let both = hard.making(.add(sled, to: "push-ups"))
+        #expect(try level(sled, in: both) == 4)
+        // The highest across its progressions: after Inverted row in one, Ring push-up in the
+        // other.
+        let rows = ["inverted-row", sled, "chin-up", "pull-up"]
+        let pulls = list.making(.add(sled, to: "pull-ups")).making(.reorder("pull-ups", to: rows))
+        #expect(try level(sled, in: pulls) == level("inverted-row", in: list))
+        let two = both.making(.add(sled, to: "pull-ups")).making(.reorder("pull-ups", to: rows))
+        #expect(try level(sled, in: two) == 4)
+        // With none before it, the lowest after.
+        let first = list.making(.start(sled, with: "ring-dip"))
+        #expect(try level(sled, in: first) == 5)
+        let starts = first.making(.start(sled, with: "push-up"))
+        #expect(try level(sled, in: starts) == 2)
     }
 
     @Test("A customized built-in keeps its own, whatever it is renamed")
@@ -110,9 +135,9 @@ struct LevelTests {
     @Test("A swap's search looks past the filters it opened with, but not past Level")
     func swapSearch() throws {
         let pushUp = try exercise("Push-up")
-        var filter = list.swapFilter(for: pushUp)
+        var filter = list.filter(openingFor: [pushUp])
         filter.level = 4 ... 5
-        let found = list.filtered(by: filter, matching: "up", openedFor: pushUp.id).matches
+        let found = list.filtered(by: filter, matching: "up", opened: [pushUp.id]).matches
         #expect(found.map(\.name) == ["Chin-up", "Pull-up", "Ring push-up", "Turkish get-up"])
     }
 
@@ -129,12 +154,12 @@ struct LevelTests {
     @Test("A search from a progression turns Level off, and so does going back to it")
     func searchFromProgression() throws {
         let pushUp = try exercise("Push-up")
-        let opened = list.swapFilter(for: pushUp)
+        let opened = list.filter(openingFor: [pushUp])
         var filter = opened
         filter.level = 2 ... 2
         filter = typed(filter, from: "", to: "r")
         #expect(filter == opened)
-        #expect(list.filtered(by: filter, matching: "ring dip", openedFor: pushUp.id)
+        #expect(list.filtered(by: filter, matching: "ring dip", opened: [pushUp.id])
             .matches.map(\.name) == ["Ring dip"])
         // Chosen while searching, it holds as more is typed, until the progression is back.
         filter.level = 5 ... 5
@@ -149,8 +174,18 @@ struct LevelTests {
             level: 2 ... 3,
             equipment: [.piece(.rings)],
         )
-        #expect(try list.progression(with: exercise("Depth pushup"), by: filter).map(\.name)
-            == ["Push-up", "Depth pushup", "Decline push-up"])
+        // In two, VoiceOver's count is of every row in both.
+        let pushUp = try exercise("Push-up")
+        let two = list.making(.add(pushUp.id, to: "squats"))
+        #expect(two.listed(
+            after: (filter: filter, isLevelAlone: true),
+            matching: "",
+            swapping: pushUp,
+            in: .progression,
+            opened: [pushUp.id],
+        ).map(\.name) == [
+            "Push-up", "Depth pushup", "Decline push-up", "Goblet squat", "Push-up",
+        ])
     }
 
     @Test("Its button reads the range, one number alone, and nothing at the whole scale")

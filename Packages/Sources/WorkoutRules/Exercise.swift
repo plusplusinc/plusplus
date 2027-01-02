@@ -9,7 +9,7 @@ public struct Exercise: Identifiable, Equatable, Sendable {
     public let id: String
     public let name: String
     /// How hard one good rep of it is (`Level`), a built-in's; nil for a created one, which
-    /// goes by its name (`ExerciseList.level(of:)`).
+    /// goes by its place in a progression or its name (`ExerciseList.level(of:)`).
     let level: Int?
     /// One for a built-in, the group it mostly works; any number, all equal, for one someone
     /// created. Never empty.

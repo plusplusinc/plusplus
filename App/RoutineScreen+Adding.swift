@@ -92,7 +92,7 @@ extension RoutineScreen {
     /// Takes the subroutine's card out: cut off from the bottom up as what is below rises over it
     /// (`CutAway`), or with Reduce Motion fading where it is.
     func deleteSubroutine(_ id: Subroutine.ID) {
-        withAnimation(reduceMotion ? .afterCardCrossfade : .snappy) {
+        withAnimation(.cardLeaving(reduceMotion: reduceMotion)) {
             session.deleteSubroutine(id)
         }
     }

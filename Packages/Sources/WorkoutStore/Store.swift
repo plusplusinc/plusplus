@@ -243,7 +243,8 @@ public actor Store {
     }
 
     /// Every exercise there is to pick: the built-ins, as customized, and each created one this
-    /// build can read. One it can't, from a newer version, is kept in the store, never deleted.
+    /// build can read, in the progressions as someone left them. One it can't, from a newer
+    /// version, is kept in the store, never deleted.
     /// With two customizations of one built-in, as sync could leave, the latest edited counts.
     /// Their weights read in `weightUnit`, the app's, but where their equipment has its own;
     /// with none given, each in the unit it is stored in.
@@ -261,6 +262,7 @@ public actor Store {
             customizations: customizations.filter { !$0.changed.isEmpty }.map(\.customization),
             notes: notes,
             equipment: equipment(appWeightUnit: weightUnit),
+            progressionChanges: progressionChanges(),
         )
     }
 
@@ -361,9 +363,12 @@ extension Store {
 #if DEBUG
 extension Store {
     /// Empties the store, so a UI test starts from a new workout, no workout session, and no
-    /// exercise anyone created, customized, or commented on.
+    /// exercise anyone created, customized, commented on, or put in a progression.
     public func deleteAll() throws {
         try saveOrRollback {
+            for progression in try modelContext.fetch(FetchDescriptor<StoredProgression>()) {
+                modelContext.delete(progression)
+            }
             for comment in try modelContext.fetch(FetchDescriptor<StoredExerciseComment>()) {
                 modelContext.delete(comment)
             }

@@ -6,7 +6,7 @@ import Testing
 /// A V32 store holding one of everything the app stores (`StoreWholeFixture`), opened under
 /// today's plan, each value read back through the store.
 extension StoreUpgradeTests {
-    private static func expectExercises(_ exercises: ExerciseList, _ ids: StoreWholeFixture) {
+    static func expectExercises(_ exercises: ExerciseList, _ ids: StoreWholeFixture) {
         let at = StoreWholeFixture.at
         #expect(exercises.equipment.created(ids.sandbag) == CreatedEquipment(
             id: ids.sandbag,

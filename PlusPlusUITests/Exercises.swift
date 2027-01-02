@@ -196,6 +196,13 @@ extension XCUIApplication {
         // Any type: at AX5 the wrapped name is not read as a text field.
         descendants(matching: .any)["customize.name"].appears(within: AddTiming.createdSheet + 2)
     }
+
+    /// Taps the half-height sheet's grabber and waits for it to be at full height.
+    func expandSheet() {
+        let grabber = buttons["Sheet Grabber"]
+        grabber.tap()
+        XCTAssertEqual(grabber.value(becoming: "Expanded"), "Expanded")
+    }
 }
 
 /// An add's beats, from the app's constants, so a wait for what an add brings covers them.

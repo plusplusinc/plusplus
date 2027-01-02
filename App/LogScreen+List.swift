@@ -172,7 +172,7 @@ extension LogScreen {
             // never shows over its words (`delete(_:)`).
             .transition(.asymmetric(
                 insertion: .opacity,
-                removal: reduceMotion ? .fade : AnyTransition(.cutAway),
+                removal: .cardLeaving(reduceMotion: reduceMotion),
             ))
             .opacity(workoutSession.id == fadingIn ? 0 : 1)
             .onAppear { fadesIn(workoutSession.id) }

@@ -4,15 +4,16 @@ import Testing
 @testable import WorkoutStore
 
 /// `Fixtures/V32` and `V33` hold a store each, `StoreWholeFixture`'s, written by the code at
-/// fb128929; `V34` holds the same and an exercise on one dumbbell, `V35` that and a comment, and
-/// `V36` that and the garage workout in sections, its finished sets too, each written by the code
-/// that added it. The upgrade tests write a shape with the classes they
+/// fb128929; `V34` holds the same and an exercise on one dumbbell, `V35` that and a comment,
+/// `V36` that and the garage workout in sections, its finished sets too, and `V37` that, two
+/// progressions someone made, and one of the app's changed, each written by the code that added
+/// it. The upgrade tests write a shape with the classes they
 /// open it with, so a shipped model changed in place passes them; a file written before the change
 /// doesn't open.
 @Suite("Shipped stores")
 struct ShippedStoreTests {
     @Test("A store file each shipped version wrote still opens, with all it held", arguments: [
-        "V32", "V33", "V34", "V35", "V36",
+        "V32", "V33", "V34", "V35", "V36", "V37",
     ])
     func opens(version: String) async throws {
         let fixtures = try #require(Bundle.module.url(forResource: "Fixtures", withExtension: nil))
@@ -49,7 +50,17 @@ struct ShippedStoreTests {
                 : []))
         let done = try #require(try await store.finishedWorkoutSessions().first)
         #expect(done.sets.map(\.section) == done.sets.map { garage.section(of: $0.row) })
+        let changed = exercises.progressions.filter { !$0.isBuiltIn || $0.isChanged }
+        #expect(changed.map { [$0.name: $0.exercises.map(\.name)] }
+            == (version >= "V37" ? Self.progressions : []))
     }
+
+    /// The progressions in V37's file that don't read as the app's.
+    private static let progressions = [
+        ["Hotel room, no kit": ["Push-up", "Pull-up"]],
+        ["Lunges": ["Walking lunge", "Bulgarian split squat", "Slider lunge"]],
+        ["Progression": ["Slider lunge", "Barbell bench press"]],
+    ]
 
     /// The comment in V35's file.
     private static let commented = ExerciseComment(

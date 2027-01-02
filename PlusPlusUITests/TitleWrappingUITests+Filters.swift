@@ -6,6 +6,17 @@ import XCTest
 /// picker are the app's.
 @MainActor
 extension TitleWrappingUITests {
+    /// What the offers' check leaves typed in the search.
+    private static let twoOffers = "back dumbbell"
+
+    /// Its filters, its offers, and, from a row it finds, the exercise's progressions.
+    func pickerAtAX5(in app: XCUIApplication) throws {
+        _ = app.openPicker()
+        try filterAtAX5(in: app)
+        try offersAtAX5(in: app)
+        try progressionsAtAX5(in: app, after: Self.twoOffers)
+    }
+
     /// The buttons by their filters' names; a chip selected once chosen; the button's choice as
     /// its value, and selected; the Muscle sheet and the filtered list with Clear leading its
     /// buttons pass the audit. Clear leaves no filter on.
@@ -70,7 +81,7 @@ extension TitleWrappingUITests {
         XCTContext
             .runActivity(named: "Words the offer line drops at AX5 stay from VoiceOver") { _ in
                 // Taking Arms emptied the field. Back and Dumbbells side by side fill the line.
-                app.typeIntoSearch("back dumbbell")
+                app.typeIntoSearch(Self.twoOffers)
                 let back = app.buttons["Add back to Muscle"]
                 XCTAssertTrue(back.appears(), "\u{201C}back\u{201D} offered no Back")
                 XCTAssertTrue(

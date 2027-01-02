@@ -41,8 +41,11 @@ import WorkoutStore
 /// host.
 struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     let exercises: ExerciseList
-    /// What Swap exercise adds; nil in Add exercise.
-    let swapping: Swapping?
+    /// The exercises checked, which take no tap, as the one a swap replaces; nil in Add exercise,
+    /// whose rows keep no room for a check.
+    let marked: Set<Exercise.ID>?
+    /// Swap exercise's two views; nil where the list is the only one.
+    let views: SwapViews?
     /// What a tap on a row does.
     let onTap: (Exercise) -> Void
     /// What else a row does, on its row: Add exercise's hold menu.
@@ -66,6 +69,9 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     /// What the list is narrowed by, the host's: in Add exercise, the open workout's kept filter
     /// (`AppSession.addExerciseFilter`), so it is on again at the next opening until cleared.
     @Binding var filter: ExerciseFilter
+    /// The exercises the host opened the filter for, while nobody has changed it, Level aside,
+    /// so they stay listed and a search looks past it (`ExerciseList.filtered`); else nil.
+    @Binding var opened: Set<Exercise.ID>?
     /// The filter whose sheet is up.
     @State private var choosing: FilterSheet?
     @State private var query = ""
@@ -78,8 +84,10 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
 
     init(
         exercises: ExerciseList,
-        swapping: Swapping? = nil,
+        marked: Set<Exercise.ID>? = nil,
+        views: SwapViews? = nil,
         filter: Binding<ExerciseFilter>,
+        opened: Binding<Set<Exercise.ID>?> = .constant(nil),
         onTap: @escaping (Exercise) -> Void,
         rowActions: @escaping (Exercise) -> RowActions,
         barTitle: LocalizedStringKey,
@@ -89,7 +97,9 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         onCreate: @escaping (CreatedExercise, _ needsName: Bool) async -> Void,
     ) {
         self.exercises = exercises
-        self.swapping = swapping
+        self.marked = marked
+        self.views = views
+        _opened = opened
         _filter = filter
         self.onTap = onTap
         self.rowActions = rowActions
@@ -101,47 +111,41 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     }
 
     var body: some View {
-        let shown = swapping?.shown(matching: query) ?? .all
+        let shown = views?.shown(matching: query) ?? .all
         // The list's identity is its filter and resets (`list(_:)`); in a container of its own, so
         // a new one replaces the list alone. Straight on the list, the bar was replaced with it,
         // and its buttons popped where they should slide.
         ZStack {
-            if let swapping, shown == .progression {
+            if let views, shown == .progression {
                 ProgressionList(
-                    exercises: exercises.progression(with: swapping.current, by: filter),
-                    swapping: swapping,
-                    equipment: exercises.equipment,
+                    list: exercises,
+                    filter: filter,
+                    views: views,
+                    marked: marked ?? [],
                     onTap: onTap,
                 )
                 .id(filter)
             } else {
-                list(exercises.filtered(by: filter, matching: query, openedFor: openedFor))
+                list(exercises.filtered(by: filter, matching: query, opened: opened))
             }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        // Behind the whole screen, not the list's frame: the list gives the keyboard its room
-        // and takes it back more slowly than the keyboard leaves, and the window's black
-        // showed in between.
-        .containerBackground(Color.pp(.background), for: .navigation)
-        .onScrollGeometryChange(for: Bool.self) {
-            // Past a pixel's rounding.
-            $0.contentOffset.y + $0.contentInsets.top > 1
-        } action: { top.isScrolled = $1 }
-        .headerGround()
-        .safeAreaBar(edge: .top) {
+        .listUnderBar(top: top) {
             VStack(spacing: 0) {
-                if let swapping, swapping.hasProgression {
-                    SwapViewChoice(selection: viewChoice(of: swapping), picked: swapping.view)
+                if let views {
+                    SwapViewChoice(selection: choice(of: views), picked: views.picked)
                 }
-                filterBar(isOverProgression: shown == .progression)
+                if shown == .all || views?.hasProgression == true {
+                    filterBar(isOverProgression: shown == .progression)
+                        // Gone before the list rises over it.
+                        .transition(.opacity.animation(.fadeOut))
+                }
             }
         }
         .sheet(item: $choosing) { sheet in
             ExerciseFilterSheet(
                 sheet: sheet,
                 filter: announcedFilter,
-                current: swapping.flatMap { exercises.level(of: $0.current) },
+                current: views.flatMap { exercises.level(of: $0.current) },
                 equipment: exercises.equipment,
                 onDone: { choosing = nil },
             )
@@ -169,29 +173,24 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         .animation(.filterChange(reduceMotion: reduceMotion), value: filterInForce)
     }
 
-    /// The filter as it narrows the list, and so as its buttons draw it: a swap's search looks
-    /// past the filters its list opened with.
+    /// The filter as it narrows the list, and so as its buttons draw it: a search looks past
+    /// filters the list opened with.
     private var filterInForce: ExerciseFilter {
-        filter.inForce(openedFor: openedFor, matching: query)
-    }
-
-    /// The exercise being swapped, while the filters are those its list opened with.
-    private var openedFor: Exercise.ID? {
-        swapping.flatMap { $0.isFilterAsOpened ? $0.current.id : nil }
+        filter.inForce(isAsOpened: opened != nil, matching: query)
     }
 
     /// The control of a swap's views, whose tap closes a search: the view tapped is what shows,
     /// all of it, with Level off.
-    private func viewChoice(of swapping: Swapping) -> Binding<SwapView> {
-        let shown = swapping.shown(matching: query)
+    private func choice(of views: SwapViews) -> Binding<SwapView> {
+        let shown = views.shown(matching: query)
         return Binding { shown } set: { picked in
             guard picked != shown else {
                 // All exercises, showing for a search, is then where the search is left to.
-                swapping.view = picked
+                views.picked = picked
                 return
             }
             withAnimation(.filterChange(reduceMotion: reduceMotion)) {
-                swapping.view = picked
+                views.picked = picked
                 filter = filter.moved(from: shown, to: picked)
                 query = ""
                 searchPhase = .closed
@@ -207,10 +206,10 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     private var search: Binding<String> {
         Binding { query } set: { changed in
             guard changed != query else { return }
-            if let swapping {
+            if let views {
                 filter = filter.moved(
-                    from: swapping.shown(matching: query),
-                    to: swapping.shown(matching: changed),
+                    from: views.shown(matching: query),
+                    to: views.shown(matching: changed),
                 )
             }
             query = changed
@@ -254,19 +253,23 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     /// behind a filter's sheet. At the write, not from a change of the filter, which can be
     /// skipped. Every change, Clear, an offer, a chip, is one `.tapChange` transaction, so the
     /// filter buttons move alike on and off. Level alone changed leaves the rest as they are, a
-    /// swap's search looking past them too (`ExerciseFilter.keeping(_:from:)`).
+    /// search looking past them too (`ExerciseFilter.keeping(_:from:)`). Any other, which a
+    /// search from a swap's Progression can change, is All exercises', so the list stays there.
     private func change(from lit: ExerciseFilter, to changed: ExerciseFilter) {
         let change = filter.keeping(changed, from: lit)
         let shown = exercises.listed(
             after: change,
             matching: query,
-            swapping: swapping?.current,
-            in: swapping?.view ?? .all,
-            openedFor: openedFor,
+            swapping: views?.current,
+            in: views?.picked ?? .all,
+            opened: opened,
         )
         withAnimation(.filterChange(reduceMotion: reduceMotion)) {
             filter = change.filter
-            if !change.isLevelAlone { swapping?.filterChosen() }
+            if !change.isLevelAlone {
+                opened = nil
+                views?.picked = .all
+            }
         }
         AccessibilityNotification.Announcement(FilterBar.countText(shown.count)).post()
     }
@@ -305,11 +308,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                     Section {
                         ForEach(section.exercises, content: row)
                     } header: {
-                        Text(section.letter)
-                            .font(.ppRowDetail)
-                            .fontWeight(.semibold)
-                            .foregroundStyle(.pp(.textSecondary))
-                            .modifier(PinnedHeading())
+                        LetterHeading(letter: section.letter)
                     }
                     .indexLabel(section.letter, isShown: showsIndex)
                 }
@@ -339,7 +338,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         ExerciseListRow(
             exercise: exercise,
             equipment: exercises.equipment,
-            check: swapping?.check(on: exercise.id) ?? .none,
+            check: .init(on: exercise.id, among: marked),
             onTap: { onTap(exercise) },
         )
         .modifier(rowActions(exercise))
@@ -353,31 +352,19 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     private func createRow(isFirst: Bool) -> some View {
         let typed = ExerciseList.createdName(from: query)
         let needsName = typed.isEmpty
-        return Button {
+        return ExerciseCreateRow(
+            title: needsName ? "Create exercise" : "Create \u{201C}\(typed)\u{201D}",
+            detail: filterInForce.carriedLine(exercises.equipment),
+            isFirst: isFirst,
+        ) {
             guard !isCreating else { return }
-            UIApplication.shared.dropKeyboard()
             isCreating = true
-            let created = exercises.creation(from: query, by: filter, openedFor: openedFor)
+            let created = exercises.creation(from: query, by: filter, opened: opened)
             Task {
                 await onCreate(created, needsName)
                 isCreating = false
             }
-        } label: {
-            CreateLabel(
-                title: needsName ? "Create exercise" : "Create \u{201C}\(typed)\u{201D}",
-                detail: filterInForce.carriedLine(exercises.equipment),
-            )
-            // A list draws the separator from the row's first text, past the +; this one
-            // starts at the row's edge, where a result row's does.
-            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
-        .listRowBackground(Color.pp(.background))
-        // No line under it, which would close a list that goes on to "Also needs"; and none
-        // over it as the list's first row, where it ruled off the filters' buttons with unequal
-        // room on its two sides. After a match, the line between the two stays: a line between
-        // two rows goes when either hides its side of it.
-        .listRowSeparator(.hidden, edges: isFirst ? .all : .bottom)
-        .accessibilityIdentifier("picker.create")
     }
 }
 

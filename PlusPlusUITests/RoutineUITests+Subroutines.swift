@@ -85,8 +85,8 @@ extension RoutineUITests {
             let more = app.buttons.matching(identifier: "routine.more").element(boundBy: 2)
             XCTAssertTrue(more.settles(), "The card kept moving as it came")
             more.tap()
-            let rename = app.buttons["Rename"]
-            XCTAssertTrue(rename.appears(), "The menu has no Rename")
+            let rename = app.buttons["Rename…"]
+            XCTAssertTrue(rename.appears(), "The menu has no Rename…")
             XCTAssertTrue(rename.settles(), "The menu kept moving")
             rename.tap()
             let name = app.alerts["Rename subroutine"].textFields.firstMatch

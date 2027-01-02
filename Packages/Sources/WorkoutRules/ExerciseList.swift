@@ -18,6 +18,10 @@ public struct ExerciseList: Equatable, Sendable {
     /// leaves out a piece it isn't in (one deleted on another device, or a built-in from a newer
     /// version); a customization of equipment none of which it has reads as shipped.
     public let equipment: EquipmentList
+    /// Every progression, A to Z by name, its exercises as this list has them.
+    public private(set) var progressions: [Progression] = []
+    /// What someone made and changed of them.
+    package private(set) var progressionChanges: [Progression.ID: ProgressionChange]
 
     /// With a customization for a slug no built-in has, or an empty one, read as none, and a
     /// note likewise.
@@ -26,6 +30,23 @@ public struct ExerciseList: Equatable, Sendable {
         customizations: [Customization] = [],
         notes: [String: String] = [:],
         equipment: EquipmentList = .builtIn,
+    ) {
+        self.init(
+            created: created,
+            customizations: customizations,
+            notes: notes,
+            equipment: equipment,
+            progressionChanges: [:],
+        )
+    }
+
+    /// With what someone made and changed of the progressions, as the store has it.
+    package init(
+        created: [CreatedExercise],
+        customizations: [Customization],
+        notes: [String: String],
+        equipment: EquipmentList,
+        progressionChanges: [Progression.ID: ProgressionChange],
     ) {
         // Ids are unique in the app's own writes; keyed leniently against a store that isn't.
         self.init(
@@ -41,6 +62,7 @@ public struct ExerciseList: Equatable, Sendable {
             notesByID: notes.mapValues(\.trimmedNote)
                 .filter { !$0.value.isEmpty && Exercise.builtIn(id: $0.key) != nil },
             equipment: equipment,
+            progressionChanges: progressionChanges,
         )
     }
 
@@ -49,7 +71,9 @@ public struct ExerciseList: Equatable, Sendable {
         customizationsByID: [String: Customization],
         notesByID: [String: String],
         equipment: EquipmentList,
+        progressionChanges: [Progression.ID: ProgressionChange],
     ) {
+        self.progressionChanges = progressionChanges
         self.createdByID = createdByID
         self.customizationsByID = customizationsByID
         self.notesByID = notesByID
@@ -84,6 +108,7 @@ public struct ExerciseList: Equatable, Sendable {
         }
         // Ids are unique in the app's own writes; keyed leniently against a store that isn't.
         byID = Dictionary(unsorted.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        progressions = readProgressions()
     }
 
     /// The built-ins alone, as before anything is created or read.
@@ -178,24 +203,14 @@ public struct ExerciseList: Equatable, Sendable {
     public func adding(_ created: CreatedExercise) -> Self {
         var createdByID = createdByID
         createdByID[created.id] = created
-        return Self(
-            createdByID: createdByID,
-            customizationsByID: customizationsByID,
-            notesByID: notesByID,
-            equipment: equipment,
-        )
+        return with(createdByID: createdByID)
     }
 
-    /// The list without the created exercise `id`.
+    /// The list without the created exercise `id`, in any progression either.
     public func removing(_ id: String) -> Self {
         var createdByID = createdByID
         createdByID[id] = nil
-        return Self(
-            createdByID: createdByID,
-            customizationsByID: customizationsByID,
-            notesByID: notesByID,
-            equipment: equipment,
-        )
+        return with(createdByID: createdByID).takingOutOfProgressions(id)
     }
 
     /// The list with the exercise `id` set to `settings`: a created one's own, a built-in's as
@@ -209,12 +224,7 @@ public struct ExerciseList: Equatable, Sendable {
         var customizationsByID = customizationsByID
         let customization = Customization(of: shipped, to: settings)
         customizationsByID[id] = customization.isEmpty ? nil : customization
-        return Self(
-            createdByID: createdByID,
-            customizationsByID: customizationsByID,
-            notesByID: notesByID,
-            equipment: equipment,
-        )
+        return with(customizationsByID: customizationsByID)
     }
 
     /// The list with `note`, trimmed, as the exercise `id`'s note: a created one's own, a
@@ -228,23 +238,38 @@ public struct ExerciseList: Equatable, Sendable {
         var notesByID = notesByID
         let note = note.trimmedNote
         notesByID[id] = note.isEmpty ? nil : note
-        return Self(
-            createdByID: createdByID,
-            customizationsByID: customizationsByID,
-            notesByID: notesByID,
-            equipment: equipment,
-        )
+        return with(notesByID: notesByID)
     }
 
     /// The list with the built-in `id`'s settings exactly as it shipped; its note stays.
     public func clearingCustomizations(_ id: String) -> Self {
         var customizationsByID = customizationsByID
         customizationsByID[id] = nil
-        return Self(
-            createdByID: createdByID,
-            customizationsByID: customizationsByID,
-            notesByID: notesByID,
-            equipment: equipment,
+        return with(customizationsByID: customizationsByID)
+    }
+
+    /// The list with `changes` as what someone made and changed of the progressions.
+    package func with(progressionChanges changes: [Progression.ID: ProgressionChange]) -> Self {
+        // Nothing else in the list reads them, so the rest stands as it is.
+        var list = self
+        list.progressionChanges = changes
+        list.progressions = list.readProgressions()
+        return list
+    }
+
+    /// A copy with what is given, and its own for the rest.
+    private func with(
+        createdByID: [String: CreatedExercise]? = nil,
+        customizationsByID: [String: Customization]? = nil,
+        notesByID: [String: String]? = nil,
+        equipment: EquipmentList? = nil,
+    ) -> Self {
+        Self(
+            createdByID: createdByID ?? self.createdByID,
+            customizationsByID: customizationsByID ?? self.customizationsByID,
+            notesByID: notesByID ?? self.notesByID,
+            equipment: equipment ?? self.equipment,
+            progressionChanges: progressionChanges,
         )
     }
 }
@@ -285,20 +310,10 @@ extension ExerciseList {
         for (exerciseID, customization) in customizationsByID {
             customizationsByID[exerciseID] = customization.removing(id)
         }
-        return Self(
+        return with(
             createdByID: createdByID,
             customizationsByID: customizationsByID,
-            notesByID: notesByID,
             equipment: equipment.removing(id),
-        )
-    }
-
-    private func with(equipment: EquipmentList) -> Self {
-        Self(
-            createdByID: createdByID,
-            customizationsByID: customizationsByID,
-            notesByID: notesByID,
-            equipment: equipment,
         )
     }
 }

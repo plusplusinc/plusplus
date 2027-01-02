@@ -1,22 +1,29 @@
 import SwiftUI
 
 /// What adds to a page of cards, under them, such as Routine's "Add subroutine": a capsule as wide
-/// as they are and in their fill, a green + and its words centered.
+/// as they are and in their fill, a green + and its words centered. Given other words in an
+/// animation, the old are gone before the new come. One that moves as its words change is a
+/// `geometryGroup()` where it is used: there, not here, as the group rounds the words' place by
+/// itself, which moved them a pixel on every pill at the largest text size.
 public struct AddPill: View {
-    private let title: LocalizedStringKey
+    private let title: LocalizedStringResource
     private let add: () -> Void
 
-    public init(_ title: LocalizedStringKey, add: @escaping () -> Void) {
+    public init(_ title: LocalizedStringResource, add: @escaping () -> Void) {
         self.title = title
         self.add = add
     }
 
     public var body: some View {
         Button(action: add) {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
-                GreenPlus()
-                Text(title)
-                    .foregroundStyle(.pp(.textPrimary))
+            ZStack {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
+                    GreenPlus()
+                    Text(title)
+                        .foregroundStyle(.pp(.textPrimary))
+                }
+                .id(String(localized: title))
+                .transition(.fadeThrough)
             }
             .font(.ppWorkoutName)
         }

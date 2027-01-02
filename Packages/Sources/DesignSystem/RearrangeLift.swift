@@ -123,9 +123,9 @@ extension EnvironmentValues {
     /// such as the line under it and its own fill.
     @Entry var onCard = false
 
-    /// Whether a row is the last a `ReorderStack` shows, held or not: the line under it, where
-    /// there is one, is not its own but what comes after's.
-    @Entry var isLastRow = false
+    /// Whether a row is the last a `ReorderStack`, or a card, shows, held or not: the line under
+    /// it, where there is one, is not its own but what comes after's.
+    @Entry public var isLastRow = false
 }
 
 /// Row tops a `ReorderStack` records as it draws at rest, read, not observed, so recording them

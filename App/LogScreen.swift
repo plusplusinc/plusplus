@@ -196,7 +196,7 @@ struct LogScreen: View {
     /// into its room. Shown as the log was read, they were drawn over both.
     private func delete(_ id: WorkoutSession.ID) {
         emptyGivesWay = true
-        withAnimation(reduceMotion ? .afterCardCrossfade : .snappy) {
+        withAnimation(.cardLeaving(reduceMotion: reduceMotion)) {
             _ = leaving.insert(id)
         }
         Task {

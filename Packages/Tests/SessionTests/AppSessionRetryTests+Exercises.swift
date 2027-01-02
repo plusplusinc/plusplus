@@ -46,6 +46,40 @@ extension AppSessionRetryTests {
             == workout.exercises.map(\.id))
     }
 
+    @Test("Refused changes to the progressions show at once, and the last is stored")
+    func progressions() async throws {
+        let session = try await fixture.launched()
+        await fixture.refuse("StoredProgression")
+        session.change(.start("push-up", with: "ring-dip"))
+        session.change(.remove("chin-up", from: "pull-ups"))
+        await session.writesTried()
+        #expect(session.exercises.progressions(with: "chin-up").isEmpty)
+        #expect(try await fixture.relaunch().exercises().progressionChanges.isEmpty)
+        await fixture.allow()
+        await session.landWritesForLeaving()
+        #expect(try await fixture.relaunch().exercises(weightUnit: .pounds) == session.exercises)
+        #expect(session.exercises.progressionChanges.count == 2)
+    }
+
+    @Test(
+        "A progression of a created exercise the store refused has it once the exercise is stored",
+    )
+    func createdMember() async throws {
+        let session = try await fixture.launched()
+        await fixture.refuse("StoredExercise")
+        let created = await session.create(
+            CreatedExercise(name: "Ring row with rotation", muscleGroups: [.back]),
+        )
+        session.change(.start(created.id, with: "inverted-row"))
+        await session.writesTried()
+        #expect(try await fixture.relaunch().exercises().progressionChanges.values.map(\.order)
+            == [["inverted-row"]])
+        await fixture.allow()
+        await session.landWritesForLeaving()
+        #expect(try await fixture.relaunch().exercises(weightUnit: .pounds) == session.exercises)
+        #expect(session.exercises.progressions(with: created.id).count == 1)
+    }
+
     @Test("A deleted exercise the store refused to delete leaves every workout, then the store")
     func deleteExercise() async throws {
         let session = try await fixture.launched()

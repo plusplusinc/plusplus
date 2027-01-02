@@ -53,6 +53,13 @@ struct CustomizeScreen: View {
                         return deleted
                     },
                 ),
+                progressionEditing: ProgressionEditing(
+                    change: {
+                        session.change($0)
+                        return session.exercises
+                    },
+                    create: session.create,
+                ),
                 focusesName: focusesName,
             )
             // The workouts Used in and Delete's question count, as stored now.

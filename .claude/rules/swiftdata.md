@@ -18,7 +18,7 @@ time. Every `@Model` follows these from the start:
   `Set.stored(over:)`, `PlanNumbers.reads`).
 
 `Store` is the one `@ModelActor`, opened by `Store.open` with its own schema, versioned: each
-stored shape a phone may hold is a `VersionedSchema` (`StoreSchemaV32` to `V36`; older ones are
+stored shape a phone may hold is a `VersionedSchema` (`StoreSchemaV32` to `V37`; older ones are
 gone, but rows first stored under them remain, so their nils still have to read), with a
 lightweight stage between in `StoreMigrationPlan`; a renamed model needs its rows moved:
 a plain rename drops them silently. Staged migration refuses a store whose shape matches none of the plan's versions, so a shipped version
@@ -32,17 +32,17 @@ each unit's raw string. Each is optional; nil is never stored: a row saved
 before plans existed reads as its exercise's default, field by field, as does a value out of
 range or for another measure; a weight never stored, or in an unknown unit, reads as the
 exercise's starting weight in the app's unit. A
-saved weight keeps its own unit, however it shows (`Weight+Shown.swift`). Since V7 a row also carries its rest: `rest`, the seconds the
+saved weight keeps its own unit (`Weight+Shown.swift`). Since V7 a row also carries its rest: `rest`, the seconds the
 user last set, nil if never, and `isRestAuto`, true while rest follows the target, which
 keeps `rest` for when Auto goes off; and its superset's `roundRest` and `isRoundRestAuto`, the
-same on every member, nil and true on a plain row. A rest out of range reads as never set.
+same on every member, nil and true on a plain row.
 Since V26 it also holds each set's own numbers, flagged for whether
-they count (`SetValues`). Every save stores every row's plan. A row's `supersetID`
+they count (`SetValues`). A row's `supersetID`
 joins it to adjacent rows sharing it, and its `sectionID` (V36) is one of its workout's
 `sectionIDs`, all nil without sections. A workout is normalized as it loads
 (`normalizeSections()`). Writes save through `saveOrRollback(_:)`, which undoes a failed
 one; an actor's context never autosaves. A workout without name, rows, or sections is deleted; a save
-marks it edited (`editedAt`). Opening one marks it (`openedAt`).
+sets its `editedAt`, an open its `openedAt`.
 
 `WorkoutSession`, stored as `StoredWorkoutSession`, holds its workout's id, not a relationship, and
 the workout's name as it was, so renaming or deleting the workout leaves it. It has no status:
@@ -59,7 +59,8 @@ Each `StoredWeekPlan` is a subroutine: days, order, ordering, draw, (V27) the pa
 
 A row's `exerciseID`, which a swap changes, resolves through `ExerciseList`, the customized built-ins (V10) and the `StoredExercise`s, each
 with a `note` (V22) that Clear keeps and a `kind` (V23), a created one with `dumbbells` (V34); a row
-it can't resolve is left out, and kept by saves. `deleteExercise` removes its rows too.
+it can't resolve is left out, and kept by saves. `deleteExercise` removes its rows too, and takes it out of every
+`StoredProgression` (V37): one someone made, or their changes to one of the app's (`ProgressionChange`).
 `StoredLastNumbers` holds what an exercise was last set at, for its next add (`LastNumbers`).
 `StoredExerciseComment` (V35): an exercise's comments, by its id, kept whatever happens to its workouts.
 `StoredEquipment`: the person's pieces, with (V25) a `property`, and (V29) any own `weightUnit`.

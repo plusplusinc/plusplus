@@ -13,17 +13,20 @@ struct ExerciseSwap: Hashable {
     let onPick: (Exercise) -> Bool
     /// Stores the exercise, then gives it the row, and says whether it could.
     let onCreate: (CreatedExercise) async -> Bool
+    let editing: ProgressionEditing
 
     init(
         of current: Exercise,
         in exercises: ExerciseList,
         onPick: @escaping (Exercise) -> Bool,
         onCreate: @escaping (CreatedExercise) async -> Bool,
+        editing: ProgressionEditing,
     ) {
         self.current = current
         self.exercises = exercises
         self.onPick = onPick
         self.onCreate = onCreate
+        self.editing = editing
     }
 
     static func == (one: Self, other: Self) -> Bool {
@@ -35,15 +38,18 @@ struct ExerciseSwap: Hashable {
     }
 }
 
-/// The exercise sheet's Swap exercise…, pushed inside it under the system's back button. For an
-/// exercise with a progression it opens on that (`ProgressionList`), under a control whose other
-/// view is all exercises; for one with none, all exercises is the only view. That is Add
-/// exercise's list (`ExerciseListView`), opening at each swap with the row's exercise's muscle
-/// groups and kind on in its filters (`ExerciseList.swapFilter(for:)`), so it shows the exercises
-/// like it, and Clear shows them all. A search looks through every exercise until those filters
-/// are changed. They are apart from Add exercise's, which stay as they were. Level is in both
-/// views, the progression's one filter, and going to the other view turns it off, by the control
-/// or by a search (`ExerciseFilter.moved(from:to:)`).
+/// The exercise sheet's Swap exercise…, pushed inside it under the system's back button: two
+/// views under a control, the progressions the exercise is in (`ProgressionList`), where it opens
+/// for one in any, and all exercises, where it opens for one in none. That is Add exercise's list
+/// (`ExerciseListView`), opening at each swap with the row's exercise's muscle groups and kind on
+/// in its filters (`ExerciseList.filter(openingFor:)`), so it shows the exercises like it, and
+/// Clear shows them all. A search looks through every exercise until those filters are changed.
+/// They are apart from Add exercise's, which stay as they were. Level is in both views, the
+/// progressions' one filter, and going to the other view turns it off, by the control or by a
+/// search (`ExerciseFilter.moved(from:to:)`).
+///
+/// A card's Add exercise and the pill under the cards push the screens that pick what joins a
+/// progression (`ProgressionPicking`).
 ///
 /// The row's own exercise is checked wherever it is listed, and a tap on it does nothing. A tap on
 /// another, or Create, gives the row that exercise at once, and shows it in beats: the check moves
@@ -59,9 +65,13 @@ struct SwapScreen: View {
     /// or the exercise picked is being deleted.
     let onRefused: () -> Void
 
+    /// As the list was when it opened, but for the changes made to the progressions from here.
+    @State private var exercises: ExerciseList
     @State private var filter: ExerciseFilter
-    @State private var isFilterAsOpened = true
-    @State private var view = SwapView.progression
+    /// The row's exercise, while the filters are those the list opened with for it.
+    @State private var opened: Set<Exercise.ID>?
+    @State private var view: SwapView
+    @State private var pick = ProgressionPick()
     /// The exercise checked. A created one is not in the list, so the check only leaves the old.
     @State private var checked: Exercise.ID?
     /// From a pick or Create on, a second tap picks nothing.
@@ -76,7 +86,10 @@ struct SwapScreen: View {
         self.swap = swap
         self.onSwapped = onSwapped
         self.onRefused = onRefused
-        _filter = State(initialValue: swap.exercises.swapFilter(for: swap.current))
+        _exercises = State(initialValue: swap.exercises)
+        _view = State(initialValue: swap.exercises.swapView(openingFor: swap.current))
+        _filter = State(initialValue: swap.exercises.filter(openingFor: [swap.current]))
+        _opened = State(initialValue: [swap.current.id])
         _checked = State(initialValue: swap.current.id)
     }
 
@@ -91,17 +104,35 @@ struct SwapScreen: View {
         }
     }
 
+    private func change(_ edit: ProgressionEdit) {
+        exercises = swap.editing.change(edit)
+        filter = exercises.filter(filter, after: edit, swapping: swap.current.id)
+    }
+
+    private var views: SwapViews {
+        SwapViews(
+            current: swap.current,
+            hasProgression: !exercises.progressions(with: swap.current.id).isEmpty,
+            picked: $view,
+            change: change,
+            addExercise: { id in
+                guard !isPicked else { return }
+                pick.growing = id
+            },
+            addToProgression: {
+                guard !isPicked else { return }
+                pick.isAddingToProgression = true
+            },
+        )
+    }
+
     var body: some View {
         ExerciseListView(
-            exercises: swap.exercises,
-            swapping: Swapping(
-                current: swap.current,
-                checked: checked,
-                hasProgression: swap.exercises.hasProgression(swap.current),
-                view: $view,
-                isFilterAsOpened: $isFilterAsOpened,
-            ),
+            exercises: exercises,
+            marked: checked.map { [$0] } ?? [],
+            views: views,
             filter: $filter,
+            opened: $opened,
             onTap: { exercise in
                 guard !isPicked else { return }
                 isPicked = true
@@ -123,6 +154,13 @@ struct SwapScreen: View {
         .sensoryFeedback(.picked, trigger: checked)
         .navigationTitle("Swap exercise")
         .navigationBarTitleDisplayMode(.inline)
+        .modifier(ProgressionPicking(
+            pick: $pick,
+            exercise: swap.current,
+            exercises: exercises,
+            create: swap.editing.create,
+            onAdd: change,
+        ))
     }
 }
 
@@ -135,6 +173,7 @@ struct SwapScreen: View {
                     in: .builtIn,
                     onPick: { _ in true },
                     onCreate: { _ in true },
+                    editing: .preview,
                 ),
             ) { } onRefused: { }
         }

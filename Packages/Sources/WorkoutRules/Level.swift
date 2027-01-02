@@ -2,8 +2,8 @@
 /// weight, from 1 to 5: 1, almost anyone can do it; 2, most people can with a little practice; 3
 /// takes some training; 4 takes real strength or skill; 5 takes a long time to work up to.
 ///
-/// Every built-in has one (`Exercise.level`), which customizing it leaves; a created
-/// exercise has that of the built-in its name holds, or none (`ExerciseList.level(of:)`).
+/// Every built-in has one (`Exercise.level`), which customizing it leaves; a created exercise has
+/// one from its place in a progression or its name, or none (`ExerciseList.level(of:)`).
 /// The lists filter by a range of them (`ExerciseFilter.level`), and no row shows one.
 public enum Level {
     public static let scale = 1 ... 5
@@ -87,10 +87,36 @@ extension ExerciseFilter {
 }
 
 extension ExerciseList {
-    /// `exercise`'s level: its own for a built-in, a customized one too; for a created one,
-    /// that of the built-in its name holds, 2 for Depth pushup as for Push-up; nil with none.
+    /// `exercise`'s level: its own for a built-in, a customized one too; for a created one, its
+    /// place's in the progressions it is in (`placedLevel(of:)`), or else that of the built-in
+    /// its name holds, 2 for Depth pushup as for Push-up; nil with none.
     public func level(of exercise: Exercise) -> Int? {
-        exercise.level ?? namesake(of: exercise)?.level
+        level(of: exercise, among: nil)
+    }
+
+    private func level(of exercise: Exercise, among namesakes: [Namesake]?) -> Int? {
+        exercise.level ?? placedLevel(of: exercise.id)
+            ?? ratedLevel(of: exercise, among: namesakes)
+    }
+
+    /// `exercise`'s level wherever it is put: its own, or that of the built-in its name holds.
+    func ratedLevel(of exercise: Exercise, among namesakes: [Namesake]?) -> Int? {
+        exercise.level ?? namesake(of: exercise, among: namesakes)?.level
+    }
+
+    /// The level a created exercise has from where it is put: the nearest built-in's before it,
+    /// the highest where it is in several progressions; with none before it in any, the nearest's
+    /// after it, the lowest.
+    private func placedLevel(of id: Exercise.ID) -> Int? {
+        let sides = progressions.compactMap { progression in
+            progression.exercises.firstIndex { $0.id == id }.map {
+                (
+                    before: progression.exercises[..<$0].last { $0.level != nil }?.level,
+                    after: progression.exercises[$0...].first { $0.level != nil }?.level,
+                )
+            }
+        }
+        return sides.compactMap(\.before).max() ?? sides.compactMap(\.after).min()
     }
 
     func passesLevel(_ exercise: Exercise, in filter: ExerciseFilter) -> Bool {
@@ -104,9 +130,7 @@ extension ExerciseList {
     func easiestFirst(_ exercises: [Exercise], in filter: ExerciseFilter) -> [Exercise] {
         guard filter.isLevelOn else { return exercises }
         let namesakes = exercises.contains { $0.level == nil } ? namesakes : []
-        let rated = Dictionary(grouping: exercises) {
-            $0.level ?? namesake(of: $0, among: namesakes)?.level
-        }
+        let rated = Dictionary(grouping: exercises) { level(of: $0, among: namesakes) }
         return filter.level.flatMap { rated[$0, default: []] }
     }
 }

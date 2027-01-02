@@ -12,7 +12,7 @@ struct StoredNamesCoverageTests {
     func planMatchesPin() {
         let opened = StoreMigrationPlan.schemas.map { $0.versionIdentifier }
         #expect(
-            opened == (32 ... 36).map { Schema.Version($0, 0, 0) },
+            opened == (32 ... 37).map { Schema.Version($0, 0, 0) },
             "Pin the new version's shape in StoredNamesTests, then add it here",
         )
     }

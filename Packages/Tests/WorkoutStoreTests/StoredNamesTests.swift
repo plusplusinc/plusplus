@@ -97,6 +97,10 @@ struct StoredNamesTests {
             "StoredWorkoutExercise": ["sectionID: UUID?"],
             "StoredLoggedSet": ["sectionID: UUID?", "sectionName: String?"],
         ],
+        37: ["StoredProgression": [
+            "createdAt: Date", "editedAt: Date", "exerciseIDs: String", "id: String",
+            "name: String", "removedIDs: String",
+        ]],
     ]
 
     private static let shipped: [Int: any VersionedSchema.Type] = [
@@ -105,6 +109,7 @@ struct StoredNamesTests {
         34: StoreSchemaV34.self,
         35: StoreSchemaV35.self,
         36: StoreSchemaV36.self,
+        37: StoreSchemaV37.self,
     ]
 
     /// Every property a version stores, as "Entity.name: type".

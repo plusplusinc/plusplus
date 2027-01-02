@@ -140,10 +140,10 @@ extension Store {
         }
     }
 
-    /// Deletes the created exercise `id`, its comments, and every workout row that uses it, in one
-    /// save. A workout left with nothing, no name and no rows, goes too, as a cleared one does;
-    /// one left with a superset of one reads it as a plain row. Logged sets keep the exercise's
-    /// id and name, so they still read.
+    /// Deletes the created exercise `id`, its comments, and every workout row that uses it, and
+    /// takes it out of every progression, in one save. A workout left with nothing, no name and no
+    /// rows, goes too, as a cleared one does; one left with a superset of one reads it as a plain
+    /// row. Logged sets keep the exercise's id and name, so they still read.
     public func deleteExercise(_ id: String) throws {
         let exercises = try modelContext.fetch(FetchDescriptor<StoredExercise>(
             predicate: #Predicate { $0.id == id },
@@ -157,6 +157,7 @@ extension Store {
             }
             try deleteLastNumbers(of: id)
             try deleteComments(on: id)
+            try dropGoneFromProgressions()
             var touched: [StoredWorkout] = []
             for row in rows {
                 if let workout = row.workout, !touched.contains(where: { $0 === workout }) {

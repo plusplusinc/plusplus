@@ -21,15 +21,15 @@ struct SwapListTests {
     ) throws -> [String] {
         let current = try exercise(current)
         return list.filtered(
-            by: filter ?? list.swapFilter(for: current),
+            by: filter ?? list.filter(openingFor: [current]),
             matching: query,
-            openedFor: filter == nil ? current.id : nil,
+            opened: filter == nil ? [current.id] : nil,
         ).matches.map(\.name)
     }
 
     @Test("It opens on the exercise's groups and kind, the exercise itself in its place")
     func opens() throws {
-        #expect(try list.swapFilter(for: exercise("Push-up"))
+        #expect(try list.filter(openingFor: [exercise("Push-up")])
             == ExerciseFilter(muscleGroups: [.chest], kind: .strength))
         let names = try shown(typing: "")
         #expect(names.contains("Decline push-up"))
@@ -44,7 +44,7 @@ struct SwapListTests {
         ) throws -> ExerciseFilter {
             let created = CreatedExercise(name: name, muscleGroups: groups, kind: kind)
             let list = ExerciseList(created: [created])
-            return try list.swapFilter(for: #require(list.exercise(id: created.id)))
+            return try list.filter(openingFor: [#require(list.exercise(id: created.id))])
         }
         #expect(try filter("Depth pushup", [.shoulders, .arms])
             == ExerciseFilter(muscleGroups: [.shoulders, .arms], kind: .strength))
@@ -53,13 +53,26 @@ struct SwapListTests {
         #expect(try filter("Zq", [], .mobility) == ExerciseFilter(kind: .mobility))
     }
 
+    @Test("For several, it opens on all their groups and most of their kinds, each of them listed")
+    func opensForSeveral() throws {
+        let members = try ["Depth pushup", "Goblet squat", "Calf stretch"].map(exercise)
+        let filter = list.filter(openingFor: members)
+        #expect(filter.muscleGroups.isSuperset(of: [.chest, .legs]))
+        #expect(filter.kind == .strength)
+        let shown = list.filtered(by: filter, matching: "", opened: Set(members.map(\.id)))
+            .matches.map(\.id)
+        #expect(members.filter { !shown.contains($0.id) } == [])
+        // An emptied progression's shows everything.
+        #expect(list.filter(openingFor: []) == ExerciseFilter())
+    }
+
     @Test("One with no groups set is in its A to Z place until a filter is changed")
     func opensWithGrouplessOne() throws {
         let names = try shown(for: "Depth pushup", typing: "")
         #expect(names.filter { $0.hasPrefix("De") || $0.hasPrefix("Dumbbell bench") }
             == ["Decline push-up", "Depth pushup", "Dumbbell bench press"])
         // Chosen, the same filters leave it out, as any other's.
-        let chosen = try list.swapFilter(for: exercise("Depth pushup"))
+        let chosen = try list.filter(openingFor: [exercise("Depth pushup")])
         #expect(try !shown(for: "Depth pushup", typing: "", chosen).contains("Depth pushup"))
         #expect(try !shown(typing: "").contains("Depth pushup"))
     }
@@ -67,11 +80,11 @@ struct SwapListTests {
     @Test("Create carries nothing of the filters its search looks past, and all of chosen ones")
     func creates() throws {
         let pushUp = try exercise("Push-up")
-        let filter = list.swapFilter(for: pushUp)
-        let looking = list.creation(from: "pull", by: filter, openedFor: pushUp.id)
+        let filter = list.filter(openingFor: [pushUp])
+        let looking = list.creation(from: "pull", by: filter, opened: [pushUp.id])
         #expect(looking.name == "Pull")
         #expect(looking.muscleGroups.isEmpty)
-        #expect(list.creation(from: "", by: filter, openedFor: pushUp.id).muscleGroups == [.chest])
+        #expect(list.creation(from: "", by: filter, opened: [pushUp.id]).muscleGroups == [.chest])
         #expect(list.creation(from: "pull", by: filter).muscleGroups == [.chest])
     }
 
@@ -87,13 +100,14 @@ struct SwapListTests {
         let chest = ExerciseFilter(muscleGroups: [.chest])
         #expect(try shown(typing: "Pull-up", chest).isEmpty)
         #expect(try shown(typing: "push", chest).contains("Decline push-up"))
-        #expect(try shown(typing: "Pull-up", list.swapFilter(for: exercise("Push-up"))).isEmpty)
+        let opened = try list.filter(openingFor: [exercise("Push-up")])
+        #expect(try shown(typing: "Pull-up", opened).isEmpty)
     }
 
     @Test("The kind it opened with, picked in a search looking past it, is a filter chosen")
     func picksTheKindItOpenedWith() {
         let opened = ExerciseFilter(kind: .strength)
-        let searched = opened.inForce(openedFor: "zq", matching: "stretch")
+        let searched = opened.inForce(isAsOpened: true, matching: "stretch")
         var picked = searched
         picked.toggle(.strength)
         let change = opened.keeping(picked, from: searched)
@@ -104,7 +118,7 @@ struct SwapListTests {
     @Test("Level changed in a search leaves the filters it opened with on, and looked past")
     func changesLevelAlone() {
         let opened = ExerciseFilter(muscleGroups: [.chest], kind: .strength)
-        let searched = opened.inForce(openedFor: "push-up", matching: "ring")
+        let searched = opened.inForce(isAsOpened: true, matching: "ring")
         var changed = searched
         changed.level = 4 ... 5
         let change = opened.keeping(changed, from: searched)
@@ -120,7 +134,7 @@ struct SwapListTests {
     /// filters it opened with.
     private func listed(_ turn: (inout ExerciseFilter) -> Void) throws -> [String] {
         let pushUp = try exercise("Push-up")
-        let opened = list.swapFilter(for: pushUp)
+        let opened = list.filter(openingFor: [pushUp])
         var changed = opened
         turn(&changed)
         return list.listed(
@@ -128,8 +142,14 @@ struct SwapListTests {
             matching: "",
             swapping: pushUp,
             in: .progression,
-            openedFor: pushUp.id,
+            opened: [pushUp.id],
         ).map(\.name)
+    }
+
+    @Test("It opens on Progression for an exercise in one, a created one's namesake's among them")
+    func opensOnView() throws {
+        #expect(try list.swapView(openingFor: exercise("Depth pushup")) == .progression)
+        #expect(try list.swapView(openingFor: exercise("Dumbbell bench press")) == .all)
     }
 
     @Test("A filter turned on from Progression leaves it for the matches; Level narrows it there")
@@ -137,45 +157,5 @@ struct SwapListTests {
         #expect(try listed { $0.level = 3 ... 5 } == ["Decline push-up", "Ring push-up"])
         let rings = try listed { $0.equipment = [.piece(.rings)] }
         #expect(rings == ["Ring dip", "Ring push-up"])
-    }
-
-    @Test("Each progression names built-ins offered, none of them in two")
-    func progressionsNameBuiltIns() {
-        let ids = ExerciseList.progressions.flatMap(\.self)
-        let offered = Set(ExerciseList.builtIn.all.map(\.id))
-        #expect(ids.filter { !offered.contains($0) } == [])
-        #expect(Set(ids).count == ids.count)
-    }
-
-    @Test("An exercise's progression is easiest first, itself in it, a customized one too")
-    func progression() throws {
-        let pushUps = ["Incline push-up", "Push-up", "Decline push-up", "Ring push-up"]
-        #expect(try list.progression(with: exercise("Push-up")).map(\.name) == pushUps)
-        #expect(try list.progression(with: exercise("Dumbbell bench press")).isEmpty)
-
-        let shipped = try #require(Exercise.builtIn(id: "push-up"))
-        var settings = shipped.settings
-        settings.name = "Dip"
-        settings.muscleGroups = []
-        let renamed = Exercise(
-            builtIn: shipped,
-            customized: Customization(of: shipped, to: settings),
-            equipment: .builtIn,
-        )
-        #expect(list.progression(with: renamed).map(\.id)
-            == ["incline-push-up", "push-up", "decline-push-up", "ring-push-up"])
-    }
-
-    @Test("A created one is listed right after the built-in its name holds, only for its own swap")
-    func progressionWithCreated() throws {
-        #expect(try list.progression(with: exercise("Depth pushup")).map(\.name) == [
-            "Incline push-up", "Push-up", "Depth pushup", "Decline push-up", "Ring push-up",
-        ])
-        #expect(try !list.progression(with: exercise("Push-up")).map(\.name)
-            .contains("Depth pushup"))
-        // One whose built-in is in none has none.
-        let bench = CreatedExercise(name: "Slow dumbbell bench press", muscleGroups: [])
-        let other = ExerciseList(created: [bench])
-        #expect(try other.progression(with: #require(other.exercise(id: bench.id))).isEmpty)
     }
 }

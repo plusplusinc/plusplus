@@ -26,6 +26,13 @@ extension WorkoutScreen {
                 in: offeredExercises,
                 onPick: { swap(id, for: $0) },
                 onCreate: { await swap(id, for: session.create($0)) },
+                editing: ProgressionEditing(
+                    change: {
+                        session.change($0)
+                        return offeredExercises
+                    },
+                    create: session.create,
+                ),
             )
         }
     }
