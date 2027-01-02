@@ -62,9 +62,10 @@ struct ProgressionsScreen: View {
                 cards.transition(.fadeThrough)
             }
         }
-        .startsProgression(
-            $isStarting,
-            with: exercise,
+        .modifier(ProgressionStarting(
+            isStarting: $isStarting,
+            isReturning: $pick.isReturning,
+            exercise: exercise,
             exercises: list,
             create: editing.create,
             onPick: { other in
@@ -73,9 +74,10 @@ struct ProgressionsScreen: View {
                     change(.start(exercise.id, with: other.id))
                     isFirstPick = false
                 }
+                pick.isReturning = true
                 isStarting = false
             },
-        )
+        ))
         .onAppear(perform: expandSheet.expand)
         // The name being typed as the row was tapped is saved once this has opened, and can put
         // the exercise in one of the app's.

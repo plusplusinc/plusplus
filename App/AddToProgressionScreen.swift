@@ -5,8 +5,7 @@ import WorkoutStore
 /// Add to progression, pushed to put `exercise` in one: every progression by name, over where it
 /// starts and ends (`Progression.span`), those it is in checked and taking no tap. First, under
 /// any filter and any search, New progression, for which the host pushes the exercise list to pick
-/// the one that goes with it (`startsProgression(_:with:exercises:create:onPick:)`); back without
-/// a pick makes nothing.
+/// the one that goes with it (`ProgressionStarting`); back without a pick makes nothing.
 ///
 /// Its one filter is Muscle, the exercise list's, by what a progression's exercises mainly work.
 /// It opens on the exercise's groups (`ExerciseList.progressionFilter(openingFor:)`), which a
