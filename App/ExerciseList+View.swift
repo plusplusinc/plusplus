@@ -364,7 +364,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
             }
         } label: {
             CreateLabel(
-                title: "Create exercise" + (needsName ? "" : " \u{201C}\(typed)\u{201D}"),
+                title: needsName ? "Create exercise" : "Create exercise \u{201C}\(typed)\u{201D}",
                 detail: filterInForce.carriedLine(exercises.equipment),
             )
             // A list draws the separator from the row's first text, past the +; this one
