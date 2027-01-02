@@ -17,9 +17,8 @@ import WorkoutStore
 /// as its edit ends (Return, a tap elsewhere, or going back), never per keystroke. A name that
 /// can't be saved (empty, or another exercise's) goes back to the stored one as its edit ends.
 /// Leaving the app ends no edit, but saves the name as typed if it can be saved.
-/// Below the settings, Used in reads how many workouts have a row of it and opens their names
-/// (`UsedInList`); last, Delete exercise, in red, asks first, with that count, naming the open
-/// workout first when it uses the exercise (`DeleteQuestion`); confirmed, the form stays as it
+/// Last, Delete exercise, in red, asks first, with how many workouts have a row of it, naming the
+/// open workout first when it uses the exercise (`DeleteQuestion`); confirmed, the form stays as it
 /// is while what shows it closes, and its host shows the delete in beats
 /// (`WorkoutScreen.deleteExercise(_:closing:)`). A built-in's
 /// form ends instead in Clear customizations, red, disabled while nothing differs from how it
@@ -37,8 +36,6 @@ struct ExerciseForm: View {
     /// The exercise customized, which its name may stay the name of.
     let id: Exercise.ID
     let exercises: ExerciseList
-    /// The names of the workouts that use the exercise customized, in alphabetical order.
-    let usedIn: [String]
     /// Takes each change as it is made.
     let onSave: (ExerciseSettings) async -> Void
     let ending: Ending
@@ -69,7 +66,6 @@ struct ExerciseForm: View {
         customizing id: Exercise.ID,
         settings: ExerciseSettings,
         exercises: ExerciseList,
-        usedIn: [String],
         onSave: @escaping (ExerciseSettings) async -> Void,
         ending: Ending,
         equipmentEditing: EquipmentEditing,
@@ -79,7 +75,6 @@ struct ExerciseForm: View {
         self.equipmentEditing = equipmentEditing
         self.id = id
         self.exercises = exercises
-        self.usedIn = usedIn
         self.onSave = onSave
         self.ending = ending
         _stored = State(initialValue: settings)
@@ -204,7 +199,6 @@ struct ExerciseForm: View {
                 measure: saving(\.measure),
                 isPerSide: saving(\.isPerSide),
             )
-            usedInSection
             switch ending {
             case let .delete(question, onDelete): deleteSection(question, onDelete)
             case let .clear(original, onClear): clearSection(original, onClear)
@@ -238,21 +232,6 @@ struct ExerciseForm: View {
                 isNameFocused = true
             }
         }
-    }
-
-    private var usedInSection: some View {
-        Section {
-            if usedIn.isEmpty {
-                FormValueRow("Used in", "No workouts")
-            } else {
-                NavigationLink {
-                    UsedInList(names: usedIn)
-                } label: {
-                    FormValueRow("Used in", Self.workoutCount(usedIn.count))
-                }
-            }
-        }
-        .listRowBackground(Color.pp(.surface))
     }
 
     /// Red, as Delete is; nothing to clear while the settings are as they shipped. It asks
@@ -323,32 +302,6 @@ struct ExerciseForm: View {
         }
         .listRowBackground(Color.pp(.surface))
     }
-
-    static func workoutCount(_ count: Int) -> String {
-        count == 1 ? String(localized: "1 workout") : String(localized: "\(count) workouts")
-    }
-}
-
-/// The workouts a created exercise is used in, by name, in alphabetical order,
-/// pushed from its Customize form's Used in. Names only: nothing here opens.
-struct UsedInList: View {
-    let names: [String]
-
-    var body: some View {
-        Form {
-            Section {
-                ForEach(Array(names.enumerated()), id: \.offset) { _, name in
-                    Text(name)
-                }
-            }
-            .listRowBackground(Color.pp(.surface))
-        }
-        .scrollContentBackground(.hidden)
-        .headerGround()
-        .background(Color.pp(.background))
-        .navigationTitle("Used in")
-        .navigationBarTitleDisplayMode(.inline)
-    }
 }
 
 #Preview {
@@ -357,7 +310,6 @@ struct UsedInList: View {
             customizing: "created:preview",
             settings: ExerciseSettings(name: "Ring row with rotation", muscleGroups: [.back]),
             exercises: .builtIn,
-            usedIn: ["PT day A", "Total body"],
             onSave: { _ in },
             ending: .delete(question: "It will be removed from this workout.") { },
             equipmentEditing: .preview,
@@ -372,7 +324,6 @@ struct UsedInList: View {
             customizing: "barbell-bench-press",
             settings: bench,
             exercises: .builtIn,
-            usedIn: ["Push day"],
             onSave: { _ in },
             ending: .clear(original: bench) { },
             equipmentEditing: .preview,

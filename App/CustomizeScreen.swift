@@ -12,7 +12,6 @@ import WorkoutStore
 struct CustomizeScreen: View {
     let id: Exercise.ID
     let session: AppSession
-    let namer: WorkoutNamer
     /// Runs once each change has reached the store.
     var onStored: () -> Void = { }
     /// Deletes the created exercise, from the confirming tap.
@@ -23,13 +22,11 @@ struct CustomizeScreen: View {
     @Environment(\.weightUnit) private var weightUnit
 
     var body: some View {
-        let usedIn = session.workouts(using: id).map(namer.listedName(of:))
         if let exercise = session.exercises.exercise(id: id) {
             ExerciseForm(
                 customizing: id,
                 settings: exercise.settings,
                 exercises: session.exercises,
-                usedIn: usedIn,
                 onSave: { settings in
                     await session.customize(id, to: settings, weightUnit: weightUnit)
                     onStored()
@@ -55,7 +52,7 @@ struct CustomizeScreen: View {
                 ),
                 focusesName: focusesName,
             )
-            // The workouts Used in and Delete's question count, as stored now.
+            // The workouts Delete's question counts, as stored now.
             .task { await session.refreshRecent(weightUnit: weightUnit) }
             // Whether Delete's question names them.
             .task { await session.readComments(on: id) }

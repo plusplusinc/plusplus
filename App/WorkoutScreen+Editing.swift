@@ -67,7 +67,6 @@ extension WorkoutScreen {
                     CustomizeScreen(
                         id: exercise,
                         session: session,
-                        namer: namer,
                         onStored: { showStoredWorkout() },
                         onDelete: { await deleteExercise(exercise, closing: .rowSheet) },
                         focusesName: opened.namesIt,
@@ -139,7 +138,6 @@ extension WorkoutScreen {
                 CustomizeScreen(
                     id: id,
                     session: session,
-                    namer: namer,
                     onStored: { showStoredWorkout() },
                     onDelete: { await deleteExercise(id, closing: .pop(back: back)) },
                 )

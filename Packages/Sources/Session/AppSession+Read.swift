@@ -2,7 +2,7 @@ import OSLog
 import WorkoutStore
 
 extension AppSession {
-    /// Reads the saved workouts again, for the Workouts screen and the Customize form's Used in.
+    /// Reads the saved workouts again, for the Workouts screen and Delete exercise's count.
     /// A read that fails leaves the last one, to be tried again at the next refresh; one that
     /// started before a switch is dropped, since it may be missing the workout left.
     public func refreshRecent(weightUnit: WeightUnit) async {
