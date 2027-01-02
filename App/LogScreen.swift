@@ -26,8 +26,8 @@ struct LogScreen: View {
     /// The finishes of a workout pushed onto one here, whose impacts play above this screen.
     @Binding var finishBeats: FinishBeats
 
-    /// The workout session Delete last asked about, kept as the alert goes, so it keeps the name
-    /// and day.
+    /// The workout session Delete last asked about, kept as the alert goes, so the alert keeps its
+    /// name and day.
     @State var deleting: WorkoutSession?
     @State var isAskingToDelete = false
     /// Workout sessions whose delete is confirmed, left out of the list from the confirming tap,
