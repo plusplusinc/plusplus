@@ -124,7 +124,7 @@ struct ProgressionsScreen: View {
             exercise: exercise,
             exercises: list,
             create: editing.create,
-            onAdd: { edit, _ in change(edit) },
+            onAdd: change,
         ))
     }
 

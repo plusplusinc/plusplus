@@ -24,11 +24,18 @@ extension ExerciseList {
         progression.exercises.filter { passesLevel($0, in: filter) }
     }
 
-    /// `filter`, with Level off where it would hide one of `added`, just put in a progression: a
-    /// card without what was added to it reads as an add that failed.
-    public func filter(_ filter: ExerciseFilter, showing added: [Exercise.ID]) -> ExerciseFilter {
-        let isHiding = added.compactMap(exercise(id:)).contains { !passesLevel($0, in: filter) }
-        guard isHiding else { return filter }
+    /// `filter` once `edit` has been made to this list as the exercise `current` is being swapped:
+    /// Level goes off where it would hide an exercise the edit put in a progression, since a card
+    /// without what was added to it reads as an add that failed, and once `current` is in none,
+    /// where Level isn't there to turn off.
+    public func filter(
+        _ filter: ExerciseFilter,
+        after edit: ProgressionEdit,
+        swapping current: Exercise.ID,
+    ) -> ExerciseFilter {
+        let isHiding = edit.added.compactMap(exercise(id:))
+            .contains { !passesLevel($0, in: filter) }
+        guard isHiding || progressions(with: current).isEmpty else { return filter }
         var filter = filter
         filter.level = Level.scale
         return filter

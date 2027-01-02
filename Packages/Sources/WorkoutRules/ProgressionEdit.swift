@@ -21,6 +21,15 @@ public enum ProgressionEdit: Equatable, Sendable {
     /// app's it was added to, the rest of their order and someone's own as they left them: the
     /// progressions' part of clearing its customizations.
     case restore(Exercise.ID)
+
+    /// The exercises it puts in a progression.
+    var added: [Exercise.ID] {
+        switch self {
+        case let .start(one, other): [one, other]
+        case let .add(added, _): [added]
+        case .remove, .reorder, .rename, .delete, .clear, .restore: []
+        }
+    }
 }
 
 extension ExerciseList {

@@ -104,22 +104,15 @@ struct SwapScreen: View {
         }
     }
 
-    private var hasProgression: Bool {
-        !exercises.progressions(with: swap.current.id).isEmpty
-    }
-
     private func change(_ edit: ProgressionEdit) {
         exercises = swap.editing.change(edit)
-        // In none, there is no Level to turn off.
-        if !hasProgression {
-            filter.level = Level.scale
-        }
+        filter = exercises.filter(filter, after: edit, swapping: swap.current.id)
     }
 
     private var views: SwapViews {
         SwapViews(
             current: swap.current,
-            hasProgression: hasProgression,
+            hasProgression: !exercises.progressions(with: swap.current.id).isEmpty,
             picked: $view,
             change: change,
             addExercise: { id in
@@ -166,10 +159,7 @@ struct SwapScreen: View {
             exercise: swap.current,
             exercises: exercises,
             create: swap.editing.create,
-            onAdd: { edit, added in
-                change(edit)
-                filter = exercises.filter(filter, showing: added)
-            },
+            onAdd: change,
         ))
     }
 }

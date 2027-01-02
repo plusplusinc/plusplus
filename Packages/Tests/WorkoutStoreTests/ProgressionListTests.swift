@@ -57,13 +57,35 @@ struct ProgressionListTests {
         #expect(shown([.chest], "squat").isEmpty)
     }
 
-    @Test("Level turns off where it would hide an exercise just added, and stays where it shows")
-    func showsAdded() {
+    /// Whether Level, on at 1 to 2, still is once `edit` is made to `list` in a swap of `current`.
+    private func keepsLevel(
+        after edit: ProgressionEdit,
+        to list: ExerciseList,
+        swapping current: Exercise.ID,
+    ) -> Bool {
         var easier = ExerciseFilter()
         easier.level = 1 ... 2
-        #expect(list.filter(easier, showing: ["push-up"]) == easier)
+        let filter = list.making(edit).filter(easier, after: edit, swapping: current)
+        #expect(filter == easier || !filter.isLevelOn)
+        return filter.isLevelOn
+    }
+
+    @Test("Level turns off where it would hide an exercise just added, and stays where it shows")
+    func showsAdded() {
+        func keepsLevel(after edit: ProgressionEdit) -> Bool {
+            self.keepsLevel(after: edit, to: list, swapping: "push-up")
+        }
+        #expect(keepsLevel(after: .add("push-up", to: "squats")))
         // A ring dip is 5, and a sled drag has no Level.
-        #expect(!list.filter(easier, showing: ["push-up", "ring-dip"]).isLevelOn)
-        #expect(!list.filter(easier, showing: [Self.sled.id]).isLevelOn)
+        #expect(!keepsLevel(after: .start("push-up", with: "ring-dip")))
+        #expect(!keepsLevel(after: .add(Self.sled.id, to: "push-ups")))
+    }
+
+    @Test("Level turns off once the exercise swapped is in no progression, and not before")
+    func levelInNone() throws {
+        let list = list.making(.start("push-up", with: "ring-dip"))
+        let own = try #require(list.progressions.first { !$0.isBuiltIn })
+        #expect(keepsLevel(after: .delete(own.id), to: list, swapping: "push-up"))
+        #expect(!keepsLevel(after: .delete(own.id), to: list, swapping: "ring-dip"))
     }
 }

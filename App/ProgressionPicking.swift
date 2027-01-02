@@ -23,8 +23,8 @@ struct ProgressionPicking: ViewModifier {
     let exercise: Exercise
     let exercises: ExerciseList
     let create: (CreatedExercise) async -> Exercise
-    /// Makes the change, given the exercises it puts in a progression.
-    let onAdd: (ProgressionEdit, _ added: [Exercise.ID]) -> Void
+    /// Makes the change.
+    let onAdd: (ProgressionEdit) -> Void
 
     func body(content: Content) -> some View {
         content
@@ -34,14 +34,14 @@ struct ProgressionPicking: ViewModifier {
                     exercises: exercises,
                     goingWith: exercises.progression(id: id)?.exercises ?? [],
                     create: create,
-                    onPick: { add(.add($0.id, to: id), of: $0.id) },
+                    onPick: { add(.add($0.id, to: id)) },
                 )
             }
             .navigationDestination(isPresented: $pick.isAddingToProgression) {
                 AddToProgressionScreen(
                     adding: exercise,
                     exercises: exercises,
-                    onPick: { add(.add(exercise.id, to: $0), of: exercise.id) },
+                    onPick: { add(.add(exercise.id, to: $0)) },
                     onNew: { pick.isStarting = true },
                 )
                 .startsProgression(
@@ -49,13 +49,13 @@ struct ProgressionPicking: ViewModifier {
                     with: exercise,
                     exercises: exercises,
                     create: create,
-                    onPick: { add(.start(exercise.id, with: $0.id), of: exercise.id, $0.id) },
+                    onPick: { add(.start(exercise.id, with: $0.id)) },
                 )
             }
     }
 
-    private func add(_ edit: ProgressionEdit, of added: Exercise.ID...) {
-        withTransaction(\.disablesAnimations, true) { onAdd(edit, added) }
+    private func add(_ edit: ProgressionEdit) {
+        withTransaction(\.disablesAnimations, true) { onAdd(edit) }
         pick = ProgressionPick()
     }
 }
