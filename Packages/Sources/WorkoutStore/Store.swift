@@ -255,16 +255,15 @@ public actor Store {
         // Two rows for one built-in, as sync could leave: the latest edited note counts.
         let notes = Dictionary(grouping: customizations, by: \.exerciseID)
             .compactMapValues(Self.note(of:))
-        let list = try ExerciseList(
+        return try ExerciseList(
             created: modelContext.fetch(FetchDescriptor<StoredExercise>()).compactMap(\.created),
             // A row kept only for its note changes nothing, so it never hides an older one that
             // does.
             customizations: customizations.filter { !$0.changed.isEmpty }.map(\.customization),
             notes: notes,
             equipment: equipment(appWeightUnit: weightUnit),
+            progressionChanges: progressionChanges(),
         )
-        let changes = try progressionChanges()
-        return changes.isEmpty ? list : list.with(progressionChanges: changes)
     }
 
     /// Stores a created exercise, or updates the one with its id.

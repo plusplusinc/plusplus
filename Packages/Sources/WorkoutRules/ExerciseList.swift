@@ -31,6 +31,23 @@ public struct ExerciseList: Equatable, Sendable {
         notes: [String: String] = [:],
         equipment: EquipmentList = .builtIn,
     ) {
+        self.init(
+            created: created,
+            customizations: customizations,
+            notes: notes,
+            equipment: equipment,
+            progressionChanges: [:],
+        )
+    }
+
+    /// With what someone made and changed of the progressions, as the store has it.
+    package init(
+        created: [CreatedExercise],
+        customizations: [Customization],
+        notes: [String: String],
+        equipment: EquipmentList,
+        progressionChanges: [Progression.ID: ProgressionChange],
+    ) {
         // Ids are unique in the app's own writes; keyed leniently against a store that isn't.
         self.init(
             createdByID: Dictionary(
@@ -45,6 +62,7 @@ public struct ExerciseList: Equatable, Sendable {
             notesByID: notes.mapValues(\.trimmedNote)
                 .filter { !$0.value.isEmpty && Exercise.builtIn(id: $0.key) != nil },
             equipment: equipment,
+            progressionChanges: progressionChanges,
         )
     }
 
@@ -53,7 +71,7 @@ public struct ExerciseList: Equatable, Sendable {
         customizationsByID: [String: Customization],
         notesByID: [String: String],
         equipment: EquipmentList,
-        progressionChanges: [Progression.ID: ProgressionChange] = [:],
+        progressionChanges: [Progression.ID: ProgressionChange],
     ) {
         self.progressionChanges = progressionChanges
         self.createdByID = createdByID
