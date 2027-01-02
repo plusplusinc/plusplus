@@ -13,15 +13,15 @@ import SwiftUI
 /// screen's title says what it is.
 ///
 /// Given `create`, the list ends in a row that makes a new item: a green + and the row's
-/// words in the rows' own color and weight ("Create equipment", or Create "Blocks"), under a line
-/// that starts where the rows' words do, at the +, not past it. Given `menu`, holding an item that
-/// has one opens the system's context
-/// menu: Edit… and, where it can go, in red, Delete. Muscle groups have neither, and draw as
-/// before. An item `choice` gives one shows it as a menu before its circle while it does, or
-/// under its name where the two don't fit on a line (`ChecklistChoice`); a tap on it opens it, and
-/// one anywhere else on the row toggles the item. Given a `revealed` item, the list scrolls it to
-/// the middle, or as near as its ends allow, once it is in the list: an item just created, which
-/// would otherwise sit below the fold as search closes and the list fills back in from its top.
+/// words in the rows' own color and weight ("Create equipment", or Create equipment “Blocks”),
+/// under a line that starts where the rows' words do, at the +, not past it. Given `menu`, holding
+/// an item that has one opens the system's context menu: Edit… and, where it can go, in red,
+/// Delete. Muscle groups have neither, and draw as before.
+/// An item `choice` gives one shows it as a menu before its circle while it does, or under its name
+/// where the two don't fit on a line (`ChecklistChoice`); a tap on it opens it, and one
+/// anywhere else on the row toggles the item. Given a `revealed` item, the list scrolls it to the
+/// middle, or as near as its ends allow, once it is in the list: an item just created, which would
+/// otherwise sit below the fold as search closes and the list fills back in from its top.
 public struct Checklist<Item: Hashable>: View {
     let title: String
     let items: [Item]

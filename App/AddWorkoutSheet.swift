@@ -20,8 +20,8 @@ import WorkoutStore
 /// last row, where Add exercise puts its Create row, before any "Also needs" section, and is
 /// there with no filter on too, so the sheet always offers it, alone when nothing else is left
 /// to add: it closes the sheet and pushes a new workout to be built (`onCreate`). With a search
-/// typed it reads Create “…” and makes one of that name, as on Workouts, and goes while a row has
-/// exactly that name.
+/// typed it reads Create workout “…” and makes one of that name, as on Workouts, and goes while a
+/// row has exactly that name.
 ///
 /// A row held opens the system's context menu with Delete, red with a trash, the row lifted on
 /// a rounded platter, as Add exercise's hold menu and the Workouts list's are. It asks first in

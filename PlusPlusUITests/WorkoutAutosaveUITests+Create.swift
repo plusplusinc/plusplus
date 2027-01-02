@@ -27,10 +27,8 @@ extension WorkoutAutosaveUITests {
                 let search = app.openPicker()
                 app.search(for: "Ring")
                 let create = app.buttons["picker.create"]
-                XCTAssertEqual(
-                    create.label(becoming: "Create \u{201C}Ring\u{201D}"),
-                    "Create \u{201C}Ring\u{201D}",
-                )
+                let ring = "Create exercise \u{201C}Ring\u{201D}"
+                XCTAssertEqual(create.label(becoming: ring), ring)
                 let lastMatch = app.pickerRows.element(boundBy: app.pickerRows.count - 1)
                 XCTAssertGreaterThan(
                     create.frame.midY,
@@ -38,7 +36,7 @@ extension WorkoutAutosaveUITests {
                     "Create is not below the matches",
                 )
                 app.typeIntoSearch(" row with rotation")
-                let created = "Create \u{201C}Ring row with rotation\u{201D}"
+                let created = "Create exercise \u{201C}Ring row with rotation\u{201D}"
                 XCTAssertEqual(create.label(becoming: created), created)
                 XCTAssertEqual(app.pickerRows.count, 0, "Rows other than Create match")
                 attach(named: "picker-create-only")
@@ -209,7 +207,7 @@ extension WorkoutAutosaveUITests {
         // A name no piece has narrows the list to Create, which reads it.
         app.search(for: created.lowercased())
         let create = app.buttons["checklist.create"]
-        let offer = "Create \u{201C}\(created)\u{201D}"
+        let offer = "Create equipment \u{201C}\(created)\u{201D}"
         XCTAssertEqual(create.label(becoming: offer), offer, "Search offers no Create")
         // A drag up the list drops the keyboard, the search staying open on what's typed. Tapped
         // with the keyboard up, Create's push lands inside the keyboard's own going down, which

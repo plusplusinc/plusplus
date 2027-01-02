@@ -3,8 +3,8 @@ import SwiftUI
 import WorkoutStore
 
 /// Create equipment, pushed in Customize's sheet from Equipment's row of that name (or a search's
-/// Create "Sandbag", the name filled in), and the same screen from a piece's Edit…, titled with
-/// its name. Drawn as Customize's form: a Name row (`ExerciseNameRow`), then Properties
+/// Create equipment “Sandbag”, the name filled in), and the same screen from a piece's Edit…,
+/// titled with its name. Drawn as Customize's form: a Name row (`ExerciseNameRow`), then Properties
 /// (`EquipmentProperties`). The system back button leads and leaves it unsaved; the ✓ trails, the
 /// app's green, dim until there is something to save: a name no other piece has (by the
 /// exercises' folding), and, editing, a change. A name another piece has shows "Already on the

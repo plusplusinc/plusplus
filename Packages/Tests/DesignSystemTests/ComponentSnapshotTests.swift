@@ -122,7 +122,7 @@ struct ComponentSnapshotTests {
     @Test("A control that makes something draws its + and title in green")
     func makesSomething() {
         let row = HStack {
-            Label("Create \u{201C}Zercher squat\u{201D}", systemImage: "plus")
+            Label("Create exercise \u{201C}Zercher squat\u{201D}", systemImage: "plus")
                 .font(.ppRowTitle)
                 .makesSomething()
             Spacer()

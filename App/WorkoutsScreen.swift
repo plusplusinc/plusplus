@@ -25,8 +25,8 @@ import WorkoutStore
 /// Search is Add exercise's (`BarSearch`): a round button at the bar's trailing edge, always
 /// there, whose field ++ turns into and which covers the title's small copy. Typed words narrow
 /// the list, within the filters, to the workouts whose names hold them
-/// (`WorkoutNamer.workouts(_:matching:)`), and end the matches in Create “…”, the only row when
-/// nothing matches, so there is no no-results view; it makes a workout of the name typed, and
+/// (`WorkoutNamer.workouts(_:matching:)`), and end the matches in Create workout “…”, the only
+/// row when nothing matches, so there is no no-results view; it makes one of the name typed, and
 /// goes while a workout has exactly that name, as Create exercise's does. A tap that leaves the
 /// list drops the keyboard; the words hold and clear as the filters do, and a new workout ends
 /// the search.
@@ -306,9 +306,9 @@ struct WorkoutsScreen: View {
 }
 
 extension WorkoutsScreen {
-    /// Create “…” with the `name` a search typed, or "Create workout" under a filter alone, after
-    /// the matches and before "Also needs", as Add exercise places its Create row: a new workout
-    /// of that name, whose Add exercise rises by itself on the list's Muscle and Equipment
+    /// Create workout “…” with the `name` a search typed, or "Create workout" under a filter alone,
+    /// after the matches and before "Also needs", as Add exercise places its Create row: a new
+    /// workout of that name, whose Add exercise rises by itself on the list's Muscle and Equipment
     /// filters, which the gray line names as Add exercise's Create row names its own. Length
     /// carries nothing, so alone it gives no line.
     private func createRow(named name: String) -> some View {

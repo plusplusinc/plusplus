@@ -12,7 +12,7 @@ extension View {
 }
 
 #Preview {
-    Label("Create \u{201C}Zercher squat\u{201D}", systemImage: "plus")
+    Label("Create exercise \u{201C}Zercher squat\u{201D}", systemImage: "plus")
         .font(.ppRowTitle)
         .makesSomething()
         .padding()
