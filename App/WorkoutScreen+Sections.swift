@@ -75,7 +75,7 @@ extension WorkoutScreen {
     /// The card forms as the sheet, or the menu, goes, and its name takes the caret once both the
     /// card has formed and they have gone, so the keyboard never crosses them: a menu takes no
     /// longer. It forms a turn after the tap: in the one that closes the sheet, the rows jumped to
-    /// their places in one frame.
+    /// their places in one frame, which Remove's there don't; why is not known.
     private func startSection(at id: WorkoutExercise.ID) {
         let tapped = ContinuousClock.now
         Task {
@@ -134,7 +134,7 @@ extension WorkoutScreen {
         }
     }
 
-    /// A new card's motion, to where its name has all but faded in. The keyboard holds the app up
+    /// A new card's motion, and its name fading in. The keyboard holds the app up
     /// for about 0.2 s as it comes (measured on an iPhone 17 Pro, iOS 27.4): any sooner, the card
     /// stood still short of its place, then jumped to it.
     private static let cardForms: Duration = .seconds(Motion.railChange + Motion.fade / 2)

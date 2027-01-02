@@ -298,7 +298,7 @@ struct SwipeReport: ViewModifier {
     }
 }
 
-/// Whether a row is swiped open, slid sideways off the rail's leading edge.
+/// Whether a row is swiped open, slid sideways off where it rests.
 struct RailRowSwiped: PreferenceKey {
     static let defaultValue = false
 

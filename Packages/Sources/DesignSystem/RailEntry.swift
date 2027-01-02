@@ -61,6 +61,8 @@ enum RailEntry {
         reduceMotion ? nil : step(at: shot - crossing)
     }
 
+    /// At 0.05 the line left a gap over an empty section's card for a frame or two, started ahead
+    /// of what comes down to it from the row above.
     private static let crossing: TimeInterval = 0.03
 
     /// How much of `railJoin` a group a node's drag made shows: none while the field fades, then
