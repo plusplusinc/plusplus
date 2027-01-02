@@ -116,6 +116,20 @@ class Reverts(unittest.TestCase):
         self.git("commit", "-q", "--allow-empty", "-m", f"Note it\n\nThis rewrites commit {added[:9]}.")
         self.assertEqual(self.check().returncode, 0, self.check().stderr)
 
+    def test_lines_the_commit_added_indented_anew_pass_and_a_stale_copy_still_fails(self):
+        # #497's shape: the one line #496 added to a file moved into a helper, a level deeper.
+        asking = "    @State var isAskingToDeleteRoutine = false\n"
+        self.land("Ask before deleting (#233)", {"RailRow.swift": LANDED[:-2] + asking + "}\n"})
+        self.git("merge", "-q", "--no-edit", "main")
+        self.write("RailRow.swift", LANDED[:-2] + "    struct Asking {\n    " + asking + "    }\n}\n")
+        self.commit("Hold the question in a type of its own")
+        self.assertEqual(self.check().returncode, 0, self.check().stderr)
+        self.write("RailRow.swift", LANDED.replace("\n    ", "\n        "))
+        self.commit("Put the row from before the question back, indented anew")
+        result = self.check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Ask before deleting (#233): undone in RailRow.swift", result.stderr)
+
     def test_a_revert_by_hand_fails(self):
         self.git("merge", "-q", "--no-edit", "main")
         self.write("RailRow.swift", ROW)

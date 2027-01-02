@@ -415,6 +415,44 @@ class PhonesData(ScratchRepository):
         self.assertEqual((backup / "PlusPlus.store").read_bytes(), self.phone.read_bytes())
         self.assertEqual(backup.stat().st_mode & 0o077, 0)
 
+    def test_it_says_whose_build_it_replaced_unless_it_has_that_branchs_commits(self):
+        (self.root / ".gitignore").write_text(".build/\nApp/BuildNote.json\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "Start")
+        self.git("branch", "swap")
+        self.git("checkout", "-qb", "practice")
+        versions = "1.0.0=a,2.0.0=b"
+        self.record.parent.mkdir(exist_ok=True)
+        self.record.write_text(f"2.0.0\tswap\t{versions}\n\n")
+        said = "this build replaced the one from swap, and lacks its commits"
+        # Swap's commits are all here.
+        self.assertNotIn(said, self.run_device().stdout)
+        self.assertEqual(self.record.read_text().split("\t")[1], "practice")
+        self.git("checkout", "-q", "swap")
+        (self.root / "Swap.swift").write_text("")
+        self.git("add", ".")
+        self.git("commit", "-qm", "Swap an exercise")
+        self.git("checkout", "-q", "practice")
+
+        def says(theirs):
+            self.record.write_text(f"2.0.0\t{theirs}\t{versions}\n\n")
+            # A backup is named for its second, and these installs come faster.
+            shutil.rmtree(self.backups)
+            result = self.run_device()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return said in result.stdout
+
+        self.assertTrue(says("swap"))
+        self.assertFalse(says("practice"))
+        # Swap is squashed onto main: its work is main's, whose absence has a line of its own.
+        self.git("checkout", "-q", "--detach", "practice")
+        (self.root / "Swap.swift").write_text("")
+        self.git("add", ".")
+        self.git("commit", "-qm", "Swap an exercise (#1)")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("checkout", "-q", "practice")
+        self.assertFalse(says("swap"))
+
     def test_it_names_what_changed_and_never_a_value(self):
         # Renumbered too, as a migration may: a row, and a link to one, is known by its own id.
         self.on_install("UPDATE ZSTOREDWORKOUT SET Z_PK = 11, Z_OPT = 2, ZNAME = 'Hush'; "

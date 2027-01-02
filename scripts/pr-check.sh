@@ -208,7 +208,9 @@ def blob(commit, path):
 def lines(sha):
     if sha is None:
         return collections.Counter()
-    return collections.Counter(line for line in git("cat-file", "blob", sha).splitlines()
+    # Without its indentation: a line moved into a deeper or shallower block is still there
+    # (#497 moved one of #496's into a helper), and a stale copy still lacks what the commit added.
+    return collections.Counter(line.strip() for line in git("cat-file", "blob", sha).splitlines()
                                if line.strip())
 
 def sign(n):
