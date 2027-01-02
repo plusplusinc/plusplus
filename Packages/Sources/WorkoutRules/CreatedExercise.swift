@@ -67,6 +67,11 @@ public struct CreatedExercise: Identifiable, Equatable, Sendable {
         idPrefix + UUID().uuidString.lowercased()
     }
 
+    /// Whether `id` is of an exercise someone created, deleted since or not, and not a built-in's.
+    package static func isID(_ id: Exercise.ID) -> Bool {
+        id.hasPrefix(idPrefix)
+    }
+
     /// Whether these settings make an exercise to add, or, `besides` an exercise's id, to save
     /// over it: a name that is no other exercise's (`isName(_:among:)`). No muscle group is
     /// needed: some exercises, such as corpse pose, work none.

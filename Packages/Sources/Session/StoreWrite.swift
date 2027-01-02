@@ -10,6 +10,8 @@ enum StoreWrite {
     case deleteWorkoutSession(WorkoutSession.ID)
     /// A comment on an exercise, which goes with the exercise if that is deleted first.
     case comment(ExerciseComment)
+    /// All that someone made and changed of the progressions.
+    case progressions([Progression.ID: ProgressionChange])
     /// Any other save, its values worked out before it is sent, so made again it stores the same.
     case save(Key, (Store) async throws -> Void)
     /// Deletes whatever is stored of it: for a workout session, Discard.
@@ -29,6 +31,7 @@ enum StoreWrite {
         case customization(Exercise.ID)
         case note(Exercise.ID)
         case comment(ExerciseComment.ID)
+        case progressions
         /// A piece of equipment, by its raw value.
         case equipment(String)
     }
@@ -39,6 +42,7 @@ enum StoreWrite {
         case let .workoutSession(workoutSession, _): .workoutSession(workoutSession.id)
         case let .deleteWorkoutSession(id): .workoutSession(id)
         case let .comment(comment): .comment(comment.id)
+        case .progressions: .progressions
         case let .save(key, _), let .delete(key): key
         }
     }
@@ -56,7 +60,16 @@ enum StoreWrite {
     var isDelete: Bool {
         switch self {
         case .delete, .deleteWorkoutSession: true
-        case .workout, .workoutSession, .comment, .save: false
+        case .workout, .workoutSession, .comment, .progressions, .save: false
+        }
+    }
+
+    /// The exercises it names, any the store doesn't have left out as it lands.
+    var exercises: [Exercise.ID] {
+        switch self {
+        case let .workout(save): save.workout.exercises.map(\.exercise.id)
+        case let .progressions(changes): changes.values.flatMap(\.exercises)
+        case .workoutSession, .deleteWorkoutSession, .comment, .save, .delete: []
         }
     }
 
@@ -85,6 +98,7 @@ enum StoreWrite {
             try await store.save(workoutSession, owesHealth: owesHealth)
         case let .deleteWorkoutSession(id): try await store.deleteWorkoutSession(id)
         case let .comment(comment): try await store.save(comment)
+        case let .progressions(changes): try await store.save(progressions: changes)
         case let .save(_, save): try await save(store)
         case let .delete(.workout(id)): try await store.deleteWorkout(id)
         case let .delete(.workoutSession(id)): try await store.discardWorkoutSession(id)
@@ -92,7 +106,8 @@ enum StoreWrite {
         case let .delete(.equipment(id)):
             try await store.deleteEquipment(Equipment(rawValue: id))
         case let .delete(.comment(id)): try await store.deleteComment(id)
-        case .delete(.opened), .delete(.weekPlan), .delete(.customization), .delete(.note): break
+        case .delete(.opened), .delete(.weekPlan), .delete(.customization), .delete(.note),
+             .delete(.progressions): break
         }
     }
 }

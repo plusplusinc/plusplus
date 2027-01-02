@@ -189,11 +189,10 @@ final class StoreWrites {
         return landed
     }
 
-    /// Whether `write` is of a workout with a created exercise still waiting: the store leaves
-    /// out a new row of an exercise it doesn't have, so the workout is saved again after it.
+    /// Whether `write` names a created exercise still waiting: the store leaves out of a workout
+    /// or a progression one it doesn't have, so that is saved again after it.
     private func needsExercise(_ write: StoreWrite) -> Bool {
-        guard case let .workout(save) = write else { return false }
-        return save.workout.exercises.contains { isWaiting(.exercise($0.exercise.id)) }
+        write.exercises.contains { isWaiting(.exercise($0)) }
     }
 
     private func attempt(_ write: StoreWrite) async -> Bool {

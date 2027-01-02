@@ -21,7 +21,7 @@ public struct ExerciseList: Equatable, Sendable {
     /// Every progression, A to Z by name, its exercises as this list has them.
     public private(set) var progressions: [Progression] = []
     /// What someone made and changed of them.
-    private(set) var progressionChanges: [Progression.ID: ProgressionChange]
+    package private(set) var progressionChanges: [Progression.ID: ProgressionChange]
 
     /// With a customization for a slug no built-in has, or an empty one, read as none, and a
     /// note likewise.
@@ -231,7 +231,7 @@ public struct ExerciseList: Equatable, Sendable {
     }
 
     /// The list with `changes` as what someone made and changed of the progressions.
-    func with(progressionChanges changes: [Progression.ID: ProgressionChange]) -> Self {
+    package func with(progressionChanges changes: [Progression.ID: ProgressionChange]) -> Self {
         // Nothing else in the list reads them, so the rest stands as it is.
         var list = self
         list.progressionChanges = changes

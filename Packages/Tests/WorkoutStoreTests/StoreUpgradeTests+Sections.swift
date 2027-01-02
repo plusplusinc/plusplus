@@ -5,7 +5,7 @@ import Testing
 @testable import WorkoutStore
 
 /// The app's plan as it was at V35, before sections were stored.
-private enum PlanToV35: SchemaMigrationPlan {
+enum PlanToV35: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
         PlanToV34.schemas + [StoreSchemaV35.self]
     }

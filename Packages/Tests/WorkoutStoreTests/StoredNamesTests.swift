@@ -67,6 +67,9 @@ struct StoredNamesTests {
             "StoredWorkoutExercise": ["sectionID"],
             "StoredLoggedSet": ["sectionID", "sectionName"],
         ],
+        37: ["StoredProgression": [
+            "createdAt", "editedAt", "exerciseIDs", "id", "name", "removedIDs",
+        ]],
     ]
 
     private static let shipped: [Int: any VersionedSchema.Type] = [
@@ -75,6 +78,7 @@ struct StoredNamesTests {
         34: StoreSchemaV34.self,
         35: StoreSchemaV35.self,
         36: StoreSchemaV36.self,
+        37: StoreSchemaV37.self,
     ]
 
     /// The entities a version stores, each with its property names sorted.

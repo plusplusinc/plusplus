@@ -24,23 +24,47 @@ public struct Progression: Identifiable, Equatable, Sendable {
     }
 
     static let idPrefix = "progression:"
+
+    /// Whether `id` is of one someone made, or of one of the app's that this version has.
+    package static func isKnown(_ id: ID) -> Bool {
+        id.hasPrefix(idPrefix) || shipped.contains { $0.id == id }
+    }
 }
 
 /// One someone made, or what they changed of one of the app's. It holds the order as they left
 /// it, so an exercise a later version adds still arrives where that version puts it
 /// (`ExerciseList.readProgressions(shipped:)`), but not that version's new order of ones they
 /// already had, nor its taking one out.
-struct ProgressionChange: Equatable {
-    let id: Progression.ID
+package struct ProgressionChange: Equatable, Sendable {
+    package let id: Progression.ID
     /// The name they set. Empty until they set one, while it is named for its exercises
     /// (`ExerciseList.name(for:)`), and always for one of the app's.
-    var name = ""
+    package var name: String
     /// Easiest first.
-    var order: [Exercise.ID]
+    package var order: [Exercise.ID]
     /// Those taken out of one of the app's, which its rules would put back.
-    var removed: Set<Exercise.ID> = []
+    package var removed: Set<Exercise.ID>
     /// The earlier made of two alike by themselves keeps the name without a number.
-    let createdAt: Date
+    package let createdAt: Date
+
+    package init(
+        id: Progression.ID,
+        name: String = "",
+        order: [Exercise.ID],
+        removed: Set<Exercise.ID> = [],
+        createdAt: Date,
+    ) {
+        self.id = id
+        self.name = name
+        self.order = order
+        self.removed = removed
+        self.createdAt = createdAt
+    }
+
+    /// Every exercise it names, taken out or in.
+    package var exercises: [Exercise.ID] {
+        order + removed
+    }
 
     var isBuiltIn: Bool {
         !id.hasPrefix(Progression.idPrefix)

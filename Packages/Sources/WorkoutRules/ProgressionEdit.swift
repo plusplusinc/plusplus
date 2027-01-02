@@ -156,7 +156,7 @@ extension ExerciseList {
     }
 
     /// The list without the exercise `id` in any progression, as it is deleted.
-    func takingOutOfProgressions(_ id: Exercise.ID) -> Self {
+    package func takingOutOfProgressions(_ id: Exercise.ID) -> Self {
         let held = progressionChanges.filter {
             $0.value.order.contains(id) || $0.value.removed.contains(id)
         }
