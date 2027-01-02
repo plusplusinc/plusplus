@@ -4,14 +4,15 @@ import Testing
 @testable import WorkoutStore
 
 /// SwiftData finds a phone's rows by the entity and property names they were stored under, and
-/// refuses a store whose shape matches no shipped version's, so a shipped version never changes:
-/// no name, no property's type or whether it is optional, no link's delete rule. The upgrade tests
-/// write the old shape with the same in-code classes they open it with, so a change made in place
-/// passes them; only a literal written down from the code as shipped catches it, and says which
-/// property changed. `ShippedStoreTests`' files then no longer open, but for a delete rule, which
-/// Core Data leaves out of the hash it knows a shape by. Nothing else in this file names a type a
-/// rename of the code's types could touch, so one has no reason to edit it.
-@Suite("Stored names")
+/// refuses a store whose properties' types, or which are optional, match no shipped version's, so
+/// a shipped version's never change. The upgrade tests write the old shape with the same in-code
+/// classes they open it with, so a change made in every version at once passes them; only a
+/// literal written down from the code as shipped catches it. `ShippedStoreTests`' files stop
+/// opening after most such changes, but not after one to what an array holds or to a link's delete
+/// rule: Core Data knows a shape by a hash that has neither. A delete rule keeps no store from
+/// opening; it is here so that one changes only on purpose. Nothing else in this file names a type
+/// a rename of the code's types could touch, so one has no reason to edit it.
+@Suite("Stored names, types, and delete rules")
 struct StoredNamesTests {
     /// Every entity V32 stores and its properties, each as `shape(of:)` writes it, written down
     /// from the code as shipped.
@@ -132,7 +133,7 @@ struct StoredNamesTests {
                 entity.properties.map { "\(entity.name).\(Self.shape(of: $0))" }
             })
             let shipped = Self.expected(in: number)
-            // Only what differs, so a failure shows the property and not the whole version.
+            // Equal only when both are empty; apart, so a failure shows just what changed.
             let onlyInCode = stored.subtracting(shipped).sorted()
             let onlyAsShipped = shipped.subtracting(stored).sorted()
             #expect(onlyInCode == onlyAsShipped, "Version \(number)")

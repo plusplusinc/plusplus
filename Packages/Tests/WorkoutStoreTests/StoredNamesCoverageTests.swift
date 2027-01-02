@@ -8,7 +8,7 @@ import Testing
 /// here until it is pinned there too.
 @Suite("Stored names coverage")
 struct StoredNamesCoverageTests {
-    @Test("Every schema version the migration plan opens is one the stored-names pin covers")
+    @Test("Every schema version the migration plan opens is one StoredNamesTests pins")
     func planMatchesPin() {
         let opened = StoreMigrationPlan.schemas.map { $0.versionIdentifier }
         #expect(
