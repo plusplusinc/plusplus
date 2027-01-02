@@ -28,15 +28,8 @@ its last squash merge, a pull request that already merged. Before acting on find
 the branch and HEAD they name are the worktree's; if not, run again with the target named.
 
 Push only when CI's answer is needed: when opening the PR, after a round of fixes, and before
-the merge (bringing it up to date with `main` included: merge `origin/main` into a pushed
-branch, never rebase it locally, since its push would need a force push agents are denied). Commit locally between them; each push to a PR that
-changes the app spends a full Xcode Cloud run of the month's hours.
-
-To squash a branch's commits into one, which is never required since the merge squashes them,
-reset onto the branch's own base: `git reset --soft $(git merge-base HEAD origin/main)`, after
-merging `origin/main` if it moved. Never `git reset --soft origin/main`: a soft reset keeps the
-working tree, so onto a newer `main` the commit records the branch's stale copies of every file
-`main` changed meanwhile, and the diff undoes them.
+the merge (an update from `main` included: merge it in, never rebase). Commit locally between
+them; each push to a PR that changes the app spends a full Xcode Cloud run of the month's hours.
 
 Before every push that opens or updates the PR, run `scripts/pr-check.sh push`: it fails as
 "PR check" would on an undone merge (`docs/pr-check.md`), then prints the PR's files. Stop on
@@ -96,9 +89,8 @@ in a minute by someone who wasn't there, the maintainer first:
   times against their budgets; Friction says what was retried, what was corrected and who found
   it (the maintainer, an agent review, the verifier, CI), what took longer than it should
   have, and where the code fought the change (what was worked around, special-cased, or
-  written a second time), written from the session, not from the diff. The template
-  says why the retro needs these, and "PR check" fails a body without the Card, Verified, and
-  Friction lines, whoever opens the PR, `/pr` or not.
+  written a second time), written from the session, not from the diff. "PR check" fails a body
+  without the Card, Verified, and Friction lines.
 
 Bullets and short paragraphs over long ones: a paragraph past four lines is two, or a list.
 Frame-by-frame measurements and long test lists go in a PR comment (the verifier's record comment

@@ -47,21 +47,14 @@ shows (G), and is weighed by H and I, since it costs the most.
   among the most-changed files on `main` lately, or a queued card changes the code around it.
   Low: a one-off bug fixed at its cause and pinned by a cheaper test, or one that never reached
   `main`. A check whose feature a queued card replaces dies with it.
-  ([Google Testing Blog](https://testing.googleblog.com/2020/08/code-coverage-best-practices.html):
-  testing should be "a function of … how often you will need to touch/change the code";
-  [Marick, *When Should a Test Be Automated?*](http://www.exampler.com/testing-com/writings/automate.pdf):
-  "Automated tests produce their value after the code changes"; Beck, "How deep are your unit
-  tests?": "If I don't typically make a kind of mistake … I don't test for it"; Bach,
-  *Heuristic Risk-Based Testing*; Nagappan and Ball, *Use of Relative Code Churn Measures to
-  Predict System Defect Density*)
+  ([Google Testing Blog](https://testing.googleblog.com/2020/08/code-coverage-best-practices.html);
+  [Marick, *When Should a Test Be Automated?*](http://www.exampler.com/testing-com/writings/automate.pdf))
 - **I. Noticed in use**: the maintainer would see the break by using the app within a day, on
   a path he uses daily, and it costs only a redo. Looks are checked in dark, at the default text
   size and one step above, without VoiceOver, on every slice before it merges; nothing at AX5, nothing VoiceOver
   reads, and nothing that loses work is noticed in use.
-  ([Software Engineering at Google, ch. 14](https://abseil.io/resources/swe-book/html/ch14.html):
-  dogfooding finds "unanticipated behaviors", but "manual regression testing does not scale
-  sublinearly"; Marick's cost of a check by hand, and John Daly's "What bugs aren't I finding
-  while I'm doing that?"; `docs/principles.md`, "Reliability before novelty")
+  ([Software Engineering at Google, ch. 14](https://abseil.io/resources/swe-book/html/ch14.html);
+  `docs/principles.md`, "Reliability before novelty")
 
 A UI check that isn't noticed in use stays, unless another test holds it (A). One that is
 noticed in use stays only if it is likely to come back and a break would block other work or
