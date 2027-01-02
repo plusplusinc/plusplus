@@ -70,6 +70,7 @@ struct ProgressionList: View {
     """
 
     var body: some View {
+        let progressions = list.progressions(with: views.current.id)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(progressions) { progression in
@@ -81,14 +82,14 @@ struct ProgressionList: View {
                                 ? .opacity.animation(.fadeOut) : AnyTransition(.cutAway),
                         ))
                 }
-                if !views.hasProgression {
+                if progressions.isEmpty {
                     alone.transition(.asymmetric(
                         insertion: .opacity.animation(.fadeAfterOut),
                         removal: .identity,
                     ))
                 }
                 AddPill(
-                    views.hasProgression ? "Add to another progression" : "Add to progression",
+                    progressions.isEmpty ? "Add to progression" : "Add to another progression",
                     add: views.addToProgression,
                 )
                 .accessibilityIdentifier("progression.addTo")
@@ -100,10 +101,6 @@ struct ProgressionList: View {
         .modifier(ProgressionAlerts(question: $question, list: list) { edit in
             withAnimation(reduceMotion ? .afterFadeOut : .snappy) { views.change(edit) }
         })
-    }
-
-    private var progressions: [Progression] {
-        list.progressions(with: views.current.id)
     }
 
     private func card(of progression: Progression) -> some View {
