@@ -51,10 +51,10 @@ BODY
 scripts/ci-times.py <branch>                           # once the checks end: their times against the budgets
 ```
 
-Once the PR is open, turn on Auto-fix for it: `mcp__ccd_pr__set_monitor` with its `url`, and
-`auto_fix` and `address_comments` true. The app then wakes the session for a failed check, a
-conflict, or a review comment; a subagent leaves it to its lead. Without that tool, use
-the command the push prints. "PR check" is the one that decides.
+Once the PR is open, turn on Auto-fix: `mcp__ccd_pr__set_monitor` with its `url`, and
+`auto_fix` and `address_comments` true. The app then wakes the session for a failed check,
+conflict, or comment; a subagent leaves it to its lead. Without that tool, or when it is refused,
+use the command the push prints. "PR check" is the one that decides.
 
 Merge a branch's PR from its own worktree with `scripts/merge-line.py land` and no number, never
 `gh pr merge`, with Bash's `timeout: 600000`: it waits behind other sessions' armed PRs, then

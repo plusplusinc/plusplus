@@ -17,8 +17,8 @@ Pushed for a PR without /pr? Load it: a PR still owes /simplify, /code-review, s
 scripts/test.sh, and the simulator tests the change touches, on each update as on the first push.
 Nothing tells you when this push's checks fail unless you ask. Once its PR is open, turn on Auto-fix
 for it, if it isn't on: mcp__ccd_pr__set_monitor with its url, auto_fix and address_comments true.
-With no such tool, run this in the background before you end your turn, and fix a failure when it
-reports one. A subagent leaves all of it to its lead:
+With no such tool, or when it is refused, run this in the background before you end your turn, and
+fix a failure when it reports one. A subagent leaves all of it to its lead:
   until gh run list --commit $sha --workflow pr-check.yml | grep -q .; do sleep 15; done; gh pr checks $branch --watch --interval 60
 REMINDER
 done
