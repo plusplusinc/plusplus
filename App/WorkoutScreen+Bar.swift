@@ -192,7 +192,7 @@ extension WorkoutScreen {
     }
 
     /// •••, the workout's own actions: Delete, red, dimmed while the workout has nothing saved.
-    /// It asks first in a centered alert, "Delete <name>?", the name as the title shows it;
+    /// It asks first in a centered alert, Delete workout “Push”?, the name as the title shows it;
     /// confirmed, the session shows Workouts on a new workout (`AppSession.delete(_:)`).
     private var moreMenu: some View {
         Menu {
@@ -213,7 +213,7 @@ extension WorkoutScreen {
         .accessibilityIdentifier("workout.more")
         .hiddenBehindDrawer()
         .alert(
-            "Delete \(shownName ?? WorkoutNamer.unnamed)?",
+            "Delete workout \u{201C}\(shownName ?? WorkoutNamer.unnamed)\u{201D}?",
             isPresented: $isAskingToDeleteWorkout,
         ) {
             Button("Cancel", role: .cancel) { }

@@ -25,8 +25,8 @@ import WorkoutStore
 ///
 /// A row held opens the system's context menu with Delete, red with a trash, the row lifted on
 /// a rounded platter, as Add exercise's hold menu and the Workouts list's are. It asks first in
-/// a centered alert, the Workouts list's "Delete <name>?"; confirmed, the row leaves and the
-/// rows below close the gap, and the workout is deleted (`onDelete`).
+/// a centered alert, the Workouts list's Delete workout “Push”?; confirmed, the row leaves and
+/// the rows below close the gap, and the workout is deleted (`onDelete`).
 struct AddWorkoutSheet: View {
     /// The saved workouts not in the order, in the Workouts list's order.
     let workouts: [Workout]
@@ -86,7 +86,7 @@ struct AddWorkoutSheet: View {
         }
         // Outside the stack, as the picker's: centered, with the system's colors.
         .alert(
-            "Delete \(deleting.map(namer.listedName(of:)) ?? "")?",
+            "Delete workout \u{201C}\(deleting.map(namer.listedName(of:)) ?? "")\u{201D}?",
             isPresented: $isAskingToDelete,
             presenting: deleting,
         ) { workout in

@@ -139,7 +139,8 @@ struct RoutineScreen: View {
         .modifier(NameAlerts(
             question: $question,
             renameTitle: "Rename subroutine",
-            deleteMessage: "This deletes its schedule. Its workouts stay in Workouts.",
+            deleteTitle: { String(localized: "Delete subroutine \u{201C}\($0)\u{201D}?") },
+            deleteMessage: "Its schedule will be deleted too, but the workouts in it won’t.",
             canName: Routine.canName,
             onRename: session.rename,
             onDelete: deleteSubroutine,

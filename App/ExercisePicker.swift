@@ -72,7 +72,7 @@ struct ExercisePicker<Customize: View>: View {
         // Here, not on the row: under the list's green tint the alert's Cancel came out green,
         // where the form's is white.
         .alert(
-            "Delete \(deleting?.exercise.name ?? "")?",
+            "Delete exercise \u{201C}\(deleting?.exercise.name ?? "")\u{201D}?",
             isPresented: Binding { deleting != nil } set: {
                 if !$0 {
                     deleting = nil
