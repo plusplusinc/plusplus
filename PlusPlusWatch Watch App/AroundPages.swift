@@ -110,8 +110,8 @@ struct EndChoicePage: View {
 
 /// The right page: the whole workout, scrolled with the crown, opening on the current row in the
 /// middle. Each row's detail is its plan as its values read
-/// (`WorkoutExercise.value(of:locale:)`), on a second line where one is too narrow, as the list
-/// scrolls. A line sets each section apart, its name under it. Like a wheel, the rows (the
+/// (`WorkoutExercise.value(of:locale:)`). Names and details wrap where one line is too narrow, as
+/// the list scrolls. A line sets each section apart, its name under it. Like a wheel, the rows (the
 /// workout's name over them, too) are whole only in the band clear of the clock and the page dots,
 /// and shrink and fade as they leave it. The band
 /// starts `WatchPage.topInset` down, and under the clock's line where the clock comes down to it
