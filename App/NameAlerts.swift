@@ -20,8 +20,8 @@ struct NameQuestion<ID> {
 
 /// The two alerts of a named card's menu. `renameTitle`'s has its name in a field, selected, and
 /// Save, which calls `onRename`, is off while `canName` refuses what is there. Delete's asks
-/// `deleteTitle`, the kind of thing and its name, over what goes and what stays,
-/// `deleteMessage`; confirmed, it calls `onDelete`.
+/// `deleteTitle`, the kind of thing and its name, over what stays, `deleteMessage`; confirmed, it
+/// calls `onDelete`.
 struct NameAlerts<ID>: ViewModifier {
     @Binding var question: NameQuestion<ID>
     let renameTitle: LocalizedStringKey

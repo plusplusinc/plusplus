@@ -140,7 +140,7 @@ struct RoutineScreen: View {
             question: $question,
             renameTitle: "Rename subroutine",
             deleteTitle: { String(localized: "Delete subroutine \u{201C}\($0)\u{201D}?") },
-            deleteMessage: "Its schedule will be deleted too, but the workouts in it won’t.",
+            deleteMessage: "The workouts in it won’t be deleted.",
             canName: Routine.canName,
             onRename: session.rename,
             onDelete: deleteSubroutine,
