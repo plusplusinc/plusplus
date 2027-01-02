@@ -3,8 +3,10 @@ import Foundation
 extension LiveWorkout {
     /// The Live Activity at `now`; nil with no workout in progress or nothing in it to do, when
     /// it ends. `heartRate` is the Watch's latest reading, carried only while it is fresh;
-    /// `hadHeartRate`, whether an earlier launch had one, as the activity it left says.
-    public func activityState(
+    /// `hadHeartRate`, whether an earlier launch had one, as the activity it left says. What the
+    /// app takes is `activityUpdate(at:heartRate:hadHeartRate:locale:)`, which reads the workout
+    /// as shown.
+    func activityState(
         at now: Date,
         heartRate: HeartRate? = nil,
         hadHeartRate: Bool = false,
@@ -38,7 +40,7 @@ extension LiveWorkout {
     /// When the activity next changes with nothing written, as time passes in the app: a rest
     /// moving on, a "Start in" ending, or a timed set's count running out. Nil while paused, or
     /// with none ahead.
-    public func activityChange(after now: Date) -> Date? {
+    func activityChange(after now: Date) -> Date? {
         guard !workoutSession.isPaused else { return nil }
         if let ended = loggingRunOutCount(at: now) {
             return ended.activityChange(after: now)
@@ -148,6 +150,10 @@ extension LiveWorkout {
     /// The workout with the timed set whose count ran out by `now` logged at its end, as time
     /// passing logs it (`settlingTime(at:)`); nil with no such set, or while paused.
     func loggingRunOutCount(at now: Date) -> LiveWorkout? {
+        // Logged on the workout's own set, then shown again.
+        if let origin {
+            return origin.live.loggingRunOutCount(at: now)?.shownAgain(as: self)
+        }
         guard !workoutSession.isPaused, let timed = timedSet,
               timed.isOver(atClock: workoutSession.clock(at: now)), let item = currentExercise
         else { return nil }
@@ -218,7 +224,7 @@ extension LiveWorkout {
             } ?? [],
             bars: bars(of: set.row, upTo: set),
             place: total > 1 ? .init(
-                word: WorkoutExercise.progressWord(inRounds: workout.goesInRounds(set.row)),
+                word: WorkoutExercise.progressWord(inRounds: goesInRounds(set.row)),
                 number: set.round,
                 total: total,
             ) : nil,

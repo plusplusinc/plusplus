@@ -6,6 +6,8 @@ import WorkoutStore
 public struct RowSheet: Identifiable {
     public let id: WorkoutExercise.ID
     public var opensCustomizing: Bool
+    /// Whether it opens on the list to swap the exercise from.
+    public var opensSwapping: Bool
     /// Whether Customize opens with the name selected to type over, as after a Create with
     /// nothing typed.
     public var namesIt: Bool
@@ -18,6 +20,8 @@ public struct RowSheet: Identifiable {
     /// nil for the exercise's sheet. One value, so a set's sheet and the exercise's are never up
     /// together, and every guard that keeps a row's sheet apart from the drawer holds for both.
     public var set: SetOpening?
+    /// A set opened on its own sheet over this one, from the sets in it.
+    public internal(set) var setOver: SetOpening?
     /// Whether the exercise's sheet opens at full height with its note being written, as a tap
     /// on the note does.
     public var editsNote: Bool
@@ -25,12 +29,14 @@ public struct RowSheet: Identifiable {
     public init(
         id: WorkoutExercise.ID,
         opensCustomizing: Bool = false,
+        opensSwapping: Bool = false,
         namesIt: Bool = false,
         set: SetOpening? = nil,
         editsNote: Bool = false,
     ) {
         self.id = id
         self.opensCustomizing = opensCustomizing
+        self.opensSwapping = opensSwapping
         self.namesIt = namesIt
         self.set = set
         self.editsNote = editsNote
@@ -39,21 +45,20 @@ public struct RowSheet: Identifiable {
 
 /// A set opened on its own sheet, and the part it opens on: a tap on the reps opens Reps, on
 /// the weight Weight, on its label the first row its sheet has.
-public struct SetOpening: Equatable, Sendable {
-    public var set: PlannedSet
-    public var part: PlanPart
+///
+/// It holds the workout's own set, which stays the same one while a set the Watch logged late
+/// moves where it is shown (`AppSession.set(of:)`): a shown one held by an open sheet named
+/// another set from then on, and a step changed that.
+public struct SetOpening: Equatable, Identifiable, Sendable {
+    public let id = UUID()
+    let set: PlannedSet
+    /// The exercise it was as it opened.
+    let exerciseID: Exercise.ID?
+    public let part: PlanPart
 
-    public init(set: PlannedSet, part: PlanPart) {
-        self.set = set
-        self.part = part
-    }
-}
-
-extension AppSession {
-    /// Changes `set` to `numbers`: a logged set's numbers as done, or what the set whose turn it
-    /// is will be logged at (`LiveWorkoutAction.change`). The row's plan stays.
-    public func change(_ set: PlannedSet, to numbers: SetNumbers, at now: Date = .now) {
-        send(.did(.change(set, to: numbers)), at: now)
+    /// The same set on the same part, whichever tap opened it.
+    public static func == (one: Self, other: Self) -> Bool {
+        one.set == other.set && one.exerciseID == other.exerciseID && one.part == other.part
     }
 }
 

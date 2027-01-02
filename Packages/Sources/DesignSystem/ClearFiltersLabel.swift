@@ -29,7 +29,7 @@ public struct ClearFiltersLabel: View {
             .foregroundStyle(Color.pp(.textPrimary))
             .padding(Spacing.sm)
             .squared()
-            .background(Color.pp(.pill), in: .capsule)
+            .modifier(FilterFill())
             .frame(minHeight: Touch.minimum)
             .contentShape(.rect)
             .accessibilityElement(children: .ignore)
@@ -71,8 +71,8 @@ private struct SquareLayout: Layout {
 #Preview {
     HStack(spacing: Spacing.sm) {
         ClearFiltersLabel()
-        FilterLabel("Back", isOn: true)
-        FilterLabel("Kind", isOn: false)
+        FilterLabel("Muscle", choice: "Back")
+        FilterLabel("Kind")
     }
     .padding()
     .background(Color.pp(.background))

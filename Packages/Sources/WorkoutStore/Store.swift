@@ -171,7 +171,7 @@ public actor Store {
     /// two writes.
     private func deleteIfCleared(workoutID: UUID) throws {
         guard let workout = try stored(id: workoutID),
-              Workout.holdsNothing(name: workout.name, rowCount: workout.exercises?.count ?? 0)
+              workout.holdsNothing(rowCount: workout.exercises?.count ?? 0)
         else { return }
         try dropFromRoutine(workoutID)
         modelContext.delete(workout)
@@ -232,10 +232,11 @@ public actor Store {
             }()
             target.name = workout.name
             target.editedAt = now
+            target.write(workout.sections)
             let rowCount = try writeRows(workout.exercises, of: target)
             // Left in the routine's order, which reads back only saved workouts: one cleared
             // while open and built again keeps its place.
-            if Workout.holdsNothing(name: workout.name, rowCount: rowCount), !keepsEmpty {
+            if target.holdsNothing(rowCount: rowCount), !keepsEmpty {
                 modelContext.delete(target)
             }
         }
@@ -295,14 +296,15 @@ public actor Store {
 
     /// A row whose exercise isn't in `list`, from a newer version, a renamed slug, or a created
     /// exercise this build can't read, is left out rather than failing the workout, and kept in
-    /// the store by its saves (`writeRows`). Supersets come back whole, as the rules keep them.
+    /// the store by its saves (`writeRows`). Supersets and sections come back whole, as the rules
+    /// keep them.
     static func workout(
         from stored: StoredWorkout,
         exercises list: ExerciseList,
         weightUnit: WeightUnit,
     ) -> Workout {
         let rows = (stored.exercises ?? []).sorted { $0.position < $1.position }
-        var exercises = rows.compactMap { row -> WorkoutExercise? in
+        let exercises = rows.compactMap { row -> WorkoutExercise? in
             guard let exercise = list.exercise(id: row.exerciseID) else {
                 Logger.storage
                     .error("Skipped a row for unknown exercise \(row.exerciseID, privacy: .public)")
@@ -314,12 +316,19 @@ public actor Store {
                 plan: row.plan(for: exercise, weightUnit: weightUnit),
                 supersetID: row.supersetID,
                 roundRest: row.storedRoundRest,
+                sectionID: row.sectionID,
             )
         }
+        var workout = Workout(
+            id: stored.id,
+            name: stored.name,
+            exercises: exercises,
+            unreadableCount: rows.count - exercises.count,
+        )
+        workout.sections = stored.sections
         // A row left out, or a store written elsewhere, can leave a superset broken or of one.
-        exercises.normalizeSupersets()
-        let (id, name, unreadable) = (stored.id, stored.name, rows.count - exercises.count)
-        return Workout(id: id, name: name, exercises: exercises, unreadableCount: unreadable)
+        workout.normalizeSections()
+        return workout
     }
 }
 
@@ -352,9 +361,12 @@ extension Store {
 #if DEBUG
 extension Store {
     /// Empties the store, so a UI test starts from a new workout, no workout session, and no
-    /// exercise anyone created or customized.
+    /// exercise anyone created, customized, or commented on.
     public func deleteAll() throws {
         try saveOrRollback {
+            for comment in try modelContext.fetch(FetchDescriptor<StoredExerciseComment>()) {
+                modelContext.delete(comment)
+            }
             for exercise in try modelContext.fetch(FetchDescriptor<StoredExercise>()) {
                 modelContext.delete(exercise)
             }

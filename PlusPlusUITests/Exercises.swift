@@ -3,7 +3,7 @@ import XCTest
 /// The workout's exercise rows and the picker's, found by the identifiers the app sets.
 @MainActor
 extension XCUIApplication {
-    private static let exerciseRowID = "workout.exercise"
+    static let exerciseRowID = "workout.exercise"
 
     /// How far under the bar the current exercise's label rests once the list lands on its row:
     /// the room above the current exercise (`WorkoutScreen.currentTopSpace`) and the row's inset.
@@ -350,5 +350,12 @@ extension XCUICoordinate {
     /// `points` further down, or up when negative.
     func down(_ points: CGFloat) -> XCUICoordinate {
         withOffset(CGVector(dx: 0, dy: points))
+    }
+
+    /// Where to drag a held row to move it by `points` down, or up when negative: toward the
+    /// trailing edge too, past the side of the menu its hold opens above or below it, since a
+    /// drag that ends in the menu picks from it.
+    func besideMenu(down points: CGFloat) -> XCUICoordinate {
+        withOffset(CGVector(dx: 150, dy: points))
     }
 }

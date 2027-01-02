@@ -163,8 +163,11 @@ private struct ScreenCorners: ViewModifier {
 /// `clipsUnderClock`, for a page whose first line starts under the clock (`underClock()`),
 /// nothing of it draws above that line, so a part moving up out of it ends at its edge rather
 /// than cross the clock. `besideClock` sits on the clock's row, left of it, just over the top
-/// group's first line: outside the clip, and taking none of the page's room.
-struct WatchScreen<Top: View, Middle: View, Keys: View, BesideClock: View>: View {
+/// group's first line: outside the clip, and taking none of the page's room. Nor does `overTop`,
+/// given all of it from the first line to the middle, for what shows in the top group's place.
+struct WatchScreen<
+    Top: View, Middle: View, Keys: View, BesideClock: View, OverTop: View,
+>: View {
     let clipsUnderClock: Bool
     /// The least room between the top group and the middle.
     let topGap: CGFloat
@@ -175,6 +178,8 @@ struct WatchScreen<Top: View, Middle: View, Keys: View, BesideClock: View>: View
     @ViewBuilder let middle: Middle
     @ViewBuilder let keys: Keys
     @ViewBuilder let besideClock: BesideClock
+    @ViewBuilder let overTop: OverTop
+    @Environment(\.watchCornerRadius) private var radius
 
     var body: some View {
         WholeScreen { size, key in
@@ -183,6 +188,7 @@ struct WatchScreen<Top: View, Middle: View, Keys: View, BesideClock: View>: View
                     .padding(.horizontal, WatchPage.sideInset)
                 Spacer(minLength: topGap)
                 middle
+                    .anchorPreference(key: MiddleBounds.self, value: .bounds) { $0 }
                     .padding(.horizontal, WatchPage.sideInset)
                 Spacer(minLength: keyGap)
                 keys
@@ -195,11 +201,31 @@ struct WatchScreen<Top: View, Middle: View, Keys: View, BesideClock: View>: View
             .overlay(alignment: .topLeading) {
                 BesideClockRow { besideClock }
             }
+            .overlayPreferenceValue(MiddleBounds.self) { middle in
+                if let middle {
+                    GeometryReader { proxy in
+                        overTop
+                            .padding(.horizontal, WatchPage.sideInset)
+                            .frame(
+                                height: max(
+                                    0,
+                                    proxy[middle].minY - overTopEdge
+                                        - WatchPage.leastInk,
+                                ),
+                            )
+                            .offset(y: overTopEdge)
+                    }
+                }
+            }
         }
+    }
+
+    private var overTopEdge: CGFloat {
+        WatchPage.firstLineTop(clockRoom: WatchPage.clockRoom(cornerRadius: radius))
     }
 }
 
-extension WatchScreen where BesideClock == EmptyView {
+extension WatchScreen where BesideClock == EmptyView, OverTop == EmptyView {
     /// A page with nothing beside the clock: every page's defaults are here.
     init(
         clipsUnderClock: Bool = false,
@@ -217,6 +243,7 @@ extension WatchScreen where BesideClock == EmptyView {
             middle: middle,
             keys: keys,
             besideClock: { EmptyView() },
+            overTop: { EmptyView() },
         )
     }
 }
@@ -254,7 +281,16 @@ private struct ClippedUnderClock: ViewModifier {
     }
 }
 
-extension WatchScreen where Middle == EmptyView, BesideClock == EmptyView {
+/// Where a page's middle is, the foot of `WatchScreen.overTop`.
+private struct MiddleBounds: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
+    }
+}
+
+extension WatchScreen where Middle == EmptyView, BesideClock == EmptyView, OverTop == EmptyView {
     init(@ViewBuilder top: () -> Top, @ViewBuilder keys: () -> Keys) {
         self.init(top: top, middle: { EmptyView() }, keys: keys)
     }

@@ -20,7 +20,8 @@ extension AppSession {
     /// Changes the workout by `event` at `now`, storing only a change through `change(_:)`.
     /// Start builds the workout session; an edit replaces the open workout; a discard or a
     /// finish ends it as `discard()` and `finish(at:)` say. With no workout in progress, every
-    /// event but Start and an edit stores nothing.
+    /// event but Start and an edit stores nothing. An action's sets are the workout's own, never
+    /// those a screen shows, whose changes go by `AppSession+Parts.swift`.
     public func send(_ event: LiveWorkoutEvent, at now: Date = .now) {
         switch event {
         case let .start(id):

@@ -150,12 +150,24 @@ extension LiveWorkout {
 
     /// The rest after the last set logged, while there is one: nil with no gap after it, one an
     /// edit kept at none, a set logged before its clock was kept, or nothing left to do. Whether
-    /// it is over is the caller's, at its moment.
+    /// it is over is the caller's, at its moment. A workout shown by its parts rests as its own
+    /// rows do: a superset cut in two rests no more and no less for it.
     public func rest() -> LiveWorkoutRest? {
+        if let origin {
+            return origin.live.rest().map { rest in
+                LiveWorkoutRest(
+                    after: parts.shown(rest.after),
+                    next: parts.shown(rest.next),
+                    length: rest.length,
+                    startClock: rest.startClock,
+                    skippedAt: rest.skippedAt,
+                )
+            }
+        }
         guard let last = workoutSession.sets.last, let start = last.clockWhenLogged,
               let next = currentSet
         else { return nil }
-        let gap = Self.running(rest: workout.rest(after: last.planned, before: next))
+        let gap = restGap
         guard gap > 0 else { return nil }
         let rest = LiveWorkoutRest(
             after: last.planned,
@@ -166,6 +178,13 @@ extension LiveWorkout {
         )
         // One that leaves at its log is one an edit kept at none (`keepingRestOver(for:at:)`).
         return rest.leaveClock > start ? rest : nil
+    }
+
+    /// The seconds the workout rests after the last set logged, with none of that rest's own taps;
+    /// 0 with no set logged or none left.
+    var restGap: Int {
+        guard let last = workoutSession.sets.last else { return 0 }
+        return Self.running(rest: workout.rest(after: last.planned, before: currentSet))
     }
 
     /// The rest after `set`, while it is the one after the last set logged: nil after any other.
@@ -185,7 +204,7 @@ extension LiveWorkout {
     /// tap does, at `now`. Unchanged with no rest running, or once it takes no taps
     /// (`LiveWorkoutRest.takesTaps(atClock:)`), or once the next set's count has begun.
     public func extendingRest(by seconds: Int, at now: Date) -> WorkoutSession {
-        guard workoutSession.isInProgress, setCount == nil, let rest = rest(),
+        guard !isShown(), workoutSession.isInProgress, setCount == nil, let rest = rest(),
               rest.takesTaps(atClock: workoutSession.clock(at: now))
         else { return workoutSession }
         var extended = workoutSession
@@ -204,7 +223,7 @@ extension LiveWorkout {
         let clock = workoutSession.clock(at: now)
         // A count begun once the rest moved on is its set's, though an edit that lengthens the
         // rest runs it again: a skip then would begin the set over. +15 s refuses it alike.
-        guard workoutSession.isInProgress, setCount == nil, var rest = rest(),
+        guard !isShown(), workoutSession.isInProgress, setCount == nil, var rest = rest(),
               rest.takesTaps(atClock: clock)
         else { return workoutSession }
         var skipped = workoutSession
@@ -229,6 +248,17 @@ extension LiveWorkout {
     /// promise before the log: `rests(after:leadingTo:)`'s rule. Back up to a row not in a
     /// superset it runs only after a jump, whose exercise's end leads there as any other's does.
     public func restLength(after set: PlannedSet, leadingTo step: Step) -> Int {
+        if let origin {
+            let set = parts.planned(set)
+            return if case let .nextExercise(next, _) = step {
+                origin.live.restLength(
+                    after: set,
+                    leadingTo: origin.live.step(from: set, to: parts.planned(next)),
+                )
+            } else {
+                origin.live.restLength(after: set, leadingTo: step)
+            }
+        }
         let stored = switch step {
         case let .nextExercise(next, way)
             where !way.isBack || workout.isInSuperset(set.row) || workoutSession.jump != nil:

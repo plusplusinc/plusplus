@@ -3,6 +3,11 @@ import SwiftUI
 // A row held and dragged by its body: the lift, following the finger, and the drop.
 
 extension Rail {
+    /// The top of the gap the held row is over.
+    func gapTop(of drag: RailDragState<RowID>) -> CGFloat {
+        gapTop(lifting: drag.lifted, at: drag.slot) ?? 0
+    }
+
     /// A row's hold, from its lift or a node's hold to its drop.
     func dragged(_ id: RowID, _ phase: RailDrag.Phase, at finger: RailDrag.Finger) {
         switch phase {
@@ -16,6 +21,7 @@ extension Rail {
             guard let origin = RailDrag.origin(
                       of: id,
                       in: data.map(\.id),
+                      card: card(of: id)?.id,
                       candidates: candidates,
                       groups: groups,
                   ),
@@ -40,7 +46,15 @@ extension Rail {
                 return moveNodeFinger(to: finger)
             }
             guard let held = drag, held.lifted == id else { return }
-            cardTop = finger.inRail - held.grab
+            if let edges, edges.isStepping {
+                // As far as the finger went on the screen. Its place in the rail is read from
+                // where the list was last laid out, and a scroll asked for this frame hasn't moved
+                // that yet, though `cardTop` has: read then, the slot and the card's strokes were
+                // a step off. `CardPlace` draws the card itself.
+                cardTop += finger.inScrollView - edges.fingerY
+            } else {
+                cardTop = finger.inRail - held.grab
+            }
             edges?.move(to: finger.inScrollView)
             // Over a bar, where a drop sends the row back, the rows show it back where it was.
             let overBar = isOverBar(finger)
@@ -95,7 +109,8 @@ extension Rail {
     /// no row moves. Back where it started, nothing moves, and the rows close up around it. Once
     /// it has settled, the row draws in its place again. A drop plays no haptic and shows no
     /// `railJoin`: nothing is arriving, the row was on the rail all along; a pair a drop makes
-    /// was already felt as it formed.
+    /// was already felt as it formed. In a workout, a card the drop emptied goes only then
+    /// (`hiddenCards`).
     private func settle(_ released: RailDragState<RowID>, goingBack: Bool) {
         let slot = goingBack ? released.origin : released.slot
         var settling = released
@@ -103,6 +118,7 @@ extension Rail {
         settling.isReleased = true
         settling.isOverBar = false
         let animation = goingBack ? Animation.railChange : .nudge
+        hiddenAtDrop = hiddenCards
         withAnimation(reduceMotion ? nil : animation) {
             if slot != released.origin {
                 onMove?(released.lifted, slot)
@@ -112,6 +128,7 @@ extension Rail {
         } completion: {
             if drag?.lifted == released.lifted {
                 drag = nil
+                withAnimation(reduceMotion ? nil : .railChange) { hiddenAtDrop = nil }
             }
         }
     }

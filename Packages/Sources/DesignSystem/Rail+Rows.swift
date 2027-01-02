@@ -12,13 +12,18 @@ extension Rail {
     }
 
     func candidates(lifting lifted: RowID) -> [RailDrag.Candidate<RowID>] {
-        RailDrag.candidates(rows: measuredRows, lifted: lifted, groups: groups)
+        RailDrag.candidates(runs: restRuns, lifted: lifted, groups: groups)
     }
 
     /// The top of the gap at `slot`, where the card rests when it is let go there. Every slot at
     /// one place shares its gap, a pair's included, which is no candidate.
     func gapTop(lifting lifted: RowID, at slot: RailSlot<RowID>) -> CGFloat? {
-        candidates(lifting: lifted).first { $0.slot.place == slot.place }?.gapTop
+        candidates(lifting: lifted).first { $0.slot.isSamePlace(as: slot) }?.gapTop
+    }
+
+    /// Where the card's top is: under the finger, or, for a moment drawn, placed from its gap.
+    func cardY(_ drag: RailDragState<RowID>) -> CGFloat {
+        momentOffset.map { gapTop(of: drag) + $0 } ?? cardTop
     }
 
     /// The rows whose loops hide: those of a group with a row swiped open, which would otherwise
@@ -66,6 +71,7 @@ extension Rail {
                 dwell = nil
             }
             drag = nil
+            hiddenAtDrop = nil
         }
         if let held = regrouping, !ids.contains(held.held) || !ids.contains(held.reach) {
             edges?.letGo()
@@ -229,6 +235,17 @@ extension Rail {
         return points[index].y - top
     }
 
+    /// The held row's card, while one is held, over the whole rail.
+    @ViewBuilder
+    func heldCard(_ nodes: [AnyHashable: Anchor<CGPoint>], at cardY: CGFloat?) -> some View {
+        if let drag, let cardY {
+            GeometryReader { proxy in
+                card(drag, at: cardY, strokes: heldDrawing(drag, nodes, in: proxy, cardY: cardY))
+            }
+            .allowsHitTesting(false)
+        }
+    }
+
     /// The held row drawn again as a card, its top at `y`, drawing the rail's `strokes` behind
     /// it. It rises as it appears and lowers as it settles; while held, it follows the finger
     /// with no animation, whatever animation moves the rows.
@@ -244,11 +261,47 @@ extension Rail {
                     hasRisen: momentOffset != nil,
                     strokes: strokes,
                     top: y,
-                    holes: cutouts,
+                    leading: rowInset,
+                    holes: cutouts + lineBreaks,
                 ))
-                .offset(y: y)
+                .padding(.horizontal, rowInset)
+                .modifier(CardPlace(
+                    y: y,
+                    follows: edges != nil && momentOffset == nil,
+                    pinned: !drag.isReleased
+                        ? edges.map { .init(top: $0.fingerY - drag.grab, space: $0.space) } : nil,
+                ))
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+        }
+    }
+}
+
+/// Places a held row's card in the rail: at `y`, or, in the finger, `pinned` to where the finger
+/// is on the screen, worked out from where the rail is in the very frame it is drawn. Placed at
+/// `y` then too, which the list's scrolling corrects as it goes, it rode the list for a frame
+/// whenever the scroll landed before the correction. `edges.fingerY` isn't observed: `cardTop`,
+/// written with it, is what redraws this.
+private struct CardPlace: ViewModifier {
+    struct Pin {
+        /// The card's top, in the scroll view's space.
+        var top: CGFloat
+        var space: ObjectIdentifier
+    }
+
+    let y: CGFloat
+    /// Whether a finger can hold it, for good: not in a list that doesn't scroll, or a moment
+    /// drawn, where the effect alone moved its edges by a fraction of a pixel.
+    let follows: Bool
+    let pinned: Pin?
+
+    func body(content: Content) -> some View {
+        if follows {
+            content.visualEffect { [y, pinned] card, proxy in
+                card.offset(y: pinned.map { $0.top - proxy.frame(in: .named($0.space)).minY } ?? y)
+            }
+        } else {
+            content.offset(y: y)
         }
     }
 }

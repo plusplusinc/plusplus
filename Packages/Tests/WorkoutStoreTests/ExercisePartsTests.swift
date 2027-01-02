@@ -27,7 +27,8 @@ struct ExercisePartsTests {
     }
 
     private static let table: [Parts] = [
-        Parts("Backward arm circles", 1, .time(seconds: 30), nil, false),
+        Parts("Arm circles backward", 1, .time(seconds: 30), nil, false),
+        Parts("Arm circles forward", 1, .time(seconds: 30), nil, false),
         Parts("Balance board hold", 3, .time(seconds: 30), nil, false),
         Parts("Band external rotation", 2, .reps(15), nil, true),
         Parts("Band internal rotation", 2, .reps(15), nil, true),
@@ -57,7 +58,6 @@ struct ExercisePartsTests {
         Parts("Dumbbell row", 3, .reps(10), .single, true),
         Parts("Face pull", 3, .reps(15), nil, false),
         Parts("Farmer\u{2019}s carry", 3, .time(seconds: 30), .pair, false),
-        Parts("Forward arm circles", 1, .time(seconds: 30), nil, false),
         Parts("Glute bridge", 3, .reps(12), nil, false),
         Parts("Goblet squat", 3, .reps(10), .single, false),
         Parts("Hammer curl", 3, .reps(12), .pair, false),

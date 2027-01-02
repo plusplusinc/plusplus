@@ -12,6 +12,8 @@ public enum WatchType: CaseIterable, Sendable {
     case mark
     /// A page's title: the exercise's name, the workout's, "No workout running".
     case title
+    /// A section's name as it starts, for a moment the largest words on the page.
+    case sectionName
     /// A line of plain words under a title.
     case body
     /// The caption under the name, "Set 2 of 3": SF Mono.
@@ -38,6 +40,7 @@ public enum WatchType: CaseIterable, Sendable {
         switch self {
         case .mark: 36
         case .title: 15
+        case .sectionName: 32
         case .body: 15
         case .caption, .heading: 13
         case .figure: 48
@@ -55,7 +58,7 @@ public enum WatchType: CaseIterable, Sendable {
     var weight: Font.Weight {
         switch self {
         case .mark, .figure, .time: .bold
-        case .title, .key, .pairKey, .rowName, .heading: .semibold
+        case .title, .sectionName, .key, .pairKey, .rowName, .heading: .semibold
         case .caption: .medium
         case .body, .unit, .label, .rowDetail: .regular
         }
@@ -71,7 +74,7 @@ public enum WatchType: CaseIterable, Sendable {
     var textStyle: Font.TextStyle {
         switch self {
         case .mark, .figure, .time: .largeTitle
-        case .title, .key, .rowName: .headline
+        case .title, .sectionName, .key, .rowName: .headline
         case .pairKey: .body
         case .body, .unit, .label, .rowDetail, .caption, .heading: .footnote
         }

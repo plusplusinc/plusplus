@@ -2,7 +2,8 @@ import Foundation
 
 /// The six settings Customize sets, the same for a built-in and a created exercise: its name,
 /// the muscle groups it works, the equipment it uses, its kind, how a set is measured, and
-/// whether each side is its own set. Everything else an exercise has is derived from them, or
+/// whether each side is its own set; and, for a created one alone, how many dumbbells it uses,
+/// since a built-in ships saying. Everything else an exercise has is derived from them, or
 /// shipped.
 public struct ExerciseSettings: Equatable, Sendable {
     public var name: String
@@ -11,6 +12,8 @@ public struct ExerciseSettings: Equatable, Sendable {
     public var kind: ExerciseKind
     public var measure: Measure
     public var isPerSide: Bool
+    /// The number someone chose; nil until they do, and for a built-in.
+    var dumbbells: Dumbbells?
 
     public init(
         name: String,
@@ -19,6 +22,7 @@ public struct ExerciseSettings: Equatable, Sendable {
         kind: ExerciseKind = .strength,
         measure: Measure = .reps,
         isPerSide: Bool = false,
+        dumbbells: Dumbbells? = nil,
     ) {
         self.name = name
         self.muscleGroups = muscleGroups
@@ -26,10 +30,43 @@ public struct ExerciseSettings: Equatable, Sendable {
         self.kind = kind
         self.measure = measure
         self.isPerSide = isPerSide
+        self.dumbbells = dumbbells
+    }
+}
+
+/// How many dumbbells a set takes. Raw values are stored.
+public enum Dumbbells: String, CaseIterable, Sendable {
+    case one
+    case two
+
+    public var name: String {
+        switch self {
+        case .one: "One"
+        case .two: "Two"
+        }
     }
 }
 
 extension ExerciseSettings {
+    /// How many dumbbells a set takes: the number chosen, else one a side at a time, and two
+    /// otherwise.
+    public var dumbbellsHeld: Dumbbells {
+        get { dumbbells ?? (isPerSide ? .one : .two) }
+        set { dumbbells = newValue }
+    }
+
+    /// Whether its weight is its dumbbells', so how many matters: not beside a barbell, which
+    /// holds it instead.
+    public func weighsDumbbells(in list: EquipmentList) -> Bool {
+        Equipment.loadPiece(of: equipment, in: list) == .dumbbells
+    }
+
+    /// A created exercise's equipment as Customize reads it, "Bench, one dumbbell" where a set
+    /// takes one; nil for none.
+    public func createdEquipmentLine(in list: EquipmentList) -> String? {
+        list.line(of: equipment, dumbbells: weighsDumbbells(in: list) ? dumbbellsHeld : nil)
+    }
+
     /// What differs from `original`, in the form's order: "Renamed from Barbell bench press",
     /// each group and piece of equipment added or removed ("Arms added", "Bench removed"),
     /// "Kind set to Mobility", "Timed", "In reps", or "By distance", and "Per side" or "Not per
@@ -80,7 +117,7 @@ extension ExerciseSettings {
 }
 
 extension CreatedExercise {
-    /// Its six settings, read and written over its own stored ones.
+    /// Its settings, read and written over its own stored ones.
     public var settings: ExerciseSettings {
         get {
             ExerciseSettings(
@@ -90,6 +127,7 @@ extension CreatedExercise {
                 kind: kind,
                 measure: measure,
                 isPerSide: isPerSide,
+                dumbbells: dumbbells,
             )
         }
         set {
@@ -99,6 +137,7 @@ extension CreatedExercise {
             kind = newValue.kind
             measure = newValue.measure
             isPerSide = newValue.isPerSide
+            dumbbells = newValue.dumbbells
         }
     }
 }

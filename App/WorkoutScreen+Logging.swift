@@ -5,20 +5,6 @@ import WorkoutStore
 /// A workout's sets as the screen draws them, and `play(_:leadingTo:)`, which shows what a
 /// stored log leads to: the next set, the move to the next exercise, or the close after the last.
 extension WorkoutScreen {
-    /// The workout in progress as stored, every log in it: what the key's taps read.
-    var live: LiveWorkout? {
-        session.workoutSession.map { LiveWorkout(workout: workout, workoutSession: $0) }
-    }
-
-    /// The workout as the screen draws it: `live`, or as End took it from the store until the
-    /// list leaves it (`LiveWorkoutPhase.drawnWorkoutSession`), less the sets logged and not yet
-    /// shown (`LiveWorkoutPhase.hidden`). Everything drawn reads it.
-    var shown: LiveWorkout? {
-        let workoutSession = session.workoutSession ?? phase.drawnWorkoutSession
-        return workoutSession
-            .map { LiveWorkout(workout: workout, workoutSession: $0).hiding(phase.hidden) }
-    }
-
     /// While a step to another exercise, or past the last set, plays: rows' heights are
     /// mid-motion, and the key logs nothing.
     var isMovingOn: Bool {
@@ -81,11 +67,11 @@ extension WorkoutScreen {
         focus.after = after?.text
         focus.spokenAfter = after?.spoken
         if let move = phase.move, move.holdsRound,
-           let left = workout.exercises.first(where: { $0.id == move.set.row })
+           let left = listed.exercises.first(where: { $0.id == move.set.row })
         {
             focus.place = left.place(
                 set: move.set.round,
-                inRounds: workout.goesInRounds(left.id),
+                inRounds: goesInRounds(left.id),
                 locale: locale,
             )
         }
@@ -112,19 +98,14 @@ extension WorkoutScreen {
         return focus
     }
 
-    /// A row's label: the current exercise, grown, on `set`; else a row, with its parts. Given
+    /// A row's label: the current exercise, grown, on its set; else a row, with its parts. Given
     /// the screen's values read once, as the rows' closure holds them: read here, a list
     /// crossfading out took the bars of the workout it faded into, a finished row's gone at once.
-    func rowLabel(
-        _ item: WorkoutExercise,
-        current: WorkoutExercise.ID?,
-        on set: PlannedSet?,
-        parts: RowParts?,
-    ) -> RowLabel {
-        let focus = item.id == current
-            ? set.map { focus(of: item, on: $0, after: parts?.after) } : nil
+    func rowLabel(_ item: WorkoutExercise, parts: RowParts?) -> RowLabel {
+        let focus = parts?.set.map { focus(of: item, on: $0, after: parts?.after) }
         return RowLabel(
             title: item.exercise.name,
+            subject: item.exercise.id,
             detail: item.detailParts(locale: locale),
             spokenDetail: item.spokenDetail(locale: locale),
             focus: focus,
@@ -143,13 +124,11 @@ extension WorkoutScreen {
         let restingTo = phase.drawnRest.flatMap { $0.beat > .logged ? shown.currentSet?.row : nil }
         // A set marked done shows on its own row's bars, its last set too (`markedSet`).
         let markedRow = markedSet?.row
-        return workout.exercises.reduce(into: [:]) { bars, item in
+        return shown.workout.exercises.reduce(into: [:]) { bars, item in
             let progress = item.id == markedRow
-                ? live.map { workout.progress(of: item.id, logged: $0.workoutSession.sets) }
+                ? live?.progress(of: item.id)
                 : shown.bars(of: item.id)
-            guard let progress,
-                  // Resting, the next exercise is a row like any other until it grows.
-                  item.id != restingTo || progress.done > 0
+            guard let progress, shown.keepsBars(progress, of: item.id, restingTo: restingTo)
             else { return }
             bars[item.id] = setProgress(progress)
         }
@@ -199,6 +178,8 @@ extension WorkoutScreen {
     /// run to 0 in the shift's transaction. After the last set, the row closes as the list
     /// settles on its end and the key becomes Finish workout.
     func play(_ set: PlannedSet, leadingTo step: LiveWorkout.Step) {
+        // A swap still to show is drawn from the tap: the set was the new exercise's.
+        swapHold = nil
         let rests = live?.rests(after: set, leadingTo: step) ?? false
         // In the tap's own transaction, as the stored log is: entered with animations disabled,
         // the last set's room went at once, the list jumping to its top. A mark too: entered on

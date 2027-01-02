@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-typealias StoredExercise = StoreSchemaV23.StoredExercise
+typealias StoredExercise = StoreSchemaV34.StoredExercise
 
 extension StoredExercise {
     /// The exercise as set, or nil for a measure this build doesn't know, or muscle groups none of
@@ -21,6 +21,7 @@ extension StoredExercise {
             kind: ExerciseKind(rawValue: kind) ?? .strength,
             measure: measure,
             isPerSide: isPerSide,
+            dumbbells: dumbbells.flatMap(Dumbbells.init(rawValue:)),
             createdAt: createdAt,
             note: note.trimmedNote,
         )
@@ -40,6 +41,7 @@ extension StoredExercise {
         update(\.kind, to: created.kind, unreadAs: .strength)
         update(\.measure, to: created.measure.rawValue)
         update(\.isPerSide, to: created.isPerSide)
+        update(\.dumbbells, to: created.dumbbells)
         update(\.createdAt, to: created.createdAt)
         update(\.note, to: created.note.trimmedNote)
     }

@@ -1,20 +1,24 @@
 import DesignSystem
+import Session
 import SwiftUI
 import WorkoutStore
 
 /// A workout row's values, a `ValueRow` for each part its exercise has, under the exercise's
-/// equipment, in a workout its sets once one is logged (`SheetSets`), and its cues (`CuesCard`),
-/// stored as its note. A tap on them opens them for writing in their own sheet over this one
-/// (`CuesSheet`), whose checkmark saves them, trimmed, and whose × throws the changes away.
+/// equipment, in a workout its sets once one is logged (`SheetSets`), and its cues and comments,
+/// each opening in a page pushed in the sheet (`ExerciseWords`).
 /// A row's stepper opens one at a time. Changes apply as they're made, a ruler's drag at the
 /// lift and as it comes to rest, not on every tick. The More menu
-/// holds Jump to here, in a workout with somewhere to go (`onJump`); Customize…, which pushes the
-/// exercise's Customize form inside the sheet (its back
+/// holds Jump to here, in a workout with somewhere to go (`onJump`); New section, outside one,
+/// where a section can start (`onNewSection`); Swap exercise…, while a set
+/// is left to do, which pushes the list to pick another from inside the sheet at full height
+/// (`SwapScreen`), back coming to the sheet at its old height and a pick closing it;
+/// Customize…, which pushes the exercise's Customize form inside the sheet (its back
 /// chevron returns to the sheet, the change showing), and Remove. Each opening starts afresh,
 /// on the row's values, even one asked for as the last sheet goes down; after Create, the new
 /// row's sheet opens with that form already pushed.
 struct ExerciseSheet<Customize: View, Sets: View>: View {
     @Binding var item: WorkoutExercise
+    let session: AppSession
     /// The names of the equipment the exercise uses, in display order.
     let equipment: [String]
     /// The names of the exercises in a superset with it, which share its round count, or nil.
@@ -31,6 +35,11 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
     /// Makes this exercise the current one, the sheet gone; nil where that does nothing: with no
     /// workout running, on the current exercise, or with its sets all logged.
     var onJump: (() -> Void)?
+    /// Starts a section at this exercise, the sheet gone; nil where none can start.
+    var onNewSection: (() -> Void)?
+    /// Makes what Swap exercise… lists, as it's tapped; nil where the row can't be swapped, its
+    /// sets all logged.
+    var swap: (() -> ExerciseSwap)?
     /// Its sets, some logged, in a workout (`SheetSets`); nothing otherwise.
     @ViewBuilder let sets: () -> Sets
     /// Told as a ruler starts moving, as the finger lifts, and as it comes to rest, once the
@@ -38,10 +47,10 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
     let onRulerMotion: (RulerMotion) -> Void
     /// Whether it opens with Customize already pushed, as after Create.
     var opensCustomizing = false
-    /// Saves the note as written, trimmed; told only when it differs from the stored one.
-    let onNote: (String) -> Void
-    /// Whether it opens with the note being written over it, as a tap on the note does.
-    var opensEditingNote = false
+    /// Whether it opens with the swap list already pushed, as from a held row's menu.
+    var opensSwapping = false
+    /// Whether it opens with the cues' page already pushed, as a tap on the note does.
+    var opensOnCues = false
 
     /// The row, and a superset's rest, as a ruler's drag has them, until it rests: written on
     /// every tick, a value redrew the whole workout screen behind the sheet, and the list the
@@ -49,13 +58,15 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
     @State var hold = RulerHold<WorkoutExercise>()
     @State var roundRestHold = RulerHold<Int>()
     @State private var isCustomizing = false
-    /// The note as last saved, shown in place of the stored one until the sheet goes, so the
-    /// words never flash back while the save lands.
-    @State private var savedNote: String?
-    /// `shown` once changed; nil reads as it opened, so the first layout is already final: set
+    /// What the swap list offers, while it is pushed.
+    @State private var swapping: ExerciseSwap?
+    @State private var rise = SheetRise()
+    /// The height the sheet left for the page pushed at full height.
+    @State private var heightBeforePage: PresentationDetent?
+    /// `detent` once changed; nil reads as it opened, so the first layout is already final: set
     /// from `onAppear`, the sheet laid out twice in its first frame, an `OnScrollGeometryChange`
     /// fault.
-    @State private var changed: Shown?
+    @State private var changedDetent: PresentationDetent?
     @State private var open: SheetPart?
     /// The height the sheet grew to, to fit a row, and the one it grew from; detents from then
     /// on, so the sheet stays there while it's open. Without the one it grew from, a sheet that
@@ -82,11 +93,11 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
                                 .padding(.bottom, Spacing.xs)
                         }
                         sets()
-                        // A card in the rows' stack, as far from the first as they are apart.
-                        CuesCard(text: note) {
-                            open = nil
-                            isWritingNote = true
-                        }
+                        ExerciseWords(
+                            of: item.exercise,
+                            session: session,
+                            page: opensOnCues ? .cues : nil,
+                        ) { open = nil }
                         ForEach(parts, id: \.self) { part in
                             row(
                                 part,
@@ -110,6 +121,9 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
             .navigationDestination(isPresented: $isCustomizing) {
                 customize()
             }
+            .navigationDestination(item: Binding { swapping } set: { if $0 == nil { endSwap() } }) {
+                SwapScreen(swap: $0) { dismiss() } onRefused: { endSwap() }
+            }
             .toolbar {
                 // A long name wraps to a second line, its two lines about the same length,
                 // rather than cutting off after a few words. The bar caps its size, as it does
@@ -132,7 +146,8 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
         // above every pushed screen: set on Customize, it never reached Equipment, which
         // Customize pushes, and the sheet rose only with the keyboard and fell back with it.
         .environment(\.expandSheet, SheetExpansion { detent = .large })
-        .onAppear(perform: pushCustomizeIfOpening)
+        .environment(\.fillSheet, SheetFill { $0 ? fill() : unfill() })
+        .onAppear(perform: pushPageIfOpening)
         .onChange(of: item) { hold.landed() }
         .onChange(of: rounds?.seconds()) { roundRestHold.landed() }
         // Swiped down while a ruler coasts: what it showed last is written.
@@ -152,9 +167,7 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
             }
         }
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { sheetHeight = $0 }
-        .sheet(isPresented: Binding { isWritingNote } set: { isWritingNote = $0 }) {
-            CuesSheet(text: note, onSave: save)
-        }
+        .rises(by: rise)
         .presentationDetents(detents, selection: Binding { detent } set: { detent = $0 })
         .presentationDragIndicator(.visible)
         .sheetGround()
@@ -220,51 +233,6 @@ struct ExerciseSheet<Customize: View, Sets: View>: View {
         }
     }
 
-    private func roundRestRow(
-        _ part: SheetPart,
-        isOpen: Bool,
-        onToggle: @escaping () -> Void,
-    ) -> some View {
-        let auto = isAuto(part)
-        return ValueRow(
-            label: "Rest",
-            note: note(on: part),
-            // While its ruler shows, both its units, as `PlanValueRow` says.
-            value: rounds.map { _ in
-                RowValue(WorkoutExercise.restParts(
-                    Int(number(of: part)),
-                    dialed: isOpen,
-                    locale: locale,
-                ))
-            } ?? "",
-            number: number(of: part),
-            tag: auto == nil ? nil : "Auto",
-            showsTag: auto?.wrappedValue == true,
-            spokenValue: rounds?.spoken() ?? "",
-            isOpen: isOpen,
-            canDecrease: rounds?.canStep(.down) ?? false,
-            canIncrease: rounds?.canStep(.up) ?? false,
-            onToggle: onToggle,
-            onStep: stepRoundRest,
-            ruler: rounds.map { rounds in
-                ValueRuler.time(
-                    Int(number(of: part)),
-                    range: WorkoutExercise.restRange,
-                    locale: locale,
-                    set: { seconds in
-                        let stored = Int(rounds.seconds())
-                        if let seconds = roundRestHold.change(seconds, stored: stored) {
-                            rounds.set(seconds)
-                        }
-                    },
-                )
-                .onMotionChange(rulerMoved)
-            },
-            accessory: auto.map(autoSwitch),
-            footer: auto.map { restFooter(isAuto: $0.wrappedValue, of: part) },
-        )
-    }
-
     /// Opens or closes a part's stepper. Once one has opened, the sheet scrolls only as far as
     /// it takes to show the whole row, its keys below its edge included, so a row in view stays
     /// put.
@@ -318,37 +286,10 @@ private enum RowGrowth {
 }
 
 extension ExerciseSheet {
-    /// Whether the note is being written, and the sheet's height.
-    private struct Shown {
-        var isWritingNote: Bool
-        var detent: PresentationDetent
-    }
-
-    /// As changed, else as it opened: after a tap on the note, with the note being written.
-    private var shown: Shown {
-        changed ?? Shown(
-            isWritingNote: opensEditingNote,
-            detent: .medium,
-        )
-    }
-
-    /// Whether the note's sheet shows over this one.
-    private var isWritingNote: Bool {
-        get { shown.isWritingNote }
-        nonmutating set {
-            var shown = shown
-            shown.isWritingNote = newValue
-            changed = shown
-        }
-    }
-
+    /// As changed, else as it opened: at full height on the cues' page, or under the swap list.
     private var detent: PresentationDetent {
-        get { shown.detent }
-        nonmutating set {
-            var shown = shown
-            shown.detent = newValue
-            changed = shown
-        }
+        get { changedDetent ?? (opensOnCues || opensSwapping ? .large : .medium) }
+        nonmutating set { changedDetent = newValue }
     }
 
     private var detents: Set<PresentationDetent> {
@@ -357,39 +298,79 @@ extension ExerciseSheet {
 
     private var moreMenu: some View {
         Menu("More", systemImage: "ellipsis") {
-            if let onJump {
-                Button("Jump to here", systemImage: "arrow.right.circle") {
-                    dismiss()
-                    onJump()
-                }
-            }
-            Button("Customize…", systemImage: "slider.horizontal.3") {
-                isCustomizing = true
-            }
-            Button("Remove", systemImage: "minus.circle", role: .destructive) {
-                dismiss()
-                onDelete()
+            ForEach(moreActions) { action in
+                Button(
+                    action.title,
+                    systemImage: action.systemImage,
+                    role: action.isDestructive ? .destructive : nil,
+                    action: action.action,
+                )
             }
         }
         .accessibilityIdentifier("exerciseSheet.more")
     }
 
-    /// The note as last saved here, else the stored one.
-    private var note: String {
-        savedNote ?? item.exercise.note
+    private var moreActions: [RailMenuItem] {
+        RailMenuItem.rowActions(
+            jump: onJump.map { jump in
+                {
+                    dismiss()
+                    jump()
+                }
+            },
+            newSection: onNewSection.map { newSection in
+                {
+                    dismiss()
+                    newSection()
+                }
+            },
+            swap: swap.map { swap in
+                {
+                    // Both before the push (`SheetRise`).
+                    rise()
+                    fill()
+                    swapping = swap()
+                }
+            },
+            customize: { isCustomizing = true },
+            remove: {
+                dismiss()
+                onDelete()
+            },
+        )
     }
 
-    /// Saves the note, trimmed, if it differs from the one shown.
-    private func save(_ draft: String) {
-        let trimmed = draft.trimmedNote
-        guard trimmed != note else { return }
-        savedNote = trimmed
-        onNote(trimmed)
+    /// Once for each swap list: again, with no height kept, would take a sheet left large down.
+    private func endSwap() {
+        guard swapping != nil else { return }
+        swapping = nil
+        unfill()
+    }
+
+    /// To full height for a page about to be pushed.
+    private func fill() {
+        heightBeforePage = detent
+        detent = .large
+    }
+
+    /// Back from the page, the sheet at the height it had, unless dragged to another since.
+    private func unfill() {
+        if detent == .large {
+            detent = heightBeforePage ?? .medium
+        }
+        heightBeforePage = nil
     }
 
     /// After Create, Customize is pushed before the sheet's first frame, so the sheet rises on
     /// it with no push to see.
-    private func pushCustomizeIfOpening() {
+    private func pushPageIfOpening() {
+        if opensSwapping, let swap {
+            withTransaction(\.disablesAnimations, true) {
+                // Back from the list, it comes down to where a tap on the row opens it.
+                heightBeforePage = .medium
+                swapping = swap()
+            }
+        }
         guard opensCustomizing else { return }
         withTransaction(\.disablesAnimations, true) {
             isCustomizing = true

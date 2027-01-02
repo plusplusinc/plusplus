@@ -45,7 +45,7 @@ struct RoundRestTests {
     @Test("Chest work rests less beside a pull for the back of the shoulders, or a stretch")
     func chestSparesRearShoulders() throws {
         for pushup in try [.builtIn("Push-up"), Self.made(.chest)] {
-            for other in ["Face pull", "Forward arm circles"] {
+            for other in ["Face pull", "Arm circles forward"] {
                 #expect(try Self.roundRest(pushup, .builtIn(other)) == 30, "\(other)")
             }
         }

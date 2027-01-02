@@ -73,6 +73,41 @@ struct FinishedSnapshotTests {
         assertThemedSnapshots(of: page(height: 603), width: 375, atLargestSize: false)
     }
 
+    @Test("In sections, a long name and none")
+    func sections() {
+        let ids = [UUID(), UUID()]
+        let rows = FinishedRows(
+            Self.exercises,
+            links: ["Barbell bench press"],
+            cards: [
+                RailCard(id: ids[0], rows: Self.exercises.prefix(2).map(\.id)),
+                RailCard(id: ids[1], rows: Self.exercises.suffix(2).map(\.id)),
+            ],
+        )
+        let page = FinishedList(
+            rows,
+            cardViews: { _ in
+                RailCardViews(hidesEmpty: true) { id in
+                    SectionHead(
+                        id,
+                        name: id == ids[0] ? "Heavy, before anyone else is up" : "",
+                        isEditable: false,
+                    )
+                } empty: { _ in
+                    EmptyView()
+                }
+            },
+            title: { _ in title },
+            row: { exercise, isDone in
+                FinishedRow(exercise.id, line: exercise.line, isDone: isDone) { }
+            },
+        )
+        assertThemedSnapshots(
+            of: page.frame(height: 700).background(Color.pp(.background)),
+            width: Self.screenWidth,
+        )
+    }
+
     @Test("One exercise")
     func one() {
         assertThemedSnapshots(
@@ -83,14 +118,26 @@ struct FinishedSnapshotTests {
         )
     }
 
-    @Test("The menu says when the workout is next, never a week late", arguments: [
-        (WorkoutRow.Next.coming("Thursday, 6:00 PM"), "Next: Thursday, 6:00 PM"),
-        (.coming("Next Thursday, 6:00 PM"), "Next Thursday, 6:00 PM"),
-        (.up("Today"), "Next: Today"),
-        (.notScheduled, "Not scheduled"),
-    ])
-    func nextLine(next: WorkoutRow.Next, line: String) {
-        #expect(WorkoutMenu.line(for: next) == line)
+    @Test("The menu is headed by what it opens on: when it is next, or the log")
+    func menuHeading() {
+        func heading(
+            _ showing: WorkoutMenu.Showing,
+            next: WorkoutRow.Next = .notScheduled,
+        ) -> [String?] {
+            let heading = WorkoutMenu(showing: showing, next: next).heading
+            return [heading.title, heading.detail]
+        }
+        func line(_ parts: String...) -> String? {
+            SpacedParts.text(parts, stacked: false)
+        }
+        let log = WorkoutMenu.Log(id: UUID(), day: "Mon, Dec 28", length: "42 min")
+        let workout = WorkoutMenu.Showing.workout(length: "45 min")
+        #expect(heading(workout, next: .up("Today")) == ["Next", line("Today", "45 min")])
+        #expect(heading(workout, next: .coming("Next Wednesday"))
+            == ["Next Wednesday", line("45 min")])
+        #expect(heading(workout) == ["Not scheduled", line("45 min")])
+        #expect(heading(.workout(length: nil)) == ["Not scheduled", nil])
+        #expect(heading(.log(log)) == ["Log", line("Mon, Dec 28", "42 min")])
     }
 
     @Test("A set's two sides, the left picked and the right, at one weight and at two")

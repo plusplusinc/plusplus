@@ -14,12 +14,28 @@ import WorkoutStore
 public final class AppSession {
     /// The open workout as it is now, edits included, held here alone. Its screen draws it and
     /// edits it through `edit(_:to:storing:)`; another's id gives a fresh screen.
-    public internal(set) var current: Workout
+    ///
+    /// Stored before its observers hear of it. Told first, as `@Observable` does, SwiftUI can draw
+    /// the screen then and there, from the workout as it was, and is not told again: a moved row
+    /// went back to its old place until something else changed.
+    public internal(set) var current: Workout {
+        get {
+            access(keyPath: \.current)
+            return storedWorkout
+        }
+        set {
+            storedWorkout = newValue
+            withMutation(keyPath: \.current) { }
+        }
+    }
+
+    /// `current`, unobserved.
+    @ObservationIgnored private var storedWorkout: Workout
     /// Opened by `openDrawer()`, which a locked drawer refuses (`isDrawerLocked`); shut by
     /// `closeDrawer()`.
     public private(set) var isDrawerOpen = false
     /// The workout screen's open sheets, a row's and Add exercise, each through its open and close.
-    public private(set) var rowSheet: RowSheet?
+    public internal(set) var rowSheet: RowSheet?
     public internal(set) var addExercise: AddExerciseSheet?
     /// The adds still coming in onto the workout screen, oldest first, each until it has landed,
     /// or is held for its sheet, or a later add has taken it over (`AddArrival`).
@@ -71,16 +87,27 @@ public final class AppSession {
     /// The read of the log under way, which a call to `refreshLog()` meanwhile waits for.
     @ObservationIgnored var logRead: Task<Void, Never>?
     /// The workout session in progress on the open workout, from Start until Finish or Discard.
+    /// Stored before its observers hear of it, as `current` is.
     public private(set) var workoutSession: WorkoutSession? {
-        didSet {
-            isInProgress = workoutSession != nil
-            if oldValue?.id != workoutSession?.id {
+        get {
+            access(keyPath: \.workoutSession)
+            return storedSession
+        }
+        set {
+            let old = storedSession
+            storedSession = newValue
+            isInProgress = newValue != nil
+            if old?.id != newValue?.id {
                 logInPlace = nil
                 heartRates = []
                 heartRate = nil
             }
+            withMutation(keyPath: \.workoutSession) { }
         }
     }
+
+    /// `workoutSession`, unobserved.
+    @ObservationIgnored private var storedSession: WorkoutSession?
 
     /// End's dialog, waiting for its answer (`askToEnd(at:)`).
     @ObservationIgnored var endAsk: EndAsk?
@@ -110,6 +137,12 @@ public final class AppSession {
     /// The exercises whose delete is confirmed and not yet stored
     /// (`deleteExercise(_:weightUnit:once:)`). Read only by taps, never by a view's body.
     @ObservationIgnored var deleting: Set<Exercise.ID> = []
+    /// Each exercise's comments, in the order written, once something has asked for them
+    /// (`readComments(on:)`), with any sent since; nil until they are read.
+    public internal(set) var comments: [Exercise.ID: [ExerciseComment]] = [:]
+    /// The comment being written on each exercise and not yet sent, so closing its sheet loses no
+    /// words. Never stored.
+    public var commentDrafts: [Exercise.ID: String] = [:]
     /// Called after every change to the workout or its session, at the write, with the session's
     /// write: how the Watch (`PhoneLink`) and the Live Activity (`followWorkout(_:)`) hear of it.
     @ObservationIgnored var onWorkoutChange: [(WorkoutSessionWrite?) -> Void] = []
@@ -198,10 +231,10 @@ public final class AppSession {
         self.health = health
         self.reminders = reminders
         self.calendar = calendar
-        current = workout
+        storedWorkout = workout
         leftOpenMemory = LeftOpenMemory(defaults: defaults)
-        self.workoutSession = workoutSession.map(leftOpenMemory.restoring)
-        isInProgress = workoutSession != nil // `didSet` doesn't run in an initializer.
+        storedSession = workoutSession.map(leftOpenMemory.restoring)
+        isInProgress = workoutSession != nil
         self.exercises = exercises
         self.store = store
         writes = StoreWrites(store: store, ends: UnsavedEnds(defaults: defaults))
@@ -252,11 +285,18 @@ public final class AppSession {
         guard !isDrawerOpen, !isDrawerHeld, canOpenSheet(of: sheet.id) else { return }
         if let rowSheet, rowSheet.id == sheet.id,
            rowSheet.opensCustomizing == sheet.opensCustomizing,
+           rowSheet.opensSwapping == sheet.opensSwapping,
            rowSheet.set == sheet.set, rowSheet.editsNote == sheet.editsNote
         {
             return
         }
         rowSheet = sheet
+        // From the tap rather than the sheet, so they are there as it rises.
+        // A part already done as another exercise has no words in its sheet, so reads none.
+        let id = planned(by: sheet.id)
+        if sheet.set == nil, let row = current.exercises.first(where: { $0.id == id }) {
+            Task { await readComments(on: row.exercise.id) }
+        }
     }
 
     /// Whether a finger holds the drawer, as the edge swipe brings it in.
@@ -312,8 +352,11 @@ public final class AppSession {
         case .discard: workoutSession = nil
         }
         // A set's sheet changes the workout in progress, so it goes with it.
-        if workoutSession == nil, rowSheet?.set != nil {
-            rowSheet = nil
+        if workoutSession == nil {
+            openSetOver(nil)
+            if rowSheet?.set != nil {
+                rowSheet = nil
+            }
         }
         workoutSessionWrites.yield(.write(write))
         onWorkoutChange.forEach { $0(write) }

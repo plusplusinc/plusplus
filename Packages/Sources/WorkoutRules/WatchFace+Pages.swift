@@ -30,6 +30,9 @@ public struct WatchListRow: Equatable, Sendable, Identifiable {
     /// The detail as VoiceOver hears it: "Set 2 of 3" for "2 of 3", else as it shows.
     public var spokenDetail: String
     public var dot: Dot
+    /// The name of the section it is first in; empty for one without a name, nil for a row not
+    /// first in one.
+    public var opens: String?
 }
 
 extension LiveWorkout {
@@ -47,8 +50,19 @@ extension LiveWorkout {
         )
     }
 
-    /// The right page's rows, the current one's detail as the set page's caption reads, "2 of 3".
+    /// The right page's rows, the current one's detail as the set page's caption reads, "2 of 3",
+    /// an exercise swapped partway in two, as on the phone (`WorkoutParts`), and each section's
+    /// first row with its name. An empty section has no row, and so doesn't show.
     public func watchList(locale: Locale = .current) -> [WatchListRow] {
+        let shown = parts.shown
+        var rows = shown.listRows(locale: locale)
+        for index in rows.indices {
+            rows[index].opens = shown.workout.sectionOpened(by: rows[index].id)?.name
+        }
+        return rows
+    }
+
+    private func listRows(locale: Locale) -> [WatchListRow] {
         let finished = finishedRows
         let current = currentSet
         return workout.exercises.map { row in
@@ -64,7 +78,7 @@ extension LiveWorkout {
                 )
             }
             if let current, current.row == row.id {
-                let word = WorkoutExercise.progressWord(inRounds: workout.goesInRounds(row.id))
+                let word = WorkoutExercise.progressWord(inRounds: goesInRounds(row.id))
                 let round = current.round.localized(locale)
                 let place = "\(round) of \(row.plan.sets.localized(locale))"
                 return WatchListRow(

@@ -24,6 +24,7 @@ extension WorkoutScreen {
     /// does nothing then: the session starts nothing on a workout with no exercises.
     func pressStart() {
         guard phase == .idle, session.canStart(on: workout.id) else { return }
+        swapHold = nil
         // The list's end lies under the first row until it grows, so a short workout may have
         // nowhere to scroll it to: room under the end, out of sight, lets it go. It goes in
         // ahead of the grow's scroll: a scroll in the same transaction stops at the old end.
@@ -52,8 +53,7 @@ extension WorkoutScreen {
         guard !reduceMotion else {
             try check(pressed)
             beginCrossfade(
-                scrollingTo: currentPlace.map { $0.landingY + headRoom.forSets }
-                    ?? scrollBeat.scrolledY,
+                scrollingTo: currentPlace.map(startLanding(from:)) ?? scrollBeat.scrolledY,
             )
             // The change on a later turn of the run loop, once the list going out has been drawn
             // lifted and cut: in the same update, it went out with neither.
@@ -126,8 +126,7 @@ extension WorkoutScreen {
         // a screen's height down, out of sight by the time the growth ends.
         let drop = listHeight
         if let place = currentPlace {
-            // The sets' line opens above the row in the same motion.
-            let target = place.landingY + headRoom.forSets
+            let target = startLanding(from: place)
             let lift = target - scrollBeat.scrolledY
             withTransaction(\.disablesAnimations, true) {
                 growthLift = lift

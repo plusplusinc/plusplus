@@ -38,8 +38,8 @@ extension LiveWorkout {
             let clock = SetTarget.clock(seconds, locale: locale)
             return .named(String(localized: "rest \(clock)"))
         case nil:
-            let done = Set(workoutSession.sets.map(\.planned)).union(earlier).union([last])
-            guard let following = workout.nextSet(notIn: done, jump: workoutSession.jump),
+            let done = done.union(earlier).union([last])
+            guard let following = setsLeft(notIn: done).first,
                   let item = row(of: following)
             else { return nil }
             guard following.row == last.row else { return .named(item.exercise.name) }

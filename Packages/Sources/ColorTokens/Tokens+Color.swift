@@ -2,11 +2,12 @@ import SwiftUI
 
 /// Semantic color tokens.
 ///
-/// Named for the job a color does, not the color it is, so a palette change touches only the
-/// asset catalog and `Palette`. Light and dark pairs live in `Tokens.xcassets` under the raw
-/// value; a case without a colorset renders clear, which the palette snapshot makes obvious.
-/// Void's are `Palette`'s. A pair that falls short with Increase Contrast on, words under 4.5:1 or
-/// a mark that means something under 3:1, has high-contrast colors beside it, in both.
+/// Named for the job a color does, not the color it is, so a palette change touches only where the
+/// colors are. A gray is a step of `GrayScale`, which `gray(_:)` names. Anything else has its
+/// light and dark pair in `Tokens.xcassets` under the raw value; a case with neither renders
+/// clear, which the palette snapshot makes obvious. Void's few others are `Palette`'s. A pair that
+/// falls short with Increase Contrast on, words under 4.5:1 or a mark that means something under
+/// 3:1, has high-contrast colors beside it.
 public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     /// Green: what's active, and a value that went up; also the ++ mark, and the controls that
     /// make something: the fill of the + that adds an exercise (`FloatingButtonStyle`), the one
@@ -41,27 +42,28 @@ public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     /// The fill of the one primary key on a screen, such as Start.
     case primaryKey = "ppPrimaryKey"
     /// The line that runs down a rail and its nodes at rest, one gray, and the loop beside it
-    /// that marks a group of rows, a superset. At least 3:1 on `background` and on `well`, where a
-    /// held superset's loop and line show.
+    /// that marks a group of rows, a superset. At least 3:1 on `background` and on `surface`, where
+    /// a held superset's loop and line show.
     case rail = "ppRail"
-    /// The fill of a neutral control on the screen: a filter's capsule, a chip, a gray pill, a
-    /// secondary key's face. About 1.29:1 from `background` in both appearances: darker than the
+    /// The fill of a neutral control on the screen: a gray pill, a secondary key's face, and, in
+    /// light, a filter's capsule (`FilterFill`). About 1.29:1 from `background` in both
+    /// appearances: darker than the
     /// white screen in light, where `surfaceRaised`, white too, showed no edge.
     case pill = "ppPill"
     /// The fill of a neutral pill on a `surface` card, as Settings' "Manage in Apple Health": about
     /// 1.5:1 from the card in both appearances, where `pill`, the pill's fill on the
-    /// screen, stands 1.14 to 1.17:1 from it and barely reads as a button.
+    /// screen, stands 1.14 to 1.17:1 from it and barely reads as a button. In dark, also a
+    /// filter's capsule.
     case pillOnSurface = "ppPillOnSurface"
     /// Something joining a rail, for the moment it joins: an added row's node draws in it, then
     /// settles to `rail`; a group's loop as a drop makes the group, then settling to
     /// `rail`. Never at rest, and never the line.
     case railJoin = "ppRailJoin"
-    /// A set still to do: its bar, filled, at least 3:1 on `background` and on `well`. In light it
-    /// is `rail`'s gray; in dark, one nearer the background, so `done` stands apart from it in
-    /// lightness too.
+    /// A set still to do: its bar, filled, in `rail`'s gray, at least 3:1 on `background`, on
+    /// `surface`, and, in dark with Increase Contrast off, on a held row's `surfaceRaised`.
     case toDo = "ppToDo"
     /// The ledge under a secondary key's `pill` face, darker than the face in both appearances:
-    /// `well`'s dark, and in light `borderStrong`'s gray, where `well` is lighter than the face.
+    /// black in dark, as a shadow is, and in light `borderStrong`'s gray.
     case secondaryKeyLedge = "ppSecondaryKeyLedge"
     /// The fill under the place the drawer marks as showing: a step from the background in
     /// both appearances, further than `surface`.
@@ -71,6 +73,8 @@ public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     case separator = "ppSeparator"
     /// The soft shadow all around something lifted off the screen, such as a held row's card.
     case shadow = "ppShadow"
+    /// A card on the screen, as in Settings and on Routine, and the region a superset's rows sit in
+    /// while a drag changes it: flat, with no shadow.
     case surface = "ppSurface"
     /// The fill of something lifted off the screen, such as a row held to be moved: lighter
     /// than `surface`, as if nearer the light, with no border. White in light, as the screen is,
@@ -82,15 +86,12 @@ public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     /// In light 4.7:1 on `background`, darker than `textTertiary`, where the line read too faint;
     /// in dark the same as it.
     case textQuiet = "ppTextQuiet"
-    /// Placeholder text: the default title while it is being edited.
+    /// The words beside the main ones, small ones included: a set's caption, "next", the default
+    /// title while it is being edited. At least 4.5:1 on `background`.
     case textSecondary = "ppTextSecondary"
-    /// Small marks and labels: a set's caption, "next", a grip's dots.
-    /// 3.4:1 on `background` in light.
+    /// Small marks, such as a grip's dots and an outline, and no words: it is 3.5:1 on
+    /// `background` in light, and 4:1 in dark.
     case textTertiary = "ppTextTertiary"
-    /// A region sunk into the screen, flat, with no shadow: the rows of a superset while a drag
-    /// changes it. Darker than `background` in both appearances, as if
-    /// further from the light.
-    case well = "ppWell"
 }
 
 extension Color {
@@ -109,19 +110,16 @@ nonisolated struct TokenColor: ShapeStyle, Hashable {
     let token: ColorToken
 
     func resolve(in environment: EnvironmentValues) -> Color.Resolved {
+        if let gray = GrayScale.color(token, in: environment) {
+            return gray
+        }
         #if os(watchOS)
         return WatchPalette[token, environment.colorSchemeContrast]
         #else
-        guard environment.drawsVoid else {
-            return Color(token.rawValue, bundle: .module).resolve(in: environment)
+        if environment.drawsVoid, let own = Palette.void(token) {
+            return own
         }
-        let palette: Palette = switch (environment.isOnSheet, environment.colorSchemeContrast) {
-        case (false, .increased): .voidIncreased
-        case (true, .increased): .voidSheetIncreased
-        case (false, _): .void
-        case (true, _): .voidSheet
-        }
-        return palette[token]
+        return Color(token.rawValue, bundle: .module).resolve(in: environment)
         #endif
     }
 }

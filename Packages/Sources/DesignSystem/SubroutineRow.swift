@@ -4,16 +4,8 @@ import SwiftUI
 /// its length trailing (`NameAndLength`), and close under it, given one, when it is `next`
 /// (`NextLine`). At the accessibility sizes, one column: the name, wrapping, the length, the day.
 ///
-/// With a `place`, a six-dot grip (`DotGrip`) at its leading edge is the sign that it moves.
-/// Without one (Shuffle on, or nowhere to move to), the grip fades as its room closes, and back,
-/// on `.railChange` (`GripRoom`), the length staying at the trailing edge; with Reduce Motion, at
-/// once.
-///
-/// A hold can move it (`ReorderStack`), so it draws as such a row does: the line under it is left
-/// off its held card, and off every row while a new order moves them, back on `.fade` once they
-/// have landed, and off the last, whose line is the card's (`SubroutineCard`); it sits on the
-/// card's own fill, so a row swiped aside covers what its swipe draws behind it, but has none on
-/// its held card, whose raised fill shows.
+/// With a `place`, it has a grip (`GripRow`). Without one (Shuffle on, or nowhere to move to), the
+/// grip goes, the length staying at the trailing edge.
 ///
 /// VoiceOver reads it as one element: its `place`, where it can move, and name, then when it is
 /// next and its length.
@@ -25,10 +17,6 @@ public struct SubroutineRow: View {
     private let next: WorkoutRow.Next?
     private let spokenNext: String?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.onCard) private var onCard
-    @Environment(\.isLastRow) private var isLast
-    @Environment(\.isRearranging) private var isRearranging
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// `place` is its number in an order a hold rearranges, nil where the order does nothing.
     /// `spokenLength` and `spokenNext` are what VoiceOver reads in place of `length` and `next`.
@@ -49,23 +37,10 @@ public struct SubroutineRow: View {
     }
 
     public var body: some View {
-        GripRoom(shown: place == nil ? 0 : 1) {
-            DotGrip().opacity(place == nil ? 0 : 1)
-            words
-        }
-        .animation(reduceMotion ? nil : .railChange, value: place == nil)
-        .overlay(alignment: .bottom) {
-            RowLine()
-                .opacity(isRearranging || onCard || isLast ? 0 : 1)
-                // Away at once as a new order starts to move, the stack fading the lines where
-                // they were.
-                .animation(isRearranging ? nil : .fade, value: isRearranging)
-        }
-        .background(Color.pp(.well).opacity(onCard ? 0 : 1))
-        .contentShape(.rect)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(place.map { "\($0), \(title)" } ?? title)
-        .accessibilityValue(spoken)
+        GripRow(hasGrip: place != nil) { words }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(place.map { "\($0), \(title)" } ?? title)
+            .accessibilityValue(spoken)
     }
 
     private var words: some View {

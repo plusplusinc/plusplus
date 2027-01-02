@@ -64,11 +64,11 @@ extension WorkoutScreen {
     /// until the list leaves it (`LiveWorkoutPhase.drawnRest`). None while its set is not yet
     /// drawn, as at its log: the rest found then was the one before, and Skip rest filled from
     /// it.
-    var drawnResting: (rest: LiveWorkoutRest, workoutSession: WorkoutSession)? {
+    var drawnResting: (rest: LiveWorkoutRest, live: LiveWorkout)? {
         guard let drawn = phase.drawnRest, let shown,
               let rest = shown.rest(after: drawn.set)
         else { return nil }
-        return (rest, shown.workoutSession)
+        return (rest, shown)
     }
 
     /// The rest's opening, from the log: the dot leaves now, and as it does the row closes and
@@ -81,7 +81,7 @@ extension WorkoutScreen {
             return startRestBetweenSets()
         }
         guard let rest = resting, let live,
-              let row = restRow(of: rest, in: live.workoutSession)
+              let row = restRow(of: rest, in: live)
         else { return }
         // Back up a superset's loop, the round's rest opens above its first member, maybe out of
         // sight: the list scrolls it under the bar from the tap, on the dot's way there. Its pitch
@@ -163,10 +163,10 @@ extension WorkoutScreen {
         guard let rest = phase.drawnRest, !rest.isWithinExercise, rest.beat >= .landed,
               let shown
         else { return nil }
-        return restRow(of: rest, in: shown.workoutSession)
+        return restRow(of: rest, in: shown)
     }
 
-    /// Whether an exercise is in the finger (`RowHold`).
+    /// Whether an exercise is in the finger, or its menu open (`RowHold`).
     var isRowHeld: Bool {
         rowHold.isHeld
     }
@@ -234,7 +234,7 @@ extension WorkoutScreen {
         withAnimation(SetMotion.aroundRest(.down)) { _ = phase.endRest() }
         withAnimation(SetMotion.moving(.down)) { growthLift = 0 }
         railPulse = RailPulse(
-            from: .rest(in: restRow(of: rest, in: workoutSession) ?? rest.set.row),
+            from: .rest(in: live.flatMap { restRow(of: rest, in: $0) } ?? rest.set.row),
             to: .node(next.row),
             way: .down,
             run: (railPulse?.run ?? 0) + 1,
@@ -262,21 +262,15 @@ extension WorkoutScreen {
         scrollPosition.scrollTo(y: target)
     }
 
-    /// The row a rest between exercises is drawn in, `workoutSession` holding the set it follows:
-    /// the row left, under its label; before a superset's next round, the first member's, above it.
-    func restRow(of rest: LiveWorkoutPhase.Resting, in workoutSession: WorkoutSession)
-        -> WorkoutExercise.ID?
-    {
-        restRow(after: rest.set, isBack: rest.isBack, in: workoutSession)
+    /// The row a rest between exercises is drawn in, `live` holding the set it follows: the row
+    /// left, under its label; before a superset's next round, the first member's, above it.
+    func restRow(of rest: LiveWorkoutPhase.Resting, in live: LiveWorkout) -> WorkoutExercise.ID? {
+        restRow(after: rest.set, isBack: rest.isBack, in: live)
     }
 
     /// The same, for the rest after `set`, as a move out of one names it.
-    func restRow(after set: PlannedSet, isBack: Bool, in workoutSession: WorkoutSession)
-        -> WorkoutExercise.ID?
-    {
-        isBack
-            ? LiveWorkout(workout: workout, workoutSession: workoutSession).currentSet?.row
-            : set.row
+    func restRow(after set: PlannedSet, isBack: Bool, in live: LiveWorkout) -> WorkoutExercise.ID? {
+        isBack ? live.currentSet?.row : set.row
     }
 
     /// What follows `set` at its caption line's end, before it is logged

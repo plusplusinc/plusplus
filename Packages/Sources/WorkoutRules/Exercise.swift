@@ -8,6 +8,9 @@ public struct Exercise: Identifiable, Equatable, Sendable {
     /// (`CreatedExercise.newID()`).
     public let id: String
     public let name: String
+    /// How hard one good rep of it is (`Level`), a built-in's; nil for a created one, which
+    /// goes by its name (`ExerciseList.level(of:)`).
+    let level: Int?
     /// One for a built-in, the group it mostly works; any number, all equal, for one someone
     /// created. Never empty.
     public let muscleGroups: Set<MuscleGroup>
@@ -24,6 +27,8 @@ public struct Exercise: Identifiable, Equatable, Sendable {
     let startsAt: StartingWeight?
     /// Whether each side is its own set. A move that alternates within a set is not per side.
     public private(set) var isPerSide: Bool
+    /// `CreatedExercise.dumbbells`, for the form; `load` says what a set holds.
+    private let dumbbells: Dumbbells?
     /// What it does, finer than its group, for naming a workout.
     let tags: ExerciseTags
     /// How it rests: from its tags for a built-in, from its group for one known only by that.
@@ -41,24 +46,28 @@ public struct Exercise: Identifiable, Equatable, Sendable {
     init(
         id: String,
         name: String,
+        level: Int?,
         muscleGroups: Set<MuscleGroup>,
         equipment: Set<Equipment> = [],
         plan defaultPlan: ExercisePlan,
         load: Load? = nil,
         startsAt: StartingWeight? = nil,
         perSide isPerSide: Bool = false,
+        dumbbells: Dumbbells? = nil,
         tags: ExerciseTags,
         rests restKind: RestKind? = nil,
         note: String = "",
     ) {
         self.id = id
         self.name = name
+        self.level = level
         self.muscleGroups = muscleGroups
         self.equipment = equipment
         plan = defaultPlan
         self.load = load
         self.startsAt = startsAt
         self.isPerSide = isPerSide
+        self.dumbbells = dumbbells
         self.tags = tags
         self.restKind = restKind ?? RestKind(tags: tags)
         self.note = note.trimmedNote
@@ -119,8 +128,8 @@ public struct Exercise: Identifiable, Equatable, Sendable {
         return noted
     }
 
-    /// Its six settings as Customize shows them, its kind read from its tags and its measure
-    /// from its plan's target.
+    /// Its settings as Customize shows them, its kind read from its tags and its measure from its
+    /// plan's target.
     public var settings: ExerciseSettings {
         ExerciseSettings(
             name: name,
@@ -129,6 +138,7 @@ public struct Exercise: Identifiable, Equatable, Sendable {
             kind: kind,
             measure: plan.target.measure,
             isPerSide: isPerSide,
+            dumbbells: dumbbells,
         )
     }
 }
@@ -156,11 +166,7 @@ extension Exercise {
             && settings.isPerSide == original.isPerSide
         let (load, startsAt) = keepsLoad
             ? (shipped.load, shipped.startsAt)
-            : Self.derivedLoad(
-                equipment: settings.equipment,
-                isPerSide: settings.isPerSide,
-                in: list,
-            )
+            : Self.derivedLoad(of: settings, in: list)
         var tags = shipped.tags
         if settings.kind != original.kind {
             tags.kind = settings.kind.tag
@@ -178,6 +184,7 @@ extension Exercise {
         self.init(
             id: shipped.id,
             name: settings.name,
+            level: shipped.level,
             muscleGroups: settings.muscleGroups,
             equipment: settings.equipment,
             plan: plan,

@@ -21,16 +21,13 @@ extension AppSession {
 
     /// The times through the saved workout `id`, the newest first, for its Logs: its own by the
     /// workout they were started on, so whatever it was called then, and as many as the menu
-    /// lists, `shown`, the one on the page, among them however old. None until the log is read.
+    /// lists, without `shown`, the one on the page. None until the log is read.
     public func logs(
         of id: Workout.ID,
-        showing shown: WorkoutSession.ID? = nil,
+        besides shown: WorkoutSession.ID? = nil,
     ) -> [WorkoutSession] {
-        let times = (log?.workoutSessions ?? []).filter { $0.workoutID == id }
-        let newest = times.prefix(Self.listedLogs)
-        guard let older = times.dropFirst(newest.count).first(where: { $0.id == shown })
-        else { return Array(newest) }
-        return newest.dropLast() + [older]
+        let others = (log?.workoutSessions ?? []).filter { $0.workoutID == id && $0.id != shown }
+        return Array(others.prefix(Self.listedLogs))
     }
 
     /// Opens a finished workout where the app is, from Logs: in the place of the workout, or of the
@@ -64,12 +61,16 @@ extension AppSession {
         )
     }
 
-    /// Puts right a set of the finished workout `id`: stored, and in everything Log works out. No
+    /// Puts right sets of the finished workout `id`, in one write: stored, and in everything Log
+    /// works out. No
     /// workout's plan changes, and Apple Health holds no sets, so nothing of it does.
-    public func correct(_ set: PlannedSet, to numbers: SetNumbers, in id: WorkoutSession.ID) {
+    public func correct(
+        _ sets: [(id: PlannedSet, numbers: SetNumbers)],
+        in id: WorkoutSession.ID,
+    ) {
         // As Log holds it, where it does: a read since the finish may have brought more of it.
         guard let before = finishedWorkoutSession(id) else { return }
-        let corrected = before.correcting(set, to: numbers)
+        let corrected = sets.reduce(before) { $0.correcting($1.id, to: $1.numbers) }
         guard corrected != before else { return }
         if finished?.workoutSession.id == id {
             finished?.workoutSession = corrected

@@ -6,7 +6,8 @@ import WorkoutStore
 /// the Watch ran (`LiveWorkout.applying`), at the wrist's own time.
 extension AppSession {
     /// An action from the Watch, stored here once, at `date`: by the workout screen as it shows it,
-    /// when one does (`ShownScreen.showAction`), else here.
+    /// when one does (`ShownScreen.showAction`), else here. Its sets are the workout's own, which
+    /// the screen is handed as it shows them.
     public func receive(_ action: LiveWorkoutAction, at date: Date) {
         var isStored = false
         func store() {
@@ -14,8 +15,9 @@ extension AppSession {
             isStored = true
             send(.did(action), at: date)
         }
-        shownScreen?.showAction(action, store)
+        shownScreen?.showAction(parts?.shown(action) ?? action, store)
         store()
+        closeSheetGone()
     }
 
     /// The Watch's heart rate, for the workout screen to show; not another workout's, nor one
@@ -34,14 +36,22 @@ extension AppSession {
     }
 
     /// An action from the Watch applied whole (`LiveWorkout.isAppliedWhole(_:)`), with nothing
-    /// for the screen to show. A Continue that ends the wrist's own pause, not the one in
-    /// progress here: that pause is kept, and one in progress here goes on. A set logged in an
-    /// exercise since removed here: it is kept under the exercise's name.
+    /// for the screen to show, but for a set done as an exercise swapped since, which changes the
+    /// parts the screen shows (`WorkoutParts`): it settles on them. A Continue that ends the
+    /// wrist's own pause, not the one in progress here: that pause is kept, and one in progress
+    /// here goes on. A set logged in an exercise since removed or swapped here: it is kept under
+    /// the exercise's name.
     func receiveWhole(_ action: LinkAction) {
         guard let workoutSession, let live else { return }
         var applied = live
         applied.workoutSession = live.applying(action) ?? workoutSession
-        store(applied, over: workoutSession)
+        let storing = { self.store(applied, over: workoutSession) }
+        if applied.parts.placesSets(as: live.parts) {
+            storing()
+        } else {
+            show(current, storing)
+            closeSheetGone()
+        }
     }
 
     /// The Watch's `late` actions, heard after `finished` ended here, joined to it

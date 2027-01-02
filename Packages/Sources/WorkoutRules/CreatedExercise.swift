@@ -15,7 +15,7 @@ public enum Measure: String, CaseIterable, Sendable {
     }
 }
 
-/// An exercise someone made, as they set it: the six settings the form asks for, and its note.
+/// An exercise someone made, as they set it: the settings the form asks for, and its note.
 /// Its load, starting weight, plan, rest, and naming are derived (`Exercise(created:)`), so a
 /// later change to a derivation reaches exercises already made.
 public struct CreatedExercise: Identifiable, Equatable, Sendable {
@@ -30,6 +30,9 @@ public struct CreatedExercise: Identifiable, Equatable, Sendable {
     public var kind: ExerciseKind
     public var measure: Measure
     public var isPerSide: Bool
+    /// How many dumbbells it uses, once chosen; nil until then, as for one made before it could
+    /// be, which reads as it did (`ExerciseSettings.dumbbellsHeld`).
+    public var dumbbells: Dumbbells?
     public var createdAt: Date
     /// `Exercise.note`: not one of its settings, so the form neither shows nor changes it.
     public var note: String
@@ -42,6 +45,7 @@ public struct CreatedExercise: Identifiable, Equatable, Sendable {
         kind: ExerciseKind = .strength,
         measure: Measure = .reps,
         isPerSide: Bool = false,
+        dumbbells: Dumbbells? = nil,
         createdAt: Date = .now,
         note: String = "",
     ) {
@@ -52,6 +56,7 @@ public struct CreatedExercise: Identifiable, Equatable, Sendable {
         self.kind = kind
         self.measure = measure
         self.isPerSide = isPerSide
+        self.dumbbells = dumbbells
         self.createdAt = createdAt
         self.note = note
     }
@@ -77,7 +82,7 @@ public struct CreatedExercise: Identifiable, Equatable, Sendable {
 
 extension Exercise {
     /// The definition a created exercise works as, the same the built-ins have. It holds a
-    /// weight by the first of barbell (a bar), dumbbells (one when per side, else a pair),
+    /// weight by the first of barbell (a bar), dumbbells (one or a pair, as `dumbbellsHeld` says),
     /// kettlebell, and medicine ball (one) it uses, starting where the lightest built-in of that
     /// piece starts, else by a piece of someone's own that has weight in `equipment` (one,
     /// starting at a step); starts at `derivedPlan(_:)`; rests as the longest-resting of its
@@ -85,38 +90,36 @@ extension Exercise {
     /// or not at all as a stretch; and is named by its kind and its groups alone, every one of
     /// them.
     public init(created: CreatedExercise, equipment list: EquipmentList = .builtIn) {
-        let (load, startsAt) = Self.derivedLoad(
-            equipment: created.equipment,
-            isPerSide: created.isPerSide,
-            in: list,
-        )
+        let (load, startsAt) = Self.derivedLoad(of: created.settings, in: list)
         self.init(
             id: created.id,
             name: created.name,
+            level: nil,
             muscleGroups: created.muscleGroups,
             equipment: created.equipment,
             plan: Self.derivedPlan(created.measure),
             load: load,
             startsAt: startsAt,
             perSide: created.isPerSide,
+            dumbbells: created.dumbbells,
             tags: ExerciseTags(nil, [], [], created.kind.tag),
             rests: RestKind(groups: created.muscleGroups),
             note: created.note,
         )
     }
 
-    /// What an exercise of this equipment holds and starts at, when nothing shipped says: by the
-    /// first of barbell (a bar), dumbbells (one when per side, else a pair), kettlebell, and
-    /// medicine ball (one), from the lightest built-in of that piece; else one from a step, by a
-    /// piece of someone's own with weight in `list`; else no weight.
+    /// What an exercise set to `settings` holds and starts at, when nothing shipped says: by the
+    /// first of barbell (a bar), dumbbells (one or a pair, as `dumbbellsHeld` says), kettlebell,
+    /// and medicine ball (one), from the lightest built-in of that piece; else one from a step, by
+    /// a piece of someone's own with weight in `list`; else no weight.
     static func derivedLoad(
-        equipment: Set<Equipment>,
-        isPerSide: Bool,
+        of settings: ExerciseSettings,
         in list: EquipmentList,
     ) -> (load: Load?, startsAt: StartingWeight?) {
-        switch Equipment.loadPiece(of: equipment, in: list) {
+        switch Equipment.loadPiece(of: settings.equipment, in: list) {
         case .barbell: (.bar, nil)
-        case .dumbbells: (isPerSide ? .single : .pair, Equipment.dumbbells.lightStart)
+        case .dumbbells:
+            (settings.dumbbellsHeld == .one ? .single : .pair, Equipment.dumbbells.lightStart)
         case let .some(piece): (.single, piece.lightStart)
         case nil: (nil, nil)
         }

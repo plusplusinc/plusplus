@@ -75,7 +75,7 @@ extension ButtonStyle where Self == PillButtonStyle {
     /// The pill in a card's fill (`Card`), as wide as it is given, for one under cards.
     public static var cardPill: PillButtonStyle {
         var style = PillButtonStyle()
-        style.fill = .well
+        style.fill = .surface
         style.widens = true
         return style
     }

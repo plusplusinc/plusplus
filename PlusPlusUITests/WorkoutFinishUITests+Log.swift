@@ -83,6 +83,7 @@ extension WorkoutFinishUITests {
             let plank = app.descendants(matching: .any)["finished.exercise"].firstMatch
             XCTAssertTrue(plank.appears(), "The opened workout shows no exercise")
             fixesItsSet(of: plank, in: app)
+            commentsOnIt(plank, in: app)
             turnsIntoTheWorkout(in: app)
             app.tapBack()
             XCTAssertTrue(logged.appears(), "Back did not return to Log")
@@ -137,10 +138,13 @@ extension WorkoutFinishUITests {
         // The whole day opens its menu, its end too, where the workout has •••: there it once took
         // no taps on a log the workout had turned into.
         day.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.1)).tap()
-        XCTAssertTrue(logs.appears(), "The log's day opened no menu")
-        XCTAssertTrue(logs.settles(), "The log's menu kept moving")
+        // Its only log is the one showing, so its menu has no Logs.
+        let workout = app.workoutMenuRow
+        XCTAssertTrue(workout.appears(), "The log's day opened no menu")
+        XCTAssertTrue(workout.settles(), "The log's menu kept moving")
+        XCTAssertFalse(logs.exists, "Logs lists the log showing")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
-        XCTAssertTrue(logs.disappears(), "The log's menu stayed open")
+        XCTAssertTrue(workout.disappears(), "The log's menu stayed open")
         XCTAssertTrue(day.settles(), "The log's menu did not close")
         app.tapBack()
         XCTAssertTrue(start.appears(), "Back did not return to the workout")
@@ -163,12 +167,59 @@ extension WorkoutFinishUITests {
         }
         raise()
         app.buttons["Close"].tap()
-        XCTAssertTrue(more.disappears(), "The × left the sheet up")
+        let discard = app.buttons["Discard changes"]
+        XCTAssertTrue(discard.appears(), "The × dropped the change without asking")
+        XCTAssertTrue(discard.settles(), "The question kept moving")
+        discard.tap()
+        XCTAssertTrue(more.disappears(), "Discard changes left the sheet up")
         XCTAssertEqual(exercise.label, before, "The × kept the change")
         XCTAssertTrue(exercise.settles(), "The exercise kept moving")
         raise()
         confirmSheet(in: app)
         XCTAssertNotEqual(exercise.label, before, "The exercise reads as it did")
+    }
+
+    /// A comment sent from the finished workout's exercise, then swiped away, and another deleted
+    /// from the menu it shows held. Both are on
+    /// SwiftUI rows in a UIKit scroll view inside a sheet, which only the running app composes;
+    /// what each stores is `AppSessionCommentTests`'.
+    private func commentsOnIt(_ exercise: XCUIElement, in app: XCUIApplication) {
+        XCTContext.runActivity(named: "In Log, a comment is sent and swiped away") { _ in
+            XCTAssertTrue(exercise.settles(), "The exercise kept moving")
+            exercise.tap()
+            let card = app.buttons["Comments"]
+            XCTAssertTrue(card.appears(), "The exercise's sheet shows no Comments")
+            XCTAssertTrue(card.settles(), "The sheet kept moving")
+            // Cues, Comments under it, and both above the set's numbers.
+            let numbers = app.buttons["Increase"].firstMatch
+            XCTAssertTrue(numbers.exists, "The sheet shows no numbers")
+            let (cues, done) = (app.buttons["Cues"].frame, numbers.frame)
+            XCTAssertLessThanOrEqual(cues.maxY, card.frame.minY, "Comments is not under Cues")
+            XCTAssertLessThanOrEqual(card.frame.maxY, done.minY, "Comments is not above the set")
+            card.tap()
+            XCTAssertTrue(app.keyboards.element.appears(), "The keyboard stayed down")
+            app.descendants(matching: .any)["comments.field"].typeText("Hips dropped")
+            app.buttons["comments.send"].tap()
+            let comment = app.staticTexts["Now, Hips dropped"]
+            XCTAssertTrue(comment.appears(), "It isn't in the list")
+            XCTAssertTrue(comment.settles(), "The comment kept moving")
+            comment.fullSwipeLeft()
+            XCTAssertTrue(comment.disappears(), "The swipe left the comment there")
+            app.descendants(matching: .any)["comments.field"].typeText("Hips dropped")
+            app.buttons["comments.send"].tap()
+            XCTAssertTrue(comment.appears(), "The second isn't in the list")
+            XCTAssertTrue(comment.settles(), "The second kept moving")
+            comment.press(forDuration: 1)
+            let delete = app.buttons["Delete"]
+            XCTAssertTrue(delete.appears(), "Held, the comment shows no Delete")
+            XCTAssertTrue(delete.settles(), "The menu kept moving")
+            delete.tap()
+            XCTAssertTrue(comment.disappears(), "Delete left the comment there")
+            app.navigationBars["Comments"].buttons["BackButton"].tap()
+            XCTAssertEqual(card.value(becoming: "Add"), "Add")
+            app.buttons["Close"].tap()
+            XCTAssertTrue(card.disappears(), "Close left the sheet up")
+        }
     }
 
     private func confirmSheet(in app: XCUIApplication) {

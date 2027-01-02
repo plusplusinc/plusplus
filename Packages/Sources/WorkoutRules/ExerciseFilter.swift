@@ -88,33 +88,40 @@ extension ExerciseTags.Muscle {
 }
 
 /// What Add exercise's list is narrowed by: muscle groups, a kind, and equipment, each off
-/// while empty. Every filter that is on must hold, and the search with them.
+/// while empty, and level, off at its whole scale. Every filter that is on must hold, and
+/// the search with them.
 ///
 /// - Muscle, any of: an exercise shows when it works a chosen group mainly (its own groups, or
 ///   a primary muscle's) or along the way (a secondary muscle's). Those that work every chosen
 ///   group come first, then the rest; in each, those that mainly work a chosen group, then
 ///   those that only do along the way, A to Z.
 /// - Kind, one at a time.
+/// - Level: an exercise's is in the range (`ExerciseList.level(of:)`), so one with none
+///   shows only while it is off. While it is on, the list goes easiest first, each level's
+///   in the order above.
 /// - Equipment: everything an exercise uses is among the chosen pieces; a bodyweight exercise
 ///   shows only with No equipment chosen.
 public struct ExerciseFilter: Hashable, Sendable {
     public var muscleGroups: Set<MuscleGroup>
     public var kind: ExerciseKind?
+    public var level: ClosedRange<Int>
     public var equipment: Set<EquipmentChoice>
 
     public init(
         muscleGroups: Set<MuscleGroup> = [],
         kind: ExerciseKind? = nil,
+        level: ClosedRange<Int> = Level.scale,
         equipment: Set<EquipmentChoice> = [],
     ) {
         self.muscleGroups = muscleGroups
         self.kind = kind
+        self.level = level
         self.equipment = equipment
     }
 
     /// Whether any filter is on.
     public var isOn: Bool {
-        !muscleGroups.isEmpty || kind != nil || !equipment.isEmpty
+        !muscleGroups.isEmpty || kind != nil || isLevelOn || !equipment.isEmpty
     }
 
     /// Chooses `kind`, or clears it when it is the one chosen.
@@ -290,17 +297,28 @@ extension NeedsSection: Sendable where Item: Sendable { }
 
 extension ExerciseList {
     /// The exercises matching `query` that pass `filter`, in its order (`ExerciseFilter`), and
-    /// those one piece of equipment short among the exercises that pass search, muscle, and
-    /// kind (`NeedsSection`), inside a section in the matches' order. An exercise is in the
-    /// matches or in one section, never both.
-    public func filtered(by filter: ExerciseFilter, matching query: String) -> FilteredExercises {
+    /// those one piece of equipment short among the exercises that pass the search and every
+    /// other filter (`NeedsSection`), inside a section in the matches' order. An exercise is in
+    /// the matches or in one section, never both. While the filters are those Swap exercise's
+    /// list opened with for `current`, it is among those that mainly work their muscles, though
+    /// it may have none set, and a search looks past them (`ExerciseFilter.inForce`).
+    public func filtered(
+        by filter: ExerciseFilter,
+        matching query: String,
+        openedFor current: Exercise.ID? = nil,
+    ) -> FilteredExercises {
+        let filter = filter.inForce(openedFor: current, matching: query)
         var byMatch: [ExerciseFilter.MuscleMatch: [Exercise]] = [:]
         for exercise in matching(query) where filter.passesKind(exercise) {
-            if let match = filter.muscleMatch(exercise) {
+            let isKept = exercise.id == current
+            if let match = filter.muscleMatch(exercise) ?? (isKept ? .everyGroupMainly : nil) {
                 byMatch[match, default: []].append(exercise)
             }
         }
-        let ordered = ExerciseFilter.MuscleMatch.allCases.flatMap { byMatch[$0, default: []] }
+        let ordered = easiestFirst(
+            ExerciseFilter.MuscleMatch.allCases.flatMap { byMatch[$0, default: []] },
+            in: filter,
+        )
         return FilteredExercises(
             matches: ordered.filter(filter.passesEquipment),
             alsoNeeds: NeedsSection.sections(
@@ -309,6 +327,23 @@ extension ExerciseList {
                 in: equipment,
                 uses: \.equipment,
             ),
+        )
+    }
+
+    /// The exercise Create makes from a search of `query`: named as typed, or `unusedName(_:)`'s
+    /// "New exercise" with nothing typed, with what `filter` carries as it narrows the list.
+    public func creation(
+        from query: String,
+        by filter: ExerciseFilter,
+        openedFor current: Exercise.ID? = nil,
+    ) -> CreatedExercise {
+        let filter = filter.inForce(openedFor: current, matching: query)
+        let typed = Self.createdName(from: query)
+        return CreatedExercise(
+            name: typed.isEmpty ? unusedName(Self.unnamedExerciseName) : typed,
+            muscleGroups: filter.carriedGroups,
+            equipment: filter.carriedEquipment,
+            kind: filter.carriedKind,
         )
     }
 

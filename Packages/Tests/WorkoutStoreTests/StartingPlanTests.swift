@@ -98,6 +98,21 @@ struct StartingPlanTests {
         #expect(done.weight == Weight(35, .pounds))
     }
 
+    @Test("Swapped partway, each exercise starts from its own rounds alone")
+    func swappedPartway() {
+        let sets = [(squat.id, 1, 12), (squat.id, 2, 10), ("lunge", 3, 5)].map { id, round, reps in
+            Fixture.set(id, round: round, .reps(reps), Weight(30, .pounds), row: row.id)
+        }
+        let done = Fixture.workoutSession(daysAgo: 0, sets)
+        #expect(done.lastLogged(squat.id)?.rounds.map(\.round) == [1, 2])
+        #expect(done.lastLogged("lunge")?.rounds.map(\.round) == [3])
+        // At different numbers a set, where each round logged counts.
+        var varied = row
+        varied.plan.repsBySet = SetValues(isVariable: true, values: [8, 8, 8, 8])
+        #expect(start(lastLogged: done.lastLogged(squat.id), on: varied).repsBySet.values
+            == [12, 10, 8, 8])
+    }
+
     @Test("Numbers kept while Constant, and a rest set by hand, stay with their row")
     func leavesTheRest() {
         var plan = row.plan

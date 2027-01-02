@@ -27,7 +27,8 @@ nonisolated extension RailDrag {
     /// Only a plain slot pairs: at a group's edge, the slot inside the group is the way in. Nor
     /// does the slot just outside the group the row was lifted from, `leaving`, its partners
     /// there: a drop there leaves the group, so a member dragged out of its superset doesn't
-    /// pair with the next row as it goes; a further slot, or the node, pairs it.
+    /// pair with the next row as it goes; a further slot, or the node, pairs it. `rest` is the
+    /// rows but the lifted one, on a rail with cards the slot's card's, so no pair spans two.
     static func pairing<ID: Hashable>(
         cardTop: CGFloat,
         gapTop: CGFloat,
@@ -42,10 +43,10 @@ nonisolated extension RailDrag {
         guard !isOutside(index, of: leaving, in: rest) else { return nil }
         let offset = cardTop - gapTop
         if offset <= -lean, index > 0, groups[rest[index - 1]] == nil {
-            return RailSlot(slot.place, joining: .above)
+            return slot.joining(.above)
         }
         if offset >= lean, index < rest.count, groups[rest[index]] == nil {
-            return RailSlot(slot.place, joining: .below)
+            return slot.joining(.below)
         }
         return nil
     }

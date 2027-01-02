@@ -80,11 +80,4 @@ struct BarSearchScrollTests {
     }
 }
 
-extension UIView {
-    /// Every view of `type` in this one, depth first.
-    fileprivate func views<Found: UIView>(of type: Found.Type) -> [Found] {
-        [self as? Found].compactMap(\.self) + subviews.flatMap { $0.views(of: type) }
-    }
-}
-
 #endif

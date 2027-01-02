@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-/// The three filters' buttons over Add exercise's list (`ExerciseListView`), alike whatever
+/// The filters' buttons over Add exercise's list (`ExerciseListView`), alike whatever
 /// they open, in the row the Workouts list's bar shares (`FilterButtonRow`): one line that
 /// scrolls sideways, led by Clear while a filter is on. Each change of the filter is one
 /// `.tapChange`
@@ -10,41 +10,66 @@ import WorkoutStore
 /// each button's fill and words crossfade and its width eases. No count shows: VoiceOver hears
 /// it with each change (`ExerciseListView.announcedFilter`). Under the buttons, while typed
 /// words name a filter's choice, the offer line (`FilterOfferLine`), whose button turns that
-/// choice on and takes its words out of the search; with no offer, no line. Muscle and
-/// Equipment open a sheet of chips through `onOpen`; Kind, which takes one at a time, is the
-/// system's menu.
+/// choice on and takes its words out of the search; with no offer, no line. Muscle, Level,
+/// and Equipment open a sheet through `onOpen`; Kind, which takes one at a time, is the
+/// system's menu. Over a progression, Level is the only one, and Clear is its.
 ///
 /// VoiceOver reads each button by its filter's name, "Muscle", with what is chosen as its
 /// value, "Chest, Back", and as selected while on: the words drawn change to the choice, and
 /// read alone they would lose which filter it is.
 struct FilterBar: View {
     @Binding var filter: ExerciseFilter
+    /// Whether a progression is what is listed (`ProgressionList`).
+    let isOverProgression: Bool
     /// Names the Equipment button's choices.
     let equipment: EquipmentList
     let onOpen: (FilterSheet) -> Void
-    /// What the typed words offer (`FilterOffer`), on a line right under the buttons.
-    let offers: [FilterOffer]
+    /// What is typed in search; what it offers (`FilterOffer`) is on a line right under the
+    /// buttons.
+    let query: String
     let onTake: (FilterOffer) -> Void
     /// How many picks Kind's menu has taken: the menu's identity (`kindMenu`).
     @State private var menuPicks = 0
 
     var body: some View {
+        let offers = FilterOffer.offers(in: query, given: filter, among: equipment)
         VStack(alignment: .leading, spacing: 0) {
-            FilterButtonRow(isOn: filter.isOn, shows: filter) {
-                filter = ExerciseFilter()
+            FilterButtonRow(
+                isOn: isOverProgression ? filter.isLevelOn : filter.isOn,
+                shows: [filter, isOverProgression] as [AnyHashable],
+            ) {
+                if isOverProgression {
+                    filter.level = Level.scale
+                } else {
+                    filter = ExerciseFilter()
+                }
             } buttons: {
-                Button { onOpen(.muscle) } label: {
-                    label("Muscle", choice: filter.muscleLabel)
+                if !isOverProgression {
+                    button("Muscle", choice: filter.muscleLabel, opens: .muscle)
+                        .transition(.opacity)
+                    kindMenu
+                        .transition(.opacity)
+                }
+                Button { onOpen(.level) } label: {
+                    FilterLabel(
+                        "Level",
+                        choice: filter.levelLabel,
+                        spoken: filter.levelSpoken,
+                        changesInPlace: true,
+                    )
                 }
                 .buttonStyle(.plain)
-                kindMenu
-                Button { onOpen(.equipment) } label: {
-                    label("Equipment", choice: filter.equipmentLabel(equipment))
+                if !isOverProgression {
+                    button(
+                        "Equipment",
+                        choice: filter.equipmentLabel(equipment),
+                        opens: .equipment,
+                    )
+                    .transition(.opacity)
                 }
-                .buttonStyle(.plain)
             }
             if !offers.isEmpty {
-                offerLine
+                offerLine(offers)
                     .padding(.horizontal, Spacing.md)
                     // Its buttons are small buttons of their own, so the line stands off the
                     // filters' buttons by more than the gap between two of them: the row's own
@@ -57,7 +82,7 @@ struct FilterBar: View {
     }
 
     /// The offer line: "Filter by" and a button per offer.
-    private var offerLine: FilterOfferLine {
+    private func offerLine(_ offers: [FilterOffer]) -> FilterOfferLine {
         FilterOfferLine(offers: offers.map { offer in
             FilterOfferLine.Offer(
                 title: offer.choice.name,
@@ -79,7 +104,7 @@ struct FilterBar: View {
                 })
             }
         } label: {
-            label("Kind", choice: filter.kindLabel)
+            FilterLabel("Kind", choice: filter.kindLabel)
         }
         // A pick makes a new button, which grows into its place as the others slide. The
         // closing menu shrinks back into the button it opened from: resized under it, that one
@@ -91,13 +116,13 @@ struct FilterBar: View {
         .buttonStyle(.plain)
     }
 
-    /// A filter's button: its choice, or its name while none is chosen, lit while on. VoiceOver
-    /// reads its name, then the choice, and selected while on.
-    private func label(_ name: String, choice: String?) -> some View {
-        FilterLabel(choice ?? name, isOn: choice != nil)
-            .accessibilityLabel(name)
-            .accessibilityValue(choice ?? "")
-            .accessibilityAddTraits(choice != nil ? .isSelected : [])
+    private func button(
+        _ name: String,
+        choice: String?,
+        opens sheet: FilterSheet,
+    ) -> some View {
+        Button { onOpen(sheet) } label: { FilterLabel(name, choice: choice) }
+            .buttonStyle(.plain)
     }
 
     /// The count VoiceOver hears with each change: "12 exercises", "1 exercise", "0 exercises".
@@ -106,12 +131,63 @@ struct FilterBar: View {
     }
 }
 
-/// A filter that takes several choices, and so opens a sheet of chips.
+/// A filter that opens a sheet: of chips, for one that takes several choices, or Level's.
 enum FilterSheet: Identifiable {
     case muscle
+    case level
     case equipment
 
     var id: Self {
         self
+    }
+}
+
+/// A filter's sheet: Muscle's and Equipment's of chips, Level's of shortcuts and a slider
+/// (`LevelSheet`), where the lit shortcut turns the filter off.
+struct ExerciseFilterSheet: View {
+    let sheet: FilterSheet
+    @Binding var filter: ExerciseFilter
+    /// The level of the exercise being swapped, which Level's shortcuts go around; nil
+    /// in Add exercise, and for one with none.
+    let current: Int?
+    let equipment: EquipmentList
+    let onDone: () -> Void
+
+    var body: some View {
+        switch sheet {
+        case .muscle:
+            ChipSheet(
+                title: "Muscle",
+                items: MuscleGroup.alphabetical,
+                chosen: $filter.muscleGroups,
+                name: \.name,
+                onDone: onDone,
+            )
+        case .level:
+            let shortcuts = Level.shortcuts(around: current)
+            LevelSheet(
+                shortcuts: shortcuts.map(\.name),
+                spokenShortcuts: shortcuts.map(\.spoken),
+                lit: shortcuts.firstIndex { $0.range == filter.level },
+                scale: Level.scale,
+                easiest: Level.easiest,
+                hardest: Level.hardest,
+                range: $filter.level,
+                marked: current,
+                onShortcut: { index in
+                    let range = shortcuts[index].range
+                    filter.level = filter.level == range ? Level.scale : range
+                },
+                onDone: onDone,
+            )
+        case .equipment:
+            ChipSheet(
+                title: "Equipment",
+                items: equipment.choices,
+                chosen: $filter.equipment,
+                name: equipment.name(of:),
+                onDone: onDone,
+            )
+        }
     }
 }

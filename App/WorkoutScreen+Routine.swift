@@ -7,8 +7,8 @@ extension WorkoutScreen {
     /// Under the workout's name: what it needs (`equipmentLine`) and, while a workout runs, how
     /// far along it is and how long it takes (`setsAndLength(_:)`), the equipment at the trailing
     /// edge on the same line where all of it fits there, else under it. When the workout is next
-    /// and how long it takes are in the bar (`WorkoutDay`), whose place the running workout's
-    /// heart rate and time take.
+    /// is in the bar (`WorkoutDay`), how long it takes heading its menu; a running workout's heart
+    /// rate and time take that place.
     @ViewBuilder var underTitle: some View {
         let sets = opensSetsLine ? setsText : nil
         if sets != nil || !equipmentNames.isEmpty {
@@ -57,7 +57,7 @@ extension WorkoutScreen {
     }
 
     private var equipmentNames: [String] {
-        session.exercises.equipment.names(of: workout.exercises.map(\.exercise).equipment)
+        session.exercises.equipment.names(of: drawnWorkout.exercises.map(\.exercise).equipment)
     }
 
     /// What the workout needs, every piece named, each in a tight rectangle (`Tags`),
@@ -114,7 +114,7 @@ extension WorkoutScreen {
     /// row's detail is (`SpacedParts`): the menu has nowhere to go mid-workout, and with nothing
     /// there it read as something missing (Dave, 2026-12-03).
     private func setsAndLength(_ sets: String) -> some View {
-        let parts = [sets, workout.length].compactMap(\.self)
+        let parts = [sets, drawnWorkout.length].compactMap(\.self)
         let isStacked = dynamicTypeSize.isAccessibilitySize
         return Text(AttributedString.monoNumbers(
             SpacedParts.text(parts, stacked: isStacked) ?? sets,

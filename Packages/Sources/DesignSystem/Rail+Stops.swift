@@ -4,6 +4,23 @@ import SwiftUI
 // waits for the rest's length.
 
 extension Rail {
+    /// The pulse on its way, and the dot waiting at a rest.
+    @ViewBuilder
+    func pulseRun(_ nodes: [AnyHashable: Anchor<CGPoint>], in proxy: GeometryProxy) -> some View {
+        RailPulseRun(
+            route: pulse.flatMap { route($0.from, $0.to, nodes, in: proxy) },
+            way: pulse?.way ?? .down,
+            run: pulse?.run ?? 0,
+            leavesNode: pulse?.from.isNode ?? true,
+            joinsNode: pulse?.to.isNode ?? true,
+        )
+        if let restDot, let center = point(of: .rest(in: restDot), nodes, in: proxy) {
+            // Comes and goes with the moves' pulses, never faded on their animations: lit
+            // under the plop as one lands, gone as the next sets off over it.
+            RestDot(center: center).transition(.identity)
+        }
+    }
+
     /// The way from `fromStop` to `toStop` for a pulse: up a superset's loop to its first member,
     /// from a later one in the same superset, on up the rail from the first member's node to the
     /// round's rest above it; straight along the rail otherwise, to or from a rest included.

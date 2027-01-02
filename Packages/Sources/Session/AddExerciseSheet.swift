@@ -8,18 +8,22 @@ public struct AddExerciseSheet: Identifiable {
     /// view state (an empty search, the top of the list, no pushed Customize) and none comes up
     /// with the last one's, as a row's sheet did (`RowSheet.opening`).
     public let id = UUID()
+    /// The section what is picked goes in, as from an empty one's own row; nil for the last.
+    public let section: WorkoutSection.ID?
 
-    public init() { }
+    public init(section: WorkoutSection.ID? = nil) {
+        self.section = section
+    }
 }
 
 extension AppSession {
     /// Opens Add exercise on the open workout's kept filter. The same ask while it is open
     /// changes nothing, so a double tap doesn't build the rising sheet again. Opened by hand, it
     /// takes the place of the opening New asked for (`takeAddExerciseOnShow(after:isTouched:)`).
-    public func openAddExercise() {
+    public func openAddExercise(in section: WorkoutSection.ID? = nil) {
         opensAddExerciseOnShow = nil
         guard addExercise == nil else { return }
-        addExercise = AddExerciseSheet()
+        addExercise = AddExerciseSheet(section: section)
     }
 
     /// Opens Add exercise if New asked for it as it made the workout showing (`startNew(from:)`),

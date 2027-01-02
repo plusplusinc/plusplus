@@ -11,7 +11,7 @@ import WorkoutStore
 /// The cards stay in the order they were made, whatever their times. A card's times open theirs to
 /// set (`TimeSheet`). "Add subroutine", under them, puts in a card with no days and no workouts
 /// (`addSubroutine()`). A card's menu renames it or, while there is another, deletes it, each
-/// asking first (`subroutineAlerts(_:session:onDelete:)`, `deleteSubroutine(_:)`). A workout drags
+/// asking first (`NameAlerts`, `deleteSubroutine(_:)`). A workout drags
 /// from one card into another, so the page holds the drag and draws the held row over them all
 /// (`ReorderDrag`). What holds for every card, reminders and Calendar, is in Settings.
 ///
@@ -41,7 +41,7 @@ struct RoutineScreen: View {
 
     @State var sheet: Sheet?
     /// What a card's menu asked, for its alert.
-    @State private var question = SubroutineQuestion()
+    @State private var question = NameQuestion<Subroutine.ID>()
     /// Add workout's height: medium as it opens, full once search or a filter is tapped.
     @State private var addDetent: PresentationDetent = .medium
     /// An added row's way in, from taking its place unseen to having entered
@@ -136,7 +136,14 @@ struct RoutineScreen: View {
         }
         .endWorkoutDialog(choosing: $pushedEnd, session: session)
         // Outside the stack, as the delete alert of Workouts is.
-        .subroutineAlerts($question, session: session, onDelete: deleteSubroutine)
+        .modifier(NameAlerts(
+            question: $question,
+            renameTitle: "Rename subroutine",
+            deleteMessage: "This deletes its schedule. Its workouts stay in Workouts.",
+            canName: Routine.canName,
+            onRename: session.rename,
+            onDelete: deleteSubroutine,
+        ))
         // Routine left, which a push over it isn't: a created workout's row still waits then.
         .onDisappear {
             arrival.stop()
@@ -187,7 +194,7 @@ struct RoutineScreen: View {
             ForEach(session.routine.subroutines) { subroutine in
                 card(of: subroutine, workouts: workouts)
             }
-            AddSubroutineButton(add: addSubroutine)
+            AddPill("Add subroutine", add: addSubroutine)
                 .accessibilityIdentifier("routine.addSubroutine")
         }
     }

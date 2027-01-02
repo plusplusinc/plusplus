@@ -132,15 +132,18 @@ extension LiveWorkout {
 
     /// The workout session as `edited` replaces the workout, its own numbers dropped where
     /// their set is gone or is no longer the one whose turn it is (a row removed, its round past
-    /// the new count, a row moved ahead of it), and each value dropped that no longer fits its
-    /// row: reps turned to a time, a weight gone.
+    /// the new count, a row moved ahead of it), or is another exercise's, its row swapped, and
+    /// each value dropped that no longer fits its row: reps turned to a time, a weight gone.
     func droppingOwnNumbers(for edited: Workout) -> WorkoutSession {
         guard let own = workoutSession.ownNumbers else { return workoutSession }
         let row = edited.exercises.first { $0.id == own.set.row }
         let stillCurrent = LiveWorkout(workout: edited, workoutSession: workoutSession)
             .currentSet == own.set
+        let isSwapped = workout.rowsSwapped(in: edited).contains(own.set.row)
         var dropped = workoutSession
-        dropped.ownNumbers = if let row, stillCurrent, own.set.round <= row.plan.sets {
+        dropped.ownNumbers = if let row, stillCurrent, !isSwapped,
+                                own.set.round <= row.plan.sets
+        {
             own.fitting(row.plannedNumbers(round: own.set.round))
         } else {
             nil

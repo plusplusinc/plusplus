@@ -54,6 +54,8 @@ struct WorkoutScreen: View {
     /// Where the touch down last came, which tells a tap on the list what to do, and the
     /// keyboard a picker waits on (`tappedList(at:)`).
     @State var titleTap = TapPastTitle()
+    /// The section the last of those taps adds to (`tappedToAdd(in:)`).
+    @State var tappedSection: WorkoutSection.ID?
     /// Whether the screen's foot shows the workout as empty: no Start, and the + low. It follows
     /// the exercises, but the first add and the last Remove change it only once their sheet has
     /// gone, so Start and the + are seen rising or going down (`settleFoot(after:)`).
@@ -87,6 +89,10 @@ struct WorkoutScreen: View {
     /// A created exercise being deleted, which Add exercise stops listing on its beat, before
     /// the store takes the delete (`deleteExercise(_:closing:)`).
     @State var leavingExercise: Exercise.ID?
+    /// A swap made and not yet shown (`showSwap()`): its row is drawn as it was, by everything
+    /// that draws the workout (`drawnWorkout`).
+    @State var swapHold: SwapHold?
+    @AccessibilityFocusState var focusedRow: WorkoutExercise.ID?
     /// While the list crossfades, when nothing in it animates but its fade.
     @State var isCrossfading = false
     /// Crossfading up to the list's top, how much of the list going out was under the bar, which
@@ -143,6 +149,13 @@ struct WorkoutScreen: View {
     @State var sequence = SequenceTask()
     /// What VoiceOver has been told (`announce(_:due:)`).
     @State var cues = SpokenCues()
+    /// The last change to the sections' cards, until the rows have settled (`changeSections(_:)`).
+    @State var cardChange: UUID?
+    /// The section whose name is being typed (`WorkoutScreen+Naming.swift`), where that is, and the
+    /// room under the list, out of sight, to scroll it over the keyboard.
+    @FocusState var namedSection: WorkoutSection.ID?
+    @State var naming = SectionNaming()
+    @State var hasNamingRoom = false
     @State var rowFrames = RowFrames()
     @State var keptNextLine = KeptNextLine()
     /// The workout session whose heart rate graph is open: it goes as that one ends, and the
@@ -183,8 +196,7 @@ struct WorkoutScreen: View {
         _turn = State(initialValue: turns ? page.map { .toWorkout($0.id, isUnderWay: false) } : nil)
         _opensOnCurrent = State(initialValue: session.workoutSession != nil)
         _phase = State(initialValue: LiveWorkoutPhase(
-            resuming: session.workoutSession
-                .map { LiveWorkout(workout: workout, workoutSession: $0) },
+            resuming: session.parts?.shown,
             at: .now,
         ))
         _footShowsEmpty = State(initialValue: workout.exercises.isEmpty)
@@ -223,7 +235,7 @@ struct WorkoutScreen: View {
             onTitle: { titleTap.touchDown(.onTitle) },
             perform: { touchedDownOutsideTitle() },
         )
-        .onKeyboardDown(for: $titleTap) { openPicker() }
+        .onKeyboardDown(for: $titleTap) { openPicker(in: tappedSection) }
         .finishing(self)
         .sensoryFeedback(.reached, trigger: landings)
         .sensoryFeedback(.made, trigger: setLogs)
@@ -281,8 +293,10 @@ struct WorkoutScreen: View {
         .modifier(AddExerciseOnArrival(session: session))
         // Cancelled as the screen goes, so the wait never outlives it.
         .task(id: createdWait) { await showCreated() }
+        .task(id: swapHold?.tapped) { await showSwap() }
         .task(id: restWatch) { await watchRest() }
         .timedSets(self)
+        .modifier(NamingSections(screen: self))
         .announcesReturn(self)
         // One row open at a time, closed by a scroll or a tap anywhere else, Start included,
         // so the container holds Start's bar as well as the scroll view.

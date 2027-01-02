@@ -23,12 +23,6 @@ extension WorkoutScreen {
         }
     }
 
-    /// How a member is joined to its partners, by name (`Workout.supersetText(of:)`); empty for a
-    /// plain row.
-    func supersetValue(_ id: WorkoutExercise.ID) -> String {
-        workout.supersetText(of: id) ?? ""
-    }
-
     /// Drawing a superset by a drag from a row's node, by the workout's rules.
     var regroup: RailRegroup<WorkoutExercise.ID> {
         RailRegroup { held, reach in
@@ -51,7 +45,7 @@ extension WorkoutScreen {
         withAnimation(.railChange) {
             workout.join(id, side)
         }
-        AccessibilityNotification.Announcement(supersetValue(id)).post()
+        AccessibilityNotification.Announcement(listed.supersetText(of: id) ?? "").post()
     }
 
     private func leaveSuperset(_ id: WorkoutExercise.ID) {

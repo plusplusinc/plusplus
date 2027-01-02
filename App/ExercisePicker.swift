@@ -6,7 +6,7 @@ import WorkoutStore
 /// with Close, its filters the open workout's, on until cleared (`AppSession.addExerciseFilter`).
 /// Picking one hands it back; the presenter closes the sheet. Its inline title and Close are
 /// drawn by the bar's search: Close turns into its field as it opens, which covers the title,
-/// and back as it closes. Opening search, or tapping Muscle or Equipment, takes the sheet to
+/// and back as it closes. Opening search, or tapping any filter but Kind, takes the sheet to
 /// full height, as the system's search does, whether or not a software keyboard comes up to
 /// push it. A swipe down closes the sheet at any time.
 ///
@@ -30,8 +30,9 @@ struct ExercisePicker<Customize: View>: View {
     /// Stores the exercise, closes the sheet, and adds its row; the flag says whether it still
     /// needs its name.
     let onCreate: (CreatedExercise, _ needsName: Bool) async -> Void
-    /// Delete's question for the exercise, below its title (`DeleteQuestion`).
-    let deleteMessage: (Exercise.ID) -> String
+    /// Delete's question for the exercise, below its title (`DeleteQuestion`), worked out before
+    /// it is asked: an alert keeps the words it came up with.
+    let deleteMessage: (Exercise.ID) async -> String
     /// Deletes the created exercise and its rows, from the confirming tap, showing its row
     /// leave the list (`WorkoutScreen.deleteExercise(_:closing:)`).
     let onDelete: (Exercise.ID) async -> Void
@@ -41,8 +42,13 @@ struct ExercisePicker<Customize: View>: View {
     /// The exercise whose Customize form is pushed.
     @State private var customizing: Exercise.ID?
     /// The created exercise Delete in the hold menu is asking about.
-    @State private var deleting: Exercise?
+    @State private var deleting: Deleting?
     @Environment(\.dismiss) private var dismiss
+
+    private struct Deleting {
+        let exercise: Exercise
+        let message: String
+    }
 
     var body: some View {
         NavigationStack {
@@ -66,20 +72,20 @@ struct ExercisePicker<Customize: View>: View {
         // Here, not on the row: under the list's green tint the alert's Cancel came out green,
         // where the form's is white.
         .alert(
-            "Delete \(deleting?.name ?? "")?",
+            "Delete \(deleting?.exercise.name ?? "")?",
             isPresented: Binding { deleting != nil } set: {
                 if !$0 {
                     deleting = nil
                 }
             },
             presenting: deleting,
-        ) { exercise in
+        ) { deleting in
             Button("Cancel", role: .cancel) { }
             Button("Delete exercise", role: .destructive) {
-                Task { await onDelete(exercise.id) }
+                Task { await onDelete(deleting.exercise.id) }
             }
-        } message: { exercise in
-            Text(deleteMessage(exercise.id))
+        } message: { deleting in
+            Text(deleting.message)
         }
     }
 
@@ -87,7 +93,12 @@ struct ExercisePicker<Customize: View>: View {
         HoldMenu(
             isCreated: exercises.original(id: exercise.id) == nil,
             onCustomize: { customizing = exercise.id },
-            onDelete: { deleting = exercise },
+            onDelete: {
+                Task {
+                    let message = await deleteMessage(exercise.id)
+                    deleting = Deleting(exercise: exercise, message: message)
+                }
+            },
         )
     }
 

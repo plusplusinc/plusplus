@@ -3,10 +3,10 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// In the top row, left of its last button: when the workout comes up next and how long it takes
-/// or, on a finished one's page, the day it was and how long it took, one button opening the
-/// workout's menu (`BarDay`).
-/// As the page and the workout turn into each other, one day rolls to the other where it is.
+/// In the top row, left of its last button: when the workout comes up next or, on a finished one's
+/// page, the day it was, one button opening the workout's menu (`BarDay`), whose heading has how
+/// long it takes or took. As the page and the workout turn into each other, one day rolls to the
+/// other where it is.
 struct WorkoutDay: View {
     let session: AppSession
     /// The finished workout showing, or nil for the open workout itself.
@@ -42,14 +42,15 @@ struct WorkoutDay: View {
         if log == nil || workoutSession != nil {
             let line = line ?? WorkoutNext.Line(next: .notScheduled, spoken: "Not scheduled")
             let workout = workoutSession.map { session.workout(of: $0)?.id } ?? session.current.id
-            let length = workoutSession?.length ?? session.current.estimate
+            // With its workout deleted there is no menu to head, so the bar has the length.
+            let deleted = workout == nil ? workoutSession : nil
             BarDay(
                 workoutSession.map { .init(done: $0.dayText(locale: locale)) } ?? .init(line.next),
-                time: workoutSession == nil ? line.time : nil,
-                length: length?.shortLength(locale: locale),
+                detail: workoutSession == nil ? line.time : deleted?.length
+                    .shortLength(locale: locale),
                 spoken: [
                     workoutSession?.spokenDay(locale: locale) ?? line.spoken,
-                    length?.spokenLength(locale: locale),
+                    deleted?.length.spokenLength(locale: locale),
                 ].compactMap(\.self).joined(separator: ", "),
                 // Its rows only while they can be opened.
                 menu: workout.map {
@@ -73,9 +74,13 @@ struct WorkoutDay: View {
             : WorkoutNext(session, openedFrom: openedFrom, calendar: .current)
             .screenLine(of: workout, locale: locale)?.words ?? .notScheduled
         return WorkoutMenu(
-            showing: shown.map { .log($0.id) } ?? .workout,
+            showing: shown.map { .log(.init($0, locale: locale)) }
+                ?? .workout(length: session.current.length),
             next: next,
-            logs: session.logRows(of: workout, showing: shown?.id, locale: locale),
+            subroutines: session.routine.subroutines(having: workout)
+                .map { session.routine.name(of: $0.id) },
+            logs: session.logs(of: workout, besides: shown?.id)
+                .map { .init($0, locale: locale) },
             adding: adding(workout),
             openWorkout: { shown.map(openWorkout) },
             openRoutine: {
@@ -85,15 +90,15 @@ struct WorkoutDay: View {
         )
     }
 
-    /// The subroutines that `workout` can be added to, in the order of their cards.
+    /// Add to routine, for a workout in no subroutine (`Routine.subroutinesOffered(to:)`).
     private func adding(_ workout: Workout.ID) -> WorkoutMenu.Adding? {
         let routine = session.routine
-        let lacking = routine.subroutines.filter { !$0.order.contains(workout) }
-        guard let first = lacking.first else { return nil }
-        guard routine.subroutines.count > 1 else {
+        let offered = routine.subroutinesOffered(to: workout)
+        guard let first = offered.first else { return nil }
+        guard offered.count > 1 else {
             return .toRoutine { addToRoutine(workout, in: first.id) }
         }
-        return .toOne(of: lacking.map { .init(id: $0.id, name: routine.name(of: $0.id)) }) {
+        return .toOne(of: offered.map { .init(id: $0.id, name: routine.name(of: $0.id)) }) {
             addToRoutine(workout, in: $0)
         }
     }

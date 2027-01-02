@@ -67,7 +67,12 @@ struct ExerciseListSnapshotTests {
 
     /// Customize's Equipment from Medicine ball down: pieces of the person's own among the
     /// built-ins by name, each with a hold menu, ending in the row that creates one.
-    private func equipment(_ items: [String], checked: Set<String>, create: String) -> some View {
+    private func equipment(
+        _ items: [String],
+        checked: Set<String>,
+        create: String,
+        choice: ((String) -> ChecklistChoice?)? = nil,
+    ) -> some View {
         NavigationStack {
             Checklist(
                 title: "Equipment",
@@ -75,6 +80,7 @@ struct ExerciseListSnapshotTests {
                 checked: .constant(checked),
                 create: ChecklistCreate(title: create) { },
                 menu: { _ in ChecklistMenu(onEdit: { }, onDelete: { }) },
+                choice: choice,
                 name: { $0 },
             )
         }
@@ -87,6 +93,27 @@ struct ExerciseListSnapshotTests {
                 ["Medicine ball", "Pull-up bar", "Rings", "TRX"],
                 checked: ["TRX"],
                 create: "Create equipment",
+            )
+            // Room for Create equipment at AX5 too.
+            .frame(height: 720),
+            width: Self.screenWidth,
+            includingLight: true,
+        )
+    }
+
+    @Test("Dumbbells' menu of how many before its check, the row no taller; at AX5, under its name")
+    func checklistWithChoice() {
+        let choice = ChecklistChoice(
+            "How many dumbbells",
+            options: ["One", "Two"],
+            picked: .constant(1),
+        )
+        assertThemedSnapshots(
+            of: equipment(
+                ["Bench", "Dumbbells", "Kettlebell"],
+                checked: ["Bench", "Dumbbells"],
+                create: "Create equipment",
+                choice: { $0 == "Dumbbells" ? choice : nil },
             )
             // Room for Create equipment at AX5 too.
             .frame(height: 720),
@@ -143,7 +170,7 @@ struct ExerciseListSnapshotTests {
     private func filterRow(_ labels: [(String, Bool)]) -> some View {
         let isOn = labels.contains { $0.1 }
         return FilterButtonRow(isOn: isOn, shows: isOn) { } buttons: {
-            ForEach(labels, id: \.0) { FilterLabel($0.0, isOn: $0.1) }
+            ForEach(labels, id: \.0) { FilterLabel($0.0, choice: $0.1 ? $0.0 : nil) }
         }
     }
 

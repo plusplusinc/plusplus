@@ -34,6 +34,8 @@ public struct WirePlan: Codable, Equatable, Sendable {
         var rest: Int
         var supersetID: UUID?
         var roundRest: Int?
+        /// Which of the plan's `sections` it is in.
+        var sectionID: UUID?
 
         /// The plan these numbers spell, its rest set by hand to the seconds it came as.
         var plan: ExercisePlan {
@@ -68,10 +70,14 @@ public struct WirePlan: Codable, Equatable, Sendable {
     var id: UUID
     var name: String
     var rows: [Row]
+    /// Its sections, in order; nil, and left out, for none. A Watch build without them ignores
+    /// them and shows none, and the phone puts that Watch's sets in the sections it has.
+    var sections: [WireSection]?
 
     init(_ workout: Workout, zones: [HeartRateRange] = []) {
         id = workout.id
         name = workout.name
+        sections = workout.sections.isEmpty ? nil : workout.sections.map(WireSection.init)
         rows = workout.exercises.map { row in
             let setTargets = row.isVariable(.target) ? row.plannedSets.amounts(of: .target) : nil
             let isDistance = row.plan.target.measure == .distance
@@ -93,18 +99,20 @@ public struct WirePlan: Codable, Equatable, Sendable {
                 rest: row.rest,
                 supersetID: row.supersetID,
                 roundRest: workout.restAfterRound(of: row.id),
+                sectionID: row.sectionID,
             )
         }
     }
 
     /// The workout, its rests set by hand to the seconds they came as.
     public var workout: Workout {
-        Workout(id: id, name: name, exercises: rows.map { row in
+        let exercises = rows.map { row in
             WorkoutExercise(
                 id: row.id,
                 exercise: Exercise(
                     id: row.exerciseID,
                     name: row.name,
+                    level: nil,
                     muscleGroups: [],
                     plan: ExercisePlan(sets: row.sets, target: row.target.target),
                     load: row.load.flatMap(Load.init(wire:)),
@@ -114,8 +122,33 @@ public struct WirePlan: Codable, Equatable, Sendable {
                 plan: row.plan,
                 supersetID: row.supersetID,
                 roundRest: row.roundRest.map { Rest.byHand(seconds: $0) } ?? .neverSet,
+                sectionID: row.sectionID,
             )
-        })
+        }
+        var workout = Workout(
+            id: id,
+            name: name,
+            exercises: exercises,
+            sections: (sections ?? []).map(\.section),
+        )
+        workout.normalizeSections()
+        return workout
+    }
+}
+
+/// A section: a workout's, or the one a set was logged in.
+public struct WireSection: Codable, Equatable, Sendable {
+    var id: UUID
+    /// Empty where it has none.
+    var name: String
+
+    init(_ section: WorkoutSection) {
+        id = section.id
+        name = section.name
+    }
+
+    var section: WorkoutSection {
+        WorkoutSection(id: id, name: name)
     }
 }
 
@@ -229,6 +262,8 @@ public struct WireLogged: Codable, Equatable, Sendable {
     var restAdjustment: Int
     var restSkippedAt: Double?
     var timeAdded: Int
+    /// Nil, and left out, without one, and from a build before sections.
+    var section: WireSection?
 
     init(_ logged: LoggedSet) {
         id = logged.id
@@ -244,6 +279,7 @@ public struct WireLogged: Codable, Equatable, Sendable {
         restAdjustment = logged.restAdjustment
         restSkippedAt = logged.restSkippedAt
         timeAdded = logged.timeAdded
+        section = logged.section.map(WireSection.init)
     }
 
     var logged: LoggedSet {
@@ -258,6 +294,7 @@ public struct WireLogged: Codable, Equatable, Sendable {
             numbers: SetNumbers(target, weight),
             plannedNumbers: SetNumbers(plannedTarget, plannedWeight),
             loggedAt: loggedAt,
+            section: section?.section,
         )
         logged.clockWhenLogged = clockWhenLogged
         logged.restAdjustment = restAdjustment

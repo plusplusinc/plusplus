@@ -8,7 +8,11 @@ extension Rail {
     /// The well of the rows from `rows.lowerBound` to `rows.upperBound` in the rail's space, with
     /// `card`'s ends, or nil until the rows have reported their nodes.
     func wellOutline(rows: ClosedRange<CGFloat>, card: WellCard = WellCard()) -> WellOutline? {
-        railNode.map { WellOutline(rows: rows, node: $0, pen: pen, card: card) }
+        railNode.map { node in
+            cards.isEmpty
+                ? WellOutline(rows: rows, node: node, pen: pen, card: card)
+                : WellOutline(inCard: rows, node: node, pen: pen, card: card)
+        }
     }
 
     /// While a row is held, the well of the superset the held row is in, or would be in if
@@ -26,6 +30,7 @@ extension Rail {
                     HeldWellFill(
                         outline: held.outline,
                         width: proxy.size.width,
+                        isInCard: !cards.isEmpty,
                         isReleased: drag.isReleased,
                         hasRisen: isMoment,
                     )
@@ -45,15 +50,22 @@ extension Rail {
     /// row's superset's well where the card leads it, or the first row, moved up out of a pair's
     /// way. Read from the drag's state, the card placed where its slot puts it, not where the
     /// finger has it, so it changes only as a pair forms or comes apart, not as the finger wobbles.
+    ///
+    /// On a rail with cards the first one's head is above every row, so only a pair's moving it
+    /// up asks for room, as far as it moves.
     func roomAbove(_ drag: RailDragState<RowID>) -> CGFloat {
+        let pieces = pieces(shownRows)
+        let shifts = pairShifts(pieces).pieces
+        if !cards.isEmpty {
+            return max(0, -(pieces.first.flatMap { shifts[$0.id] } ?? 0))
+        }
         guard !drag.isReleased, !drag.isOverBar, let rest = wellOutline(rows: 0 ... 0)?.top
         else { return 0 }
-        let ids = shownRows.map(\.id)
         // A paired card lies over its partner, below its gap or above it.
         let lead = !drag.isPaired ? 0 : drag.slot.joining == .below ? drag.shift : -drag.shift
         var top = heldWell(drag, cardY: gapTop(of: drag) + lead)?.outline.top ?? rest
-        if let first = ids.first, first != drag.lifted {
-            top = min(top, rest + (pairShifts(ids).rows[first] ?? 0))
+        if let first = pieces.first?.id, first != .row(drag.lifted) {
+            top = min(top, rest + (shifts[first] ?? 0))
         }
         return max(0, rest - top)
     }

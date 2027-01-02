@@ -19,7 +19,9 @@ enum SetPageTap: Equatable {
 /// rest between two exercises is on the next one: "next" over its name, its dot gray, its place
 /// and plan under its bars on one line, or its place alone where both don't fit, its weight
 /// always, through "Start in" too. As that rest ends, "next" fades and the dot turns green, the
-/// name staying where it is.
+/// name staying where it is. As a section starts, its name shows alone over the middle for
+/// `WatchFace.openingLength`, or until a key is tapped (`SectionName`), the middle and the keys as
+/// they are; then the exercise's words fade in.
 struct SetPage: View {
     let face: WatchFace
     /// The heart rate at the trailing inset (`captionLine`, `CaptionHeartRate`).
@@ -37,8 +39,11 @@ struct SetPage: View {
     @State private var countLabeled = false
     /// Whether the ride's bar has room, and so shows.
     @State private var barShown = false
+    /// The sections whose names have shown, each once in a time through the workout.
+    @State private var opened: Set<WatchFace.Opening.Start> = []
 
     var body: some View {
+        let opening = face.opening.flatMap { opened.contains($0.id) ? nil : $0 }
         WatchScreen(clipsUnderClock: true, topGap: WatchPage.captionGap, keyGap: keyGap) {
             VStack(alignment: .leading, spacing: 0) {
                 header
@@ -61,6 +66,7 @@ struct SetPage: View {
                 }
                 .watchPart(.progress)
             }
+            .modifier(GivesWay(isAway: opening != nil))
         } middle: {
             MiddleOverBar(hold: hold) { countScale in
                 WatchMiddle(
@@ -85,14 +91,41 @@ struct SetPage: View {
         } keys: {
             SetPageKeys(key: face.key) {
                 turning.letGo()
+                endOpening()
                 tap($0)
             }
             .watchPart(.keys)
         } besideClock: {
             next
+                .modifier(GivesWay(isAway: opening != nil))
+        } overTop: {
+            // Kept, and faded, so it is not a view coming and going in the page's own move.
+            if let name = face.opening?.name {
+                SectionName(name: name)
+                    .modifier(GivesWay(isAway: opening == nil))
+                    .allowsHitTesting(false)
+                    .watchFadeIn(.progress)
+            }
         }
         .watchMove(on: face.exercise, alignment: .topLeading)
+        .task(id: face.opening?.id) { await showsOpening() }
         .modifier(CrownPage(face: face, turning: turning))
+    }
+
+    /// Tells VoiceOver the section's name as it comes up, and takes it away once it has shown.
+    private func showsOpening() async {
+        guard let opening = face.opening, !opened.contains(opening.id) else { return }
+        AccessibilityNotification.Announcement(opening.name).post()
+        try? await Task.sleep(for: .seconds(WatchFace.openingLength), tolerance: .zero)
+        if !Task.isCancelled {
+            endOpening()
+        }
+    }
+
+    private func endOpening() {
+        if let opening = face.opening {
+            opened.insert(opening.id)
+        }
     }
 
     /// The number the crown has.

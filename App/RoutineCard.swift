@@ -212,20 +212,10 @@ struct RoutineCard: View {
                     }
                 }
             }
-            // The system draws a swiped action `WorkoutsScreen.swipeInset` from the end of the
-            // view it swipes: that view reaches past the row's content into the card's inset,
-            // so Remove sits as far from the content as the content sits from the card's edge
-            // at rest, and ends in line with the row's line, as Workouts' Delete does. The row
-            // is laid out, and held, at its content's width.
-            .padding(.trailing, Self.swipeRoom)
-            .rowSwipe("Remove", value: id, tint: .pp(.rail)) { id in
+            .cardRowRemove(id) { id in
                 withAnimation(.snappy) { session.removeFromRoutine(id, in: subroutine.id) }
             }
-            .padding(.trailing, -Self.swipeRoom)
     }
-
-    /// How far a row's swipe reaches past its content into the card's inset.
-    private static let swipeRoom = Spacing.md - WorkoutsScreen.swipeInset
 }
 
 /// A workout's row as its card shows it, and as the page does while it is held.

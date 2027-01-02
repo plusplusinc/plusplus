@@ -35,6 +35,12 @@ public enum WatchFixture: String, CaseIterable, Sendable {
     case nextPair
     case startInSide
     case superset
+    /// Resting before the first exercise of a section, its name over the exercise's, and the
+    /// start of a workout whose first has one.
+    case sectionRest
+    case sectionStart
+    /// In the last section, its exercise swapped after a set: two rows under one name.
+    case sectionSwap
     /// Resting between a superset's two rounds, the first done: the push-up comes next.
     case supersetRest
     /// The same, paused through that rest.
@@ -83,6 +89,9 @@ public enum WatchFixture: String, CaseIterable, Sendable {
         case .nextLight: Self.run(Self.shoulderWorkout, sets: 1, then: 10)
         case .nextPair: Self.run(Self.shoulderWorkout, sets: 4, then: 10)
         case .startInSide: Self.run(Self.singleArmWorkout, sets: 0, then: 0)
+        case .sectionRest: Self.run(Self.sectionsWorkout, sets: 8, then: 1)
+        case .sectionStart: Self.run(Self.sectionsWorkout, sets: 0, then: 0)
+        case .sectionSwap: Self.swappedInSection
         case .superset: Self.run(Self.supersetWorkout, sets: 2, then: 40)
         case .supersetRest: Self.run(Self.supersetDemo, sets: 2, then: 14)
         case .supersetRestPaused: Self.pausedInRest(Self.supersetDemo, sets: 2, then: 14)
@@ -107,155 +116,24 @@ public enum WatchFixture: String, CaseIterable, Sendable {
         Workout(name: "Superset demo", exercises: supersetRows(sets: 2))
     }
 
-    // MARK: The workouts
-
-    static let benchWorkout = Workout(name: "Push day", exercises: [
-        row("barbell-bench-press", sets: 3, .reps(5), Weight(45, .pounds), rest: 60),
-    ])
-
-    static let pushDayWorkout = Workout(name: "Push day", exercises: [
-        row("barbell-bench-press", sets: 3, .reps(5), Weight(45, .pounds), rest: 60),
-        row("push-up", sets: 3, .reps(12), nil, rest: 45),
-        row("pull-up", sets: 3, .reps(6), nil, rest: 60),
-    ])
-
-    static let chestDayWorkout = Workout(name: "Chest day", exercises: [
-        row("push-up", sets: 3, .reps(12), nil, rest: 45),
-        row("barbell-bench-press", sets: 3, .reps(5), Weight(45, .pounds), rest: 60),
-        row("dumbbell-row", sets: 3, .reps(10), Weight(25, .pounds), rest: 60),
-        row("plank", sets: 3, .time(seconds: 60), nil, rest: 30),
-        row("pull-up", sets: 3, .reps(8), nil, rest: 60),
-    ])
-
-    static let plankWorkout = Workout(name: "Core", exercises: [
-        row("plank", sets: 3, .time(seconds: 60), nil, rest: 30),
-    ])
-
-    static let runWorkout = Workout(name: "Intervals", exercises: [
-        row("running", sets: 4, .distance(Distance(1.5, .miles)), nil, rest: 60),
-    ])
-
-    /// A 30-minute ride held to 121 to 138, as the phone sends one.
-    static func rideWorkout(sets: Int) -> Workout {
-        var ride = row(
-            "stationary-bike-ride",
-            sets: sets,
-            .time(seconds: 1800),
-            nil,
-            rest: 60,
-        )
-        ride.plan.heartRateTarget = .range(HeartRateRange(low: 121, high: 138))
-        return Workout(name: "Easy ride", exercises: [ride])
+    /// Two named sections, run on the Watch alone from Start with no tap: each one's name comes
+    /// up, the second's at the log a timed set's count ends in, for a recording of both.
+    public static var sectionsDemo: Workout {
+        var workout = Workout(name: "Sections demo", exercises: [
+            row("plank", sets: 1, .time(seconds: 5), nil, rest: 15),
+            row("barbell-bench-press", sets: 2, .reps(5), Weight(45, .pounds), rest: 15),
+        ])
+        workout.startSection(at: workout.exercises[1].id)
+        workout.renameSection(workout.sections[0].id, to: "Warm up")
+        workout.renameSection(workout.sections[1].id, to: "Cool down on the mat with the kids")
+        return workout
     }
 
-    static let rowWorkout = Workout(name: "Pull day", exercises: [
-        row("dumbbell-row", sets: 3, .reps(10), Weight(25, .pounds), rest: 60),
-    ])
-
-    static let singleArmWorkout = Workout(name: "Push day", exercises: [
-        singleArmRow(sets: 3, rest: 60),
-    ])
-
-    static let benchThenSingleArmWorkout = Workout(name: "Push day", exercises: [
-        row("barbell-bench-press", sets: 1, .reps(5), Weight(45, .pounds), rest: 60),
-        singleArmRow(sets: 3, rest: 60),
-    ])
-
-    static let supersetWorkout = Workout(name: "Upper body", exercises: supersetRows(sets: 3))
-
-    /// A light weight on a name that takes two lines, then a dumbbell in each hand.
-    static let shoulderWorkout = Workout(name: "Shoulders", exercises: [
-        row("push-up", sets: 1, .reps(12), nil, rest: 60),
-        createdRow(
-            "Chest-supported dumbbell lateral raise",
-            sets: 3,
-            .reps(10),
-            pounds: 2.5,
-            rest: 60,
-        ),
-        createdRow("Dumbbell squat", sets: 3, .reps(10), pounds: 30, rest: 60),
-    ])
-
-    /// A created exercise with a long name, done a side at a time.
-    private static func singleArmRow(sets: Int, rest: Int) -> WorkoutExercise {
-        createdRow(
-            "Single-arm dumbbell bench press",
-            sets: sets,
-            .reps(8),
-            pounds: 30,
-            rest: rest,
-            isPerSide: true,
-        )
-    }
-
-    /// A created exercise with dumbbells: one in each hand, or, a side at a time, one.
-    private static func createdRow(
-        _ name: String,
-        sets: Int,
-        _ target: SetTarget,
-        pounds: Double,
-        rest: Int,
-        isPerSide: Bool = false,
-    ) -> WorkoutExercise {
-        WorkoutExercise(
-            exercise: Exercise(created: CreatedExercise(
-                id: "created:" + name.lowercased().replacing(" ", with: "-"),
-                name: name,
-                muscleGroups: [.chest],
-                equipment: [.dumbbells],
-                isPerSide: isPerSide,
-                createdAt: start,
-            )),
-            plan: ExercisePlan(
-                sets: sets,
-                target: target,
-                weight: Weight(pounds, .pounds),
-                rest: .byHand(seconds: rest),
-            ),
-        )
-    }
-
-    private static func supersetRows(sets: Int) -> [WorkoutExercise] {
-        let group = UUID()
-        return [
-            WorkoutExercise(
-                exercise: exercise("push-up"),
-                plan: ExercisePlan(sets: sets, target: .reps(12), rest: .byHand(seconds: 0)),
-                supersetID: group,
-                roundRest: .byHand(seconds: 30),
-            ),
-            WorkoutExercise(
-                exercise: exercise("pull-up"),
-                plan: ExercisePlan(sets: sets, target: .reps(6), rest: .byHand(seconds: 0)),
-                supersetID: group,
-                roundRest: .byHand(seconds: 30),
-            ),
-        ]
-    }
-
-    private static func row(
-        _ id: String,
-        sets: Int,
-        _ target: SetTarget,
-        _ weight: Weight?,
-        rest: Int,
-    ) -> WorkoutExercise {
-        WorkoutExercise(
-            exercise: exercise(id),
-            plan: ExercisePlan(
-                sets: sets,
-                target: target,
-                weight: weight,
-                rest: .byHand(seconds: rest),
-            ),
-        )
-    }
-
-    private static func exercise(_ id: String) -> Exercise {
-        guard let exercise = Exercise.builtIn(id: id) else {
-            preconditionFailure("No built-in exercise \(id)")
-        }
-        return exercise
+    private static var swappedInSection: (LiveWorkout, Date) {
+        var (live, now) = run(sectionsWorkout, sets: 9, then: 1)
+        let other = row("push-up", sets: 2, .reps(12), nil, rest: 60)
+        live.workout.swap(live.workout.exercises[4].id, for: other, in: .builtIn)
+        return (live, now)
     }
 
     // MARK: Running them

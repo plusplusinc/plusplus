@@ -31,10 +31,20 @@ extension View {
 
     /// While `isOn`, marks this view's top as where a `roomToLand(top:fromMark:)` around it
     /// lands. One view at a time is marked. Off, the top goes on a guide nothing reads, so the
-    /// view stays the same view either way.
-    public func landingMark(_ isOn: Bool) -> some View {
-        alignmentGuide(isOn ? .landing : .unmarked) { $0[.top] }
+    /// view stays the same view either way. A card's head passes the `tallest` it lands at
+    /// (`headLands(_:upTo:)`): taller, the mark is its bottom, where the row under it starts.
+    public func landingMark(_ isOn: Bool, upTo tallest: CGFloat = .infinity) -> some View {
+        alignmentGuide(isOn ? .landing : .unmarked) {
+            headLands($0.height, upTo: tallest) ? $0[.top] : $0[.bottom]
+        }
     }
+}
+
+/// Whether a list lands the row first in a card by the card's top, its head in view, rather than
+/// by the row's own: not under a head taller than `tallest`, as a long name is at the largest text
+/// sizes, which would leave the row too little of the screen.
+public nonisolated func headLands(_ height: CGFloat, upTo tallest: CGFloat) -> Bool {
+    height <= tallest
 }
 
 extension VerticalAlignment {
@@ -93,6 +103,19 @@ private struct RoomToLand: Layout {
         // Measured only: placed at the top with no size of its own in the room.
         subviews.dropFirst().first?.place(at: bounds.origin, anchor: .topLeading, proposal: .zero)
     }
+}
+
+/// Where a list lands what is at `top` in its content, a row's top or its card's, once the row
+/// `leaving` has shrunk back to `pitch`, its height at rest: what is above that row stays where it
+/// is, and what is below rises by all the row gives back, whatever lies between them. Nil when
+/// that isn't known.
+public nonisolated func listLanding(
+    of top: CGFloat,
+    leaving: CGRect,
+    restingAt pitch: CGFloat?,
+) -> CGFloat? {
+    guard top > leaving.minY else { return max(top, 0) }
+    return pitch.map { max(top - (leaving.height - $0), 0) }
 }
 
 /// Its content, with room under it while `isOn` or while the list's rows resize.

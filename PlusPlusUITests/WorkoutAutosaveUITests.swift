@@ -47,7 +47,10 @@ final nonisolated class WorkoutAutosaveUITests: XCTestCase {
         XCTContext.runActivity(named: "A typed name stays as exercises change") { _ in
             // The created exercise, back in the picker's list with its equipment after the
             // relaunch.
-            app.addExercise("Ring row with rotation, Bench, Blocks, rings", searching: "ring row")
+            app.addExercise(
+                "Ring row with rotation, Bench, Blocks, dumbbells, rings",
+                searching: "ring row",
+            )
             // The name comes with the row, so it would already have changed.
             XCTAssertEqual(title.value as? String, "Push pull")
             XCTAssertTrue(title.inkIsWhite(against: gray), "The typed name is not white")
@@ -154,7 +157,7 @@ final nonisolated class WorkoutAutosaveUITests: XCTestCase {
             let rows = app.exerciseRows
             let (first, last) = (rows.element(boundBy: 0), rows.element(boundBy: 2))
             // Above the first row's middle, so its gap opens above the first row.
-            last.center.holdAndDrag(to: first.center.down(-0.2 * first.frame.height))
+            last.center.holdAndDrag(to: first.center.besideMenu(down: -0.2 * first.frame.height))
             let moved = ["Pull-up", "Barbell bench press", "Pull-up"]
             XCTAssertEqual(reading(app.exerciseNames, becoming: moved, within: 2), moved)
         }

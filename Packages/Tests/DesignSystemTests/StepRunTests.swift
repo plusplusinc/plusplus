@@ -34,5 +34,13 @@ struct StepRunTests {
         #expect(large.keyWidth(in: 330) == 62)
         #expect(large.keys(in: 330).minus == 76)
         #expect(columns(value: 200, name: 120).keyWidth(in: 330) == 60)
+        // With sides, narrower, for their letters.
+        let sides = StepLineLayout.Columns(
+            valueWidth: 72,
+            nameWidth: 104,
+            sideWidth: 28,
+            isStacked: false,
+        )
+        #expect(sides.keyWidth(in: 330) == 70)
     }
 }

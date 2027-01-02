@@ -37,6 +37,22 @@ struct AppSessionInProgressTests {
         return told.withLock(\.self)
     }
 
+    /// As an edit's is (`AppSessionEditTests`).
+    @Test("A screen that draws as it hears of a logged set draws the set logged")
+    func setIsInPlaceWhenHeard() {
+        let session = Self.session()
+        session.start(on: Self.workout.id)
+        let drawn = Mutex<Int?>(nil)
+        withObservationTracking { _ = session.workoutSession } onChange: {
+            let heard = MainActor.assumeIsolated { session.workoutSession?.sets.count }
+            drawn.withLock { $0 = heard }
+        }
+
+        session.log(PlannedSet(row: Self.workout.exercises[0].id, round: 1, side: nil))
+
+        #expect(drawn.withLock(\.self) == 1)
+    }
+
     @Test("Start and Discard are told to other screens; sets logged and rests skipped are not")
     func toldOnlyOfStartAndEnd() {
         let session = Self.session()

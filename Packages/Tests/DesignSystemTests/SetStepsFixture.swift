@@ -12,6 +12,11 @@ struct SetStepsFixture {
     var unit = "reps"
     var hasRuler = false
     var isTime = false
+    /// The right side's value of each set with one for each side, by its place; nil inside for a
+    /// side never logged. With none, no set has sides.
+    var rights: [Int: String?] = [:]
+    var isDone = false
+    var onSplit: (Int, Bool) -> Void = { _, _ in }
     var onVary: (Bool) -> Void = { _ in }
     var onStep: (Int, StepKey) -> Void = { _, _ in }
 
@@ -31,19 +36,37 @@ struct SetStepsFixture {
             isTime: isTime,
             isVariable: Binding { isVariable } set: { onVary($0) },
             lines: values.enumerated().map { index, value in
-                let number = Double(value) ?? 0
-                return SetSteps.Line(
+                SetSteps.Line(
                     id: index + 1,
                     name: "\(word) \(index + 1)",
-                    value: value,
-                    number: number,
-                    spokenValue: "\(value) \(unit)",
-                    canDecrease: true,
-                    canIncrease: true,
-                    ruler: hasRuler ? ValueRuler(value: number, range: 0 ... 1000) { _ in } : nil,
+                    numbers: numbers(index, value),
+                    canSplit: !rights.isEmpty && rights[index] != .some(nil),
                 )
             },
-            onStep: onStep,
+            onStep: { set, _, key in onStep(set, key) },
+            onSplit: rights.isEmpty ? nil : onSplit,
+        )
+    }
+
+    private func numbers(_ index: Int, _ value: String) -> [SetSteps.Number] {
+        guard let right = rights[index] else { return [number(value)] }
+        let side = SetSteps.Number.Side(letter: "R", name: "right")
+        return [
+            number(value, side: .init(letter: "L", name: "left")),
+            right.map { number($0, side: side) } ?? .init(notLogged: side),
+        ]
+    }
+
+    private func number(_ value: String, side: SetSteps.Number.Side? = nil) -> SetSteps.Number {
+        let number = Double(value) ?? 0
+        return .init(
+            side: side,
+            value: value,
+            number: number,
+            spokenValue: "\(value) \(unit)",
+            canDecrease: true,
+            canIncrease: true,
+            ruler: hasRuler ? ValueRuler(value: number, range: 0 ... 1000) { _ in } : nil,
         )
     }
 
@@ -55,13 +78,14 @@ struct SetStepsFixture {
     }
 
     /// The whole row, reading `value`.
-    func row(_ value: String, isOpen: Bool = true) -> some View {
+    func row(_ value: RowValue, isOpen: Bool = true) -> some View {
         ValueRow(
             label: label,
-            value: RowValue(value),
+            value: value,
             number: Double(values[0]) ?? 0,
-            spokenValue: value,
+            spokenValue: value.text,
             isOpen: isOpen,
+            isDone: isDone,
             canDecrease: !isVariable,
             canIncrease: !isVariable,
             onToggle: { },

@@ -4,10 +4,10 @@ import SwiftUI
 /// row's place on the move's own transaction, frame by frame, and the card is as far up as the
 /// row is from both `start`, where it was, and `rest`, its place in the new order, full once it is
 /// `RailDrag.settleReach` from either. So it rises as the row leaves and settles as it arrives; a
-/// row that stays never lifts. Risen at all, the row draws above the rows at rest, on the well
-/// it sits on at rest, so the card is opaque from the first frame and two rows that cross show
+/// row that stays never lifts. Risen at all, the row draws above the rows at rest, in the gray of
+/// the `Card` it sits on, so it is opaque from the first frame and two rows that cross show
 /// one over the other, never text through text, however little either has risen. Its fill
-/// stays the well's throughout: only the held card's shadow rises with it, so nothing changes
+/// stays that gray throughout: only the held card's shadow rises with it, so nothing changes
 /// color as it moves.
 struct RearrangeLift: ViewModifier, Animatable {
     let isOn: Bool
@@ -31,9 +31,9 @@ struct RearrangeLift: ViewModifier, Animatable {
         ) : 0
         content
             .background {
-                // Over the well the row sits on, so it is opaque however far it has risen.
+                // In the card's own gray, so it is opaque however far it has risen.
                 RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
-                    .fill(.pp(.well))
+                    .fill(.pp(.surface))
                     .shadow(color: .pp(.shadow).opacity(lift), radius: RailDrag.liftedShadow)
                     .padding(.horizontal, -Spacing.sm)
                     .opacity(lift > 0 ? 1 : 0)

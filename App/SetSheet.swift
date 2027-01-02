@@ -5,13 +5,16 @@ import WorkoutStore
 /// One set's own sheet, opened from its label on the current exercise's line or from the large
 /// figures: its title "Set 2 of 3", the exercise sheet's rows for its reps and, where the
 /// exercise holds one, its weight, at the set's own numbers, and under them one fixed sentence,
-/// "Changes this set. The plan stays 10 × 35 lb.", whatever the set's state. A change applies as
+/// "Changes this set. The plan stays 10 × 35 lb.", whatever the set's state, but without its plan
+/// for a set of an exercise swapped out since, which nothing plans. A change applies as
 /// it is made, to that set alone; the row's plan stays. The sheet is as tall as what it holds, and
 /// grows and shrinks with a row as it opens and closes, in the row's own motion.
 ///
 /// Of a set done one side at a time, the rows change one side alone. With both to change, "Left"
 /// and "Right" over the rows pick which (`SideChoice`), and the same number stays open from one
 /// to the other; with one, as on the left before its log, the title names it, "Set 2 of 3, Left".
+///
+/// A logged set's numbers are purple, as in Log.
 ///
 /// Last, "Un-log set" takes a logged set back, both its sides, or "Un-log left" the left while the
 /// right is still to do (`UnlogOffer`), and closes the sheet.
@@ -23,13 +26,16 @@ struct SetSheet: View {
         @Binding var item: WorkoutExercise
         /// What it steps, in order: reps, time, or distance, and weight.
         let parts: [PlanPart]
+        /// Whether it is done, its numbers purple.
+        let isLogged: Bool
     }
 
     let title: String
     /// The set, or its sides to change, left then right.
     let sets: [Editable]
-    /// The row's plan, as the last line states it: "10 × 35 lb".
-    let plan: String
+    /// The row's plan, as the last line states it: "10 × 35 lb"; nil for a part already done
+    /// before a swap (`WorkoutParts.planned(by:)`), which has none.
+    let plan: String?
     /// The set, on its side, and the number it opens on.
     let opensOn: (set: PlannedSet, part: PlanPart)
     /// What its last button takes back, "Un-log set"; no button where nothing of it is logged.
@@ -72,6 +78,7 @@ struct SetSheet: View {
                 SetValueRows(
                     item: shown.$item,
                     parts: shown.parts,
+                    isLogged: shown.isLogged,
                     open: $open,
                     isGoing: isUnlogging,
                 )
@@ -80,19 +87,21 @@ struct SetSheet: View {
                 .id(shown.id)
                 .transition(.identity)
             }
-            Text(AttributedString.monoNumbers(
-                "Changes this set. The plan stays \(plan).",
-                font: .ppCaptionNumber,
-            ))
-            .font(.ppCaption)
-            .foregroundStyle(.pp(.textSecondary))
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .padding(.top, Spacing.xs)
+            Text(footnote)
+                .font(.ppCaption)
+                .foregroundStyle(.pp(.textSecondary))
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.top, Spacing.xs)
             if let unlogOffer {
                 unlogButton(unlogOffer)
             }
         }
+    }
+
+    private var footnote: AttributedString {
+        guard let plan else { return AttributedString("Changes this set.") }
+        return .monoNumbers("Changes this set. The plan stays \(plan).", font: .ppCaptionNumber)
     }
 
     /// Asks nothing first: the set can be logged again.
@@ -125,6 +134,7 @@ struct SetSheet: View {
 struct SetValueRows: View {
     @Binding var item: WorkoutExercise
     let parts: [PlanPart]
+    let isLogged: Bool
     @Binding var open: PlanPart?
     /// Whether the set is being taken back: a ruler still coasting then sends nothing, or the set,
     /// up again, would hold its value in place of the plan's.
@@ -142,6 +152,7 @@ struct SetValueRows: View {
                     item: held,
                     part: part,
                     isOpen: open == part,
+                    isDone: isLogged,
                     onToggle: {
                         withAnimation(reduceMotion ? nil : .tapChange) {
                             open = open == part ? nil : part

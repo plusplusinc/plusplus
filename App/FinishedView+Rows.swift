@@ -17,6 +17,12 @@ extension FinishedView {
         let done = FinishedRows(
             items.map { Row(id: $0.id, done: $0, plan: plans[$0.id]) },
             links: Set(items.filter(\.joinsNext).map(\.id)),
+            cards: items.sections.map { section in
+                RailCard(
+                    id: section.id,
+                    rows: items.filter { $0.section?.id == section.id }.map(\.id),
+                )
+            },
         )
         let plan = workout.map { workout in
             FinishedRows(
@@ -28,14 +34,37 @@ extension FinishedView {
                 links: Set(workout.joinedToNext.compactMap { keys[$0] }),
                 doneOnce: Set(workout.doneOnce.compactMap { keys[$0] }),
                 done: [],
+                cards: workout.sections.map { section in
+                    RailCard(
+                        id: section.id,
+                        rows: workout.rows(in: section.id).compactMap { keys[$0.id] },
+                    )
+                },
             )
         }
         return (done, plan)
     }
 
+    /// Each section's name, as it was that day, or as the workout has it now: a card of the
+    /// workout's own shows what it does there, for the page to turn into.
+    func cardViews(
+        _ items: [FinishedItem],
+        over workout: Workout?,
+        isDone: Bool,
+    ) -> RailCardViews<SectionHead, AddExerciseRow> {
+        let names = Dictionary(
+            (isDone ? items.sections : workout?.sections ?? []).map { ($0.id, $0.name) },
+        ) { one, _ in one }
+        return RailCardViews(hidesEmpty: isDone) { id in
+            SectionHead(id, name: names[id] ?? "", isEditable: !isDone)
+        } empty: { _ in
+            AddExerciseRow { }
+        }
+    }
+
     func row(_ row: Row, isDone: Bool) -> some View {
-        let opens = row.done?.logged.sets(locale: locale)
-            .contains { !$0.editable.isEmpty } == true
+        // Of one since deleted, no set can be put right, and its cues and comments went with it.
+        let exercise = row.done?.logged.exercise?.id
         let name = isDone ? row.done?.name : row.plan?.exercise.name
         return FinishedRow(
             name ?? row.done?.name ?? row.plan?.exercise.name ?? "",
@@ -45,7 +74,13 @@ extension FinishedView {
                 spoken: row.done?.logged.spoken(locale: locale) ?? "",
             ),
             isDone: isDone,
-            open: opens ? { opened = Opened(id: row.id) } : nil,
+            open: exercise.map { exercise in
+                {
+                    opened = Opened(id: row.id)
+                    // From the tap rather than the sheet, so they are there as it rises.
+                    Task { await session.readComments(on: exercise) }
+                }
+            },
         )
     }
 
@@ -54,20 +89,10 @@ extension FinishedView {
         SpacedParts.text(parts, stacked: dynamicTypeSize.isAccessibilitySize)
     }
 
-    /// An exercise's sets, one alone opening at once.
     @ViewBuilder
     func sheet(_ opened: Opened, of items: [FinishedItem]) -> some View {
         if let item = items.first(where: { $0.id == opened.id }) {
-            let sets = item.logged.sets(locale: locale)
-            if sets.count == 1 {
-                FinishedSetSheet(name: item.name, set: sets[0], correct: correct)
-            } else {
-                FittingSheet(title: item.name) { DoneSets(item: item, correct: correct) }
-            }
+            FinishedExerciseSheet(item: item, finished: id, session: session)
         }
-    }
-
-    private func correct(_ set: PlannedSet, to numbers: SetNumbers) {
-        session.correct(set, to: numbers, in: id)
     }
 }
