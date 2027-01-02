@@ -1,0 +1,9 @@
+# What `supabase functions deploy` reads. The project's auth settings (Site URL, OAuth server,
+# the access token hook) are made in its dashboard, as README.md lists, and are not kept here,
+# so a `supabase config push` can't set them to something else.
+project_id = "plusplus"
+
+[functions.mcp]
+# The MCP server checks tokens itself: it must answer a signed-out request with the 401 that
+# starts an AI app's sign-in, which the gateway's own check would swallow.
+verify_jwt = false

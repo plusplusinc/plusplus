@@ -1,0 +1,12 @@
+{
+  "changed": "name,equipment",
+  "editedAt": "2026-11-20T18:30:00.000Z",
+  "equipment": "dumbbells,bench",
+  "exerciseID": "dumbbell-row",
+  "isPerSide": true,
+  "kind": "strength",
+  "measure": "reps",
+  "muscleGroups": "back",
+  "name": "One-arm row on the bench",
+  "note": ""
+}
