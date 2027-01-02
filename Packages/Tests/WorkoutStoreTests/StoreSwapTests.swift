@@ -31,6 +31,7 @@ struct StoreSwapTests: StoreFixture {
         ])
         let row = workout.exercises[1]
         workout.join(row.id, .below)
+        workout.startSection(at: row.id)
         let logged = WorkoutSession(
             workoutID: workout.id,
             workoutName: "Upper",
@@ -45,6 +46,7 @@ struct StoreSwapTests: StoreFixture {
         let launch = try await relaunch().launch(weightUnit: .pounds)
         #expect(launch.workout == workout)
         #expect(launch.workout?.exercises[1].exercise.name == "Dumbbell row")
+        #expect(launch.workout?.exercises[1].sectionID == workout.sections.last?.id)
         #expect(launch.workoutSession == logged)
         #expect(launch.workoutSession?.sets.first?.exerciseID == row.exercise.id)
         #expect(launch.workoutSession?.sets.first?.exerciseName == "Push-up")

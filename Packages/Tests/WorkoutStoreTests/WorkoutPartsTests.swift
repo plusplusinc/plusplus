@@ -242,6 +242,21 @@ extension WorkoutPartsTests {
         }
     }
 
+    @Test("Each part is in its row's section, and so is what its sheet edits", arguments: all)
+    func sections(fixture: PartsFixture) throws {
+        var live = try fixture.live()
+        try live.workout.startSection(at: #require(live.workout.exercises.last).id)
+        #expect(live.workout.exercises.allSatisfy { $0.sectionID != nil })
+        let parts = live.parts
+        for part in parts.shown.workout.exercises {
+            let id = parts.planned(PlannedSet(row: part.id, round: 1, side: nil)).row
+            let row = try #require(live.workout.exercises.first { $0.id == id })
+            #expect(part.sectionID == row.sectionID)
+            let item = parts.editable(part.id)
+            #expect(item == nil || item?.sectionID == row.sectionID)
+        }
+    }
+
     @Test("A set added to the part is one more on the row, its rest and its reps the row's")
     func storesSets() throws {
         let live = try PartsFixture.alone.live()

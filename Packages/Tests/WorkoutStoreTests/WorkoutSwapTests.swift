@@ -10,7 +10,10 @@ struct WorkoutSwapTests {
         try row.swapped(for: .builtIn(name), in: .builtIn)
     }
 
-    @Test("The row keeps its id, place, superset, and sets; its partner and the rest are untouched")
+    @Test("""
+    The row keeps its id, place, superset, section, and sets; its partner and the rest are \
+    untouched
+    """)
     func staysTheRow() throws {
         var workout = try Workout(exercises: [
             .builtIn("Plank"),
@@ -19,9 +22,11 @@ struct WorkoutSwapTests {
         ])
         workout.join(workout.exercises[1].id, .below)
         workout.setRestAfterRound(75, of: workout.exercises[1].id)
+        workout.startSection(at: workout.exercises[1].id)
         let before = workout
         try workout.swap(before.exercises[1].id, for: .builtIn("Dumbbell row"), in: .builtIn)
         let row = workout.exercises[1]
+        #expect(row.sectionID == workout.sections.last?.id)
         #expect(row.exercise.name == "Dumbbell row")
         #expect(row.id == before.exercises[1].id)
         #expect(row.supersetID == before.exercises[1].supersetID)
