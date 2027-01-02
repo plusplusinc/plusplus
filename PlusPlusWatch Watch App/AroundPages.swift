@@ -142,7 +142,7 @@ private struct ListRows: View {
                     Text(name)
                         .ppWatchFont(.heading)
                         .foregroundStyle(Color.pp(.textPrimary))
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
                         .modifier(LeavesTheBand(fadesOnly: reduceMotion))
                     ForEach(rows) { row in
                         if let section = row.opens {
@@ -159,7 +159,7 @@ private struct ListRows: View {
                                     .foregroundStyle(Color.pp(
                                         row.dot == .done ? .textSecondary : .textPrimary,
                                     ))
-                                    .lineLimit(1)
+                                    .fixedSize(horizontal: false, vertical: true)
                                 Text(row.detail)
                                     .ppWatchFont(.rowDetail)
                                     .foregroundStyle(Color.pp(.textSecondary))
