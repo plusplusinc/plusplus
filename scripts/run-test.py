@@ -279,6 +279,49 @@ class FastTests(unittest.TestCase):
                              ["test", "build"])
 
 
+# What a UI test file that checks the largest text size has in it: the accessibility audit, or a
+# launch at that size.
+CHECKS_LARGEST_TEXT = re.compile(r"\bperformAccessibilityAudit\(|\blargestTextSize\b|AccessibilityXXXL")
+
+
+class SimulatorFilters(unittest.TestCase):
+    def largest_text_classes(self):
+        """The UI test classes with a file, an extension's included, that checks that size."""
+        classes = set()
+        for path in (ROOT / "PlusPlusUITests").glob("*.swift"):
+            text = path.read_text()
+            if CHECKS_LARGEST_TEXT.search(text):
+                named = re.findall(r"^(?:[\w@]+ )*(?:class|extension) (\w+UITests)\b", text, re.M)
+                self.assertTrue(named, f"{path.name} checks the largest text size outside a UI test "
+                                       "class, so this can't tell which classes run it")
+                classes.update(named)
+        return classes
+
+    def test_largest_text_runs_every_class_that_checks_it_beside_the_other_filters(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "scripts").mkdir()
+            (root / "bin").mkdir()
+            for name in ("test.sh", "common.sh", "xcresult.py", "build-slots.py"):
+                shutil.copy2(SCRIPTS / name, root / "scripts" / name)
+            # Records the build's arguments and fails it, so no simulator is looked for.
+            (root / "bin/xcodebuild").write_text('#!/bin/bash\nprintf "%s\\n" "$@" > "$CALLS"\nexit 1\n')
+            (root / "bin/xcodebuild").chmod(0o755)
+            calls = root / "calls"
+            result = subprocess.run(
+                [str(root / "scripts/test.sh"), "sim", "SessionTests", "largest-text"],
+                capture_output=True, text=True, timeout=60,
+                env={"PATH": f"{root / 'bin'}:/usr/bin:/bin", "HOME": os.environ["HOME"],
+                     "CALLS": str(calls), "PLUSPLUS_NO_BUILD_SLOT": "1", "PLUSPLUS_SIMULATOR": "Test"})
+            self.assertTrue(calls.exists(), result.stdout + result.stderr)
+            ran = [line for line in calls.read_text().splitlines() if line.startswith("-only-testing:")]
+            self.assertEqual(
+                sorted(ran),
+                sorted(["-only-testing:SessionTests"]
+                       + [f"-only-testing:PlusPlusUITests/{name}" for name in self.largest_text_classes()]),
+                "LARGEST_TEXT in scripts/test.sh is out of step with the UI tests")
+
+
 # A run.sh stand-in for `scripts/sim.sh compare`: writes a screenshot saying which commit made it
 # and prints its path last, as run.sh does.
 FAKE_RUN = """#!/bin/bash

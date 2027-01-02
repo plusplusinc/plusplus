@@ -14,10 +14,11 @@ because the first two change code and the rest verify it:
    the PR body.
 3. `scripts/lint.sh` is clean.
 4. `scripts/test.sh` passes, and so do the simulator tests the change touches
-   (`scripts/test.sh sim <Target/Class>`). The full simulator suite runs on Xcode Cloud for a
-   PR that changes the app, and "PR check" reports its result; a PR merges only when that check
-   is green. For docs or config alone, `scripts/test.sh` is enough. Each run prints its tiers'
-   times against their budgets; name any test over budget in the body, with its time.
+   (`scripts/test.sh sim <Target/Class>`), with `largest-text` among them when the diff changes
+   `App/` or `Packages/Sources/DesignSystem/`: it runs every UI test at that size. Xcode Cloud
+   runs the full simulator suite. For docs or config alone, `scripts/test.sh` is enough. Each
+   run prints its tiers' times against their budgets; name any test over budget in the body,
+   with its time.
 5. For UI changes, a screenshot from `/run` has been looked at.
 
 Give steps 1 and 2 the same target, filled in:
