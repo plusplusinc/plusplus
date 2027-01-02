@@ -49,7 +49,7 @@ struct ExerciseListRow: View {
 
 extension View {
     /// A row's button while the row is checked: selected to VoiceOver, and not a button, as it
-    /// takes no tap.
+    /// takes no tap. A `List` runs its row's button all the same, so the action there checks too.
     func inertWhileChecked(_ isChecked: Bool) -> some View {
         allowsHitTesting(!isChecked)
             .accessibilityAddTraits(isChecked ? .isSelected : [])

@@ -90,7 +90,7 @@ struct AddToProgressionScreen: View {
             )) { progression in
                 let isIn = current.contains(progression.id)
                 Button {
-                    guard !isPicked else { return }
+                    guard !isIn, !isPicked else { return }
                     isPicked = true
                     UIApplication.shared.dropKeyboard()
                     onPick(progression.id)
