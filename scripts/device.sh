@@ -175,6 +175,28 @@ schema_guard() {
     exit 65
 }
 
+# Every session installs on the one phone, so an install takes off it what another branch put
+# there: one session's build went over another's, which went on telling the maintainer to try
+# what was gone (2027-01-01). Says whose build this one replaced, unless this build has that
+# branch's commits or main has its work (a squash merge: merging the branch into main changes
+# nothing, and behind_main says what of main this build lacks); it refuses nothing. Read before
+# record_schema writes this build's own record.
+replaced() {
+    [ -f "$SCHEMA_RECORD" ] || return 0
+    local theirs mine merged
+    IFS=$'\t' read -r _ theirs _ < "$SCHEMA_RECORD" || true
+    mine=$(git -C "$ROOT" branch --show-current)
+    [ -n "$theirs" ] && [ "$theirs" != main ] && [ "$theirs" != "$mine" ] || return 0
+    theirs=${theirs#commit }
+    ! git -C "$ROOT" merge-base --is-ancestor "$theirs" HEAD 2> /dev/null || return 0
+    if merged=$(git -C "$ROOT" merge-tree --write-tree origin/main "$theirs" 2> /dev/null) &&
+        [ "$merged" = "$(git -C "$ROOT" rev-parse 'origin/main^{tree}')" ]; then
+        return 0
+    fi
+    echo "this build replaced the one from $theirs, and lacks its commits: what only that build" \
+        "had is off the phone. Say so with the build, and tell that branch's session"
+}
+
 record_schema() {
     local branch
     branch=$(git -C "$ROOT" branch --show-current)
@@ -596,6 +618,7 @@ if ! xcrun devicectl device install app --quiet --device "$UDID" "$APP"; then
     echo "NOT INSTALLED on $NAME: there is only the link above" >&2
     exit 1
 fi
+replaced
 record_schema
 install_watch "$APP"
 # A locked phone takes the install but refuses the launch. The build is on the phone either way.
